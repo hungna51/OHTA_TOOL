@@ -110,5 +110,25 @@ namespace TeamsTool.Core
         /// <summary>Giá trị ô "a, b" → từng nhãn (choice nhiều / nhiều người).</summary>
         public static List<string> TachNhan(string giaTri) =>
             (giaTri ?? "").Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+
+        public const string LocTatCa = "", LocQuaHan = "qua_han", LocCauHoi = "cau_hoi", LocDangCheck = "dang_check", LocDangTk = "dang_tk", LocKhac = "khac";
+
+        /// <summary>Phân nhóm nhanh trạng thái đơn để hiện thanh KPI chips trên bảng đơn.</summary>
+        public static string NhomNhanh(DonTeams d, DateTime homNay)
+        {
+            if (d == null || d.DaXong) return "xong";
+            switch (MauDong(d, homNay))
+            {
+                case "hong": return LocQuaHan;
+                case "do": return LocCauHoi;
+                case "vang": return LocDangCheck;
+                case "xanh": return LocDangTk;
+                default: return LocKhac;
+            }
+        }
+
+        /// <summary>Kiểm tra đơn có khớp thẻ lọc nhanh maLoc ("" = khớp tất cả).</summary>
+        public static bool KhopLocNhanh(DonTeams d, string maLoc, DateTime homNay) =>
+            string.IsNullOrEmpty(maLoc) || NhomNhanh(d, homNay) == maLoc;
     }
 }

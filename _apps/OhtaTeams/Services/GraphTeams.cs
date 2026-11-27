@@ -194,6 +194,7 @@ namespace TeamsTool.Services
             _access = null;
             _tokenPhu.Clear();
             _nhomTheoInternal = null;
+            _internalTheoNhom.Clear();
             try { File.Delete(FileToken); } catch { }
             XoaTam(); // dữ liệu đơn lưu tạm theo phiên, đăng xuất thì xoá
         }
@@ -287,7 +288,9 @@ namespace TeamsTool.Services
 
         // Quyền thêm xin riêng từng nhóm, chỉ khi dùng tới: admin chưa cấp quyền nào thì chỉ tính năng đó báo lỗi, phần xem vẫn chạy
         private const string ScopeGhi = "offline_access Sites.ReadWrite.All";                          // sửa đơn
-        private const string ScopeChat = "offline_access ChannelMessage.Read.All ChannelMessage.Send";  // chat kèm đơn
+        private const string ScopeChatDoc = "offline_access ChannelMessage.Read.All";                  // đọc chuỗi chat kèm đơn
+        private const string ScopeChatGui = "offline_access ChannelMessage.Send";                      // gửi tin / tạo trao đổi trong kênh
+        private const string ScopeTepKenh = "offline_access Channel.ReadBasic.All Sites.ReadWrite.All"; // đọc thư mục Files kênh + chép tệp
         private static string ScopeSharePoint(string host) => "offline_access https://" + host + "/AllSites.Read"; // tệp đính kèm, người của site (SharePoint REST)
         private static string ScopeSharePointGhi(string host) => "offline_access https://" + host + "/AllSites.Write"; // xin mã người (ensureuser)
         private const string ScopeDanhBa = "offline_access User.ReadBasic.All";                                       // danh bạ công ty
@@ -297,7 +300,9 @@ namespace TeamsTool.Services
         private static readonly Dictionary<string, string> TenQuyen = new Dictionary<string, string>
         {
             [ScopeGhi] = "sửa đơn (Microsoft Graph · Sites.ReadWrite.All)",
-            [ScopeChat] = "chat kèm đơn (Microsoft Graph · ChannelMessage.Read.All, ChannelMessage.Send)",
+            [ScopeChatDoc] = "đọc chat kèm đơn (Microsoft Graph · ChannelMessage.Read.All)",
+            [ScopeChatGui] = "gửi chat lên kênh (Microsoft Graph · ChannelMessage.Send)",
+            [ScopeTepKenh] = "chép tệp lên kênh (Microsoft Graph · Channel.ReadBasic.All, Sites.ReadWrite.All)",
             [ScopeDanhBa] = "đọc danh bạ công ty (Microsoft Graph · User.ReadBasic.All)",
         };
 
@@ -315,33 +320,61 @@ namespace TeamsTool.Services
                 ["scope"] = scope,
             }, ct);
             if (!ok) // không đăng xuất: thường là admin chưa cấp quyền này
-                throw new InvalidOperationException("Chưa có quyền " + (TenQuyen.TryGetValue(scope, out string ten) ? ten : "tệp đính kèm (SharePoint · AllSites.Read)")
+            {
+                string moTa = TenQuyen.TryGetValue(scope, out string ten) ? ten
+                    : scope.EndsWith("/AllSites.Write", StringComparison.OrdinalIgnoreCase) ? "ghi tệp đính kèm / thêm người của site (SharePoint · AllSites.Write)"
+                    : "tệp đính kèm (SharePoint · AllSites.Read)";
+                throw new InvalidOperationException("Chưa có quyền " + moTa
                     + ". Admin Microsoft 365 cần thêm quyền Delegated này cho ứng dụng OHTA TOOL và bấm Grant admin consent, rồi thử lại.\n(" + LoiOAuth(json) + ")");
+            }
+            List<string> thieu = PhanTichTeams.ThieuQuyen(PhanTichTeams.DocScopeToken(json), scope);
+            if (thieu.Count > 0)
+                throw new InvalidOperationException(
+                    "Tài khoản chưa được cấp quyền " + string.Join(", ", thieu)
+                    + ". Admin Microsoft 365 cần thêm quyền Delegated này cho ứng dụng OHTA TOOL → bấm Grant admin consent, rồi trong OhtaTeams bấm ⚙ → Đăng xuất và Đăng nhập lại.");
             var t = PhanTichTeams.DocToken(json);
             _tokenPhu[scope] = (t.Access, DateTime.UtcNow.AddSeconds(Math.Max(t.HetSau - 120, 60)));
             GhiRefresh(t.Refresh);
             return t.Access;
         }
 
-        /// <summary>scope = null: quyền đọc lúc đăng nhập; khác: quyền thêm (ScopeGhi / ScopeChat / SharePoint).</summary>
+        /// <summary>scope = null: quyền đọc lúc đăng nhập; khác: quyền thêm (ScopeGhi / ScopeChatDoc / ScopeChatGui / SharePoint).</summary>
         private static async Task<HttpResponseMessage> Gui(HttpMethod method, string url, string body, CancellationToken ct, string scope = null, string ifMatch = null,
                                                            string accept = null, byte[] byteBody = null)
         {
-            var req = new HttpRequestMessage(method, url.StartsWith("http") ? url : Graph + url);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", scope != null ? await LayAccessPhu(scope, ct) : await LayAccess(ct));
-            if (accept != null) req.Headers.TryAddWithoutValidation("Accept", accept);
-            if (!string.IsNullOrEmpty(ifMatch)) req.Headers.TryAddWithoutValidation("If-Match", ifMatch.StartsWith("\"") ? ifMatch : "\"" + ifMatch + "\"");
-            if (body != null) req.Content = new StringContent(body, new UTF8Encoding(false), "application/json");
-            if (byteBody != null) req.Content = new ByteArrayContent(byteBody); // tải tệp lên (chép tệp chat sang kênh khác)
-            HttpResponseMessage res = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            HttpResponseMessage res = null;
+            for (int lan = 0; lan < 2; lan++)
+            {
+                bool coCachePhu = scope != null && _tokenPhu.ContainsKey(scope);
+                var req = new HttpRequestMessage(method, url.StartsWith("http") ? url : Graph + url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", scope != null ? await LayAccessPhu(scope, ct) : await LayAccess(ct));
+                if (accept != null) req.Headers.TryAddWithoutValidation("Accept", accept);
+                if (!string.IsNullOrEmpty(ifMatch)) req.Headers.TryAddWithoutValidation("If-Match", ifMatch.StartsWith("\"") ? ifMatch : "\"" + ifMatch + "\"");
+                if (body != null) req.Content = new StringContent(body, new UTF8Encoding(false), "application/json");
+                if (byteBody != null) req.Content = new ByteArrayContent(byteBody); // tải tệp lên (chép tệp chat sang kênh khác)
+                res = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                int code = (int)res.StatusCode;
+                if (lan == 0 && coCachePhu && (code == 401 || code == 403))
+                {
+                    _tokenPhu.Remove(scope);
+                    res.Dispose();
+                    res = null;
+                    continue;
+                }
+                break;
+            }
             if ((int)res.StatusCode == 412) { res.Dispose(); throw new DonDaDoiException(); }
             if (!res.IsSuccessStatusCode)
             {
+                int status = (int)res.StatusCode;
+                string reason = res.ReasonPhrase;
                 string text = await res.Content.ReadAsStringAsync();
-                string loi = SafeParse(text) is JsonObject o && o.Get("error") is JsonObject e ? e.GetString("message") : text;
                 res.Dispose();
-                if (loi != null && loi.Length > 300) loi = loi.Substring(0, 300) + "…";
-                throw new InvalidOperationException("Graph " + (int)res.StatusCode + ": " + loi);
+                string loi = PhanTichTeams.DocLoiGraph(text, reason);
+                string them = status == 403 && scope == ScopeChatGui
+                    ? "\nKiểm tra: (1) tài khoản đã là thành viên kênh này, (2) ứng dụng OHTA TOOL có quyền Delegated ChannelMessage.Send (Grant admin consent) — thử ⚙ → Đăng xuất rồi Đăng nhập lại."
+                    : "";
+                throw new InvalidOperationException("Graph " + status + ": " + loi + them);
             }
             return res;
         }
@@ -378,6 +411,23 @@ namespace TeamsTool.Services
             Directory.CreateDirectory(thuMuc);
             using (HttpResponseMessage res = await Gui(HttpMethod.Get, url, null, ct, ScopeSharePoint(host)))
                 return GhiTepTam(thuMuc, tep.Ten, await res.Content.ReadAsByteArrayAsync());
+        }
+
+        /// <summary>Tải tệp từ máy đính kèm trực tiếp vào dòng Lists (SharePoint REST AttachmentFiles/add, quyền AllSites.Write).</summary>
+        public static async Task<TepDinhKem> ThemTepDon(string listUrl, string listId, string itemId, string duongDanMay, IEnumerable<string> tenDaCo, CancellationToken ct)
+        {
+            byte[] noiDung = File.ReadAllBytes(duongDanMay);
+            if (noiDung.Length == 0)
+                throw new InvalidOperationException("Tệp rỗng (0 byte), SharePoint không nhận: " + Path.GetFileName(duongDanMay));
+            var (host, web) = WebCuaList(listUrl);
+            string ten = TraoDoi.TenTepKhongTrung(Path.GetFileName(duongDanMay), tenDaCo);
+            string url = TraoDoi.UrlThemTep(web, listId, itemId, ten);
+            using (HttpResponseMessage res = await Gui(HttpMethod.Post, url, null, ct, ScopeSharePointGhi(host),
+                                                       accept: "application/json;odata=nometadata", byteBody: noiDung))
+            {
+                var o = SafeParse(await res.Content.ReadAsStringAsync());
+                return new TepDinhKem { Ten = o?.GetString("FileName") ?? ten, DuongDan = o?.GetString("ServerRelativeUrl") ?? "" };
+            }
         }
 
         /// <summary>
@@ -434,6 +484,21 @@ namespace TeamsTool.Services
         // ---------- Chat kèm đơn (tin nhắn kênh Teams) ----------
 
         private static Dictionary<string, (string Id, string Ten)> _nhomTheoInternal; // "19:…@thread.tacv2" → (id nhóm, tên)
+        private static readonly Dictionary<string, string> _internalTheoNhom = new Dictionary<string, string>(); // id nhóm → internalId
+
+        /// <summary>Lấy internalId của nhóm từ nhomId (remembered trong phiên).</summary>
+        public static async Task<string> InternalCuaNhom(string nhomId, CancellationToken ct)
+        {
+            if (string.IsNullOrEmpty(nhomId)) return null;
+            if (_internalTheoNhom.TryGetValue(nhomId, out string cached)) return cached;
+            try
+            {
+                string iid = (JsonLite.Parse(await GetJson("/teams/" + nhomId + "?$select=internalId", ct)) as JsonObject)?.GetString("internalId");
+                if (!string.IsNullOrEmpty(iid)) _internalTheoNhom[nhomId] = iid;
+                return iid;
+            }
+            catch (InvalidOperationException) { return null; }
+        }
 
         /// <summary>Metadata chat ghi nhóm bằng internalId → tra id nhóm (Graph cần id) qua các nhóm đã tham gia; nhớ cả phiên.</summary>
         public static async Task<(string Id, string Ten)?> NhomCuaInternal(string internalId, CancellationToken ct)
@@ -447,8 +512,14 @@ namespace TeamsTool.Services
                     try { return (n, (JsonLite.Parse(await GetJson("/teams/" + n.Key + "?$select=internalId", ct)) as JsonObject)?.GetString("internalId")); }
                     catch (InvalidOperationException) { return (n, (string)null); }
                 }).ToList();
-                foreach (var (n, iid) in await Task.WhenAll(viec)) if (iid != null) bang[iid] = (n.Key, n.Value);
-                _nhomTheoInternal = bang;
+                foreach (var (n, iid) in await Task.WhenAll(viec))
+                    if (!string.IsNullOrEmpty(iid))
+                    {
+                        bang[iid] = (n.Key, n.Value);
+                        _internalTheoNhom[n.Key] = iid;
+                    }
+                if (bang.Count > 0) _nhomTheoInternal = bang;
+                return bang.TryGetValue(internalId, out var found) ? found : ((string, string)?)null;
             }
             return _nhomTheoInternal.TryGetValue(internalId, out var g) ? g : ((string, string)?)null;
         }
@@ -459,8 +530,8 @@ namespace TeamsTool.Services
             var nhom = await NhomCuaInternal(h.TeamInternalId, ct);
             if (nhom == null) return null;
             string goc = "/teams/" + nhom.Value.Id + "/channels/" + Uri.EscapeDataString(h.ChannelId) + "/messages/" + Uri.EscapeDataString(h.ConvId);
-            Task<string> tGoc = GetJson(goc, ct, ScopeChat);
-            Task<string> tTraLoi = GetJson(goc + "/replies?$top=50", ct, ScopeChat);
+            Task<string> tGoc = GetJson(goc, ct, ScopeChatDoc);
+            Task<string> tTraLoi = GetJson(goc + "/replies?$top=50", ct, ScopeChatDoc);
             var tin = TraoDoi.DocTin(await tGoc);
             tin.AddRange(TraoDoi.DocTin(await tTraLoi));
             return (nhom.Value.Ten, nhom.Value.Id, tin);
@@ -469,7 +540,7 @@ namespace TeamsTool.Services
         /// <summary>Ảnh dán trong tin (URL hostedContents của Graph) → byte, dùng quyền đọc chat.</summary>
         public static async Task<byte[]> TaiAnhChat(string url, CancellationToken ct)
         {
-            using (HttpResponseMessage res = await Gui(HttpMethod.Get, url, null, ct, ScopeChat))
+            using (HttpResponseMessage res = await Gui(HttpMethod.Get, url, null, ct, ScopeChatDoc))
                 return await res.Content.ReadAsByteArrayAsync();
         }
 
@@ -503,7 +574,7 @@ namespace TeamsTool.Services
             string url = "/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(channelId) + "/messages?$top=50&$expand=replies";
             for (int trang = 0; trang < 20 && url != null; trang++)
             {
-                string json = await GetJson(url, ct, ScopeChat);
+                string json = await GetJson(url, ct, ScopeChatDoc);
                 List<TinNhan> tin = ChuyenTiep.DocTinKenh(json);
                 kq.AddRange(tin);
                 bool het = tin.GroupBy(t => t.GocId).Any(g => (ChuyenTiep.HoatDongCuoi(g) ?? DateTime.MinValue) < moc);
@@ -516,7 +587,7 @@ namespace TeamsTool.Services
         public static async Task DangTraLoi(string nhomId, HoiThoai h, string body, CancellationToken ct)
         {
             string url = "/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(h.ChannelId) + "/messages/" + Uri.EscapeDataString(h.ConvId) + "/replies";
-            using (await Gui(HttpMethod.Post, url, body, ct, ScopeChat)) { }
+            using (await Gui(HttpMethod.Post, url, body, ct, ScopeChatGui)) { }
         }
 
         /// <summary>
@@ -525,7 +596,8 @@ namespace TeamsTool.Services
         /// </summary>
         public static async Task<TepChuyen> ChepTepSangKenh(string nhomId, string channelId, string thuMuc, string ten, byte[] noiDung, CancellationToken ct)
         {
-            var goc = (JsonObject)JsonLite.Parse(await GetJson("/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(channelId) + "/filesFolder", ct, ScopeGhi));
+            ten = TraoDoi.TenTepSharePoint(ten);
+            var goc = (JsonObject)JsonLite.Parse(await GetJson("/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(channelId) + "/filesFolder", ct, ScopeTepKenh));
             string driveId = (goc.Get("parentReference") as JsonObject)?.GetString("driveId"), itemId = goc.GetString("id");
             string duong = string.Join("/", (thuMuc + "/" + ten).Split('/').Select(Uri.EscapeDataString));
             // đã có tệp cùng tên + cùng dung lượng (lần chuyển trước lỗi sau khi chép) → dùng lại, không tạo bản "tên 1"
@@ -563,40 +635,104 @@ namespace TeamsTool.Services
             return tab;
         }
 
+        private static bool LaLoiThuLaiThe(string msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return false;
+            return msg.StartsWith("Graph 400", StringComparison.Ordinal)
+                || msg.StartsWith("Graph 403", StringComparison.Ordinal)
+                || msg.StartsWith("Graph 422", StringComparison.Ordinal)
+                || msg.StartsWith("Graph 500", StringComparison.Ordinal)
+                || msg.StartsWith("Graph 502", StringComparison.Ordinal);
+        }
+
+        private static async Task<(List<AnhChuyen> Anh, List<TepChuyen> Tep)> ChuanBiDinhKemChat(
+            string nhomId, string channelId, string titleDon, IList<byte[]> anhDan, IList<string> tepMay, Action<string> bao, CancellationToken ct)
+        {
+            var anh = new List<AnhChuyen>();
+            if (anhDan != null)
+                for (int i = 0; i < anhDan.Count; i++)
+                {
+                    byte[] b = anhDan[i];
+                    if (b == null || b.Length == 0) continue;
+                    anh.Add(new AnhChuyen { TamId = (anh.Count + 1).ToString(), Byte = b, LoaiNoiDung = ChuyenTiep.LoaiAnh(b) });
+                }
+            var tep = new List<TepChuyen>();
+            if (tepMay != null && tepMay.Count > 0)
+            {
+                string thuMuc = TraoDoi.ThuMucTepDon(titleDon);
+                for (int i = 0; i < tepMay.Count; i++)
+                {
+                    string f = tepMay[i];
+                    if (string.IsNullOrEmpty(f) || !File.Exists(f)) continue;
+                    string ten = Path.GetFileName(f);
+                    bao?.Invoke("Đang tải tệp lên kênh (" + (i + 1) + "/" + tepMay.Count + "): " + ten + "…");
+                    byte[] bytes = File.ReadAllBytes(f);
+                    tep.Add(await ChepTepSangKenh(nhomId, channelId, thuMuc, ten, bytes, ct));
+                }
+            }
+            return (anh, tep);
+        }
+
         /// <summary>
         /// Mở chuỗi chat mới trong kênh → (id tin = conversationId để gắn vào đơn, có thẻ hay không).
-        /// Thử kèm thẻ "Về: &lt;đơn&gt;" như Lists (đính kèm tabReference); Graph không nhận thì gửi lại không thẻ,
+        /// Thử kèm thẻ "Về: &lt;đơn&gt;" (Adaptive Card); Graph không nhận thì gửi lại không thẻ,
         /// dòng đầu là "Về đơn …" có link (bị từ chối thì Teams không tạo tin, không có tin thừa).
+        /// Có thể đính kèm ảnh dán + tệp từ máy (upload một lần trước khi gửi).
         /// </summary>
         /// <returns>Id tin; Kieu = "lists" (thẻ gốc của Lists) / "the" (thẻ Adaptive Card) / "" (tin có link); Loi = lỗi Graph của các lần bị từ chối.</returns>
         public static async Task<(string Id, string Kieu, string Loi)> TaoHoiThoai(string nhomId, string channelId, string chu, string title, string webUrl, string tabId, CancellationToken ct,
-                                                                                   IEnumerable<NguoiTag> tags = null)
+                                                                                   IEnumerable<NguoiTag> tags = null, IList<byte[]> anhDan = null, IList<string> tepMay = null, Action<string> bao = null)
         {
             string url = "/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(channelId) + "/messages";
             async Task<string> Dang(string body)
             {
-                using (HttpResponseMessage res = await Gui(HttpMethod.Post, url, body, ct, ScopeChat))
+                using (HttpResponseMessage res = await Gui(HttpMethod.Post, url, body, ct, ScopeChatGui))
                 {
                     string id = (JsonLite.Parse(await res.Content.ReadAsStringAsync()) as JsonObject)?.GetString("id");
                     return !string.IsNullOrEmpty(id) ? id : throw new InvalidOperationException("Teams không trả id tin vừa tạo.");
                 }
             }
+            bool coDinhKem = (anhDan != null && anhDan.Count > 0) || (tepMay != null && tepMay.Count > 0);
+            var loi = new List<string>();
+            if (coDinhKem)
+            {
+                var (anh, tep) = await ChuanBiDinhKemChat(nhomId, channelId, title, anhDan, tepMay, bao, ct);
+                bao?.Invoke("Đang gửi tin mở trao đổi lên Teams…");
+                try
+                {
+                    var the = TraoDoi.TaoDinhKemTheAdaptive(title, webUrl, Guid.NewGuid().ToString("D"));
+                    return (await Dang(TraoDoi.BodyTinKemTep(chu, tags, anh, tep, theAdaptive: the)), "the", "");
+                }
+                catch (InvalidOperationException ex) when (LaLoiThuLaiThe(ex.Message)) { loi.Add("thẻ Adaptive: " + ex.Message); }
+                string urlDon = PhanTichTeams.UrlMoDon(webUrl);
+                string dauVe = "<p>" + (string.IsNullOrEmpty(urlDon)
+                    ? "<b>Về đơn " + TraoDoi.HtmlTraLoi(title) + "</b>"
+                    : "<b>Về đơn <a href=\"" + urlDon.Replace("\"", "%22") + "\">" + TraoDoi.HtmlTraLoi(title) + "</a></b>") + "</p>";
+                return (await Dang(TraoDoi.BodyTinKemTep(chu, tags, anh, tep, dauHtml: dauVe)), "", string.Join("; ", loi));
+            }
             var (htmlTag, mentions) = TraoDoi.TagHtml(chu, tags); // "@Tên" người đã chọn → tag thật của Teams
             string htmlChu = "<p>" + htmlTag + "</p>";
-            var loi = new List<string>();
             // Không gửi tabReference qua Graph: Graph nhận (201) nhưng không gắn được ngữ cảnh mục đơn của Lists nên Teams ẩn trắng thẻ.
-            // Gửi thẳng thẻ Adaptive Card "📋 Về: <đơn>" có nút bấm mở đơn; nếu Graph từ chối (400) mới lùi về tin có link HTML.
-            try { return (await Dang(TraoDoi.GanMentions(TraoDoi.BodyMoDauThe(htmlChu, title, webUrl, Guid.NewGuid().ToString("N")), mentions)), "the", ""); }
-            catch (InvalidOperationException ex) when (ex.Message.StartsWith("Graph 400")) { loi.Add("thẻ Adaptive: " + ex.Message); }
+            // Gửi thẳng thẻ Adaptive Card "📋 Về: <đơn>" có nút bấm mở đơn; nếu Graph từ chối thì lùi về tin có link HTML.
+            try { return (await Dang(TraoDoi.GanMentions(TraoDoi.BodyMoDauThe(htmlChu, title, webUrl, Guid.NewGuid().ToString("D")), mentions)), "the", ""); }
+            catch (InvalidOperationException ex) when (LaLoiThuLaiThe(ex.Message)) { loi.Add("thẻ Adaptive: " + ex.Message); }
             return (await Dang(TraoDoi.GanMentions(TraoDoi.BodyMoDau(TraoDoi.HtmlMoDau(title, webUrl, chu, htmlTag), null, title), mentions)), "", string.Join("; ", loi));
         }
 
-        /// <summary>Gửi một tin trả lời vào chuỗi chat của đơn.</summary>
-
-        public static async Task TraLoi(string nhomId, HoiThoai h, string chu, CancellationToken ct, IEnumerable<NguoiTag> tags = null)
+        /// <summary>Gửi một tin trả lời vào chuỗi chat của đơn (hỗ trợ tag @, ảnh dán và tệp đính kèm).</summary>
+        public static async Task TraLoi(string nhomId, HoiThoai h, string chu, CancellationToken ct, IEnumerable<NguoiTag> tags = null,
+                                        IList<byte[]> anhDan = null, IList<string> tepMay = null, string titleDon = null, Action<string> bao = null)
         {
+            string body;
+            if ((anhDan != null && anhDan.Count > 0) || (tepMay != null && tepMay.Count > 0))
+            {
+                var (anh, tep) = await ChuanBiDinhKemChat(nhomId, h.ChannelId, titleDon, anhDan, tepMay, bao, ct);
+                bao?.Invoke("Đang gửi trả lời lên Teams…");
+                body = TraoDoi.BodyTinKemTep(chu, tags, anh, tep);
+            }
+            else body = TraoDoi.BodyTraLoi(chu, tags);
             string url = "/teams/" + nhomId + "/channels/" + Uri.EscapeDataString(h.ChannelId) + "/messages/" + Uri.EscapeDataString(h.ConvId) + "/replies";
-            using (await Gui(HttpMethod.Post, url, TraoDoi.BodyTraLoi(chu, tags), ct, ScopeChat)) { }
+            using (await Gui(HttpMethod.Post, url, body, ct, ScopeChatGui)) { }
         }
 
         /// <summary>(id, tên hiển thị) của người đang đăng nhập.</summary>

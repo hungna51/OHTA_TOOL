@@ -423,5 +423,68 @@ namespace TeamsTool.Core
             int.TryParse(o?.Get("expires_in")?.ToString(), out int het);
             return (o?.GetString("access_token"), o?.GetString("refresh_token"), het);
         }
+
+        private static readonly HashSet<string> ScopeHeThong = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "offline_access", "openid", "profile", "email",
+        };
+
+        /// <summary>Đọc trường scope từ JSON trả về của OAuth token endpoint. Lỗi / thiếu → "".</summary>
+        public static string DocScopeToken(string json)
+        {
+            try { return (JsonLite.Parse(json ?? "") as JsonObject)?.GetString("scope") ?? ""; }
+            catch (Exception) { return ""; }
+        }
+
+        /// <summary>
+        /// So scope yêu cầu với scope OAuth trả về: trả tên các quyền Graph còn thiếu.
+        /// Bỏ qua scope hệ thống (offline_access, openid, profile, email) và URL đầy đủ (SharePoint REST).
+        /// Nếu scopeTraVe rỗng thì trả rỗng (endpoint không trả trường scope).
+        /// </summary>
+        public static List<string> ThieuQuyen(string scopeTraVe, string scopeYeuCau)
+        {
+            var thieu = new List<string>();
+            if (string.IsNullOrWhiteSpace(scopeTraVe) || string.IsNullOrWhiteSpace(scopeYeuCau)) return thieu;
+            var daCap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in scopeTraVe.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                daCap.Add(raw);
+                int slash = raw.LastIndexOf('/');
+                if (slash >= 0 && slash < raw.Length - 1) daCap.Add(raw.Substring(slash + 1));
+            }
+            foreach (string raw in scopeYeuCau.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ScopeHeThong.Contains(raw) || raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!daCap.Contains(raw)) thieu.Add(raw);
+            }
+            return thieu;
+        }
+
+        /// <summary>Trích thông báo lỗi rõ ràng từ phản hồi lỗi Graph / HTTP (ưu tiên code + message + innerError.message, tối đa 400 ký tự).</summary>
+        public static string DocLoiGraph(string text, string reasonPhrase = null)
+        {
+            string kq = null;
+            try
+            {
+                if (JsonLite.Parse(text ?? "") is JsonObject o && o.Get("error") is JsonObject e)
+                {
+                    string code = (e.GetString("code") ?? "").Trim();
+                    string msg = (e.GetString("message") ?? "").Trim();
+                    string inner = ((e.Get("innerError") as JsonObject)?.GetString("message") ?? "").Trim();
+                    var parts = new List<string>();
+                    if (code.Length > 0 && (msg.Length == 0 || msg.IndexOf(code, StringComparison.OrdinalIgnoreCase) < 0))
+                        parts.Add("[" + code + "]");
+                    if (msg.Length > 0) parts.Add(msg);
+                    if (inner.Length > 0 && (msg.Length == 0 || msg.IndexOf(inner, StringComparison.OrdinalIgnoreCase) < 0))
+                        parts.Add(inner);
+                    if (parts.Count > 0) kq = string.Join(" ", parts);
+                }
+            }
+            catch (Exception) { }
+            if (string.IsNullOrWhiteSpace(kq)) kq = string.IsNullOrWhiteSpace(text) ? (reasonPhrase ?? "") : text.Trim();
+            if (kq.Length > 400) kq = kq.Substring(0, 400) + "…";
+            return kq;
+        }
     }
 }

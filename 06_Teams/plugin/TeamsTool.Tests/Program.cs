@@ -1054,6 +1054,8 @@ namespace TeamsTool.Tests
             TestAiCli();
             TestBaPhong();
             TestTinhChinh();
+            TestQuyenVaLoiGraph();
+            TestDinhKemVaLocNhanh();
 
             Console.WriteLine();
             Console.WriteLine("Tong: {0} OK, {1} FAIL", _ok, _fail);
@@ -1081,6 +1083,67 @@ namespace TeamsTool.Tests
 
             var ctRt = PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { new TamAi { Tep = "a.png", NhatKyTinhChinh = "Da sua lo" } } }));
             Kiem("chi_tiet giu nhat_ky_tinh_chinh", ctRt.Tam[0].NhatKyTinhChinh, "Da sua lo");
+        }
+
+        private static void TestQuyenVaLoiGraph()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== PhanTichTeams: scope token & loi Graph ===");
+            Kiem("doc scope token", PhanTichTeams.DocScopeToken(@"{""scope"":""ChannelMessage.Read.All ChannelMessage.Send""}"), "ChannelMessage.Read.All ChannelMessage.Send");
+            Kiem("doc scope token thieu / hong -> rong", PhanTichTeams.DocScopeToken(@"{""access_token"":""x""}") + "|" + PhanTichTeams.DocScopeToken("{hong"), "|");
+            Kiem("thieu quyen: du -> rong", PhanTichTeams.ThieuQuyen("ChannelMessage.Read.All ChannelMessage.Send", "offline_access ChannelMessage.Send").Count, 0);
+            Kiem("thieu quyen: chi co Read, thieu Send", string.Join(",", PhanTichTeams.ThieuQuyen("ChannelMessage.Read.All", "offline_access ChannelMessage.Send")), "ChannelMessage.Send");
+            Kiem("thieu quyen: URL Graph + khong phan biet hoa thuong", PhanTichTeams.ThieuQuyen("https://graph.microsoft.com/channelmessage.send", "offline_access ChannelMessage.Send").Count, 0);
+            Kiem("thieu quyen: bo qua SharePoint URL + scope rong", PhanTichTeams.ThieuQuyen("User.Read", "offline_access https://kohtavn.sharepoint.com/AllSites.Read").Count + "|" + PhanTichTeams.ThieuQuyen("", "ChannelMessage.Send").Count, "0|0");
+            Kiem("doc loi Graph: code + message", PhanTichTeams.DocLoiGraph(@"{""error"":{""code"":""Forbidden"",""message"":""Missing scope permissions on the request.""}}"), "[Forbidden] Missing scope permissions on the request.");
+            Kiem("doc loi Graph: message rong + innerError", PhanTichTeams.DocLoiGraph(@"{""error"":{""code"":""Forbidden"",""message"":"""",""innerError"":{""message"":""User not in channel""}}}"), "[Forbidden] User not in channel");
+            Kiem("doc loi Graph: text thuong + reasonPhrase", PhanTichTeams.DocLoiGraph("Bad Gateway") + "|" + PhanTichTeams.DocLoiGraph("", "Forbidden"), "Bad Gateway|Forbidden");
+        }
+
+        private static void TestDinhKemVaLocNhanh()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== TraoDoi dinh kem & BangDon loc nhanh ===");
+            Kiem("ten tep khong trung: chua co -> giu nguyen", TraoDoi.TenTepKhongTrung("ban:ve?.pdf", new[] { "khac.pdf" }), "banve.pdf");
+            Kiem("ten tep khong trung: trung khong phan biet hoa thuong", TraoDoi.TenTepKhongTrung("A.PDF", new[] { "a.pdf", "a (2).pdf" }), "A (3).PDF");
+            Kiem("url them tep SharePoint REST", TraoDoi.UrlThemTep("https://h/sites/s", "L1", "5", "a'b.pdf"),
+                 "https://h/sites/s/_api/web/lists(guid'L1')/items(5)/AttachmentFiles/add(FileName='a%27%27b.pdf')");
+            Kiem("ten tep & thu muc SharePoint bo ky tu cam", TraoDoi.TenTepSharePoint("a#b%c:d.pdf") + "|" + TraoDoi.ThuMucTepDon("130/819#1"),
+                 "a_b_c_d.pdf|Đơn 130_819_1");
+
+            var bodyDk = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse(
+                TraoDoi.BodyTinKemTep(
+                    "xem @Lê Gia Vinh",
+                    new[] { new NguoiTag { Id = "u3", Ten = "Lê Gia Vinh" } },
+                    new[] { new AnhChuyen { TamId = "1", LoaiNoiDung = "image/png", Byte = new byte[] { 1, 2 } } },
+                    new[] { new TepChuyen { Ten = "bv.dxf", Url = "https://h/bv.dxf", Id = "id-tep-1" } },
+                    theAdaptive: TraoDoi.TaoDinhKemTheAdaptive("130819", "https://h/DispForm.aspx?ID=5", "the-1")));
+            string htmlDk = ((OhtaTool.Plugin.Core.JsonObject)bodyDk.Get("body")).GetString("content");
+            var atts = (List<object>)bodyDk.Get("attachments");
+            Kiem("body tin kem tep: anh + the + tep + tag",
+                 htmlDk.Contains("<at id=\"0\">Lê Gia Vinh</at>")
+                 + "|" + htmlDk.Contains("../hostedContents/1/$value")
+                 + "|" + htmlDk.Contains("<attachment id=\"the-1\"></attachment>")
+                 + "|" + htmlDk.Contains("<attachment id=\"id-tep-1\"></attachment>")
+                 + "|" + atts.Count
+                 + "|" + ((List<object>)bodyDk.Get("hostedContents")).Count
+                 + "|" + ((List<object>)bodyDk.Get("mentions")).Count,
+                 "True|True|True|True|2|1|1");
+
+            var homNay = new DateTime(2026, 11, 27);
+            var dQh = new DonTeams { Han = new DateTime(2026, 11, 26), TrangThai = "Đang triển khai" };
+            var dCh = new DonTeams { Han = homNay, TrangThai = "Câu hỏi - xác nhận" };
+            var dCk = new DonTeams { Han = homNay, TrangThai = "Đang check" };
+            var dTk = new DonTeams { Han = homNay, TrangThai = "Đang triển khai" };
+            var dKh = new DonTeams { Han = homNay, TrangThai = "Chưa triển khai" };
+            var dXg = new DonTeams { Han = new DateTime(2026, 11, 20), DaXong = true };
+            Kiem("bang don nhom nhanh",
+                 BangDon.NhomNhanh(dQh, homNay) + "|" + BangDon.NhomNhanh(dCh, homNay) + "|" + BangDon.NhomNhanh(dCk, homNay)
+                 + "|" + BangDon.NhomNhanh(dTk, homNay) + "|" + BangDon.NhomNhanh(dKh, homNay) + "|" + BangDon.NhomNhanh(dXg, homNay),
+                 "qua_han|cau_hoi|dang_check|dang_tk|khac|xong");
+            Kiem("bang don khop loc nhanh",
+                 BangDon.KhopLocNhanh(dCh, BangDon.LocTatCa, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocCauHoi, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocQuaHan, homNay),
+                 "True|True|False");
         }
     }
 }

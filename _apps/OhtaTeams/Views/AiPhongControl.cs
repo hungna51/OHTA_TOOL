@@ -54,16 +54,23 @@ namespace TeamsTool.Views
         public AiPhongControl(DonTeams d, string listUrl, string listId, Brush mau, Action dong, Func<string, Task<string>> guiChuoi)
         {
             _d = d; _listUrl = listUrl; _listId = listId; _mau = mau; _guiChuoi = guiChuoi;
-            var dau = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var dau = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             if (dong != null)
             {
-                var x = KieuTeams.Nut("✕", mau, (s, e) => dong(), chinh: false);
+                var x = KieuTeams.NutIcon(null, Ic.Close, mau, (s, e) => dong(), chinh: false, coIcon: 13);
+                x.Padding = new Thickness(6, 5, 6, 5);
+                x.Margin = new Thickness(6, 0, 0, 0);
                 x.ToolTip = "Đóng phòng AI của đơn này (kết quả vẫn lưu trong thư mục đơn)";
                 DockPanel.SetDock(x, Dock.Right);
                 dau.Children.Add(x);
             }
-            dau.Children.Add(new TextBlock { Text = "🤖 Phòng AI — " + d.Title, FontWeight = FontWeights.SemiBold, FontSize = 14,
-                                             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var tieuDeAi = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            UIElement icAi = KieuTeams.Icon(Ic.Sparkle, mau, 16);
+            if (icAi is FrameworkElement feAi) feAi.Margin = new Thickness(0, 0, 6, 0);
+            tieuDeAi.Children.Add(icAi);
+            tieuDeAi.Children.Add(new TextBlock { Text = "Phòng AI — " + d.Title, FontWeight = FontWeights.SemiBold, FontSize = 14,
+                                                 Foreground = KieuTeams.ChuChinh, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            dau.Children.Add(tieuDeAi);
             var khung = new DockPanel();
             DockPanel.SetDock(dau, Dock.Top);
             khung.Children.Add(dau);
@@ -83,6 +90,9 @@ namespace TeamsTool.Views
 
         /// <summary>Đưa đơn vào hàng phòng 1 (tải tệp → đọc) từ ngoài khung — ➕ Đưa vào phòng AI ở danh sách đơn.</summary>
         public void DuaVaoPhong1() => Chay(1, false);
+
+        /// <summary>Vẽ lại khung phòng AI nếu đơn không đang chạy nền (ví dụ vừa tạo môi trường AI từ bảng đơn).</summary>
+        public void LamMoi() { if (!DangChay.Contains(_d.Id)) Ve(); }
 
         /// <summary>Việc tu → phòng: 1–2 đọc (phòng 1); 3, 4, 6, 7, 9, 11 AI kiểm / đọc kỹ / mẫu / bài học (phòng 2); 5, 8, 10 vẽ trên máy (phòng 3).</summary>
         private static int PhongCua(int tu) => tu <= 2 ? 1 : tu == 5 || tu == 8 || tu == 10 || tu == 12 ? 3 : 2;
@@ -119,10 +129,10 @@ namespace TeamsTool.Views
             if (!DangChay.Contains(_d.Id)) PhongHoSo.ChuyenCauTrucCu(_tm, _d.Title); // đơn làm trước 18/11: 番号.PDF, csv ra thư mục đơn; hồ sơ mỗi tấm một thư mục
             bool chay = DangChay.Contains(_d.Id);
             var hang = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            hang.Children.Add(KieuTeams.Nut("▶ Bắt đầu", _mau, (s, e) => Chay(1, false)).Also(b => b.IsEnabled = !chay));
-            if (chay) hang.Children.Add(KieuTeams.Nut("Huỷ", _mau, (s, e) => HangAi.Huy(_d.Id), chinh: false)
+            hang.Children.Add(KieuTeams.NutIcon("Bắt đầu", Ic.Play, _mau, (s, e) => Chay(1, false)).Also(b => b.IsEnabled = !chay));
+            if (chay) hang.Children.Add(KieuTeams.NutIcon("Huỷ", Ic.Close, _mau, (s, e) => HangAi.Huy(_d.Id), chinh: false)
                 .Also(b => b.ToolTip = "Đang chờ trong hàng → bỏ khỏi hàng; đang chạy → dừng ở bước kế tiếp"));
-            hang.Children.Add(KieuTeams.Nut("📁 Thư mục đơn", _mau, (s, e) => { Directory.CreateDirectory(_tm); Mo(_tm); }, chinh: false));
+            hang.Children.Add(KieuTeams.NutIcon("Thư mục đơn", Ic.Folder, _mau, (s, e) => { Directory.CreateDirectory(_tm); Mo(_tm); }, chinh: false));
             _than.Children.Add(hang);
             _than.Children.Add(_trangThai);
 

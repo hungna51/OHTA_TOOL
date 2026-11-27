@@ -35,11 +35,15 @@ namespace OhtaTeams
             else
             app.Startup += (s, e) => new Window
             {
-                Title = "OHTA Teams",
-                Width = 1400, // bảng đơn nhiều cột như view Lists
-                Height = 860,
+                Title = "OHTA Teams — Quản lý đơn & Triển khai AI",
+                Width = 1480, // bảng đơn nhiều cột + 2 cột chi tiết/chat
+                Height = 880,
+                MinWidth = 960,
+                MinHeight = 600,
+                UseLayoutRounding = true,
+                SnapsToDevicePixels = true,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Content = new TeamsTabControl("Teams", "Nhận đơn từ Microsoft Teams", "#4B53BC"),
+                Content = new TeamsTabControl("OHTA Teams", "Quản lý đơn & Triển khai AI", "#3F46B5"),
             }.Show();
             return app.Run();
         }

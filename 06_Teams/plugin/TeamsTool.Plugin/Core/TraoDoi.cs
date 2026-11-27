@@ -162,10 +162,9 @@ namespace TeamsTool.Core
         }
 
         /// <summary>
-        /// Body tin mở trao đổi kèm thẻ Adaptive Card "📋 Về: &lt;đơn&gt;" (bấm mở đơn) — thay thẻ tabReference của Lists vì Graph
-        /// nhận tabReference nhưng không gắn link mục đơn làm Teams ẩn thẻ. idThe: chuỗi bất kỳ duy nhất trong tin.
+        /// Tạo JsonObject đính kèm thẻ Adaptive Card "📋 Về: &lt;đơn&gt;" (bấm mở đơn) dùng cho BodyMoDauThe và BodyTinKemTep.
         /// </summary>
-        public static string BodyMoDauThe(string html, string title, string webUrl, string idThe)
+        public static JsonObject TaoDinhKemTheAdaptive(string title, string webUrl, string idThe)
         {
             webUrl = PhanTichTeams.UrlMoDon(webUrl);
             var chu = new JsonObject();
@@ -193,6 +192,16 @@ namespace TeamsTool.Core
             dk.Set("contentUrl", null);
             dk.Set("name", null);
             dk.Set("content", JsonLite.Serialize(the).Trim()); // Graph nhận nội dung thẻ dạng chuỗi JSON
+            return dk;
+        }
+
+        /// <summary>
+        /// Body tin mở trao đổi kèm thẻ Adaptive Card "📋 Về: &lt;đơn&gt;" (bấm mở đơn) — thay thẻ tabReference của Lists vì Graph
+        /// nhận tabReference nhưng không gắn link mục đơn làm Teams ẩn thẻ. idThe: chuỗi bất kỳ duy nhất trong tin.
+        /// </summary>
+        public static string BodyMoDauThe(string html, string title, string webUrl, string idThe)
+        {
+            JsonObject dk = TaoDinhKemTheAdaptive(title, webUrl, idThe);
             var b = new JsonObject();
             b.Set("contentType", "html");
             b.Set("content", html + "<attachment id=\"" + idThe + "\"></attachment>");
@@ -223,6 +232,94 @@ namespace TeamsTool.Core
         /// </summary>
         public static string UrlTaiTep(string web, string duongDan) =>
             web + "/_api/web/GetFileByServerRelativePath(decodedurl='" + Uri.EscapeDataString((duongDan ?? "").Replace("'", "''")) + "')/$value";
+
+        /// <summary>URL SharePoint REST thêm tệp đính kèm trực tiếp vào dòng Lists (POST byte nội dung).</summary>
+        public static string UrlThemTep(string web, string listId, string itemId, string tenTep) =>
+            web + "/_api/web/lists(guid'" + listId + "')/items(" + Uri.EscapeDataString(itemId) + ")/AttachmentFiles/add(FileName='"
+            + Uri.EscapeDataString((tenTep ?? "").Replace("'", "''")) + "')";
+
+        /// <summary>Làm sạch tên tệp cho Windows/SharePoint và đổi thành "ten (2).ext" nếu trùng với danh sách daCo (không phân biệt hoa thường).</summary>
+        public static string TenTepKhongTrung(string ten, IEnumerable<string> daCo)
+        {
+            string sach = string.Concat((ten ?? "").Trim().Split(System.IO.Path.GetInvalidFileNameChars())).Trim();
+            if (sach.Length == 0) sach = "tep";
+            var tap = new HashSet<string>(daCo ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            if (!tap.Contains(sach)) return sach;
+            string goc = System.IO.Path.GetFileNameWithoutExtension(sach);
+            string ext = System.IO.Path.GetExtension(sach);
+            for (int i = 2; ; i++)
+            {
+                string thu = goc + " (" + i + ")" + ext;
+                if (!tap.Contains(thu)) return thu;
+            }
+        }
+
+        /// <summary>Chuẩn hoá tên tệp gửi lên SharePoint Files (thay ký tự cấm "*:&lt;&gt;?/\|#% bằng _).</summary>
+        public static string TenTepSharePoint(string ten)
+        {
+            string s = System.Text.RegularExpressions.Regex.Replace((ten ?? "").Trim(), "[\"*:<>?/\\\\|#%]", "_").Trim();
+            return s.Length > 0 ? s : "tep";
+        }
+
+        /// <summary>Tên thư mục trong Files của kênh để lưu tệp gửi từ khung chat của đơn ("Đơn &lt;title&gt;").</summary>
+        public static string ThuMucTepDon(string title)
+        {
+            string s = System.Text.RegularExpressions.Regex.Replace((title ?? "").Trim(), "[\"*:<>?/\\\\|#%]", "_").Trim();
+            return "Đơn " + (s.Length > 0 ? s : "don");
+        }
+
+        /// <summary>
+        /// Body POST tin nhắn (tạo chuỗi hoặc trả lời) có thể kèm ảnh dán (hostedContents) và tệp đính kèm (reference),
+        /// tuỳ chọn đầu tin HTML (link đơn) hoặc thẻ Adaptive Card.
+        /// </summary>
+        public static string BodyTinKemTep(string chu, IEnumerable<NguoiTag> tags, IList<AnhChuyen> anh, IList<TepChuyen> tep,
+                                            string dauHtml = null, JsonObject theAdaptive = null)
+        {
+            var (htmlTag, mentions) = TagHtml(chu ?? "", tags);
+            var sb = new System.Text.StringBuilder();
+            if (!string.IsNullOrEmpty(dauHtml)) sb.Append(dauHtml);
+            if (htmlTag.Length > 0) sb.Append("<p>").Append(htmlTag).Append("</p>");
+            var dsAnh = anh ?? new List<AnhChuyen>();
+            foreach (AnhChuyen a in dsAnh)
+                sb.Append("<p><img src=\"../hostedContents/").Append(a.TamId).Append("/$value\" alt=\"image\"></p>");
+            var attachments = new List<object>();
+            if (theAdaptive != null)
+            {
+                string idThe = theAdaptive.GetString("id");
+                if (!string.IsNullOrEmpty(idThe))
+                {
+                    sb.Append("<attachment id=\"").Append(idThe).Append("\"></attachment>");
+                    attachments.Add(theAdaptive);
+                }
+            }
+            foreach (TepChuyen f in tep ?? new List<TepChuyen>())
+            {
+                string id = !string.IsNullOrEmpty(f.Id) ? f.Id : Guid.NewGuid().ToString("D");
+                sb.Append("<attachment id=\"").Append(id).Append("\"></attachment>");
+                var a = new JsonObject();
+                a.Set("id", id);
+                a.Set("contentType", "reference");
+                a.Set("contentUrl", f.Url);
+                a.Set("name", f.Ten);
+                attachments.Add(a);
+            }
+            var b = new JsonObject();
+            b.Set("contentType", "html");
+            b.Set("content", sb.ToString());
+            var o = new JsonObject();
+            o.Set("body", b);
+            if (dsAnh.Count > 0)
+                o.Set("hostedContents", dsAnh.Select(a =>
+                {
+                    var h = new JsonObject();
+                    h.Set("@microsoft.graph.temporaryId", a.TamId);
+                    h.Set("contentBytes", Convert.ToBase64String(a.Byte));
+                    h.Set("contentType", a.LoaiNoiDung);
+                    return (object)h;
+                }).ToList());
+            if (attachments.Count > 0) o.Set("attachments", attachments);
+            return GanMentions(JsonLite.Serialize(o), mentions);
+        }
 
         /// <summary>Chữ người gõ → HTML của tin trả lời (mã hoá ký tự đặc biệt, xuống dòng = &lt;br&gt;).</summary>
         public static string HtmlTraLoi(string chu) =>

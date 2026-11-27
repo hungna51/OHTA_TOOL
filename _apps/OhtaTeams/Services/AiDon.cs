@@ -270,6 +270,20 @@ namespace TeamsTool.Services
             return tn;
         }
 
+        /// <summary>
+        /// Tạo môi trường AI cho đơn (giống bước đầu phòng 1, KHÔNG gọi AI):
+        /// tạo thư mục đơn + ai\goc, ai\ho_so, ai\ban_ve, tải tệp đính kèm + tệp chat, gộp &lt;Title&gt;-番号.PDF, ghi tiep_nhan.json.
+        /// </summary>
+        public static async Task<TiepNhan> TaoMoiTruongAi(DonTeams d, string listUrl, string listId, string tm, Action<string> bao, CancellationToken ct)
+        {
+            Directory.CreateDirectory(tm);
+            PhongHoSo.ChuyenCauTrucCu(tm, d.Title);
+            Directory.CreateDirectory(ThuMucTep(tm));
+            Directory.CreateDirectory(ThuMucHoSo(tm));
+            Directory.CreateDirectory(ThuMucBanVe(tm));
+            return await TiepNhan(d, listUrl, listId, tm, bao, ct);
+        }
+
         private static string TenKhongTrung(string dir, string ten, string ma)
         {
             string ext = Path.GetExtension(ten), than = Path.GetFileNameWithoutExtension(ten);
