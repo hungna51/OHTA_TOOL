@@ -56,6 +56,8 @@ namespace TeamsTool.Services
                         return KetQua(HoanTac(CanTs(ts)).GetAwaiter().GetResult());
                     case "--ve-lai":
                         return VeLai(CanTs(ts));
+                    case "--gui-chuoi-don":
+                        return GuiChuoiDon(args).GetAwaiter().GetResult();
                     case "--xuat-don":
                         return XuatDon(CanTs(ts), args.Length > 2 ? args[2] : "");
                     default:
@@ -97,6 +99,58 @@ namespace TeamsTool.Services
             foreach (var k in kq) In("@ " + k.Bango + ": " + (k.Loi ?? k.Tep));
             In("@ Gom: " + AiDon.GomS(tm, title, CancellationToken.None).GetAwaiter().GetResult());
             return kq.All(k => k.Loi == null) ? 0 : 1;
+        }
+
+        private static string ThamSo(string[] args, string ten) { int i = Array.IndexOf(args, ten); return i > 0 && i + 1 < args.Length ? args[i + 1] : null; }
+
+        /// <summary>
+        /// --gui-chuoi-don &lt;mã đơn&gt; --chu-tep &lt;tệp UTF-8 nội dung&gt; [--tag &lt;tên&gt;]… [--tep &lt;tệp đính kèm&gt;]… [--thu]
+        /// Trả lời vào chuỗi trao đổi đã có của đơn trên kênh / danh sách đang chọn trong app (đăng nhập Teams của app), tag người theo tên
+        /// (khớp bỏ dấu, phải ra đúng 1 người). --thu: chỉ in chuỗi, người tag, nội dung — không gửi.
+        /// shortcut: đơn chưa có chuỗi trao đổi thì báo lỗi (tạo chuỗi phải ghi cột chat ẩn của đơn — làm trên app).
+        /// </summary>
+        private static async Task<int> GuiChuoiDon(string[] args)
+        {
+            string ma = CanTs(args.Length > 1 ? args[1] : null), fChu = ThamSo(args, "--chu-tep");
+            if (fChu == null || !File.Exists(fChu)) throw new ArgumentException("Thiếu --chu-tep (tệp nội dung tin).");
+            string chu = File.ReadAllText(fChu, Encoding.UTF8).Replace("\r", "").Trim();
+            var tep = new List<string>();
+            var tenTag = new List<string>();
+            for (int i = 2; i + 1 < args.Length; i++)
+            {
+                if (args[i] == "--tep") { if (!File.Exists(args[i + 1])) throw new FileNotFoundException("Không thấy tệp " + args[i + 1]); tep.Add(Path.GetFullPath(args[i + 1])); }
+                if (args[i] == "--tag") tenTag.Add(args[i + 1]);
+            }
+            bool thu = args.Contains("--thu");
+            string[] tab = CaiDatTeams.TabChon() ?? throw new InvalidOperationException("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).");
+            In("@ Đang tải danh sách đơn…");
+            List<DonTeams> ds = PhanTichTeams.DocToanBo(await GraphTeams.TaiList(tab[5], tab[6], CancellationToken.None));
+            var dsDon = ds.Where(x => string.Equals((x.Title ?? "").Trim(), ma, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (dsDon.Count != 1) throw new InvalidOperationException("Tìm thấy " + dsDon.Count + " đơn tên " + ma + " trong danh sách " + tab[4] + " (cần đúng 1).");
+            DonTeams d = dsDon[0];
+            var chuoiDs = TraoDoi.DocHoiThoai(d.HoiThoaiMeta);
+            HoiThoai chuoi = chuoiDs.FirstOrDefault(h => h.ChannelId == tab[2]) ?? chuoiDs.FirstOrDefault()
+                ?? throw new InvalidOperationException("Đơn " + ma + " chưa có chuỗi trao đổi — tạo trao đổi trên OhtaTeams trước.");
+            var nhom = (!string.IsNullOrEmpty(chuoi.TeamInternalId) ? await GraphTeams.NhomCuaInternal(chuoi.TeamInternalId, CancellationToken.None) : null) ?? (tab[0], tab[1]);
+            var tags = new List<NguoiTag>();
+            if (tenTag.Count > 0)
+            {
+                List<NguoiTag> danhBa = (await GraphTeams.NguoiCongTyVaSite(tab[7], CancellationToken.None)).Tag;
+                foreach (string t in tenTag)
+                {
+                    string q = PhanTichTeams.BoDau(t);
+                    var khop = danhBa.Where(n => PhanTichTeams.BoDau(n.Ten).Split(' ').Contains(q) || PhanTichTeams.BoDau(n.Ten) == q).GroupBy(n => n.Id).Select(g => g.First()).ToList();
+                    if (khop.Count != 1) throw new InvalidOperationException("Tag \"" + t + "\" khớp " + khop.Count + " người" + (khop.Count > 0 ? ": " + string.Join(", ", khop.Select(n => n.Ten)) : "") + " — ghi tên đầy đủ hơn.");
+                    tags.Add(khop[0]);
+                }
+            }
+            string noiDung = (tags.Count > 0 ? string.Join(" ", tags.Select(n => "@" + n.Ten)) + "\n" : "") + chu;
+            In("@ Đơn " + d.Title + " · nhóm " + nhom.Item2 + " · chuỗi " + chuoi.ConvId + " · tag " + (tags.Count == 0 ? "(không)" : string.Join(", ", tags.Select(n => n.Ten)))
+               + " · tệp " + (tep.Count == 0 ? "(không)" : string.Join(", ", tep.Select(Path.GetFileName))));
+            if (thu) { In("@ [THỬ — chưa gửi]\n" + noiDung); return 0; }
+            await GraphTeams.TraLoi(nhom.Item1, chuoi, noiDung, CancellationToken.None, tags, null, tep, d.Title, x => In("@ " + x));
+            In("@ Đã gửi lên chuỗi đơn " + d.Title + ".");
+            return 0;
         }
 
         private static int XuatDon(string tm, string congTy)
