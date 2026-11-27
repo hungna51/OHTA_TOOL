@@ -889,12 +889,17 @@ namespace TeamsTool.Services
             finally { try { File.Delete(viec); } catch (IOException) { } }
         }
 
+        /// <summary>File code Python riêng của tấm trong hồ sơ: ai\ho_so\&lt;bango&gt;\&lt;bango&gt;.py (+ bản sao lưu .bak.py để Hoàn tác).</summary>
+        public static string TepMaTam(string tm, string bango) => TepHoSo(tm, bango, ".py");
+        public static string TepMaTamBackup(string tm, string bango) => TepHoSo(tm, bango, ".bak.py");
+
         /// <summary>
         /// Vẽ trải phẳng mọi tấm vẽ được bằng ve_dxf\ve.py trên môi trường moi-truong-ve.dxf → ai\ban_ve\&lt;bango&gt;.dxf (+ .png).
         /// Tệp đã sửa tay trên CAD không bị ghi đè (ve.py ghi &lt;bango&gt; (2).dxf).
         /// </summary>
         /// <param name="chiHinh">Chỉ hình + dim, bỏ F-name và Khung_IN (🧪 Thử nhanh).</param>
-        public static async Task<List<KetQuaVe>> VeBanVe(IList<(TamAi Tam, TamTrienKhai Tk)> ds, string title, string tm, Action<string> bao, CancellationToken huy, bool chiHinh = false)
+        /// <param name="dungLaiMa">True = dựng lại file &lt;bango&gt;.py từ mẫu thư viện + chi_tiet.json (đè bản cũ sau khi sao lưu .bak.py).</param>
+        public static async Task<List<KetQuaVe>> VeBanVe(IList<(TamAi Tam, TamTrienKhai Tk)> ds, string title, string tm, Action<string> bao, CancellationToken huy, bool chiHinh = false, bool dungLaiMa = false)
         {
             TinhTrangPython tt = await KiemPython();
             if (!tt.SanSang) throw new InvalidOperationException(tt.Loi);
@@ -903,7 +908,24 @@ namespace TeamsTool.Services
             Directory.CreateDirectory(dir);
             string viec = Path.Combine(dir, "viec.json");
             string jViec = PhongTrienKhai.ViecVe(title, ds, MoiTruongVe, dir, new[] { ThuVienChung, ThuVienThu(tm) });
-            if (chiHinh && JsonLite.Parse(jViec) is JsonObject oViec) { oViec.Set("chi_hinh", true); jViec = JsonLite.Serialize(oViec); }
+            if (JsonLite.Parse(jViec) is JsonObject oViec)
+            {
+                if (chiHinh) oViec.Set("chi_hinh", true);
+                foreach (JsonObject item in (oViec.Get("tam") as List<object> ?? new List<object>()).OfType<JsonObject>())
+                {
+                    string bango = item.GetString("bango");
+                    if (string.IsNullOrEmpty(bango)) continue;
+                    string tepMa = TepMaTam(tm, bango);
+                    item.Set("tep_ma", tepMa);
+                    item.Set("dung_lai_ma", dungLaiMa);
+                    if (dungLaiMa && File.Exists(tepMa))
+                    {
+                        string bak = TepMaTamBackup(tm, bango);
+                        try { Directory.CreateDirectory(Path.GetDirectoryName(bak)); File.Copy(tepMa, bak, true); } catch (IOException) { }
+                    }
+                }
+                jViec = JsonLite.Serialize(oViec);
+            }
             File.WriteAllText(viec, jViec, Utf8);
             bao("Phòng 4: ezdxf đang vẽ " + ds.Count(x => !x.Tk.LamTay) + " tấm…");
             var (ma, ra) = await ChayLenh(tt.Python, ThuMucVeDxf, huy, Path.Combine(ThuMucVeDxf, "ve.py"), viec);
@@ -1028,16 +1050,103 @@ namespace TeamsTool.Services
             return ct;
         }
 
-        /// <summary>Vẽ lại từ chi_tiet.json hiện tại (người có thể vừa sửa tay) — không gọi AI; chỉ hình + dim (không F-name, Khung_IN).</summary>
-        public static async Task<(ChiTiet Ct, KetQuaTrienKhai Kq, List<(TamAi Tam, TamTrienKhai Tk)> Ds, List<KetQuaVe> Ve)> VeThuNhanh(string tm, Action<string> bao, CancellationToken huy)
+        /// <summary>Vẽ lại từ file &lt;bango&gt;.py của tấm (nếu có và dungLaiMa = false) hoặc dựng lại từ chi_tiet.json + mẫu thư viện.</summary>
+        public static async Task<(ChiTiet Ct, KetQuaTrienKhai Kq, List<(TamAi Tam, TamTrienKhai Tk)> Ds, List<KetQuaVe> Ve)> VeThuNhanh(string tm, Action<string> bao, CancellationToken huy, bool dungLaiMa = false)
         {
             PhongHoSo.ChuyenCauTrucCu(tm, TenThuNhanh); // lần thử trước 18/11: ảnh ho_so\TN-1.png → ho_so\TN-1\
             ChiTiet ct = DocChiTiet(tm) ?? throw new InvalidOperationException("Chưa đọc bản vẽ.");
             KetQuaTrienKhai kq = TaoTrienKhai(ct, tm);
             var ds = TinhLai(ct, kq, TenThuNhanh, tm);
-            var ve = await VeBanVe(ds, TenThuNhanh, tm, bao, huy, chiHinh: true);
+            var ve = await VeBanVe(ds, TenThuNhanh, tm, bao, huy, chiHinh: true, dungLaiMa: dungLaiMa);
             if (await VeSoDo(ct, tm, TenThuNhanh, huy) is string sd) bao(sd);
             return (ct, kq, ds, ve);
+        }
+
+        /// <summary>
+        /// AI đối chiếu Ảnh gốc và Hình vừa vẽ, tinh chỉnh trực tiếp &lt;bango&gt;.py của lần thử rồi vẽ lại DXF.
+        /// Nếu mã mới chạy lỗi sẽ tự động khôi phục bản .bak.py cũ.
+        /// </summary>
+        public static async Task<(ChiTiet Ct, KetQuaTrienKhai Kq, List<(TamAi Tam, TamTrienKhai Tk)> Ds, List<KetQuaVe> Ve)> TinhChinhThuNhanh(string tm, string yeuCauNguoi, Action<string> bao, CancellationToken huy)
+        {
+            string bango = PhongTrienKhai.Bango(TenThuNhanh, 1);
+            string tepMa = TepMaTam(tm, bango), bak = TepMaTamBackup(tm, bango);
+            string anhGoc = TepHoSo(tm, bango, ".png");
+            string anhVe = Path.Combine(ThuMucBanVe(tm), bango + ".png");
+            if (!File.Exists(tepMa) || !File.Exists(anhVe))
+            {
+                var lan0 = await VeThuNhanh(tm, bao, huy, dungLaiMa: false);
+                anhVe = lan0.Ve.FirstOrDefault(v => v.Bango == bango)?.Anh ?? anhVe;
+            }
+            if (!File.Exists(anhGoc)) throw new InvalidOperationException("Không tìm thấy ảnh gốc của lần thử.");
+            if (!File.Exists(anhVe)) throw new InvalidOperationException("Chưa có ảnh hình đã vẽ để đối chiếu.");
+            if (!File.Exists(tepMa)) throw new InvalidOperationException("Chưa có file code Python của tấm (" + bango + ".py).");
+
+            ChiTiet ct = DocChiTiet(tm) ?? throw new InvalidOperationException("Lần thử không còn dữ liệu.");
+            TamAi tam = ct.Tam.FirstOrDefault() ?? throw new InvalidOperationException("Chưa có dữ liệu tấm.");
+            string maHienTai = File.ReadAllText(tepMa, Encoding.UTF8);
+            string qcVe = Path.Combine(ThuMucVeDxf, "QUY_CHUAN_VE.md");
+            string model = Model();
+            string key = KeyPhong(4);
+
+            bao("AI đang đối chiếu Ảnh gốc & Hình vừa vẽ…");
+            string dauVao = PhongTinhChinh.DauVao(tam, bango, maHienTai, yeuCauNguoi);
+            string body = PhongTinhChinh.Body(model, File.Exists(qcVe) ? File.ReadAllText(qcVe, Encoding.UTF8) : null,
+                Convert.ToBase64String(File.ReadAllBytes(anhGoc)), Convert.ToBase64String(File.ReadAllBytes(anhVe)), dauVao);
+            PhongTinhChinh.KetQuaTinhChinh kqTc = PhongTinhChinh.DocPhanHoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy));
+            ct.TokenVao += kqTc.Vao + kqTc.GhiCache + kqTc.DocCache;
+            ct.TokenRa += kqTc.Ra;
+            ct.Tien += PhongDocBanVe.Tien(model, kqTc.Vao, kqTc.GhiCache, kqTc.DocCache, kqTc.Ra);
+            if (kqTc.Loi != null) { Ghi(tm, ct); throw new InvalidOperationException(kqTc.Loi); }
+
+            if (!kqTc.CanSua)
+            {
+                tam.NhatKyTinhChinh = string.IsNullOrWhiteSpace(kqTc.TomTat)
+                    ? "AI đã đối chiếu Ảnh gốc & Hình vừa vẽ: biên dạng và kích thước đã khớp."
+                    : kqTc.TomTat;
+                Ghi(tm, ct);
+                bao(tam.NhatKyTinhChinh);
+                return await VeThuNhanh(tm, bao, huy, dungLaiMa: false);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(bak));
+            File.Copy(tepMa, bak, true);
+            File.WriteAllText(tepMa, kqTc.Ma, Utf8);
+            bao("AI đã tinh chỉnh " + bango + ".py — đang vẽ lại DXF…");
+            try
+            {
+                var kqVe = await VeThuNhanh(tm, bao, huy, dungLaiMa: false);
+                KetQuaVe kv = kqVe.Ve.FirstOrDefault(v => v.Bango == bango);
+                if (kv == null || kv.Loi != null)
+                    throw new InvalidOperationException(kv?.Loi ?? "không sinh được DXF");
+                tam.NhatKyTinhChinh = string.IsNullOrWhiteSpace(kqTc.TomTat) ? "AI đã tinh chỉnh " + bango + ".py." : kqTc.TomTat;
+                if (!string.IsNullOrWhiteSpace(kqTc.KichThuoc)) tam.KichThuoc = kqTc.KichThuoc;
+                Ghi(tm, ct);
+                return kqVe;
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(bak)) File.Copy(bak, tepMa, true); } catch (IOException) { }
+                Ghi(tm, ct);
+                throw new InvalidOperationException("Mã AI tinh chỉnh chạy lỗi (đã giữ bản cũ): " + ex.Message);
+            }
+        }
+
+        /// <summary>Khôi phục bản &lt;bango&gt;.bak.py trước lần tinh chỉnh / dựng lại gần nhất rồi vẽ lại.</summary>
+        public static async Task<(ChiTiet Ct, KetQuaTrienKhai Kq, List<(TamAi Tam, TamTrienKhai Tk)> Ds, List<KetQuaVe> Ve)> HoanTacThuNhanh(string tm, Action<string> bao, CancellationToken huy)
+        {
+            string bango = PhongTrienKhai.Bango(TenThuNhanh, 1);
+            string tepMa = TepMaTam(tm, bango), bak = TepMaTamBackup(tm, bango);
+            if (!File.Exists(bak)) throw new InvalidOperationException("Không có bản sao lưu trước đó để hoàn tác.");
+            File.Copy(bak, tepMa, true);
+            try { File.Delete(bak); } catch (IOException) { }
+            ChiTiet ct = DocChiTiet(tm);
+            if (ct != null && ct.Tam.Count > 0)
+            {
+                ct.Tam[0].NhatKyTinhChinh = "Đã hoàn tác về bản code Python trước đó.";
+                Ghi(tm, ct);
+            }
+            bao("Đã hoàn tác " + bango + ".py — đang vẽ lại…");
+            return await VeThuNhanh(tm, bao, huy, dungLaiMa: false);
         }
 
         /// <summary>Chỉ máy Admin: chép mẫu thử của đơn vào thư viện chung, thư mục nhóm theo dòng NHOM của mẫu (không đè mẫu đã có ở bất kỳ nhóm nào).</summary>
@@ -1285,7 +1394,8 @@ namespace TeamsTool.Services
             {
                 File.WriteAllText(Path.Combine(dir, AiCli.TepYeuCau), yc.HuongDan, Utf8);
                 if (yc.PdfBase64 != null) File.WriteAllBytes(Path.Combine(dir, AiCli.TepPdf), Convert.FromBase64String(yc.PdfBase64));
-                if (yc.AnhBase64 != null) File.WriteAllBytes(Path.Combine(dir, AiCli.TepAnh), Convert.FromBase64String(yc.AnhBase64));
+                if (yc.DanhSachAnh.Count > 0) File.WriteAllBytes(Path.Combine(dir, AiCli.TepAnh), Convert.FromBase64String(yc.DanhSachAnh[0]));
+                if (yc.DanhSachAnh.Count > 1) File.WriteAllBytes(Path.Combine(dir, AiCli.TepAnh2), Convert.FromBase64String(yc.DanhSachAnh[1]));
                 var (ma, ra) = await ChayLenh(cli, dir, 900, ct, NoiSuyNghi.Value, AiCli.ThamSo(nguon, yc, dir).ToArray());
                 return AiCli.DoiKetQua(ra);
             }

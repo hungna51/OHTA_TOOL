@@ -13,7 +13,8 @@
     "lisp/lispcuonv2.2(fix)(CN).LSP",
     "lisp/ke.lsp",
     "lisp/SegmentCurveV1-1.lsp",
-    "lisp/kiem_tra_kin_ho.lsp"
+    "lisp/kiem_tra_kin_ho.lsp",
+    "lisp/GOMDXF.lsp"
   ],
   "groups": [
     "Xử lý nét",

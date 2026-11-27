@@ -13,7 +13,7 @@ namespace AiTool
     {
         public static FrameworkElement TaoGiaoDien(string tieuDe, string moTa, string mauNhan, string thuMucModule)
         {
-            return new AiTabControl(new AiTabViewModel(tieuDe, moTa, mauNhan, thuMucModule));
+            return new AiTabControl(new AiHubViewModel(tieuDe, moTa, mauNhan, thuMucModule));
         }
     }
 }

@@ -700,26 +700,41 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
 
 
 def ve_tam(viec, t, mau, so_tay, co_anh):
+    import ma_tam
     import moi_truong as mt
-    ten = t.get("bien_dang", "")
-    if ten not in mau:
-        raise ValueError("chưa có mẫu biên dạng '%s' trong thư viện" % ten)
-    nen = mt.NenVe(viec["moi_truong"])
-    mod = nap(mau[ten])
-    thieu_ts = [ts[0] for ts in tham_so_mau(mod) if ts[2] is None and ts[0] not in (t.get("tham_so") or {})]
-    if thieu_ts:
-        raise ValueError("thiếu thông số mẫu '%s': %s — nhập ở ✎ Sửa thông số → Thông số mẫu" % (ten, ", ".join(thieu_ts)))
-    nen.dat_ti_le(float(t.get("x") or 0), float(t.get("y") or 0))  # tỉ lệ dim theo cỡ tấm — trước khi mẫu vẽ dim riêng
-    mod.ve(nen, t)
-    import goc_khoet
-    diem_goc = goc_khoet.diem_goc(nen, t)                             # đỉnh của ô goc trước khi vát — để tô vàng mục chưa chắc
-    _, nhan_goc, canh_bao = goc_khoet.ap_dung(nen, t, lo_tron(t))   # vát / bo theo đỉnh + khoét trong (chung mọi mẫu)
-    x0, y0, x1, y1 = mt.khung_bao(nen)
-    if x1 <= x0 or y1 <= y0:
-        raise ValueError("mẫu '%s' không vẽ viền cắt nào" % ten)
-    thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")), nhan_goc=nhan_goc)  # chi_hinh: 🧪 Thử nhanh, không F-name / Khung_IN
-    import chua_chac
-    chua_chac.to_vang(nen, t, diem_goc)   # 25/11: phần vẽ từ giá trị AI tự suy (khách không ghi số) → vàng, chờ người xác nhận
+    tep_ma = t.get("tep_ma")
+    dung_lai_ma = bool(t.get("dung_lai_ma"))
+
+    if tep_ma and os.path.exists(tep_ma) and not dung_lai_ma:
+        nen = mt.NenVe(viec["moi_truong"])
+        ma_tam.chay_ma_tam(nen, tep_ma)
+        x0, y0, x1, y1 = mt.khung_bao(nen)
+        if x1 <= x0 or y1 <= y0:
+            raise ValueError("file .py cua tam '%s' khong ve vien cat nao" % os.path.basename(tep_ma))
+        thieu, canh_bao = [], []
+    else:
+        ten = t.get("bien_dang", "")
+        if ten not in mau:
+            raise ValueError("chưa có mẫu biên dạng '%s' trong thư viện" % ten)
+        nen = mt.NenVe(viec["moi_truong"])
+        mod = nap(mau[ten])
+        thieu_ts = [ts[0] for ts in tham_so_mau(mod) if ts[2] is None and ts[0] not in (t.get("tham_so") or {})]
+        if thieu_ts:
+            raise ValueError("thiếu thông số mẫu '%s': %s — nhập ở ✎ Sửa thông số → Thông số mẫu" % (ten, ", ".join(thieu_ts)))
+        nen.dat_ti_le(float(t.get("x") or 0), float(t.get("y") or 0))  # tỉ lệ dim theo cỡ tấm — trước khi mẫu vẽ dim riêng
+        mod.ve(nen, t)
+        import goc_khoet
+        diem_goc = goc_khoet.diem_goc(nen, t)                             # đỉnh của ô goc trước khi vát — để tô vàng mục chưa chắc
+        _, nhan_goc, canh_bao = goc_khoet.ap_dung(nen, t, lo_tron(t))   # vát / bo theo đỉnh + khoét trong (chung mọi mẫu)
+        x0, y0, x1, y1 = mt.khung_bao(nen)
+        if x1 <= x0 or y1 <= y0:
+            raise ValueError("mẫu '%s' không vẽ viền cắt nào" % ten)
+        thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")), nhan_goc=nhan_goc)  # chi_hinh: 🧪 Thử nhanh, không F-name / Khung_IN
+        import chua_chac
+        chua_chac.to_vang(nen, t, diem_goc)   # 25/11: phần vẽ từ giá trị AI tự suy (khách không ghi số) → vàng, chờ người xác nhận
+        if tep_ma:
+            ma_tam.xuat_ma_tam(nen, t, tep_ma)
+
     tep = ten_ra(viec["thu_muc_ra"], t["bango"], so_tay)
     nen.luu(tep)
     so_tay[os.path.basename(tep)] = ma_bam(tep)

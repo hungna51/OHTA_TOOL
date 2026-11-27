@@ -13,16 +13,18 @@ using TeamsTool.Views;
 namespace TeamsTool.Services
 {
     /// <summary>
-    /// 🧪 Thử nhanh chạy ẩn cho tab "Tạo dữ liệu DXF từ ảnh" trên CAD (05_AI): cùng luồng với ThuNhanhWindow
+    /// 🧪 Thử nhanh chạy ẩn cho tab AI / Photo to DXF trên CAD (05_AI): cùng luồng với ThuNhanhWindow
     /// (AiDon.TaoThuNhanh → DocThuNhanh → VeThuNhanh, cùng thư mục lần thử). Giao thức stdout UTF-8, mỗi dòng:
     ///   "@ chữ"   tiến độ · "#TM thư mục" lần thử vừa tạo · "#KQ json" kết quả · "#LOI chữ" lỗi (mã thoát 1).
-    /// Lệnh: --thu-nhanh-moi TEP · --thu-nhanh-doc-lai TM · --thu-nhanh-ve TM · --thu-nhanh-ds.
-    /// Thêm "--ghi-chu-tep TEP" (moi / doc-lai): tệp UTF-8 chứa thông tin bổ sung người dùng gõ — gửi kèm ảnh, thắng hình (25/11).
+    /// Lệnh: --thu-nhanh-moi TEP [--ghi-chu-tep F] [--tu-kiem] · --thu-nhanh-doc-lai TM [--ghi-chu-tep F] ·
+    ///       --thu-nhanh-ve TM · --thu-nhanh-dung-lai TM · --thu-nhanh-viet-mau TM ·
+    ///       --thu-nhanh-tinh-chinh TM [--ghi-chu-tep F] · --thu-nhanh-hoan-tac TM · --thu-nhanh-ds.
     /// </summary>
     public static class ThuNhanhCli
     {
         private static StreamWriter _ra;
         private static string _ghiChu; // null = giữ ghi chú đã lưu
+        private static bool _tuKiem;
 
         public static int Chay(string[] args)
         {
@@ -32,6 +34,7 @@ namespace TeamsTool.Services
                 string lenh = args[0], ts = args.Length > 1 ? args[1] : null;
                 int iGc = Array.IndexOf(args, "--ghi-chu-tep");
                 _ghiChu = iGc > 0 && iGc + 1 < args.Length ? File.ReadAllText(args[iGc + 1], Encoding.UTF8) : null;
+                _tuKiem = Array.IndexOf(args, "--tu-kiem") > 0;
                 switch (lenh)
                 {
                     case "--thu-nhanh-ds":
@@ -42,9 +45,15 @@ namespace TeamsTool.Services
                     case "--thu-nhanh-doc-lai":
                         return KetQua(DocLaiVaVe(CanTs(ts)).GetAwaiter().GetResult());
                     case "--thu-nhanh-ve":
-                        return KetQua(Ve(CanTs(ts)).GetAwaiter().GetResult());
+                        return KetQua(Ve(CanTs(ts), dungLaiMa: false).GetAwaiter().GetResult());
+                    case "--thu-nhanh-dung-lai":
+                        return KetQua(Ve(CanTs(ts), dungLaiMa: true).GetAwaiter().GetResult());
                     case "--thu-nhanh-viet-mau":
                         return KetQua(VietMau(CanTs(ts)).GetAwaiter().GetResult());
+                    case "--thu-nhanh-tinh-chinh":
+                        return KetQua(TinhChinh(CanTs(ts)).GetAwaiter().GetResult());
+                    case "--thu-nhanh-hoan-tac":
+                        return KetQua(HoanTac(CanTs(ts)).GetAwaiter().GetResult());
                     default:
                         In("#LOI Lệnh không hiểu: " + lenh);
                         return 1;
@@ -76,26 +85,46 @@ namespace TeamsTool.Services
             In("#TM " + tm);
             AiDon.DatGhiChuThuNhanh(tm, _ghiChu);
             await AiDon.DocThuNhanh(tm, Bao, CancellationToken.None);
-            Bao("AI đã đọc hình — đang vẽ…");
-            return await Ve(tm);
+            Bao("AI đã đọc hình — đang vẽ & sinh code .py…");
+            JsonObject kq = await Ve(tm, dungLaiMa: true);
+            if (_tuKiem && kq.GetString("dxf") != null)
+                kq = await TinhChinh(tm);
+            return kq;
         }
 
         private static async Task<JsonObject> DocLaiVaVe(string tm)
         {
             AiDon.DatGhiChuThuNhanh(tm, _ghiChu);
             await AiDon.DocLaiThuNhanh(tm, Bao, CancellationToken.None);
-            return await Ve(tm);
+            return await Ve(tm, dungLaiMa: true);
         }
 
-        private static async Task<JsonObject> Ve(string tm)
+        private static async Task<JsonObject> Ve(string tm, bool dungLaiMa = false)
         {
-            var (_, _, ds, ve) = await AiDon.VeThuNhanh(tm, Bao, CancellationToken.None);
+            var (_, _, ds, ve) = await AiDon.VeThuNhanh(tm, Bao, CancellationToken.None, dungLaiMa: dungLaiMa);
+            return TaoKetQuaVe(tm, ds, ve);
+        }
+
+        private static async Task<JsonObject> TinhChinh(string tm)
+        {
+            var (_, _, ds, ve) = await AiDon.TinhChinhThuNhanh(tm, _ghiChu, Bao, CancellationToken.None);
+            return TaoKetQuaVe(tm, ds, ve);
+        }
+
+        private static async Task<JsonObject> HoanTac(string tm)
+        {
+            var (_, _, ds, ve) = await AiDon.HoanTacThuNhanh(tm, Bao, CancellationToken.None);
+            return TaoKetQuaVe(tm, ds, ve);
+        }
+
+        private static JsonObject TaoKetQuaVe(string tm, List<(TamAi Tam, TamTrienKhai Tk)> ds, List<AiDon.KetQuaVe> ve)
+        {
             AiDon.KetQuaVe kv = ve.FirstOrDefault(v => v.Bango == Bango);
             JsonObject kq = MoTa(tm, kv);
-            if (ds.Count == 0) kq.Set("loi", "Không có tấm nào để vẽ — ✎ Sửa thông số.");
+            if (ds.Count == 0) kq.Set("loi", "Không có tấm nào để vẽ — Sửa thông số.");
             else if (kv == null && kq.Get("loi") == null)
                 kq.Set("loi", ds[0].Tk.LamTay ? "Hình làm tay (lam_tay) — không có mẫu vẽ."
-                    : "Chưa có kích thước trải phẳng (kich_thuoc / td_x, td_y trống) — ✎ Sửa thông số rồi 🔁 Vẽ lại.");
+                    : "Chưa có kích thước trải phẳng (kich_thuoc / td_x, td_y trống) — Sửa thông số rồi Vẽ lại.");
             return kq;
         }
 
@@ -103,12 +132,12 @@ namespace TeamsTool.Services
         private static async Task<JsonObject> VietMau(string tm)
         {
             var (ct, kq, ds, _) = await AiDon.VeThuNhanh(tm, Bao, CancellationToken.None);
-            if (ds.Count == 0) throw new InvalidOperationException("Không có tấm nào để viết mẫu — ✎ Sửa thông số.");
+            if (ds.Count == 0) throw new InvalidOperationException("Không có tấm nào để viết mẫu — Sửa thông số.");
             Bao("AI đang viết mẫu vẽ cho hình này…");
             PhongTrienKhai.MauMoi m = await AiDon.DeXuatMau(ct, ds[0].Tam, ds[0].Tk, kq, tm, AiDon.TenThuNhanh, Bao, CancellationToken.None);
             if (m.Loi != null) throw new InvalidOperationException("AI chưa viết được mẫu: " + m.Loi);
-            Bao("AI đã viết mẫu '" + m.Ten + "' — đang vẽ…");
-            return await Ve(tm);
+            Bao("AI đã viết mẫu '" + m.Ten + "' — đang vẽ & sinh code .py…");
+            return await Ve(tm, dungLaiMa: true);
         }
 
         private static string Bango => PhongTrienKhai.Bango(AiDon.TenThuNhanh, 1);
@@ -122,7 +151,7 @@ namespace TeamsTool.Services
                 || (AiDon.TepMauChung(bd) == null && !File.Exists(Path.Combine(AiDon.ThuVienThu(tm), bd + ".py")));
         }
 
-        /// <summary>Một lần thử dạng JSON cho CAD: thư mục, giờ, mô tả, ảnh gửi vào, ảnh hình vẽ, DXF, lỗi / cảnh báo.</summary>
+        /// <summary>Một lần thử dạng JSON cho CAD: thư mục, giờ, mô tả, ảnh gửi vào, ảnh hình vẽ, DXF, file .py riêng, lỗi / cảnh báo.</summary>
         public static JsonObject MoTa(string tm, AiDon.KetQuaVe kv)
         {
             TamAi t = null;
@@ -136,6 +165,8 @@ namespace TeamsTool.Services
             if (dxf == null && Directory.Exists(AiDon.ThuMucBanVe(tm)))
                 dxf = Directory.GetFiles(AiDon.ThuMucBanVe(tm), Bango + "*.dxf").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
             string xem = kv?.Anh ?? (dxf != null ? Path.ChangeExtension(dxf, ".png") : null);
+            string maPy = AiDon.TepMaTam(tm, Bango);
+            string bakPy = AiDon.TepMaTamBackup(tm, Bango);
 
             var o = new JsonObject();
             o.Set("thu_muc", tm);
@@ -147,6 +178,9 @@ namespace TeamsTool.Services
             o.Set("xem", xem != null && File.Exists(xem) ? xem : null);
             o.Set("dxf", dxf != null && File.Exists(dxf) ? dxf : null);
             o.Set("chi_tiet_json", AiDon.FileChiTiet(tm));
+            o.Set("ma_py", File.Exists(maPy) ? maPy : null);
+            o.Set("co_hoan_tac", File.Exists(bakPy));
+            o.Set("nhat_ky_tinh_chinh", t?.NhatKyTinhChinh ?? "");
             o.Set("ghi_chu_nguoi", t?.GhiChuNguoi ?? "");
             o.Set("mau_thuan", t == null ? new List<object>() : PhongPhongTo.MauThuan(t).Cast<object>().ToList());
             o.Set("can_xac_nhan", t == null ? new List<object>() : PhongPhongTo.CanXacNhan(t).Cast<object>().ToList()); // phần vẽ vàng (25/11)
@@ -154,7 +188,7 @@ namespace TeamsTool.Services
             o.Set("can_mau", canMau);
             if (kv?.Loi != null) o.Set("loi", kv.Loi);
             // danh sách (chưa vẽ lần này) vẫn phải nói vì sao không có hình
-            else if (o.Get("dxf") == null && canMau) o.Set("loi", "Chưa có mẫu biên dạng cho hình này — bấm ✨ AI viết mẫu (hoặc ✎ Sửa thông số: bien_dang).");
+            else if (o.Get("dxf") == null && canMau) o.Set("loi", "Chưa có mẫu biên dạng cho hình này — bấm AI viết mẫu (hoặc Sửa thông số: bien_dang).");
             var cb = new List<object>();
             foreach (string s in kv?.ThieuDim ?? new List<string>()) cb.Add("Thiếu dim khách: " + s);
             foreach (string s in kv?.CanhBao ?? new List<string>()) cb.Add(s);

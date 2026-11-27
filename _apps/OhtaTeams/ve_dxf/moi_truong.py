@@ -58,6 +58,15 @@ assert ke_gaki_so([1, 2]) == (1.0, 2.0, 0.0, 90.0, 0.0) and ke_gaki_so({"x": 1, 
 assert [tuple(round(v, 3) for v in p) for p in dinh_tam_giac(0, 0, 30, 270, 24.869)] == [(0, 0), (15.0, 24.869), (-15.0, 24.869)]
 
 
+def _tt(lop, net=None, mau=None):
+    d = {"layer": lop}
+    if net is not None:
+        d["linetype"] = net
+    if mau is not None:
+        d["color"] = int(mau)
+    return d
+
+
 class NenVe:
     """Một bản vẽ: môi trường + Model để vẽ. Toạ độ mm, tấm đặt từ gốc (0, 0)."""
 
@@ -97,31 +106,28 @@ class NenVe:
 
     # ---------- hình ----------
 
-    def vien(self, diem):
+    def vien(self, diem, mau=None):
         """Viền cắt kín (danh sách đỉnh, không lặp đỉnh đầu)."""
-        return self.msp.add_lwpolyline(diem, close=True, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_lwpolyline(diem, close=True, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def duong(self, a, b):
+    def duong(self, a, b, mau=None):
         """Một cạnh viền cắt rời (LINE 0-KAKOU) — viền có cung thì vẽ bằng duong + cung, không chia cung thành điểm."""
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def cung(self, tam, r, goc_dau, goc_cuoi, dim=False):
+    def cung(self, tam, r, goc_dau, goc_cuoi, dim=False, mau=None):
         """Cung viền cắt thật (ARC 0-KAKOU), góc độ ngược chiều kim đồng hồ từ goc_dau tới goc_cuoi.
         dim=True: thêm dim bán kính R ở giữa cung và đưa tâm vào chuỗi dim (như bản chuẩn xưởng)."""
-        a = self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs={"layer": LOP_CAT})
+        a = self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs=_tt(LOP_CAT, mau=mau))
         if dim:
             # chữ R ra ngoài phía trên-phải (45°) như bản chuẩn — không đè dim tổng Y bên phải; cung không qua 45° thì giữa cung
             quet = (goc_cuoi - goc_dau) % 360
             goc = 45.0 if (45.0 - goc_dau) % 360 <= quet else goc_dau + quet / 2.0
-            ra = r + LE_DIM * self.ti_le
-            vi_tri = (tam[0] + ra * math.cos(math.radians(goc)), tam[1] + ra * math.sin(math.radians(goc)))
-            d = self.msp.add_radius_dim(center=tam, radius=r, angle=goc, location=vi_tri, dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": LOP_DIM})
-            d.render()
+            self.dim_r(tam, r, goc=goc)
             self.moc_x.append(tam[0])
         return a
 
-    def chu_nhat(self, x0, y0, x1, y1):
-        return self.vien([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    def chu_nhat(self, x0, y0, x1, y1, mau=None):
+        return self.vien([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], mau=mau)
 
     def dau_tam(self, x, y, nua_x, nua_y=None):
         """Dấu tâm lỗ: chữ thập trên 1-SUNPOU (nét theo layer), mỗi nhánh dài nua_x / nua_y từ tâm (bản sửa 18/11: r + 1.6)."""
@@ -138,12 +144,24 @@ class NenVe:
         """Đường tâm (nét CENTER) trên 1-SUNPOU — chỉ để đọc, không cắt / không khắc."""
         return self.msp.add_line(a, b, dxfattribs={"layer": LOP_DIM, "linetype": "CENTER" if "CENTER" in self.doc.linetypes else "Continuous"})
 
-    def duong_be(self, a, b):
+    def duong_be(self, a, b, mau=None):
         """Đường bẻ: LINE trên 0-KAKOU, nét DASHED."""
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_CAT, "linetype": self.net_be})
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_CAT, net=self.net_be, mau=mau))
 
-    def slit(self, a, b):
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_SLIT})
+    def slit(self, a, b, mau=None):
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_SLIT, mau=mau))
+
+    def duong_lop(self, lop, a, b, net=None, mau=None):
+        """Vẽ đoạn thẳng trên layer chỉ định (vd 3-KEGAKI, 1-SUNPOU...)."""
+        return self.msp.add_line(a, b, dxfattribs=_tt(lop, net=net, mau=mau))
+
+    def cung_lop(self, lop, tam, r, goc_dau, goc_cuoi, net=None, mau=None):
+        """Vẽ cung tròn trên layer chỉ định."""
+        return self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs=_tt(lop, net=net, mau=mau))
+
+    def tron_lop(self, lop, x, y, d, net=None, mau=None):
+        """Vẽ đường tròn trên layer chỉ định."""
+        return self.msp.add_circle((x, y), d / 2.0, dxfattribs=_tt(lop, net=net, mau=mau))
 
     # ---------- chữ / dim ----------
 
@@ -151,22 +169,23 @@ class NenVe:
         cao = self.cao_chu if cao is None else cao
         return self.msp.add_text(noi_dung, height=cao, dxfattribs={"layer": lop, "style": self.kieu_chu, "insert": (x, y)})
 
-    def lo_tron(self, x, y, d):
+    def lo_tron(self, x, y, d, mau=None):
         """Lỗ tròn cắt: CIRCLE trên 0-KAKOU (lệnh TMT / GRO nhận Ø)."""
-        return self.msp.add_circle((x, y), d / 2.0, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_circle((x, y), d / 2.0, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def ke_gaki(self, x, y, canh=0.0, goc=90.0, cao=0.0, bo_day=False):
+    def ke_gaki(self, x, y, canh=0.0, goc=90.0, cao=0.0, bo_day=False, mau=None):
         """Dấu ケガキ trên 3-KEGAKI: canh = 0 → chữ thập 10 mm tâm (x, y); canh > 0 → tam giác đáy canh,
         MŨI tại (x, y) (khách dim tới mũi), mũi chỉ hướng goc (độ, 90 = lên; dấu quanh tâm tròn thì chỉ vào tâm),
         đáy lùi sau mũi một đoạn cao (0 = tam giác đều). bo_day: chỉ vẽ chữ V 2 nét (đáy là mép tấm — bản đúng 25/11). → các đỉnh (chữ thập: [])."""
         self.diem_kegaki.append((x, y))
+        tt = _tt(LOP_KEGAKI, mau=mau)
         if not canh or canh <= 0:
-            self.msp.add_line((x, y - CO_KEGAKI), (x, y + CO_KEGAKI), dxfattribs={"layer": LOP_KEGAKI})
-            self.msp.add_line((x - CO_KEGAKI, y), (x + CO_KEGAKI, y), dxfattribs={"layer": LOP_KEGAKI})
+            self.msp.add_line((x, y - CO_KEGAKI), (x, y + CO_KEGAKI), dxfattribs=tt)
+            self.msp.add_line((x - CO_KEGAKI, y), (x + CO_KEGAKI, y), dxfattribs=tt)
             return []
         dinh = dinh_tam_giac(x, y, canh, goc, cao)
         for a, b in ((dinh[0], dinh[1]), (dinh[0], dinh[2])) + (() if bo_day else ((dinh[1], dinh[2]),)):
-            self.msp.add_line(a, b, dxfattribs={"layer": LOP_KEGAKI})
+            self.msp.add_line(a, b, dxfattribs=tt)
         self.diem_kegaki += dinh[1:] + [((dinh[1][0] + dinh[2][0]) / 2.0, (dinh[1][1] + dinh[2][1]) / 2.0)]
         return dinh
 
@@ -213,6 +232,15 @@ class NenVe:
     def dim_goc(self, dinh, p1, p2, qua, lop=LOP_DIM):
         """Dim góc tại đỉnh giữa hai cạnh tới p1, p2; cung dim đi qua điểm qua."""
         d = self.msp.add_angular_dim_3p(base=qua, center=dinh, p1=p1, p2=p2, dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
+        d.render()
+        return d
+
+    def dim_r(self, tam, r, goc=45.0, le=None, lop=LOP_DIM, chu="<>"):
+        """Dim bán kính R của cung tròn."""
+        ra = r + (LE_DIM * self.ti_le if le is None else le)
+        vi_tri = (tam[0] + ra * math.cos(math.radians(goc)), tam[1] + ra * math.sin(math.radians(goc)))
+        d = self.msp.add_radius_dim(center=tam, radius=r, angle=goc, location=vi_tri, text=chu,
+                                    dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
         d.render()
         return d
 

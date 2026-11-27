@@ -58,10 +58,29 @@ namespace AiTool.Tests
             Kiem("ghi_chu_nguoi + mau_thuan doc du", lg.GhiChuNguoi + "|" + string.Join(" / ", lg.MauThuan), "Bo R5 mọi góc|Ghi chú R5, hình như R10");
             Kiem("ghi_chu_nguoi thieu -> rong", l.GhiChuNguoi + "|" + l.MauThuan.Count, "|0");
             Kiem("Tham so kem ghi chu tep", DuongDan.ThamSo("--thu-nhanh-moi", @"C:\a.png", "--ghi-chu-tep", @"C:\t b\g.txt"), @"--thu-nhanh-moi C:\a.png --ghi-chu-tep ""C:\t b\g.txt""");
+            var lPy = LanThu.TuJson("{\"ma_py\": \"C:\\\\t\\\\TN-1.py\", \"co_hoan_tac\": true, \"nhat_ky_tinh_chinh\": \"Da sua R2\"}")[0];
+            Kiem("ma_py + co_hoan_tac + nhat_ky_tinh_chinh", lPy.MaPy + "|" + lPy.CoHoanTac + "|" + lPy.NhatKyTinhChinh, "C:\\t\\TN-1.py|True|Da sua R2");
             Kiem("Mang 2 doi tuong", LanThu.TuJson("[" + mot + "," + mot + "]").Count, 2);
             Kiem("Mang rong", LanThu.TuJson("[]").Count, 0);
             Kiem("JSON hong -> rong, khong vang", LanThu.TuJson("{hong").Count, 0);
             Kiem("Thieu truong -> chuoi rong / null", LanThu.TuJson("{}")[0].MoTa + "|" + (LanThu.TuJson("{}")[0].Dxf ?? "null"), "|null");
+
+            Console.WriteLine();
+            Console.WriteLine("=== HangChoCore ===");
+            var hc = new HangChoCore();
+            var m1 = hc.Them(new MucHangChoCore { Id = "1", Nhan = "T1" });
+            var m2 = hc.Them(new MucHangChoCore { Id = "2", Nhan = "T2" });
+            var m3 = hc.Them(new MucHangChoCore { Id = "3", Nhan = "T3" });
+            Kiem("them 3 muc -> 3 cho, 0 chay", hc.TongSo + "|" + hc.DemCho + "|" + (hc.DangChay == null), "3|3|True");
+            var k1 = hc.LayKeTiep();
+            Kiem("LayKeTiep -> muc 1 chay, khong lay them khi dang chay", (k1?.Id) + "|" + (hc.LayKeTiep() == null) + "|" + hc.DemCho, "1|True|2");
+            Kiem("khong doi cho muc dang cho vuot len muc dang chay", hc.DoiViTri("2", -1), false);
+            Kiem("doi vi tri muc 3 len truoc muc 2", hc.DoiViTri("3", -1) + "|" + hc.DanhSach[1].Id + "|" + hc.DanhSach[2].Id, "True|3|2");
+            Kiem("xoa muc dang chay bang XoaCho bi tu choi", hc.XoaCho("1"), false);
+            Kiem("xoa muc cho 2 -> con 2 muc", hc.XoaCho("2") + "|" + hc.TongSo, "True|2");
+            Kiem("HoanThanh muc 1 -> lay tiep muc 3", hc.HoanThanh("1") + "|" + (hc.LayKeTiep()?.Id), "True|3");
+            hc.Them(new MucHangChoCore { Id = "4", Nhan = "T4" });
+            Kiem("XoaTatCaCho giu muc dang chay", hc.XoaTatCaCho() + "|" + hc.TongSo + "|" + hc.DangChay?.Id, "1|1|3");
 
             Console.WriteLine();
             Console.WriteLine("=== Duong dan OhtaTeams.exe ===");

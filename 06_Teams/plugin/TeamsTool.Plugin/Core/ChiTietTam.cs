@@ -61,6 +61,8 @@ namespace TeamsTool.Core
         public string GhiChuNguoi = "";
         /// <summary>Chỗ ghi chú người dùng khác hình mà AI đã làm theo ghi chú: ["câu"…].</summary>
         public string MauThuanJson = "[]";
+        /// <summary>Tóm tắt lượt AI đối chiếu &amp; tinh chỉnh code .py gần nhất của tấm.</summary>
+        public string NhatKyTinhChinh = "";
         public HashSet<string> KhongChac = new HashSet<string>(); // ô AI không chắc / AI tự chọn
         public HashSet<string> DaSua = new HashSet<string>();     // ô người dùng đã sửa — chạy lại không ghi đè
         /// <summary>Đã qua lượt AI đọc phóng to ảnh cắt vùng tấm (đọc lại bản vẽ → tấm mới → phóng to lại).</summary>
@@ -200,6 +202,7 @@ namespace TeamsTool.Core
                 x.Set("chua_chac", SafeParse(t.ChuaChacJson));
                 x.Set("ghi_chu_nguoi", t.GhiChuNguoi ?? "");
                 x.Set("mau_thuan", SafeParse(t.MauThuanJson));
+                x.Set("nhat_ky_tinh_chinh", t.NhatKyTinhChinh ?? "");
                 x.Set("moi", t.Moi);
                 x.Set("da_phong_to", t.DaPhongTo);
                 x.Set("theo_tra_loi", t.TheoTraLoi.OrderBy(s => s).Cast<object>().ToList());
@@ -497,6 +500,7 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             t.ChuaChacJson = JsonLite.Serialize(x.Get("chua_chac") as List<object> ?? new List<object>());
             t.GhiChuNguoi = x.Get("ghi_chu_nguoi") as string ?? "";
             t.MauThuanJson = JsonLite.Serialize(x.Get("mau_thuan") as List<object> ?? new List<object>());
+            t.NhatKyTinhChinh = x.Get("nhat_ky_tinh_chinh") as string ?? "";
             if (t.KieuTd.Length > 0 && t.KieuTd != "phang" && t.KieuTd != "be" && t.KieuTd != "lam_tay") // schema không còn enum
             {
                 t.KieuTd = (t.TdX + t.TdY).Any(char.IsLetter) ? "be" : "phang";

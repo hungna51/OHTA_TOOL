@@ -1043,10 +1043,34 @@ namespace TeamsTool.Tests
             TestPhongTrienKhai();
             TestAiCli();
             TestBaPhong();
+            TestTinhChinh();
 
             Console.WriteLine();
             Console.WriteLine("Tong: {0} OK, {1} FAIL", _ok, _fail);
             return _fail == 0 ? 0 : 1;
+        }
+
+        private static void TestTinhChinh()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== PhongTinhChinh & AiCli 2 anh ===");
+            string body2 = PhongTinhChinh.Body("claude-opus-5-5", "QC", "QUJD", "WFla", PhongTinhChinh.DauVao(new TamAi { KichThuoc = "65 x 65", NhatKyTinhChinh = "abc" }, "TN-1", "def ve_tam(nen):\n    pass", "doi R2"));
+            var yc2 = AiCli.TachBody(body2);
+            Kiem("cli 2 anh: DanhSachAnh = 2, AnhBase64 = anh 1", yc2.DanhSachAnh.Count + "|" + yc2.AnhBase64 + "|" + yc2.DanhSachAnh[1], "2|QUJD|WFla");
+            Kiem("cli 2 anh: LoiNhan nhac anh_tam.png va anh_ve.png", AiCli.LoiNhan(false, true, 2).Contains(AiCli.TepAnh) && AiCli.LoiNhan(false, true, 2).Contains(AiCli.TepAnh2), true);
+
+            string maSach = "import math\nimport moi_truong as mt\n\ndef ve_tam(nen):\n    nen.chu_nhat(0, 0, 50, 50)\n";
+            Kiem("kiem ma tam sach -> null", PhongTinhChinh.KiemMaTam(maSach) == null, true);
+            Kiem("kiem ma tam thieu ve_tam -> loi", PhongTinhChinh.KiemMaTam("def f(): pass") != null, true);
+            Kiem("kiem ma tam import os -> loi", PhongTinhChinh.KiemMaTam("import os\ndef ve_tam(nen):\n    pass") != null, true);
+            Kiem("kiem ma tam open() -> loi", PhongTinhChinh.KiemMaTam("def ve_tam(nen):\n    open('x')\n") != null, true);
+
+            string respOk = "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"can_sua\\\":true,\\\"tom_tat\\\":\\\"Doi R2\\\",\\\"kich_thuoc\\\":\\\"65 x 65\\\",\\\"ma\\\":\\\"import moi_truong as mt\\\\ndef ve_tam(nen):\\\\n    nen.chu_nhat(0,0,65,65)\\\"}\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":20}}";
+            var kqTc = PhongTinhChinh.DocPhanHoi(respOk);
+            Kiem("doc phan hoi tinh chinh hop le", (kqTc.Loi == null) + "|" + kqTc.CanSua + "|" + kqTc.TomTat, "True|True|Doi R2");
+
+            var ctRt = PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { new TamAi { Tep = "a.png", NhatKyTinhChinh = "Da sua lo" } } }));
+            Kiem("chi_tiet giu nhat_ky_tinh_chinh", ctRt.Tam[0].NhatKyTinhChinh, "Da sua lo");
         }
     }
 }
