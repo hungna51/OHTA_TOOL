@@ -19,6 +19,7 @@ Thuật ngữ (tấm, hình, F-name, bango, khung tấm…) theo `GLOSSARY.md`. 
 
 - `--ve-lai <thư mục đơn>`: chạy luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), tính trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI.
 - `--xuat-don <thư mục đơn> [công ty]`: ZWCAD riêng thu nhỏ trên thanh tác vụ (~20 giây) → CSV có giá + file A + PDF; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`.
+- `--gui-chuoi-don <mã> --chu-tep <tệp UTF-8> [--tag <tên>]… [--tep <tệp>]… [--thu]`: trả lời vào chuỗi trao đổi đã có của đơn (đăng nhập Teams + `teams.json` của thư mục chính — exe worktree không chạy được), tag theo tên (phải khớp đúng 1 người). Luôn chạy `--thu` trước, cho người dùng xem nội dung rồi mới gửi thật. Dòng việc AI làm ghi nhãn `[AI-<tên model>(<mức nỗ lực đang dùng>)]`. Exe đang bị app giữ khoá thì build ra thư mục tạm trong `_apps\OhtaTeams\` (ví dụ `bin_tam`), chạy xong xoá.
 
 Bản vẽ / file người đã sửa tay không bao giờ bị ghi đè: công cụ ghi bản `(2)` và báo. Xuất luôn theo `<mã>-s.dxf` (bản sửa tay thắng).
 
@@ -50,4 +51,4 @@ Chạy `--xuat-don`. Đọc `#KQ` / `ai\xuat_don.json`: `loi` (lỗi đỏ chặ
 Xong khi: `thanh_cong: true`, hoặc lỗi còn lại cần người quyết.
 
 ### 7. Báo lại
-Liệt kê: tấm (mã, M, T, Q, X × Y), các file đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán. Gửi lên chuỗi chat Teams, sửa `-番号.PDF`, ghi đè bản người sửa — chỉ làm khi người dùng bảo.
+Liệt kê: tấm (mã, M, T, Q, X × Y), các file đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán. Gửi lên chuỗi chat Teams (đóng gói `<mã>.zip` = thư mục đơn trừ `ai\`, gửi bằng `--gui-chuoi-don`), sửa `-番号.PDF`, ghi đè bản người sửa — chỉ làm khi người dùng bảo.
