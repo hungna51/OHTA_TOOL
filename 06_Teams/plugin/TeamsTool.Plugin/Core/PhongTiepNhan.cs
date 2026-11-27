@@ -19,6 +19,11 @@ namespace TeamsTool.Core
     public sealed class TiepNhan
     {
         public string LoaiDon = PhongTiepNhan.Moi, CongTy = "", BanNhapBango = "";
+        /// <summary>
+        /// Công ty tính giá (27/11): CongTyCot = chữ thô ở cột "Công ty" của đơn trên Teams; CongTyGia = tên chuẩn trong bảng giá
+        /// người đã bấm ✓ xác nhận ("" = chưa xác nhận → xuất CSV không tính giá).
+        /// </summary>
+        public string CongTyCot = "", CongTyGia = "";
         public List<TepDon> Tep = new List<TepDon>();
     }
 
@@ -94,6 +99,11 @@ namespace TeamsTool.Core
             return "";
         }
 
+        /// <summary>Chữ ở cột "Công ty" của đơn (tên hiển thị bỏ dấu, hoa thường = "cong ty"; danh sách khác ghi "CÔNG TY"). Không có → "".</summary>
+        public static string CotCongTy(IEnumerable<KeyValuePair<string, string>> cot) =>
+            (cot ?? Enumerable.Empty<KeyValuePair<string, string>>())
+                .FirstOrDefault(kv => PhanTichTeams.BoDau(kv.Key ?? "").Trim() == "cong ty").Value?.Trim() ?? "";
+
         /// <summary>Repeat hoàn toàn → dừng sau phòng 1, không gọi AI.</summary>
         public static bool DungSauTiepNhan(string loaiDon) => loaiDon == Repeat;
 
@@ -153,6 +163,8 @@ namespace TeamsTool.Core
             o.Set("loai_don", tn.LoaiDon);
             o.Set("cong_ty", tn.CongTy);
             o.Set("ban_nhap_bango", tn.BanNhapBango);
+            o.Set("cong_ty_cot", tn.CongTyCot);
+            o.Set("cong_ty_gia", tn.CongTyGia);
             o.Set("tep", tn.Tep.Select(t =>
             {
                 var x = new JsonObject();
@@ -173,6 +185,8 @@ namespace TeamsTool.Core
                 LoaiDon = LoaiDon.Contains(o.GetString("loai_don")) ? o.GetString("loai_don") : Moi,
                 CongTy = o.GetString("cong_ty") ?? "",
                 BanNhapBango = o.GetString("ban_nhap_bango") ?? "",
+                CongTyCot = o.GetString("cong_ty_cot") ?? "",
+                CongTyGia = o.GetString("cong_ty_gia") ?? "",
             };
             foreach (JsonObject x in (o.Get("tep") as List<object> ?? new List<object>()).OfType<JsonObject>())
                 tn.Tep.Add(new TepDon

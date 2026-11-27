@@ -36,6 +36,9 @@
     <Compile Include="..\..\06_Teams\plugin\TeamsTool.Plugin\Core\*.cs" Link="Teams\Core\%(Filename)%(Extension)" />
     <Compile Include="..\..\06_Teams\plugin\TeamsTool.Plugin\Views\KieuTeams.cs" Link="Teams\Views\KieuTeams.cs" />
     <Compile Include="..\..\_system\OhtaTool.Plugin\Core\JsonLite.cs" Link="Shared\JsonLite.cs" />
+    <!-- O "Cong ty (tinh gia)" phong 1: doc danh sach cong ty tu ban sao bang gia cua tab CSV (CongTyGia) -->
+    <Compile Include="..\..\07_CSV\plugin\CsvTool.Plugin\Core\BangGia.cs" Link="Shared\BangGia.cs" />
+    <Compile Include="..\..\07_CSV\plugin\CsvTool.Plugin\Core\CongTyTim.cs" Link="Shared\CongTyTim.cs" />
     <!-- Phong 4 (trien khai): bang TraV dung chung voi tab Fname (V, delta, T thuc) - link nguon, khong tham chieu OHTATOOL.dll -->
     <Compile Include="..\..\_system\OhtaTool.Plugin\Core\TraVCore.cs" Link="Shared\TraVCore.cs" />
     <Compile Include="..\..\_system\OhtaTool.Plugin\Core\TraVThuCore.cs" Link="Shared\TraVThuCore.cs" />

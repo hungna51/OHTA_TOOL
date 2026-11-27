@@ -640,6 +640,26 @@ namespace TeamsTool.Tests
             bool CoC(string f) => System.IO.File.Exists(System.IO.Path.Combine(tmCsv, f));
             Kiem("csv AI goc -> ai\\-ai.csv, csv tinh tien giu", CoC("1.csv") + "|" + CoC("ai\\1-ai.csv") + "|" + CoC("2.csv") + "|" + CoC("ai\\2-ai.csv"), "False|True|True|False");
             try { System.IO.Directory.Delete(tmCsv, true); } catch (System.IO.IOException) { }
+            // 27/11: M / Z theo catalog tab Fname
+            string catVl = "M,Loai,Z,T_list\nSS400,SS,SS400,3.2 4.5 6.0\nSUS304 2B,SUS,SUS-N2,0.5 1.0 2.0 3.0 6.0\nSUS304 No.1,SUS,SUS-N2,3.0 6.0 9.0\nSUS304 縞板,SUS,SUS-N2,3.0 6.0\nAL5052,AL,AL,2.0\n";
+            string Vl(string m, string t) { var r = PhongKiemTra.VatLieu(m, t, catVl); return r.M + "|" + r.Z + "|" + r.Doan + "|" + (r.Loi != null); }
+            Kiem("vat lieu: dung ten (hoa thuong, khoang trang)", Vl("sus304  no.1", "6"), "SUS304 No.1|SUS-N2|False|False");
+            Kiem("vat lieu: SUS304 t6 -> No.1 doan", Vl("SUS304", "6"), "SUS304 No.1|SUS-N2|True|False");
+            Kiem("vat lieu: SUS304 t1 -> 2B doan", Vl("SUS304", "1"), "SUS304 2B|SUS-N2|True|False");
+            Kiem("vat lieu: SUS304 t9 -> chi No.1 co t9", Vl("SUS304", "9"), "SUS304 No.1|SUS-N2|True|False");
+            Kiem("vat lieu: AL5052 t2 dung, SPCC ngoai bang -> loi", Vl("AL5052", "2") + " / " + Vl("SPCC", "1"), "AL5052|AL|False|False / ||False|True");
+            var tVl = new TamAi { Moi = true, M = "SUS304", Z = "SUS304", T = "6" };
+            tVl.DaSua.Add("M");
+            int nVl = PhongKiemTra.ChuanHoaVatLieu(new[] { tVl }, catVl);
+            Kiem("chuan hoa vat lieu: doi M + Z, danh dau khong chac M", nVl + "|" + tVl.M + "|" + tVl.Z + "|" + tVl.KhongChac.Contains("M") + "|" + tVl.DaSua.Contains("M") + "|" + PhongKiemTra.ChuanHoaVatLieu(new[] { tVl }, catVl),
+                 "1|SUS304 No.1|SUS-N2|True|False|0");
+            Kiem("luat: M ngoai bang -> do", PhongKiemTra.Luat(new[] { new TamAi { Moi = true, M = "SPCC", T = "1", Q = "1" } }, new List<PhongKiemTra.DongTv>(), catVl).Any(v => v.Ma.EndsWith("|m_ngoai_bang") && v.Muc == VanDe.Do), true);
+            Kiem("cot cong ty: 'Công ty' / 'CÔNG TY', khong co -> rong",
+                 PhongTiepNhan.CotCongTy(new[] { C2("Mã đơn hàng", "1"), C2("Công ty", " 大田工業 ") }) + "|" + PhongTiepNhan.CotCongTy(new[] { C2("CÔNG TY", "ABC") }) + "|" + PhongTiepNhan.CotCongTy(new[] { C2("Công ty đặc biệt", "x") }),
+                 "大田工業|ABC|");
+            var tnCt = PhongTiepNhan.Doc(PhongTiepNhan.Ghi(new TiepNhan { CongTyCot = "ota", CongTyGia = "大田工業" }));
+            Kiem("tiep_nhan: luu cong ty cot + cong ty gia", tnCt.CongTyCot + "|" + tnCt.CongTyGia + "|" + PhongTiepNhan.Doc("{\"loai_don\":\"moi\"}").CongTyGia, "ota|大田工業|");
+            Kiem("bang vat lieu cho AI", PhongKiemTra.BangVatLieuChoAi(catVl).Contains("- M=SUS304 No.1 → Z=SUS-N2 (t 3 6 9)"), true);
 
             string goc = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_tm_" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(System.IO.Path.Combine(goc, "2026", "11", "Don 081106-15 Kozai"));

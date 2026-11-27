@@ -229,6 +229,8 @@ namespace TeamsTool.Services
             {
                 LoaiDon = cu?.LoaiDon ?? PhongTiepNhan.DoanLoaiDon(d.TatCa),
                 CongTy = cu?.CongTy ?? PhongTiepNhan.DoanCongTy(d.TatCa, DongCongTy()),
+                CongTyCot = PhongTiepNhan.CotCongTy(d.TatCa) is string cot && cot.Length > 0 ? cot : cu?.CongTyCot ?? "",
+                CongTyGia = cu?.CongTyGia ?? "",   // người đã xác nhận: giữ, tải lại tệp không xoá
             };
             string dir = ThuMucTep(tm);
             Directory.CreateDirectory(dir);
@@ -363,6 +365,8 @@ namespace TeamsTool.Services
             };
             // Một lượt đọc trả cả thông số + tiết diện + nghi vấn; mẫu biên dạng để AI chọn (máy chưa có Python / ezdxf → rỗng)
             string them = PhongDocBanVe.DauVao(tn.CongTy); // 13/11: chưa chọn mẫu — bước 2 (DocPhongTo) đọc kỹ ảnh cắt rồi chọn
+            string bangVl = PhongKiemTra.BangVatLieuChoAi(BangFname("catalog"));
+            if (bangVl.Length > 0) them += "\n\n" + bangVl;
             var nghiVan = new List<VanDe>();
 
             var canDoc = tn.Tep.Where(t => t.Loai == PhongTiepNhan.BanVe && (t.Ten.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || t.Ten.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase)))
@@ -426,7 +430,10 @@ namespace TeamsTool.Services
         public static KiemTra KiemLuat(ChiTiet ct, string tm, string title)
         {
             KiemTra cu = DocKiemTra(tm);
-            var vanDe = PhongKiemTra.Luat(ct.Tam.Where(t => t.Moi), PhongKiemTra.DocTv(BangFname("trav_90")), BangFname("catalog"));
+            string catalog = BangFname("catalog");
+            // M / Z theo bảng tab Fname (27/11): AI ghi "SUS304", Z sai → M chuẩn + Z theo catalog, đoán thì 🟡 khong_chac M
+            if (PhongKiemTra.ChuanHoaVatLieu(ct.Tam, catalog) > 0) Ghi(tm, ct);
+            var vanDe = PhongKiemTra.Luat(ct.Tam.Where(t => t.Moi), PhongKiemTra.DocTv(BangFname("trav_90")), catalog);
             vanDe.AddRange(ct.NghiVan);
             // "ai" = kiểm lại bằng chữ (và AI rà bản vẽ của bản 4 phòng cũ) — chỉ có trong kiem_tra.json
             if (cu != null) vanDe.AddRange(cu.VanDe.Where(v => v.Nguon == "ai"));

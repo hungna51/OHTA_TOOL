@@ -54,6 +54,8 @@ namespace TeamsTool.Services
                         return KetQua(TinhChinh(CanTs(ts)).GetAwaiter().GetResult());
                     case "--thu-nhanh-hoan-tac":
                         return KetQua(HoanTac(CanTs(ts)).GetAwaiter().GetResult());
+                    case "--ve-lai":
+                        return VeLai(CanTs(ts));
                     case "--xuat-don":
                         return XuatDon(CanTs(ts), args.Length > 2 ? args[2] : "");
                     default:
@@ -72,12 +74,37 @@ namespace TeamsTool.Services
         /// --xuat-don &lt;thư mục đơn&gt; [công ty]: gom ai\ban_ve → &lt;đơn&gt;-s.dxf (nếu có DXF) rồi CAD ẩn xuất CSV có giá + file A + PDF.
         /// Mã đơn = tên tệp *-s.dxf có sẵn, không có thì tên thư mục. "#KQ" = nội dung ai\xuat_don.json; mã thoát 0 khi thành công.
         /// </summary>
+        /// <summary>Mã đơn = tên tệp *-s.dxf có sẵn, không có thì tên thư mục.</summary>
+        private static string MaDonCua(string tm)
+        {
+            string[] s = Directory.GetFiles(tm, "*-s.dxf");
+            return s.Length == 1 ? Path.GetFileName(s[0]).Substring(0, Path.GetFileName(s[0]).Length - 6) : Path.GetFileName(tm);
+        }
+
+        /// <summary>
+        /// --ve-lai &lt;thư mục đơn&gt;: như phòng 3 bấm 📐 Vẽ DXF trên đơn đã đọc (chi_tiet.json): chạy lại luật (chuẩn hoá M / Z theo bảng Fname),
+        /// tính trải phẳng, vẽ ai\ban_ve, gom &lt;đơn&gt;-s.dxf (bản sửa tay → "(2)"). Không gọi AI, không xuất CAD.
+        /// </summary>
+        private static int VeLai(string tm)
+        {
+            tm = Path.GetFullPath(tm);
+            string title = MaDonCua(tm);
+            ChiTiet ct = AiDon.DocChiTiet(tm) ?? throw new InvalidOperationException("Chưa có ai\\chi_tiet.json (đơn chưa đọc).");
+            KiemTra kt = AiDon.KiemLuat(ct, tm, title);
+            In("@ Luật: " + kt.VanDe.Count + " vấn đề (" + kt.DoConMo + " đỏ).");
+            ct = AiDon.DocChiTiet(tm);
+            var kq = AiDon.VeBanVe(AiDon.TinhLai(ct, AiDon.TaoTrienKhai(ct, tm), title, tm), title, tm, x => In("@ " + x), CancellationToken.None).GetAwaiter().GetResult();
+            foreach (var k in kq) In("@ " + k.Bango + ": " + (k.Loi ?? k.Tep));
+            In("@ Gom: " + AiDon.GomS(tm, title, CancellationToken.None).GetAwaiter().GetResult());
+            return kq.All(k => k.Loi == null) ? 0 : 1;
+        }
+
         private static int XuatDon(string tm, string congTy)
         {
             tm = Path.GetFullPath(tm);
-            string[] s = Directory.GetFiles(tm, "*-s.dxf");
-            string title = s.Length == 1 ? Path.GetFileName(s[0]).Substring(0, Path.GetFileName(s[0]).Length - 6) : Path.GetFileName(tm);
+            string title = MaDonCua(tm);
             bool gom = Directory.Exists(AiDon.ThuMucBanVe(tm)) && Directory.GetFiles(AiDon.ThuMucBanVe(tm), "*.dxf").Length > 0;
+            if (string.IsNullOrWhiteSpace(congTy)) congTy = AiDon.DocTiepNhan(tm)?.CongTyGia ?? "";   // công ty người đã xác nhận ở phòng 1
             var (kq, ghiChu) = AiDon.XuatDon(tm, title, congTy, gom, x => In("@ " + x), CancellationToken.None).GetAwaiter().GetResult();
             if (ghiChu != null) In("@ " + ghiChu);
             In("#KQ " + File.ReadAllText(Path.Combine(tm, "ai", "xuat_don.json"), Encoding.UTF8).Replace("\n", " "));

@@ -6,6 +6,8 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 
 - **OhtaTeams xuất đơn không cần mở CAD**: phòng 3 vẽ xong thì tự gom bản vẽ thành `<đơn>-s.dxf` và để ZWCAD chạy ẩn xuất `<đơn>.csv` có tính tiền, file A và PDF (có ô tắt, có nút **📦 Gom & xuất**). Còn lỗi đỏ thì không tạo file A / PDF, phòng 3 hiện lỗi. File A / PDF đã sửa tay không bị ghi đè (ghi bản `(2)`).
 - Tab CSV: lệnh **`OHTA_XUAT_DON`** chạy cả lượt quét → CSV có giá → file A → PDF không hỏi gì; PDF tự động in giữ màu layer (cyan, trắng in đen). Chữ ケガキ / スリット viết bằng font mặc định được đổi sang font viền TXT trước khi tách nét.
+- Phòng AI: **F-name nhỏ theo cỡ tấm** (tấm nhỏ dưới 100 chữ cao 6, dưới 400 cao 12) thay vì luôn cao 24; **M và Z lấy đúng bảng tab Fname** (AI ghi `SUS304` thì tự thành `SUS304 No.1` / `2B` theo độ dày, Z theo M, kèm nhắc 🟡 kiểm lại; không có trong bảng → 🔴).
+- Phòng 1 có ô **Công ty (tính giá)**: tự điền từ cột Công ty của đơn, gợi ý tên chuẩn của bảng giá, bấm **✓ Xác nhận** thì lúc xuất CSV mới tính giá.
 - Bảng triển khai của AI chuyển vào `ai\<đơn>-ai.csv`; `<đơn>.csv` ở thư mục đơn giờ là CSV có tính tiền.
 
 ## v1.4.5

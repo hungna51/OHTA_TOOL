@@ -114,6 +114,87 @@ namespace TeamsTool.Core
             return loai;
         }
 
+        // ---------- M / Z chuẩn theo catalog.csv của tab Fname (27/11) ----------
+
+        /// <summary>Một dòng catalog.csv: M chuẩn, Z (chế độ cắt), các độ dày có.</summary>
+        public sealed class DongCatalog { public string M = "", Z = ""; public List<double> T = new List<double>(); }
+
+        public static List<DongCatalog> DocCatalog(string catalogCsv)
+        {
+            var ds = new List<DongCatalog>();
+            foreach (string s in (catalogCsv ?? "").TrimStart('﻿').Replace("\r", "").Split('\n').Skip(1))
+            {
+                string[] o = s.Split(',');
+                if (o.Length < 3 || o[0].Trim().Length == 0) continue;
+                ds.Add(new DongCatalog
+                {
+                    M = o[0].Trim(), Z = o[2].Trim(),
+                    T = (o.Length > 3 ? o[3] : "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(So).Where(x => x != null).Select(x => x.Value).ToList(),
+                });
+            }
+            return ds;
+        }
+
+        private static string GonM(string m) => new string((m ?? "").ToUpperInvariant().Where(c => !char.IsWhiteSpace(c)).ToArray());
+
+        /// <summary>
+        /// M chuẩn + Z theo catalog. Khớp đúng tên (bỏ khoảng trắng, hoa thường) → Doan = false. Không thì các dòng có tên bắt đầu bằng M,
+        /// giữ dòng có độ dày T; còn nhiều dòng mà có No.1 / 2B → dày ≥ 3 chọn No.1, mỏng hơn chọn 2B (thói quen xưởng); còn 1 dòng → dòng đó.
+        /// Doan = true khi phải đoán (người kiểm xác nhận). Không chọn được → M = null, Loi = lý do.
+        /// </summary>
+        public static (string M, string Z, bool Doan, string Loi) VatLieu(string m, string t, string catalogCsv)
+        {
+            var cat = DocCatalog(catalogCsv);
+            if (cat.Count == 0 || string.IsNullOrWhiteSpace(m)) return (null, null, false, null);   // không có bảng / chưa có M: luật khác lo
+            string g = GonM(m);
+            DongCatalog dung = cat.FirstOrDefault(c => GonM(c.M) == g);
+            if (dung != null) return (dung.M, dung.Z, false, null);
+            double? day = So(t);
+            var ung = cat.Where(c => GonM(c.M).StartsWith(g, StringComparison.Ordinal)).ToList();
+            if (day != null) ung = ung.Where(c => c.T.Count == 0 || c.T.Any(x => Math.Abs(x - day.Value) < 0.01)).ToList();
+            if (ung.Count > 1)
+            {
+                var thuong = ung.Where(c => GonM(c.M) == g + "NO.1" || GonM(c.M) == g + "2B").ToList();
+                DongCatalog chon = thuong.FirstOrDefault(c => GonM(c.M).EndsWith(day >= 3 ? "NO.1" : "2B", StringComparison.Ordinal)) ?? (thuong.Count == 1 ? thuong[0] : null);
+                if (chon != null) return (chon.M, chon.Z, true, null);
+                return (null, null, false, "M=" + m + " khớp nhiều dòng bảng Fname (" + string.Join(", ", ung.Select(c => c.M)) + ")");
+            }
+            if (ung.Count == 1) return (ung[0].M, ung[0].Z, true, null);
+            return (null, null, false, "M=" + m + (day != null ? " t" + F(day.Value) : "") + " không có trong bảng Fname (catalog)");
+        }
+
+        /// <summary>
+        /// Đặt M / Z của các tấm mới theo catalog. M phải đoán → thêm "M" vào khong_chac (🟡 tới khi người sửa ô M).
+        /// Trả số tấm đã đổi (để lưu chi_tiet.json).
+        /// </summary>
+        public static int ChuanHoaVatLieu(IEnumerable<TamAi> tam, string catalogCsv)
+        {
+            int doi = 0;
+            foreach (TamAi t in tam.Where(x => x.Moi))
+            {
+                var (m, z, doan, _) = VatLieu(t.M, t.T, catalogCsv);
+                if (m == null) continue;
+                bool khac = false;
+                if (t.M != m) { t.M = m; khac = true; }
+                if (t.Z != z) { t.Z = z; khac = true; }
+                if (doan)
+                {
+                    t.DaSua.Remove("M");
+                    if (!t.KhongChac.Contains("M")) t.KhongChac.Add("M");
+                }
+                if (khac || doan) doi++;
+            }
+            return doi;
+        }
+
+        /// <summary>Danh sách M → Z chuẩn đưa cho AI chọn (đầu vào bước đọc bản vẽ).</summary>
+        public static string BangVatLieuChoAi(string catalogCsv)
+        {
+            var cat = DocCatalog(catalogCsv);
+            return cat.Count == 0 ? "" : "BẢNG VẬT LIỆU CHUẨN (tab Fname — M và Z phải đúng một dòng ở đây; bản vẽ ghi thiếu bề mặt thì chọn dòng hợp độ dày và thêm \"M\" vào khong_chac):\n"
+                + string.Join("\n", cat.Select(c => "- M=" + c.M + " → Z=" + c.Z + (c.T.Count > 0 ? " (t " + string.Join(" ", c.T.Select(F)) + ")" : "")));
+        }
+
         // ---------- Bảng taro (QC E-1-2) ----------
         // x = máy di động, c = máy cố định, g = xám "xác nhận lại" (người dùng chốt 11/11 là 🟡), - = ngoài bảng (xác nhận).
 
@@ -191,6 +272,8 @@ namespace TeamsTool.Core
                 if (T == null || T <= 0) Them("thieu_t", VanDe.Do, VanDe.Khach, "II.1", "Bản vẽ không ghi / không đọc được độ dày T.");
                 if (Q == null || Q <= 0) Them("thieu_q", VanDe.Do, VanDe.Khach, "", "Bản vẽ không ghi / không đọc được số lượng Q.");
                 if (string.IsNullOrWhiteSpace(t.M)) Them("thieu_m", VanDe.Do, VanDe.Khach, "II.1", "Bản vẽ không ghi vật liệu.");
+                else if (VatLieu(t.M, t.T, catalogCsv).Loi is string loiVl)
+                    Them("m_ngoai_bang", VanDe.Do, VanDe.NoiBo, "C-1", loiVl + " — ✎ Sửa thông số → M (tên đúng như tab Fname), F-name lấy Z theo M.");
 
                 string loai = LoaiTv(t.M, t.Mat, catalogCsv, tv);
                 List<object> canh = t.KieuTd.Length > 0 ? CanhTuTd(t) : DsJson(t.CanhJson), lo = DsJson(t.LoJson); // bản mới: chỗ bẻ suy từ tiết diện

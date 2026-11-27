@@ -84,14 +84,17 @@ class NenVe:
         self.kieu_chu = KIEU_CHU if KIEU_CHU in self.doc.styles else "Standard"
         self.kieu_dim = KIEU_DIM if KIEU_DIM in self.doc.dimstyles else "Standard"
         self.net_be = NET_BE if NET_BE in self.doc.linetypes else "Continuous"
-        # tỉ lệ dim theo cỡ tấm (18/11): nhân DIMSCALE của kiểu dim + cỡ chữ ghi chú + khoảng cách dim / nhãn; F-name giữ cỡ
+        # tỉ lệ dim theo cỡ tấm (18/11): nhân DIMSCALE của kiểu dim + cỡ chữ ghi chú + khoảng cách dim / nhãn
         self.ti_le = 1.0
+        # F-name theo bậc cỡ tấm (27/11, bản người sửa 131464): ti_le_fname = cao chữ / CAO_FNAME, nhân cả khoảng dòng, chỗ đặt, lề Khung_IN
+        self.ti_le_fname = 1.0
         st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
         self.dimscale0 = float(st.dxf.get("dimscale", 1.0) or 1.0) if st is not None else 1.0
 
     def dat_ti_le(self, w, h):
-        """Đặt tỉ lệ dim theo cạnh lớn của tấm (gọi trước khi mẫu vẽ)."""
+        """Đặt tỉ lệ dim + F-name theo cạnh lớn của tấm (gọi trước khi mẫu vẽ)."""
         self.ti_le = ti_le_dim(w, h)
+        self.ti_le_fname = cao_fname(max(w, h)) / CAO_FNAME
         return self.ti_le
 
     def ov(self, them=None):
@@ -255,7 +258,7 @@ class NenVe:
     def fname(self, x, y_dau, dong):
         """F-name: mỗi dòng một TEXT trên 2-F-NAME (N=, M=, T=, Q=, V=, Z=); y_dau = chân dòng đầu, các dòng cách KHOANG_FNAME."""
         for i, s in enumerate(dong):
-            self.chu(x, y_dau - i * KHOANG_FNAME, s, CAO_FNAME, LOP_FNAME)
+            self.chu(x, y_dau - i * KHOANG_FNAME * self.ti_le_fname, s, CAO_FNAME * self.ti_le_fname, LOP_FNAME)
 
     def khung_in(self, x0, y0, x1, y1):
         """Khung_IN: LWPOLYLINE kín đúng 4 đỉnh."""
@@ -280,6 +283,12 @@ def ti_le_dim(w, h):
     return max(TI_LE_NHO_NHAT, min(1.0, max(w, h) / CO_TI_LE)) if max(w, h) > 0 else 1.0
 
 
+def cao_fname(canh_lon):
+    """Cao chữ F-name theo cạnh lớn tấm (bậc như bản người sửa 131464: 68×35 → 6, 125 / 190 → 12): < 100 → 6, < 400 → 12, còn lại 24."""
+    return 6.0 if canh_lon < 100 else 12.0 if canh_lon < 400 else CAO_FNAME
+
+
+assert cao_fname(68) == 6.0 and cao_fname(125) == 12.0 and cao_fname(190) == 12.0 and cao_fname(400) == 24.0
 assert ti_le_dim(635, 460) == 1.0 and ti_le_dim(100, 50) == 0.35 and ti_le_dim(200, 80) == 0.5
 
 

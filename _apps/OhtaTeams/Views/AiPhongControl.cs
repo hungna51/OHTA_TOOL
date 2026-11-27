@@ -192,7 +192,7 @@ namespace TeamsTool.Views
                         await VeDxf();
                         return;
                     case 12:
-                        Bao(await XuatDon(tn?.CongTy));
+                        Bao(await XuatDon(tn?.CongTyGia));
                         return;
                     case 10:
                     {
@@ -317,7 +317,7 @@ namespace TeamsTool.Views
             Bao(bao);
             if (TuXuatSauVe && kq5.Any(k => k.Loi == null))
             {
-                bao += "\n\n" + await XuatDon(AiDon.DocTiepNhan(_tm)?.CongTy);
+                bao += "\n\n" + await XuatDon(AiDon.DocTiepNhan(_tm)?.CongTyGia);
                 Bao(bao);
             }
             return bao;
@@ -336,6 +336,7 @@ namespace TeamsTool.Views
                 return (kq.ThanhCong ? "✓ Đã xuất " + kq.SoTam + " tấm: " : "⚠ Xuất chưa đủ (" + kq.SoTam + " tấm): ")
                        + "CSV " + Ten(kq.Csv) + " · file A " + Ten(kq.FileA) + " · PDF " + Ten(kq.Pdf)
                        + (ghiChu != null ? "\n" + ghiChu : "")
+                       + (string.IsNullOrEmpty(congTy) ? "\n⚠ Chưa xác nhận công ty (phòng 1 → Công ty (tính giá) → ✓ Xác nhận), rồi 📦 Xuất lại để có giá." : "")
                        + (kq.Loi.Count > 0 ? "\nLỗi (sửa trên CAD rồi bấm 📦 Xuất lại):\n" + string.Join("\n", kq.Loi.Take(15)) + (kq.Loi.Count > 15 ? "\n… còn " + (kq.Loi.Count - 15) + " lỗi" : "") : "")
                        + (kq.CanhBao.Count > 0 ? "\nCảnh báo giá:\n" + string.Join("\n", kq.CanhBao.Take(10)) : "")
                        + (kq.ThanhCong ? "" : "\n" + kq.TrangThai);
@@ -347,6 +348,49 @@ namespace TeamsTool.Views
         // ---------- Phòng 1: Nhận & Đọc ----------
 
         private const string TenPhong1 = "1 · Nhận & Đọc", TenPhong2 = "2 · Kiểm tra & Hỏi", TenPhong3 = "3 · Triển khai & Vẽ";
+
+        /// <summary>
+        /// Ô "Công ty (tính giá)" (27/11): điền sẵn chữ ở cột Công ty của đơn, gợi ý tên chuẩn trong bảng giá (bản sao tab CSV),
+        /// người bấm ✓ Xác nhận mới tính giá khi xuất. Chưa xác nhận → xuất CSV không giá.
+        /// </summary>
+        private FrameworkElement HangCongTyGia(TiepNhan tn, bool chay)
+        {
+            var hang = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            hang.Children.Add(Chu("Công ty (tính giá): "));
+            if (tn.CongTyGia.Length > 0)
+            {
+                hang.Children.Add(new TextBlock { Text = "✓ " + tn.CongTyGia, FontWeight = FontWeights.SemiBold, Foreground = KieuTeams.Mau("#067647"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) });
+                hang.Children.Add(KieuTeams.Nut("✎ Đổi", _mau, (s, e) => { tn.CongTyGia = ""; AiDon.Ghi(_tm, tn); Ve(); }, chinh: false).Also(b => b.IsEnabled = !chay));
+                return hang;
+            }
+            var ds = CongTyGia.Ds();
+            var go = new TextBox { Text = tn.CongTyCot, MinWidth = 180, Margin = new Thickness(4, 0, 4, 4), IsEnabled = !chay, ToolTip = "Chữ ở cột Công ty của đơn — sửa / gõ tên phiên âm hoặc tiếng Nhật để tìm" };
+            var chon = new ComboBox { MinWidth = 240, Margin = new Thickness(0, 0, 4, 4), IsEnabled = !chay, DisplayMemberPath = "Key" };   // Key = chữ hiện, Value = tên chuẩn
+            void Loc()
+            {
+                chon.ItemsSource = CongTyGia.GoiY(go.Text).Take(30).Select(m => new KeyValuePair<string, string>(m.Ten + (m.CoTiengNhat ? "  (" + m.TiengNhat + ")" : ""), m.Ten)).ToList();
+                chon.SelectedIndex = chon.Items.Count > 0 ? 0 : -1;
+            }
+            go.TextChanged += (s, e) => Loc();
+            Loc();
+            hang.Children.Add(go);
+            if (ds.Count > 0) hang.Children.Add(chon);
+            hang.Children.Add(KieuTeams.Nut("✓ Xác nhận", _mau, (s, e) =>
+            {
+                // có bảng giá: phải chọn đúng một tên chuẩn; máy chưa có bản sao bảng giá thì nhận chữ gõ tay
+                string ten = ds.Count > 0 ? (chon.SelectedItem is KeyValuePair<string, string> kv ? kv.Value : null) : go.Text.Trim();
+                if (string.IsNullOrWhiteSpace(ten)) { _trangThai.Text = "Chọn một công ty trong danh sách gợi ý (gõ tên để lọc)."; return; }
+                tn.CongTyGia = ten;
+                AiDon.Ghi(_tm, tn);
+                Ve();
+            }).Also(b => b.IsEnabled = !chay));
+            hang.Children.Add(new TextBlock
+            {
+                Text = ds.Count == 0 ? "Máy chưa có bảng giá (mở tab CSV trên CAD 1 lần) — gõ tên rồi xác nhận." : "Chưa xác nhận: xuất CSV không tính giá.",
+                Foreground = KieuTeams.Mau("#B54708"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 4),
+            });
+            return hang;
+        }
 
         private Border Phong1(TiepNhan tn, ChiTiet ct, bool chay)
         {
@@ -367,6 +411,7 @@ namespace TeamsTool.Views
             congTy.LostFocus += (s, e) => { if (congTy.Text != tn.CongTy) { tn.CongTy = congTy.Text.Trim(); AiDon.Ghi(_tm, tn); } };
             dong.Children.Add(congTy);
             p.Children.Add(dong);
+            p.Children.Add(HangCongTyGia(tn, chay));
 
             if (tn.Tep.Count == 0) p.Children.Add(Chu("Đơn không có tệp nào (đính kèm / chat)."));
             var luoi = new Grid { Margin = new Thickness(0, 4, 0, 4) };

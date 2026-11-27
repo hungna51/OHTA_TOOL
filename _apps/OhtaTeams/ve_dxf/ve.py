@@ -684,12 +684,14 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
         return thieu
     # F-name: thử dưới tấm (bản chuẩn 12/11) và bên phải (bản chuẩn 130996-3) — giữ chỗ cho Khung_IN nhỏ hơn
     _, day, phai, _ = mt.bao_tat_ca(nen)
-    cho = [(x0 + mt.LECH_FNAME, (day - 40.0 - mt.CAO_FNAME) if tren else (y_tong - mt.DUOI_FNAME)), (phai + mt.DACH_FNAME, y1 - 6.0)]
+    f = nen.ti_le_fname  # F-name nhỏ theo tấm thì chỗ đặt + lề khung cũng thu theo
+    cho = [(x0 + mt.LECH_FNAME * f, (day - (40.0 + mt.CAO_FNAME) * f) if tren else (y_tong - mt.DUOI_FNAME * f)), (phai + mt.DACH_FNAME * f, y1 - 6.0 * f)]
     tot = None
     for fx, fy in cho:
         nen.fname(fx, fy, t.get("fname", []))
         bx0, by0, bx1, by1 = mt.bao_tat_ca(nen)
-        k = mt.khung_a(bx0 - mt.LE_KHUNG, by0 - mt.LE_KHUNG, bx1 + mt.LE_KHUNG, by1 + mt.LE_KHUNG)
+        le_k = mt.LE_KHUNG * f
+        k = mt.khung_a(bx0 - le_k, by0 - le_k, bx1 + le_k, by1 + le_k)
         if tot is None or (k[2] - k[0]) < (tot[1][2] - tot[1][0]) - 0.01:
             tot = ((fx, fy), k)
         for e in list(nen.msp.query('TEXT[layer=="%s"]' % mt.LOP_FNAME)):
