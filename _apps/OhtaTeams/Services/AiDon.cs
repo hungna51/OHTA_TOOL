@@ -993,9 +993,17 @@ namespace TeamsTool.Services
             if (gom)
             {
                 bao("Gom bản vẽ S…");
-                string s = await GomS(tm, title, huy);
-                if (!string.Equals(s, FileS(tm, title), StringComparison.OrdinalIgnoreCase))
-                    ghiChu = Path.GetFileName(FileS(tm, title)) + " đã sửa tay / đang mở: xuất theo bản đó, bản AI vừa gom ở " + Path.GetFileName(s) + ".";
+                try
+                {
+                    string s = await GomS(tm, title, huy);
+                    if (!string.Equals(s, FileS(tm, title), StringComparison.OrdinalIgnoreCase))
+                        ghiChu = Path.GetFileName(FileS(tm, title)) + " đã sửa tay / đang mở: xuất theo bản đó, bản AI vừa gom ở " + Path.GetFileName(s) + ".";
+                }
+                // gom lỗi (vd bản (2) đang mở trên CAD) không chặn xuất: xuất luôn theo <đơn>-s.dxf có sẵn
+                catch (Exception ex) when (!(ex is OperationCanceledException) && File.Exists(FileS(tm, title)))
+                {
+                    ghiChu = "Chưa gom lại được bản vẽ S (" + ex.Message + "); xuất theo " + Path.GetFileName(FileS(tm, title)) + " có sẵn.";
+                }
             }
             if (!_daTaoCtb)   // kiểu in ohta_mau.ctb vào thư mục Plot Styles của ZWCAD / AutoCAD
             {
