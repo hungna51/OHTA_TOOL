@@ -91,17 +91,35 @@ namespace CsvTool
                 return;
             }
             CadApplication.DocumentManager.MdiActiveDocument = doc;
+            _docXuat = doc;
             doc.SendStringToExecute("OHTA_XUAT_DON\n" + cty.Replace("\n", " ") + "\n", true, false, true);
         }
 
-        /// <summary>Lúc CAD rảnh (ngoài lệnh): đóng mọi bản vẽ không lưu rồi thoát CAD.</summary>
+        private static Document _docXuat;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+
+        /// <summary>
+        /// Lúc CAD rảnh (ngoài lệnh): đóng bản vẽ S lệnh đã mở (chỉ đọc, không lưu). Chỉ thoát CAD khi không còn bản vẽ nào khác ngoài
+        /// bản vẽ trống chưa sửa (Drawing1 lúc mở CAD) — bản vẽ người dùng lỡ mở vào CAD này (Windows chuyển file sang CAD đang chạy)
+        /// thì giữ nguyên và hiện cửa sổ, không bao giờ đóng bỏ.
+        /// </summary>
         internal static void DongVaThoat()
         {
             void Ranh(object s, System.EventArgs e)
             {
                 CadApplication.Idle -= Ranh;
-                foreach (Document d in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Cast<Document>(CadApplication.DocumentManager)))
-                    try { d.CloseAndDiscard(); } catch (System.Exception) { }
+                if (_docXuat != null) try { _docXuat.CloseAndDiscard(); } catch (System.Exception) { }
+                _docXuat = null;
+                // bản vẽ có tên còn mở = của người dùng; bản trống (Drawing1) mà người có vẽ vào thì Quit tự hỏi lưu, không mất
+                bool conCuaNguoi = System.Linq.Enumerable.Any(System.Linq.Enumerable.Cast<Document>(CadApplication.DocumentManager), d => d.IsNamedDrawing);
+                if (conCuaNguoi)
+                {
+                    ThoatSauXong = false;
+                    try { ShowWindow(CadApplication.MainWindow.Handle, 9); } catch (System.Exception) { }   // SW_RESTORE: hiện CAD cho người dùng
+                    return;
+                }
                 try { CadApplication.Quit(); } catch (System.Exception) { }
             }
             CadApplication.Idle += Ranh;

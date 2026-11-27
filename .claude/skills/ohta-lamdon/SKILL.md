@@ -18,7 +18,7 @@ Thuật ngữ (tấm, hình, F-name, bango, khung tấm…) theo `GLOSSARY.md`. 
 `OhtaTeams.exe` ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams\bin\` (CAD nạp DLL của thư mục chính, không phải worktree). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp. Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công.
 
 - `--ve-lai <thư mục đơn>`: chạy luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), tính trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI.
-- `--xuat-don <thư mục đơn> [công ty]`: ZWCAD riêng chạy ẩn (~20 giây) → CSV có giá + file A + PDF; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`.
+- `--xuat-don <thư mục đơn> [công ty]`: ZWCAD riêng thu nhỏ trên thanh tác vụ (~20 giây) → CSV có giá + file A + PDF; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`.
 
 Bản vẽ / file người đã sửa tay không bao giờ bị ghi đè: công cụ ghi bản `(2)` và báo. Xuất luôn theo `<mã>-s.dxf` (bản sửa tay thắng).
 

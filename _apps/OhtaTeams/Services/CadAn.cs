@@ -13,10 +13,10 @@ using OhtaTool.Plugin.Core;
 namespace TeamsTool.Services
 {
     /// <summary>
-    /// CAD chạy ẩn để xuất đơn không cần người mở bản vẽ: tự khởi động một ZWCAD 2026 RIÊNG (không có thì AutoCAD 2027)
+    /// CAD riêng để xuất đơn không cần người mở bản vẽ: tự khởi động một ZWCAD 2026 RIÊNG (thu nhỏ, KHÔNG ẩn hẳn — CAD vô hình nhận mất file người dùng mở) (không có thì AutoCAD 2027)
     /// với script /b — không dùng COM, vì COM của ZWCAD luôn bám vào CAD người dùng đang mở (DLL cũ, hiện trên màn hình).
-    /// Script: nạp CSVTOOL → OHTA_XUAT_DON_TEP (mở &lt;đơn&gt;-s.dxf chỉ đọc, chạy OHTA_XUAT_DON) → CAD tự đóng bản vẽ
-    /// không lưu và thoát khi ai\xuat_don.json có "xong".
+    /// Script: nạp CSVTOOL → OHTA_XUAT_DON_TEP (mở &lt;đơn&gt;-s.dxf chỉ đọc, chạy OHTA_XUAT_DON) → CAD đóng bản vẽ đó (không lưu) khi ai\xuat_don.json có "xong"
+    /// và chỉ thoát khi không còn bản vẽ nào của người dùng; không bao giờ bị kill.
     /// shortcut: mỗi đơn mở một CAD mới (~20 giây khởi động); nhiều đơn liên tục thì đổi sang CAD chờ việc qua thư mục hàng đợi.
     /// Ranh giới với phần còn lại là đường dẫn + JSON, để sau thay bằng chương trình khác (Rust) dễ.
     /// </summary>
@@ -54,6 +54,11 @@ namespace TeamsTool.Services
                 };
             }
             catch (Exception) { return null; }   // chưa có / đang ghi dở: đọc lại lần sau
+        }
+
+        private static void HienCad(Process p)
+        {
+            try { p.Refresh(); if (!p.HasExited && p.MainWindowHandle != IntPtr.Zero) ShowWindow(p.MainWindowHandle, 9); } catch (Exception) { }   // 9 = SW_RESTORE
         }
 
         /// <summary>Chuỗi LISP: \ → /, bỏ " (đường dẫn Windows không chứa ").</summary>
@@ -117,15 +122,17 @@ namespace TeamsTool.Services
                 if (!File.Exists(dll)) throw new FileNotFoundException("Chưa build CSVTOOL.dll (" + dll + ").", dll);
                 File.WriteAllText(scr, Script(fileS, congTy, Path.Combine(goc, "_system", "bin", loai, "OHTATOOL.dll"), dll), new UTF8Encoding(false));
                 DateTime truoc = File.Exists(fJson) ? File.GetLastWriteTimeUtc(fJson) : DateTime.MinValue;
-                bao("Đang mở " + (loai == "ZwCAD" ? "ZWCAD" : "AutoCAD") + " riêng (chạy ẩn)…");
-                p = Process.Start(new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
+                bao("Đang mở " + (loai == "ZwCAD" ? "ZWCAD" : "AutoCAD") + " riêng (thu nhỏ trên thanh tác vụ)…");
+                // KHÔNG ẩn hẳn (27/11): CAD vô hình vẫn nhận file người dùng bấm đúp / CAD người dùng mở sau → người dùng không thấy gì.
+                // Thu nhỏ một lần lúc cửa sổ hiện; người dùng bấm mở ra thì để yên.
+                p = Process.Start(new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Minimized });
                 KetQua kq = null;
-                bool daBao = false, an = Environment.GetEnvironmentVariable("OHTA_CAD_HIEN") != "1";   // =1: để hiện cửa sổ CAD khi gỡ lỗi
+                bool daBao = false, daThuNho = Environment.GetEnvironmentVariable("OHTA_CAD_HIEN") == "1";   // =1: để cửa sổ CAD như thường khi gỡ lỗi
                 var dongHo = Stopwatch.StartNew();
                 while (dongHo.Elapsed.TotalSeconds < GiayToiDa)
                 {
                     await Task.Delay(1000, huy);
-                    try { p.Refresh(); if (an && p.MainWindowHandle != IntPtr.Zero) ShowWindow(p.MainWindowHandle, 0); } catch (Exception) { }   // CAD tự hiện cửa sổ: ẩn lại
+                    try { p.Refresh(); if (!daThuNho && p.MainWindowHandle != IntPtr.Zero) { ShowWindow(p.MainWindowHandle, 7); daThuNho = true; } } catch (Exception) { }   // 7 = SW_SHOWMINNOACTIVE
                     if (File.Exists(fJson) && File.GetLastWriteTimeUtc(fJson) > truoc)
                     {
                         if (!daBao) { bao("CAD đang quét, tạo file A, in PDF…"); daBao = true; }
@@ -135,14 +142,17 @@ namespace TeamsTool.Services
                     if (p.HasExited) { kq = File.Exists(fJson) && File.GetLastWriteTimeUtc(fJson) > truoc ? Doc(fJson) : null; break; }
                 }
                 if (kq?.Xong != true)
-                    throw new TimeoutException((p.HasExited ? "CAD đã tắt trước khi xuất xong" : "CAD chưa xuất xong sau " + GiayToiDa / 60 + " phút")
+                {
+                    HienCad(p);
+                    throw new TimeoutException((p.HasExited ? "CAD đã tắt trước khi xuất xong" : "CAD chưa xuất xong sau " + GiayToiDa / 60 + " phút (cửa sổ CAD đã mở ra để xem)")
                         + (kq != null ? " (" + kq.TrangThai + ")" : "") + ". Mở " + Path.GetFileName(fileS) + " trên CAD, gõ OHTA_XUAT_DON xem dòng lệnh báo gì.");
-                if (!p.WaitForExit(30000)) bao("CAD chưa tự thoát, đóng hộ.");
+                }
+                // CAD tự thoát khi chỉ còn bản vẽ nó mở; còn bản vẽ của người dùng thì nó ở lại — không bao giờ kill (mất bản vẽ người dùng)
+                if (!p.WaitForExit(30000)) { HienCad(p); bao("CAD còn bản vẽ khác đang mở nên chưa thoát — để nguyên, đã hiện cửa sổ."); }
                 return kq;
             }
             finally
             {
-                try { if (p != null && !p.HasExited) p.Kill(); } catch (Exception) { }
                 try { File.Delete(scr); } catch (Exception) { }
                 Mot.Release();
             }
