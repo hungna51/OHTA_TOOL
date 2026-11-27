@@ -2,6 +2,12 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
+## Chưa phát hành
+
+- **OhtaTeams xuất đơn không cần mở CAD**: phòng 3 vẽ xong thì tự gom bản vẽ thành `<đơn>-s.dxf` và để ZWCAD chạy ẩn xuất `<đơn>.csv` có tính tiền, file A và PDF (có ô tắt, có nút **📦 Gom & xuất**). Còn lỗi đỏ thì không tạo file A / PDF, phòng 3 hiện lỗi. File A / PDF đã sửa tay không bị ghi đè (ghi bản `(2)`).
+- Tab CSV: lệnh **`OHTA_XUAT_DON`** chạy cả lượt quét → CSV có giá → file A → PDF không hỏi gì; PDF tự động in giữ màu layer (cyan, trắng in đen). Chữ ケガキ / スリット viết bằng font mặc định được đổi sang font viền TXT trước khi tách nét.
+- Bảng triển khai của AI chuyển vào `ai\<đơn>-ai.csv`; `<đơn>.csv` ở thư mục đơn giờ là CSV có tính tiền.
+
 ## v1.4.5
 
 - Tab **Guro v1.7** — lệnh mới **`KT`**: kiểm tra nét cắt kín / hở và nét chưa ByLayer trong cửa sổ nổi riêng (không cần mở tab Guro): quét chọn, bấm lỗi để zoom tới (khoanh đỏ), chuyển nhanh về ByLayer.
