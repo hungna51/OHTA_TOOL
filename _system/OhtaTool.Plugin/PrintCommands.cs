@@ -291,9 +291,14 @@ namespace OhtaTool.Plugin
                     return;
                 }
 
+                // dòng "#..." do OHTA_XUAT_DON (chạy tự động) thêm: đổi kiểu in, không mở PDF
+                string ctb = dong.Skip(2).FirstOrDefault(x => x.StartsWith("#ctb=", StringComparison.Ordinal))?.Substring(5);
+                bool khongMo = dong.Skip(2).Contains("#khongmo");
                 var pages = new List<PlotPage>();
                 for (int i = 2; i < dong.Length; i++)
                 {
+                    if (dong[i].StartsWith("#", StringComparison.Ordinal))
+                        continue;
                     double[] v = dong[i].Split(',').Select(x => double.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : double.NaN).ToArray();
                     if (v.Length != 4 || v.Any(double.IsNaN))
                         continue;
@@ -323,10 +328,10 @@ namespace OhtaTool.Plugin
                     {
                         Device = r.Values.Device,
                         Media = r.Values.Media,
-                        StyleSheet = r.Values.StyleSheet ?? string.Empty,
+                        StyleSheet = ctb ?? r.Values.StyleSheet ?? string.Empty,
                         Lineweights = r.Values.Lineweights ?? true,
                         Merge = true,
-                        OpenAfter = r.Values.OpenAfter ?? true
+                        OpenAfter = !khongMo && (r.Values.OpenAfter ?? true)
                     }
                 };
                 CmdPrint();

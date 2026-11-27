@@ -27,6 +27,7 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Security" />
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="Microsoft.CSharp" /><!-- dynamic: dieu khien ZWCAD / AutoCAD qua COM (CadAn) -->
     <Reference Include="Microsoft.VisualBasic" /><!-- InputBox: ly do bo qua van de phong 3 -->
     <!-- Gop 番号.PDF (khu AI): chi bien dich; luc chay nap DLL tu _system\bin\ZwCAD (AiDon.GopPdf) nen exe khong mang DLL theo -->
     <PackageReference Include="PDFsharp" Version="6.2.4" ExcludeAssets="runtime" />

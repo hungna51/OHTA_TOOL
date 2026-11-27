@@ -428,11 +428,13 @@ namespace CsvTool.ViewModels
             var quet = new Dictionary<long, ThongTinTam>();
             _hinhQuet.Clear();
             var loiMoi = new List<LoiQuet>();
+            // chạy tự động không có người gõ: không hỏi số đường nhấn, thành cảnh báo chặn file A / PDF như bấm Esc
+            Func<string, int, int?> hoiSoNhan = _tuDong != null ? (Func<string, int, int?>)null : (ten, soDoan) => QuetHinhCad.HoiSoNhan(doc, ten, soDoan);
             foreach (DuLieuHinh d in hinh)
             {
                 try
                 {
-                    KetQuaHinh r = PhanTichHinh.Chay(d, CaiDat.DungSaiKheHo, CaiDat.CheDoTinh, (ten, soDoan) => QuetHinhCad.HoiSoNhan(doc, ten, soDoan), TaoFileA);
+                    KetQuaHinh r = PhanTichHinh.Chay(d, CaiDat.DungSaiKheHo, CaiDat.CheDoTinh, hoiSoNhan, _taoFileA);
                     if (r.Tam != null) quet[d.HandleKhung] = r.Tam;
                     _hinhQuet[d.HandleKhung] = (d, r);
                     loiMoi.AddRange(r.Loi);
@@ -453,7 +455,7 @@ namespace CsvTool.ViewModels
             if (daQuet && tinhGia && _giaDon != null)
             {
                 _giaDon.CongTy = congTy;
-                TinhGiaSauQuet(TrangThai + " ");
+                _viecGia = TinhGiaSauQuet(TrangThai + " ");
             }
             else if (daQuet) XuatTuDong(TrangThai + " ");
         }
@@ -819,7 +821,7 @@ namespace CsvTool.ViewModels
             TrangThai = tienTo + "Đã cập nhật " + _maDon + ".csv (" + ds.Count + " tấm).";
         }
 
-        private async void TinhGiaSauQuet(string tienTo)
+        private async Task TinhGiaSauQuet(string tienTo)
         {
             GiaDon don = _giaDon;
             BangGia b = await DocBangGiaNen(tienTo);
@@ -1079,8 +1081,10 @@ namespace CsvTool.ViewModels
             if (chan > 0) { TrangThai += " Còn " + chan + " lỗi / cảnh báo, chưa tạo file A và PDF. Sửa ở tab Error rồi quét lại."; return; }
             var tam = _tatCa.Where(d => d.Tam != null && !d.BoQua).ToList();
             if (tam.Count == 0) return;
-            taoA = taoA && ChoGhiDe(DuongFileA);
-            inPdf = inPdf && ChoGhiDe(DuongPdf);
+            string fA = taoA ? TepGhi(DuongFileA, _tuDong?.MocA ?? 0) : null;
+            string fPdf = inPdf ? TepGhi(DuongPdf, _tuDong?.MocPdf ?? 0) : null;
+            taoA = fA != null;
+            inPdf = fPdf != null;
 
             if (taoA)
             {
@@ -1104,7 +1108,7 @@ namespace CsvTool.ViewModels
                 }
                 if (loi.Count == 0)
                 {
-                    try { loi = TaoFileACad.Ghi(doc, DuongFileA, ds); }
+                    try { loi = TaoFileACad.Ghi(doc, fA, ds); }
                     catch (Exception ex) { TrangThai += " Không tạo được file A: " + ex.Message; return; }
                 }
                 if (loi.Count > 0)
@@ -1119,33 +1123,126 @@ namespace CsvTool.ViewModels
                     TrangThai += " " + loi.Count + " lỗi khi tạo file A (xem tab Error), chưa tạo file A và PDF.";
                     return;
                 }
-                TrangThai += " Đã tạo " + Path.GetFileName(DuongFileA) + ".";
+                TrangThai += " Đã tạo " + Path.GetFileName(fA) + ".";
+                if (_tuDong != null) _tuDong.FileA = fA;
             }
 
             if (inPdf)
             {
                 var thuTu = tam.Where(d => PhanTichKhung.LaTamGiaCong(d.Tam.Tt)).Concat(tam.Where(d => !PhanTichKhung.LaTamGiaCong(d.Tam.Tt)));
-                var dong = new List<string> { _profileIn ?? ProfileTheoBanVe, DuongPdf };
+                var dong = new List<string> { _profileIn ?? ProfileTheoBanVe, fPdf };
                 dong.AddRange(thuTu.Select(d => string.Join(",", new[] { d.Khung.MinX, d.Khung.MinY, d.Khung.MaxX, d.Khung.MaxY }
                     .Select(v => v.ToString("R", CultureInfo.InvariantCulture)))));
+                // chạy tự động: in màu theo layer (ohta_mau.ctb), không mở PDF trên máy đang chạy CAD ẩn
+                if (_tuDong != null) { dong.Add("#ctb=" + CtbTuDong); dong.Add("#khongmo"); }
                 // OHTATOOL.dll in giúp (dùng chung máy in, profile, gộp PDF của tab PRINT); 2 DLL không tham chiếu nhau
                 AppDomain.CurrentDomain.SetData("OHTA_CSV_PDF", string.Join("\n", dong));
-                doc.SendStringToExecute("OHTA_CSV_PDF\n", true, false, true);
-                TrangThai += " Đang in " + tam.Count + " tấm ra " + _maDon + ".pdf.";
+                doc.SendStringToExecute(_tuDong != null ? "OHTA_CSV_PDF\nOHTA_XUAT_DON_KET\n" : "OHTA_CSV_PDF\n", true, false, true);
+                TrangThai += " Đang in " + tam.Count + " tấm ra " + Path.GetFileName(fPdf) + ".";
+                if (_tuDong != null) { _tuDong.Pdf = fPdf; _choPdf = true; }
             }
         }
+
+        /// <summary>Kiểu in khi chạy tự động: giữ màu layer, cyan / trắng in thành đen. OhtaTeams tạo file này trong thư mục Plot Styles.</summary>
+        internal const string CtbTuDong = "ohta_mau.ctb";
 
         private string DuongFileA => _thuMuc == null ? null : Path.Combine(_thuMuc, _maDon + "-A.dxf");
         private string DuongPdf => _thuMuc == null ? null : Path.Combine(_thuMuc, _maDon + ".pdf");
 
-        /// <summary>File đã có thì hỏi trước khi ghi đè; chọn Không thì giữ file cũ và báo.</summary>
-        private bool ChoGhiDe(string f)
+        /// <summary>
+        /// Chỗ ghi file A / PDF; null = không ghi. Bấm tay: file đã có thì hỏi, chọn Không thì giữ file cũ.
+        /// Chạy tự động (OHTA_XUAT_DON): không hỏi, file đã bị sửa tay thì ghi sang "(2)".
+        /// </summary>
+        private string TepGhi(string f, long mocCu)
         {
-            if (f == null || !File.Exists(f)) return true;
+            if (f == null) return null;
+            if (_tuDong != null) return Core.XuatDon.TepRa(f, mocCu, File.Exists, x => File.GetLastWriteTimeUtc(x).Ticks);
+            if (!File.Exists(f)) return f;
             bool co = System.Windows.MessageBox.Show(Path.GetFileName(f) + " đã có. Ghi đè file cũ?", "OHTA CSV",
                 System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes;
             if (!co) TrangThai += " Giữ nguyên " + Path.GetFileName(f) + ".";
-            return co;
+            return co ? f : null;
+        }
+
+        // ── Chạy tự động (OHTA_XUAT_DON): quét toàn bản vẽ → CSV + giá → file A → PDF, kết quả ra ai\xuat_don.json ──
+
+        private KetQuaXuatDon _tuDong;
+        private string _fKetQua;
+        private bool _choGia, _choPdf;
+        private Task _viecGia;
+
+        /// <summary>Không hỏi gì. congTy rỗng → dùng công ty đã lưu trong -gia.json (chưa có thì không tính giá).</summary>
+        internal async void XuatDonTuDong(Document doc, string congTy)
+        {
+            var kq = new KetQuaXuatDon { BatDau = DateTime.Now.ToString("s", CultureInfo.InvariantCulture) };
+            _tuDong = kq;
+            _choGia = _choPdf = false;
+            _viecGia = null;
+            try
+            {
+                CloudLoiTam.Xoa();
+                _docThietLap = null;   // đọc lại thiết lập của đơn: file data / giá có thể vừa được ghi từ ngoài CAD
+                NapThietLap(doc);
+                if (_thuMuc == null) throw new InvalidOperationException("Bản vẽ chưa lưu, chưa có thư mục đơn.");
+                _fKetQua = Core.XuatDon.DuongKetQua(_thuMuc);
+                KetQuaXuatDon cu = Core.XuatDon.Doc(_fKetQua);
+                if (cu != null) { kq.MocA = cu.MocA; kq.MocPdf = cu.MocPdf; }
+                Core.XuatDon.Ghi(_fKetQua, kq);   // xoá kết quả lần trước: bên đợi không đọc nhầm "xong" cũ
+
+                string cty = (congTy ?? "").Trim();
+                if (cty != "" && _giaDon != null) { _giaDon.CongTy = CongTyTim.TimDung(_dsMucCongTy, cty)?.Ten ?? cty; _giaDon.KhongTinhSauQuet = false; }
+                string loi = KiemTruocQuet();
+                if (loi != null) throw new InvalidOperationException(loi);
+                CaiDat.CheDoTinh = _cheDo;
+
+                bool a = _taoFileA, p = _inPdf;
+                _taoFileA = _inPdf = true;   // không ghi registry: ô tick trên tab giữ nguyên
+                try { QuetCad(doc, true, TinhGiaBat && !string.IsNullOrEmpty(CongTy), CongTy); }
+                finally { _taoFileA = a; _inPdf = p; }
+                if (_viecGia != null) { _choGia = true; await _viecGia; }
+            }
+            catch (Exception ex) { kq.Loi.Add(ex.Message); }
+            _choGia = false;
+            HoanTatTuDong();
+        }
+
+        /// <summary>Lệnh OHTA_XUAT_DON_KET chạy sau OHTA_CSV_PDF: PDF đã in xong (hoặc lỗi).</summary>
+        internal void XongPdfTuDong()
+        {
+            _choPdf = false;
+            HoanTatTuDong();
+        }
+
+        /// <summary>Đợi cả đọc giá lẫn in PDF xong mới ghi "xong": OhtaTeams đóng bản vẽ ngay khi thấy cờ này.</summary>
+        private void HoanTatTuDong()
+        {
+            KetQuaXuatDon kq = _tuDong;
+            if (kq == null || _fKetQua == null) { _tuDong = null; return; }
+            if (!_choGia)
+            {
+                kq.SoTam = _tatCa.Count(d => d.Tam != null && !d.BoQua);
+                kq.Loi.AddRange(DsLoi.Where(l => !l.LaGia).Select(l => l.Ten + ": " + l.NoiDung).Where(s => !kq.Loi.Contains(s)));
+                kq.CanhBao = DsLoi.Where(l => l.LaGia).Select(l => l.Ten + ": " + l.NoiDung).Distinct().ToList();
+                kq.TrangThai = (TrangThai ?? "").Trim();
+                DateTime bd = DateTime.Parse(kq.BatDau, CultureInfo.InvariantCulture);
+                string fCsv = _thuMuc == null ? null : CsvXuat.DuongCuoi(_thuMuc, _maDon);
+                kq.Csv = fCsv != null && File.Exists(fCsv) && File.GetLastWriteTime(fCsv) >= bd.AddSeconds(-2) ? fCsv : null;
+                if (kq.FileA != null && kq.FileA == DuongFileA && File.Exists(kq.FileA)) kq.MocA = File.GetLastWriteTimeUtc(kq.FileA).Ticks;
+            }
+            if (!_choGia && !_choPdf)
+            {
+                if (kq.Pdf != null && !(File.Exists(kq.Pdf) && File.GetLastWriteTime(kq.Pdf) >= DateTime.Parse(kq.BatDau, CultureInfo.InvariantCulture).AddSeconds(-2)))
+                {
+                    kq.Loi.Add("Không in được " + Path.GetFileName(kq.Pdf) + " (xem dòng lệnh [OI]).");
+                    kq.Pdf = null;
+                }
+                else if (kq.Pdf != null && kq.Pdf == DuongPdf) kq.MocPdf = File.GetLastWriteTimeUtc(kq.Pdf).Ticks;
+                kq.Xong = true;
+                kq.ThanhCong = kq.Loi.Count == 0 && kq.Csv != null && kq.FileA != null && kq.Pdf != null;
+                _tuDong = null;
+            }
+            try { Core.XuatDon.Ghi(_fKetQua, kq); }
+            catch (Exception ex) { try { CadApplication.DocumentManager.MdiActiveDocument?.Editor.WriteMessage("\n[CSV] Khong ghi duoc xuat_don.json: " + ex.Message); } catch { } }
         }
 
         /// <summary>2 nút Xuất file A / Xuất PDF: dùng kết quả lượt quét gần nhất, không cần tích ô.</summary>

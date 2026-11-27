@@ -188,6 +188,27 @@ namespace CsvTool.CadServices
         /// đặt lại layer của chữ. Chữ gốc trên bản vẽ S giữ nguyên; trả về nét mới (người gọi xoá sau khi chép).
         /// ZWCAD có lệnh TXTEXP sẵn; AutoCAD chỉ có khi cài Express Tools.
         /// </summary>
+        /// <summary>Bản chép của chữ (chưa thêm vào bản vẽ): kiểu mặc định → kiểu OHTA_TXT (txt.shx, tạo nếu chưa có). Chữ gốc không đổi.</summary>
+        private static void DoiFontTxt(Database db, Transaction tr, Entity c)
+        {
+            ObjectId kieu = c is DBText t ? t.TextStyleId : c is MText m ? m.TextStyleId : ObjectId.Null;
+            if (kieu.IsNull) return;
+            var s = (TextStyleTableRecord)tr.GetObject(kieu, OpenMode.ForRead);
+            string noi = c is DBText t2 ? t2.TextString : ((MText)c).Contents;
+            if (!ChuFileA.DoiSangTxt(s.Name, s.FileName, noi)) return;
+            var bang = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
+            ObjectId txt;
+            if (bang.Has(ChuFileA.KieuTxt)) txt = bang[ChuFileA.KieuTxt];
+            else
+            {
+                bang.UpgradeOpen();
+                var r = new TextStyleTableRecord { Name = ChuFileA.KieuTxt, FileName = "txt.shx", XScale = 1.0 };
+                txt = bang.Add(r);
+                tr.AddNewlyCreatedDBObject(r, true);
+            }
+            if (c is DBText d) d.TextStyleId = txt; else ((MText)c).TextStyleId = txt;
+        }
+
         private static List<ObjectId> TachChu(Document doc, List<ObjectId> chu)
         {
             var kq = new List<ObjectId>();
@@ -208,6 +229,7 @@ namespace CsvTool.CadServices
                         lop = e.Layer;
                         var kg = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
                         var c = (Entity)e.Clone();
+                        DoiFontTxt(db, tr, c);
                         ban = kg.AppendEntity(c);
                         tr.AddNewlyCreatedDBObject(c, true);
                         truoc = new HashSet<ObjectId>(kg.Cast<ObjectId>());

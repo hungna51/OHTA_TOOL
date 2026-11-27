@@ -23,7 +23,7 @@ namespace OhtaTeams
 
             // Tab "Tạo dữ liệu DXF từ ảnh" trên CAD gọi Thử nhanh chạy ẩn (ThuNhanhCli); "--thu-nhanh" mở cửa sổ Thử nhanh
             bool moThuNhanh = args.Length > 0 && args[0] == "--thu-nhanh";
-            if (args.Length > 0 && args[0].StartsWith("--thu-nhanh-", StringComparison.Ordinal)) return ThuNhanhCli.Chay(args);
+            if (args.Length > 0 && (args[0].StartsWith("--thu-nhanh-", StringComparison.Ordinal) || args[0] == "--xuat-don")) return ThuNhanhCli.Chay(args);
 
             var app = new Application();
             // Lỗi không bắt được → hiện chữ thay vì tắt im lặng

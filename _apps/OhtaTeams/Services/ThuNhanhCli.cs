@@ -54,6 +54,8 @@ namespace TeamsTool.Services
                         return KetQua(TinhChinh(CanTs(ts)).GetAwaiter().GetResult());
                     case "--thu-nhanh-hoan-tac":
                         return KetQua(HoanTac(CanTs(ts)).GetAwaiter().GetResult());
+                    case "--xuat-don":
+                        return XuatDon(CanTs(ts), args.Length > 2 ? args[2] : "");
                     default:
                         In("#LOI Lệnh không hiểu: " + lenh);
                         return 1;
@@ -64,6 +66,22 @@ namespace TeamsTool.Services
                 In("#LOI " + (ex is AggregateException ag ? ag.GetBaseException() : ex).Message.Replace("\r", "").Replace("\n", " — "));
                 return 1;
             }
+        }
+
+        /// <summary>
+        /// --xuat-don &lt;thư mục đơn&gt; [công ty]: gom ai\ban_ve → &lt;đơn&gt;-s.dxf (nếu có DXF) rồi CAD ẩn xuất CSV có giá + file A + PDF.
+        /// Mã đơn = tên tệp *-s.dxf có sẵn, không có thì tên thư mục. "#KQ" = nội dung ai\xuat_don.json; mã thoát 0 khi thành công.
+        /// </summary>
+        private static int XuatDon(string tm, string congTy)
+        {
+            tm = Path.GetFullPath(tm);
+            string[] s = Directory.GetFiles(tm, "*-s.dxf");
+            string title = s.Length == 1 ? Path.GetFileName(s[0]).Substring(0, Path.GetFileName(s[0]).Length - 6) : Path.GetFileName(tm);
+            bool gom = Directory.Exists(AiDon.ThuMucBanVe(tm)) && Directory.GetFiles(AiDon.ThuMucBanVe(tm), "*.dxf").Length > 0;
+            var (kq, ghiChu) = AiDon.XuatDon(tm, title, congTy, gom, x => In("@ " + x), CancellationToken.None).GetAwaiter().GetResult();
+            if (ghiChu != null) In("@ " + ghiChu);
+            In("#KQ " + File.ReadAllText(Path.Combine(tm, "ai", "xuat_don.json"), Encoding.UTF8).Replace("\n", " "));
+            return kq.ThanhCong ? 0 : 1;
         }
 
         private static string CanTs(string ts) => string.IsNullOrWhiteSpace(ts) ? throw new ArgumentException("Thiếu tham số (tệp / thư mục lần thử).") : ts;

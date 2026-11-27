@@ -85,7 +85,7 @@ namespace TeamsTool.Views
         public void DuaVaoPhong1() => Chay(1, false);
 
         /// <summary>Việc tu → phòng: 1–2 đọc (phòng 1); 3, 4, 6, 7, 9, 11 AI kiểm / đọc kỹ / mẫu / bài học (phòng 2); 5, 8, 10 vẽ trên máy (phòng 3).</summary>
-        private static int PhongCua(int tu) => tu <= 2 ? 1 : tu == 5 || tu == 8 || tu == 10 ? 3 : 2;
+        private static int PhongCua(int tu) => tu <= 2 ? 1 : tu == 5 || tu == 8 || tu == 10 || tu == 12 ? 3 : 2;
 
         private static string TenViec(int tu)
         {
@@ -102,6 +102,7 @@ namespace TeamsTool.Views
                 case 9: return "cập nhật theo câu trả lời";
                 case 10: return "vẽ sơ đồ đỉnh";
                 case 11: return "đọc kỹ & chọn mẫu";
+                case 12: return "gom bản vẽ S + xuất CSV, file A, PDF";
                 default: return "việc " + tu;
             }
         }
@@ -179,6 +180,9 @@ namespace TeamsTool.Views
                 {
                     case 5:
                         await VeDxf();
+                        return;
+                    case 12:
+                        Bao(await XuatDon(tn?.CongTy));
                         return;
                     case 10:
                     {
@@ -301,7 +305,33 @@ namespace TeamsTool.Views
                          + (canh5.Count > 0 ? "\n⚠ Góc / khoét cần kiểm:\n" + string.Join("\n", canh5) : "")
                          + (loi5.Count > 0 ? "\nChưa vẽ được:\n" + string.Join("\n", loi5) : "");
             Bao(bao);
+            if (TuXuatSauVe && kq5.Any(k => k.Loi == null))
+            {
+                bao += "\n\n" + await XuatDon(AiDon.DocTiepNhan(_tm)?.CongTy);
+                Bao(bao);
+            }
             return bao;
+        }
+
+        /// <summary>Ô "Tự xuất sau khi vẽ" ở phòng 3. shortcut: nhớ trong phiên app, mở lại app thì bật lại; cần nhớ lâu thì lưu vào CaiDatTeams.</summary>
+        private static bool TuXuatSauVe = true;
+
+        /// <summary>Gom ai\ban_ve → &lt;đơn&gt;-s.dxf rồi CAD ẩn xuất CSV có giá + file A + PDF; trả câu báo (lỗi cũng là câu báo, không ném).</summary>
+        private async Task<string> XuatDon(string congTy)
+        {
+            try
+            {
+                var (kq, ghiChu) = await AiDon.XuatDon(_tm, _d.Title, congTy, true, Bao, _huy.Token);
+                string Ten(string f) => f == null ? "—" : Path.GetFileName(f);
+                return (kq.ThanhCong ? "✓ Đã xuất " + kq.SoTam + " tấm: " : "⚠ Xuất chưa đủ (" + kq.SoTam + " tấm): ")
+                       + "CSV " + Ten(kq.Csv) + " · file A " + Ten(kq.FileA) + " · PDF " + Ten(kq.Pdf)
+                       + (ghiChu != null ? "\n" + ghiChu : "")
+                       + (kq.Loi.Count > 0 ? "\nLỗi (sửa trên CAD rồi bấm 📦 Xuất lại):\n" + string.Join("\n", kq.Loi.Take(15)) + (kq.Loi.Count > 15 ? "\n… còn " + (kq.Loi.Count - 15) + " lỗi" : "") : "")
+                       + (kq.CanhBao.Count > 0 ? "\nCảnh báo giá:\n" + string.Join("\n", kq.CanhBao.Take(10)) : "")
+                       + (kq.ThanhCong ? "" : "\n" + kq.TrangThai);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { return "Chưa xuất được CSV / file A / PDF: " + ex.Message; }
         }
 
         // ---------- Phòng 1: Nhận & Đọc ----------
@@ -982,7 +1012,19 @@ namespace TeamsTool.Views
                 b.ToolTip = "Vẽ trải phẳng bằng ezdxf trên môi trường moi-truong-ve.dxf theo mẫu biên dạng: viền 0-KAKOU, đường bẻ DASHED, dim, F-name, Khung_IN → ai\\ban_ve\\<bango>.dxf. "
                             + "Tệp đã sửa trên CAD không bị ghi đè. Lỗ vẽ theo vị trí tâm đọc được (nhóm lỗ thiếu vị trí → báo).";
             }));
-            nut.Children.Add(KieuTeams.Nut("📄 Mở CSV", _mau, (s, e) => Mo(AiDon.FileCsv(_tm, _d.Title)), chinh: false).Also(b => b.ToolTip = "ai\\trien_khai.csv — bango tạm <mã>-<số>, GRO đánh bango thật trên CAD"));
+            nut.Children.Add(KieuTeams.Nut("📄 CSV AI", _mau, (s, e) => Mo(AiDon.FileCsv(_tm, _d.Title)), chinh: false).Also(b => b.ToolTip = "ai\\<đơn>-ai.csv — bảng triển khai của AI, bango tạm <mã>-<số>"));
+            nut.Children.Add(KieuTeams.Nut("📦 Gom & xuất", _mau, (s, e) => Chay(12, false), chinh: false).Also(b =>
+            {
+                b.IsEnabled = !chay && Directory.Exists(AiDon.ThuMucBanVe(_tm)) && Directory.GetFiles(AiDon.ThuMucBanVe(_tm), "*.dxf").Length > 0;
+                b.ToolTip = "Gom ai\\ban_ve thành <đơn>-s.dxf, rồi ZWCAD chạy ẩn xuất <đơn>.csv có giá + <đơn>-A.dxf + <đơn>.pdf (lệnh OHTA_XUAT_DON). "
+                            + "Còn lỗi đỏ thì không tạo file A / PDF. File A / PDF đã sửa tay thì ghi bản (2).";
+            }));
+            var tuXuat = new CheckBox { Content = "Tự xuất sau khi vẽ", IsChecked = TuXuatSauVe, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
+            tuXuat.Click += (s, e) => TuXuatSauVe = tuXuat.IsChecked == true;
+            nut.Children.Add(tuXuat);
+            string tenDon = PhongTiepNhan.TenAnToan(_d.Title);
+            foreach (var (chu, f) in new[] { ("📄 CSV", AiDon.FileCsvGia(_tm, _d.Title)), ("📄 File A", Path.Combine(_tm, tenDon + "-A.dxf")), ("📄 PDF", Path.Combine(_tm, tenDon + ".pdf")) })
+                if (File.Exists(f)) nut.Children.Add(KieuTeams.Nut(chu, _mau, (s, e) => Mo(f), chinh: false).Also(b => b.ToolTip = f));
             nut.Children.Add(KieuTeams.Nut("📋 Chép tóm tắt", _mau, (s, e) =>
             {
                 try { Clipboard.SetText(tomTat); _trangThai.Text = "Đã chép bảng tóm tắt triển khai."; }

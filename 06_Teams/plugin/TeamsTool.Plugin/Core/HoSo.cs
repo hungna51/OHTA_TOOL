@@ -33,7 +33,10 @@ namespace TeamsTool.Core
             }
             string ai = Path.Combine(tm, PhongTiepNhan.ThuMucAi), ten = PhongTiepNhan.TenAnToan(title);
             Chuyen(Path.Combine(ai, PhongTiepNhan.TenBango(title)), Path.Combine(tm, PhongTiepNhan.TenBango(title)));
-            Chuyen(Path.Combine(ai, "trien_khai.csv"), Path.Combine(tm, ten + ".csv"));
+            // 27/11: <đơn>.csv ở thư mục đơn là CSV có tính tiền của tab CSV; bảng AI dời vào ai\<đơn>-ai.csv
+            Chuyen(Path.Combine(ai, "trien_khai.csv"), Path.Combine(ai, ten + "-ai.csv"));
+            string csvGoc = Path.Combine(tm, ten + ".csv");
+            if (LaCsvAi(csvGoc)) Chuyen(csvGoc, Path.Combine(ai, ten + "-ai.csv"));
             string hs = Path.Combine(ai, ThuMuc);
             if (Directory.Exists(hs))
                 foreach (string f in Directory.GetFiles(hs))
@@ -47,6 +50,19 @@ namespace TeamsTool.Core
                     Chuyen(f, Path.Combine(hs, goc, tenTep));
                 }
             return so;
+        }
+
+        /// <summary>CSV do phòng AI ghi (dòng đầu đúng tiêu đề 7 cột của PhongTrienKhai), không phải CSV tính tiền của tab CSV.</summary>
+        public static bool LaCsvAi(string f)
+        {
+            try
+            {
+                if (!File.Exists(f)) return false;
+                using (var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var r = new StreamReader(s, System.Text.Encoding.UTF8, true))
+                    return (r.ReadLine() ?? "").Trim('﻿', ' ', '\r') == PhongTrienKhai.TieuDeCsv;
+            }
+            catch (IOException) { return false; }
         }
 
         /// <summary>Tên tấm &lt;đơn&gt;-n: đánh liên tục các tấm Mới theo thứ tự bảng (bản vẽ rồi tấm) — trùng bango phòng 3, tên DXF, CSV.</summary>

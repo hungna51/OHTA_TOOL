@@ -607,8 +607,10 @@ namespace TeamsTool.Services
         private static string BangFname(string ten) => string.Join("\n", OhtaTool.Plugin.Core.FnameDataStore.ReadLines(ThuMucFname, ten));
 
         public static string FileTrienKhai(string tm) => Path.Combine(tm, PhongTiepNhan.ThuMucAi, "trien_khai.json");
-        /// <summary>Bảng triển khai &lt;đơn&gt;.csv — ở thư mục đơn (18/11, trước là ai\trien_khai.csv).</summary>
-        public static string FileCsv(string tm, string title) => Path.Combine(tm, PhongTiepNhan.TenAnToan(title) + ".csv");
+        /// <summary>Bảng triển khai của AI ai\&lt;đơn&gt;-ai.csv (27/11). &lt;đơn&gt;.csv ở thư mục đơn là CSV có tính tiền, do OHTA_XUAT_DON / tab CSV ghi.</summary>
+        public static string FileCsv(string tm, string title) => Path.Combine(tm, PhongTiepNhan.ThuMucAi, PhongTiepNhan.TenAnToan(title) + "-ai.csv");
+        /// <summary>CSV có tính tiền (tab CSV, lệnh OHTA_XUAT_DON).</summary>
+        public static string FileCsvGia(string tm, string title) => Path.Combine(tm, PhongTiepNhan.TenAnToan(title) + ".csv");
         public static KetQuaTrienKhai DocTrienKhai(string tm) => File.Exists(FileTrienKhai(tm)) ? PhongTrienKhai.Doc(File.ReadAllText(FileTrienKhai(tm), Encoding.UTF8)) : null;
         public static void Ghi(string tm, KetQuaTrienKhai kq) => GhiAnToan(FileTrienKhai(tm), PhongTrienKhai.Ghi(kq));
 
@@ -939,6 +941,49 @@ namespace TeamsTool.Services
                     ThieuDim = (x.Get("thieu_dim") as List<object> ?? new List<object>()).OfType<string>().ToList(),
                     CanhBao = (x.Get("canh_bao") as List<object> ?? new List<object>()).OfType<string>().ToList(),
                 }).ToList();
+        }
+
+        /// <summary>Bản vẽ S của đơn: các DXF trong ai\ban_ve gom lại (gom_s.py), ở thư mục đơn cạnh &lt;đơn&gt;.csv.</summary>
+        public static string FileS(string tm, string title) => Path.Combine(tm, PhongTiepNhan.TenAnToan(title) + "-s.dxf");
+
+        /// <summary>Gom ai\ban_ve\*.dxf → &lt;đơn&gt;-s.dxf. Trả file đã ghi: "(2)" khi bản -s.dxf đã sửa tay / đang mở.</summary>
+        public static async Task<string> GomS(string tm, string title, CancellationToken huy)
+        {
+            TinhTrangPython tt = await KiemPython();
+            if (!tt.SanSang) throw new InvalidOperationException(tt.Loi);
+            var (ma, ra) = await ChayLenh(tt.Python, ThuMucVeDxf, huy, Path.Combine(ThuMucVeDxf, "gom_s.py"), ThuMucBanVe(tm), FileS(tm, title));
+            string dong = DongCuoi(ra);
+            if (ma != 0 || !dong.StartsWith("ra ", StringComparison.Ordinal)) throw new InvalidOperationException("gom_s.py lỗi: " + dong);
+            return dong.Substring(3).Trim();
+        }
+
+        private static bool _daTaoCtb;
+
+        /// <summary>
+        /// Gom bản vẽ S (nếu gom = true) rồi CAD ẩn xuất &lt;đơn&gt;.csv có giá + file A + PDF (CadAn / lệnh OHTA_XUAT_DON).
+        /// Luôn xuất theo &lt;đơn&gt;-s.dxf: người đã sửa tay bản này thì bản sửa tay thắng, bản AI vẽ lại nằm ở "(2)".
+        /// </summary>
+        public static async Task<(CadAn.KetQua Kq, string GhiChu)> XuatDon(string tm, string title, string congTy, bool gom, Action<string> bao, CancellationToken huy)
+        {
+            string ghiChu = null;
+            PhongHoSo.ChuyenCauTrucCu(tm, title);   // <đơn>.csv cũ của AI phải vào ai\ trước khi tab CSV ghi <đơn>.csv có giá
+            if (PhongHoSo.LaCsvAi(FileCsvGia(tm, title)))   // chưa chuyển được (đang mở, hoặc ai\ đã có -ai.csv): không để bị ghi đè
+                throw new IOException(Path.GetFileName(FileCsvGia(tm, title)) + " vẫn là bảng của AI (đang mở, hoặc ai\\ đã có " + Path.GetFileName(FileCsv(tm, title)) + "). Đóng / dời tệp rồi xuất lại.");
+            if (gom)
+            {
+                bao("Gom bản vẽ S…");
+                string s = await GomS(tm, title, huy);
+                if (!string.Equals(s, FileS(tm, title), StringComparison.OrdinalIgnoreCase))
+                    ghiChu = Path.GetFileName(FileS(tm, title)) + " đã sửa tay / đang mở: xuất theo bản đó, bản AI vừa gom ở " + Path.GetFileName(s) + ".";
+            }
+            if (!_daTaoCtb)   // kiểu in ohta_mau.ctb vào thư mục Plot Styles của ZWCAD / AutoCAD
+            {
+                TinhTrangPython tt = await KiemPython();
+                var (ma, ra) = await ChayLenh(tt.Python, ThuMucVeDxf, huy, Path.Combine(ThuMucVeDxf, "ctb_mau.py"));
+                if (ma != 0) throw new InvalidOperationException("ctb_mau.py lỗi: " + DongCuoi(ra));
+                _daTaoCtb = true;
+            }
+            return (await CadAn.XuatDon(FileS(tm, title), congTy, Goc, bao, huy), ghiChu);
         }
 
         /// <summary>

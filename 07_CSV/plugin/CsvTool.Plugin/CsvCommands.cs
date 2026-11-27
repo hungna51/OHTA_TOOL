@@ -1,10 +1,12 @@
 using CsvTool.ViewModels;
 #if ZWCAD
 using ZwSoft.ZwCAD.ApplicationServices;
+using ZwSoft.ZwCAD.EditorInput;
 using ZwSoft.ZwCAD.Runtime;
 using CadApplication = ZwSoft.ZwCAD.ApplicationServices.Application;
 #else
 using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
 using CadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
 #endif
@@ -37,6 +39,28 @@ namespace CsvTool
 
         [CommandMethod("CSVXUATPDF")]
         public void XuatPdf() => Chay((vm, doc) => vm.XuatNgay(false, true));
+
+        /// <summary>
+        /// Chạy tự động (OhtaTeams mở bản vẽ S trong CAD ẩn rồi gửi lệnh này): hỏi 1 dòng công ty (Enter = công ty đã lưu),
+        /// rồi quét toàn bản vẽ → &lt;đơn&gt;.csv có giá → file A → PDF, không hỏi gì thêm. Kết quả ở ai\xuat_don.json.
+        /// Chưa mở tab CSV vẫn chạy được: dựng ViewModel không giao diện.
+        /// </summary>
+        [CommandMethod("OHTA_XUAT_DON")]
+        public void XuatDon()
+        {
+            Document doc = CadApplication.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            var o = new PromptStringOptions("\n[CSV] Cong ty (Enter = cong ty da luu): ") { AllowSpaces = true };
+            PromptResult r = doc.Editor.GetString(o);
+            if (r.Status != PromptStatus.OK) return;
+            CsvTabViewModel vm = CsvTabViewModel.HienTai ?? new CsvTabViewModel("CSV", "", null, null);
+            try { vm.XuatDonTuDong(doc, r.StringResult); }
+            catch (System.Exception ex) { doc.Editor.WriteMessage("\n[CSV] Loi xuat don: " + ex.Message); }
+        }
+
+        /// <summary>Lệnh nội bộ, OHTA_XUAT_DON xếp sau OHTA_CSV_PDF: báo PDF đã in xong để ghi "xong" vào xuat_don.json.</summary>
+        [CommandMethod("OHTA_XUAT_DON_KET")]
+        public void XuatDonKet() => CsvTabViewModel.HienTai?.XongPdfTuDong();
 
         private static void Chay(System.Action<CsvTabViewModel, Document> viec)
         {

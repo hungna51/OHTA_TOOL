@@ -625,11 +625,21 @@ namespace TeamsTool.Tests
                 System.IO.File.WriteAllText(System.IO.Path.Combine(tmCu, f), f);
             int soChuyen = PhongHoSo.ChuyenCauTrucCu(tmCu, "130996");
             bool Co(string f) => System.IO.File.Exists(System.IO.Path.Combine(tmCu, f));
-            Kiem("cau truc don moi: chuyen tep don cu", soChuyen + "|" + Co("130996-番号.PDF") + "|" + Co("130996.csv") + "|" + Co("ai\\ho_so\\_don.md") + "|" + Co("ai\\ho_so\\anh.json")
+            Kiem("cau truc don moi: chuyen tep don cu", soChuyen + "|" + Co("130996-番号.PDF") + "|" + Co("ai\\130996-ai.csv") + "|" + Co("ai\\ho_so\\_don.md") + "|" + Co("ai\\ho_so\\anh.json")
                  + "|" + Co("ai\\ho_so\\130996-1\\130996-1.md") + "|" + Co("ai\\ho_so\\130996-1\\130996-1-dinh.png") + "|" + Co("ai\\ho_so\\130996-12\\130996-12.png") + "|" + Co("ai\\ho_so\\khac.txt")
                  + "|" + PhongHoSo.ChuyenCauTrucCu(tmCu, "130996"),
                  "6|True|True|True|False|True|True|True|True|0");
             try { System.IO.Directory.Delete(tmCu, true); } catch (System.IO.IOException) { }
+            // 27/11: <đơn>.csv gốc do AI ghi → ai\<đơn>-ai.csv; CSV tính tiền (tiêu đề khác) giữ nguyên
+            string tmCsv = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_csv_" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(tmCsv, "ai"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(tmCsv, "1.csv"), PhongTrienKhai.TieuDeCsv + "\r\n1-1,5,SUS304,6,,68,35\r\n", new System.Text.UTF8Encoding(true));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(tmCsv, "2.csv"), "STT,N,Q\r\n", new System.Text.UTF8Encoding(true));
+            PhongHoSo.ChuyenCauTrucCu(tmCsv, "1");
+            PhongHoSo.ChuyenCauTrucCu(tmCsv, "2");
+            bool CoC(string f) => System.IO.File.Exists(System.IO.Path.Combine(tmCsv, f));
+            Kiem("csv AI goc -> ai\\-ai.csv, csv tinh tien giu", CoC("1.csv") + "|" + CoC("ai\\1-ai.csv") + "|" + CoC("2.csv") + "|" + CoC("ai\\2-ai.csv"), "False|True|True|False");
+            try { System.IO.Directory.Delete(tmCsv, true); } catch (System.IO.IOException) { }
 
             string goc = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_tm_" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(System.IO.Path.Combine(goc, "2026", "11", "Don 081106-15 Kozai"));
