@@ -1191,8 +1191,11 @@ namespace CsvTool.ViewModels
 
                 string cty = (congTy ?? "").Trim();
                 if (cty != "" && _giaDon != null) { _giaDon.CongTy = CongTyTim.TimDung(_dsMucCongTy, cty)?.Ten ?? cty; _giaDon.KhongTinhSauQuet = false; }
+                bool coCty = !string.IsNullOrEmpty(CongTy);
                 string loi = KiemTruocQuet();
-                if (loi != null) throw new InvalidOperationException(loi);
+                // chạy tự động mà đơn chưa có công ty: vẫn xuất, chỉ chưa tính giá (bấm tay thì tab bắt chọn công ty)
+                if (loi != null && !(!coCty && loi == "Chọn công ty, hoặc bỏ tích Tính giá.")) throw new InvalidOperationException(loi);
+                if (!coCty) kq.CanhBao.Add("Đơn chưa có công ty: " + _maDon + ".csv chưa tính giá. Chọn công ty ở tab CSV (hoặc ô Công ty phòng 1) rồi xuất lại.");
                 CaiDat.CheDoTinh = _cheDo;
 
                 bool a = _taoFileA, p = _inPdf;
@@ -1222,7 +1225,7 @@ namespace CsvTool.ViewModels
             {
                 kq.SoTam = _tatCa.Count(d => d.Tam != null && !d.BoQua);
                 kq.Loi.AddRange(DsLoi.Where(l => !l.LaGia).Select(l => l.Ten + ": " + l.NoiDung).Where(s => !kq.Loi.Contains(s)));
-                kq.CanhBao = DsLoi.Where(l => l.LaGia).Select(l => l.Ten + ": " + l.NoiDung).Distinct().ToList();
+                kq.CanhBao.AddRange(DsLoi.Where(l => l.LaGia).Select(l => l.Ten + ": " + l.NoiDung).Distinct().Where(s => !kq.CanhBao.Contains(s)));
                 kq.TrangThai = (TrangThai ?? "").Trim();
                 DateTime bd = DateTime.Parse(kq.BatDau, CultureInfo.InvariantCulture);
                 string fCsv = _thuMuc == null ? null : CsvXuat.DuongCuoi(_thuMuc, _maDon);

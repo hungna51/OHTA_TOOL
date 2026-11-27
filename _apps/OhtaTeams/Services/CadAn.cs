@@ -49,7 +49,8 @@ namespace TeamsTool.Services
                 {
                     Xong = o.Get("xong") as bool? == true, ThanhCong = o.Get("thanh_cong") as bool? == true,
                     Csv = o.GetString("csv"), FileA = o.GetString("file_a"), Pdf = o.GetString("pdf"), TrangThai = o.GetString("trang_thai") ?? "",
-                    SoTam = Convert.ToInt32(o.Get("so_tam") ?? 0), Loi = Ds("loi"), CanhBao = Ds("canh_bao"),
+                    SoTam = int.TryParse(o.Get("so_tam")?.ToString(), out int n) ? n : 0,   // JsonLite giữ số dạng JsonNumber (chuỗi gốc)
+                    Loi = Ds("loi"), CanhBao = Ds("canh_bao"),
                 };
             }
             catch (Exception) { return null; }   // chưa có / đang ghi dở: đọc lại lần sau
@@ -58,13 +59,33 @@ namespace TeamsTool.Services
         /// <summary>Chuỗi LISP: \ → /, bỏ " (đường dẫn Windows không chứa ").</summary>
         private static string Lisp(string s) => "\"" + s.Replace('\\', '/').Replace("\"", "") + "\"";
 
-        /// <summary>exe CAD từ App Paths: ZWCAD trước, rồi AutoCAD. Trả (exe, thư mục bin của plugin).</summary>
+        /// <summary>exe CAD: ZWCAD trước, rồi AutoCAD. Lấy từ đăng ký COM (LocalServer32 "…\ZWCAD.exe /Automation", máy này không có App Paths), dự phòng thư mục cài mặc định.</summary>
         private static (string Exe, string Loai) TimCad()
         {
-            foreach (var (exe, loai) in new[] { ("ZWCAD.exe", "ZwCAD"), ("acad.exe", "AutoCAD") })
-                using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + exe))
-                    if (k?.GetValue("") is string f && File.Exists(f.Trim('"'))) return (f.Trim('"'), loai);
+            foreach (var (progId, macDinh, loai) in new[] { ("ZWCAD.Application", @"C:\Program Files\ZWSOFT\ZWCAD 2026\ZWCAD.exe", "ZwCAD"), ("AutoCAD.Application", @"C:\Program Files\Autodesk\AutoCAD 2027\acad.exe", "AutoCAD") })
+            {
+                string f = null;
+                try
+                {
+                    using (RegistryKey k = Registry.ClassesRoot.OpenSubKey(progId + @"\CLSID"))
+                    using (RegistryKey s = k?.GetValue("") is string clsid ? Registry.ClassesRoot.OpenSubKey(@"CLSID\" + clsid + @"\LocalServer32") : null)
+                        f = ExeTuLenh(s?.GetValue("") as string);
+                }
+                catch (Exception) { }
+                if (f != null && File.Exists(f)) return (f, loai);
+                if (File.Exists(macDinh)) return (macDinh, loai);
+            }
             throw new InvalidOperationException("Máy chưa cài ZWCAD 2026 / AutoCAD 2027.");
+        }
+
+        /// <summary>"C:\…\ZWCAD.exe /Automation" hoặc "\"C:\…\acad.exe\" /Automation" → đường dẫn exe.</summary>
+        public static string ExeTuLenh(string lenh)
+        {
+            if (string.IsNullOrWhiteSpace(lenh)) return null;
+            lenh = lenh.Trim();
+            if (lenh.StartsWith("\"")) { int j = lenh.IndexOf('"', 1); return j > 0 ? lenh.Substring(1, j - 1) : null; }
+            int i = lenh.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            return i > 0 ? lenh.Substring(0, i + 4) : lenh;
         }
 
         /// <summary>
@@ -99,12 +120,12 @@ namespace TeamsTool.Services
                 bao("Đang mở " + (loai == "ZwCAD" ? "ZWCAD" : "AutoCAD") + " riêng (chạy ẩn)…");
                 p = Process.Start(new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
                 KetQua kq = null;
-                bool daBao = false;
+                bool daBao = false, an = Environment.GetEnvironmentVariable("OHTA_CAD_HIEN") != "1";   // =1: để hiện cửa sổ CAD khi gỡ lỗi
                 var dongHo = Stopwatch.StartNew();
                 while (dongHo.Elapsed.TotalSeconds < GiayToiDa)
                 {
                     await Task.Delay(1000, huy);
-                    try { p.Refresh(); if (p.MainWindowHandle != IntPtr.Zero) ShowWindow(p.MainWindowHandle, 0); } catch (Exception) { }   // CAD tự hiện cửa sổ: ẩn lại
+                    try { p.Refresh(); if (an && p.MainWindowHandle != IntPtr.Zero) ShowWindow(p.MainWindowHandle, 0); } catch (Exception) { }   // CAD tự hiện cửa sổ: ẩn lại
                     if (File.Exists(fJson) && File.GetLastWriteTimeUtc(fJson) > truoc)
                     {
                         if (!daBao) { bao("CAD đang quét, tạo file A, in PDF…"); daBao = true; }
