@@ -1,43 +1,31 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Services
 {
     /// <summary>
-    /// CAD chạy ẩn để xuất đơn không cần người mở bản vẽ: mở ZWCAD 2026 riêng qua COM (không có thì AutoCAD 2027),
-    /// giữ lại cho các đơn sau. Mỗi đơn: mở &lt;đơn&gt;-s.dxf → nạp OHTATOOL + CSVTOOL → lệnh OHTA_XUAT_DON →
-    /// đợi ai\xuat_don.json có "xong" → đóng bản vẽ (không lưu).
+    /// CAD chạy ẩn để xuất đơn không cần người mở bản vẽ: tự khởi động một ZWCAD 2026 RIÊNG (không có thì AutoCAD 2027)
+    /// với script /b — không dùng COM, vì COM của ZWCAD luôn bám vào CAD người dùng đang mở (DLL cũ, hiện trên màn hình).
+    /// Script: nạp CSVTOOL → OHTA_XUAT_DON_TEP (mở &lt;đơn&gt;-s.dxf chỉ đọc, chạy OHTA_XUAT_DON) → CAD tự đóng bản vẽ
+    /// không lưu và thoát khi ai\xuat_don.json có "xong".
+    /// shortcut: mỗi đơn mở một CAD mới (~20 giây khởi động); nhiều đơn liên tục thì đổi sang CAD chờ việc qua thư mục hàng đợi.
     /// Ranh giới với phần còn lại là đường dẫn + JSON, để sau thay bằng chương trình khác (Rust) dễ.
-    /// Mọi lời gọi COM chạy trên 1 luồng STA riêng: proxy COM gắn với luồng tạo ra nó.
     /// </summary>
     public static class CadAn
     {
         public const int GiayToiDa = 600;
-
-        private static readonly BlockingCollection<Action> Hang = new BlockingCollection<Action>();
-        private static Thread _luong;
-        private static dynamic _app;
-        private static string _loai;   // "ZwCAD" | "AutoCAD": thư mục bin của plugin
         private static readonly SemaphoreSlim Mot = new SemaphoreSlim(1, 1);
 
-        private static Task<T> TrenLuongCad<T>(Func<T> f)
-        {
-            if (_luong == null)
-            {
-                _luong = new Thread(() => { foreach (Action a in Hang.GetConsumingEnumerable()) a(); }) { IsBackground = true, Name = "CadAn" };
-                _luong.SetApartmentState(ApartmentState.STA);
-                _luong.Start();
-            }
-            var tcs = new TaskCompletionSource<T>();
-            Hang.Add(() => { try { tcs.SetResult(f()); } catch (Exception ex) { tcs.SetException(ex); } });
-            return tcs.Task;
-        }
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         /// <summary>Kết quả đọc từ ai\xuat_don.json (null khi lệnh chưa chạy tới bước ghi).</summary>
         public sealed class KetQua
@@ -45,7 +33,7 @@ namespace TeamsTool.Services
             public bool Xong, ThanhCong;
             public string Csv, FileA, Pdf, TrangThai = "";
             public int SoTam;
-            public System.Collections.Generic.List<string> Loi = new System.Collections.Generic.List<string>(), CanhBao = new System.Collections.Generic.List<string>();
+            public List<string> Loi = new List<string>(), CanhBao = new List<string>();
         }
 
         public static KetQua Doc(string fJson)
@@ -56,7 +44,7 @@ namespace TeamsTool.Services
                 using (var f = new FileStream(fJson, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var r = new StreamReader(f)) s = r.ReadToEnd();
                 if (!(JsonLite.Parse(s) is JsonObject o)) return null;
-                System.Collections.Generic.List<string> Ds(string k) => (o.Get(k) as System.Collections.Generic.List<object> ?? new System.Collections.Generic.List<object>()).OfType<string>().ToList();
+                List<string> Ds(string k) => (o.Get(k) as List<object> ?? new List<object>()).OfType<string>().ToList();
                 return new KetQua
                 {
                     Xong = o.Get("xong") as bool? == true, ThanhCong = o.Get("thanh_cong") as bool? == true,
@@ -67,34 +55,28 @@ namespace TeamsTool.Services
             catch (Exception) { return null; }   // chưa có / đang ghi dở: đọc lại lần sau
         }
 
-        /// <summary>Đuôi chuỗi LISP: \ → /, " bỏ (đường dẫn Windows không chứa ").</summary>
+        /// <summary>Chuỗi LISP: \ → /, bỏ " (đường dẫn Windows không chứa ").</summary>
         private static string Lisp(string s) => "\"" + s.Replace('\\', '/').Replace("\"", "") + "\"";
 
-        /// <summary>Mở (hoặc dùng lại) CAD ẩn. Chỉ ẩn khi chính mình vừa mở tiến trình mới — không bao giờ ẩn CAD người dùng đang làm.</summary>
-        private static void MoCad()
+        /// <summary>exe CAD từ App Paths: ZWCAD trước, rồi AutoCAD. Trả (exe, thư mục bin của plugin).</summary>
+        private static (string Exe, string Loai) TimCad()
         {
-            if (_app != null)
-            {
-                try { _ = _app.Documents.Count; return; } catch (Exception) { _app = null; }   // người dùng đã tắt
-            }
-            foreach (var (progId, loai, tenTienTrinh) in new[] { ("ZWCAD.Application.2026", "ZwCAD", "ZWCAD"), ("ZWCAD.Application", "ZwCAD", "ZWCAD"), ("AutoCAD.Application.26", "AutoCAD", "acad"), ("AutoCAD.Application", "AutoCAD", "acad") })
-            {
-                Type t = Type.GetTypeFromProgID(progId);
-                if (t == null) continue;
-                var truoc = Process.GetProcessesByName(tenTienTrinh).Select(p => p.Id).ToList();
-                dynamic app = Activator.CreateInstance(t);
-                bool moi = Process.GetProcessesByName(tenTienTrinh).Any(p => !truoc.Contains(p.Id));
-                if (moi) { try { app.Visible = false; } catch (Exception) { } }
-                for (int i = 0; i < 120; i++)   // CAD vừa mở: đợi tới khi nhận lệnh COM
-                {
-                    try { _ = app.Documents.Count; break; } catch (Exception) { Thread.Sleep(1000); }
-                }
-                _app = app;
-                _loai = loai;
-                return;
-            }
-            throw new InvalidOperationException("Máy chưa cài ZWCAD 2026 / AutoCAD 2027 (không thấy COM ZWCAD.Application / AutoCAD.Application).");
+            foreach (var (exe, loai) in new[] { ("ZWCAD.exe", "ZwCAD"), ("acad.exe", "AutoCAD") })
+                using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + exe))
+                    if (k?.GetValue("") is string f && File.Exists(f.Trim('"'))) return (f.Trim('"'), loai);
+            throw new InvalidOperationException("Máy chưa cài ZWCAD 2026 / AutoCAD 2027.");
         }
+
+        /// <summary>
+        /// Script /b: mỗi dòng như gõ trên dòng lệnh; dòng trống = Enter (công ty đã lưu). OHTATOOL (in PDF) thường đã được
+        /// OHTA_Loader nạp lúc mở CAD; nạp lại cũng chỉ báo trên dòng lệnh.
+        /// shortcut: script ghi UTF-8, đường dẫn đơn có chữ Nhật có thể hỏng; gặp thì đổi sang ghi theo mã trang của CAD.
+        /// </summary>
+        public static string Script(string fileS, string congTy, string dllOhta, string dllCsv) =>
+            "FILEDIA 0\n"
+            + "(command \"_.NETLOAD\" " + Lisp(dllOhta) + ")\n"
+            + "(command \"_.NETLOAD\" " + Lisp(dllCsv) + ")\n"
+            + "OHTA_XUAT_DON_TEP\n" + fileS + "\n" + (congTy ?? "").Replace("\n", " ").Trim() + "\n";
 
         /// <summary>
         /// Xuất đơn từ &lt;đơn&gt;-s.dxf: CSV có giá, file A, PDF (lệnh OHTA_XUAT_DON). Mỗi lúc chỉ 1 đơn.
@@ -103,41 +85,46 @@ namespace TeamsTool.Services
         public static async Task<KetQua> XuatDon(string fileS, string congTy, string goc, Action<string> bao, CancellationToken huy)
         {
             if (!File.Exists(fileS)) throw new FileNotFoundException("Chưa có " + Path.GetFileName(fileS) + " — vẽ DXF trước.", fileS);
-            string tm = Path.GetDirectoryName(fileS);
-            string fJson = Path.Combine(tm, "ai", "xuat_don.json");
+            string fJson = Path.Combine(Path.GetDirectoryName(fileS), "ai", "xuat_don.json");
             await Mot.WaitAsync(huy);
+            string scr = Path.Combine(Path.GetTempPath(), "ohta_xuat_don_" + Guid.NewGuid().ToString("N") + ".scr");
+            Process p = null;
             try
             {
-                bao("Đang mở CAD ẩn…");
+                var (exe, loai) = TimCad();
+                string dll = Path.Combine(goc, "07_CSV", "bin", loai, "CSVTOOL.dll");
+                if (!File.Exists(dll)) throw new FileNotFoundException("Chưa build CSVTOOL.dll (" + dll + ").", dll);
+                File.WriteAllText(scr, Script(fileS, congTy, Path.Combine(goc, "_system", "bin", loai, "OHTATOOL.dll"), dll), new UTF8Encoding(false));
                 DateTime truoc = File.Exists(fJson) ? File.GetLastWriteTimeUtc(fJson) : DateTime.MinValue;
-                dynamic doc = await TrenLuongCad<object>(() =>
-                {
-                    MoCad();
-                    dynamic d = _app.Documents.Open(fileS, true);   // chỉ đọc: không bao giờ lưu đè bản vẽ S (OVERKILL khi quét chỉ sửa bản trong CAD)
-                    try { d.SetVariable("FILEDIA", (short)0); d.SetVariable("CMDECHO", (short)0); } catch (Exception) { }
-                    string bin(string mucCon) => Path.Combine(goc, mucCon, "bin", _loai);
-                    string nap = "(command \"_.NETLOAD\" " + Lisp(Path.Combine(bin("_system"), "OHTATOOL.dll")) + ") "
-                               + "(command \"_.NETLOAD\" " + Lisp(Path.Combine(bin("07_CSV"), "CSVTOOL.dll")) + ") ";
-                    d.SendCommand(nap);   // DLL đã nạp thì CAD chỉ báo trên dòng lệnh, không sao
-                    d.SendCommand("OHTA_XUAT_DON\n" + (congTy ?? "").Replace("\n", " ").Trim() + "\n");
-                    return d;
-                });
-                bao("CAD đang quét, tạo file A, in PDF…");
+                bao("Đang mở " + (loai == "ZwCAD" ? "ZWCAD" : "AutoCAD") + " riêng (chạy ẩn)…");
+                p = Process.Start(new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
                 KetQua kq = null;
+                bool daBao = false;
                 var dongHo = Stopwatch.StartNew();
                 while (dongHo.Elapsed.TotalSeconds < GiayToiDa)
                 {
                     await Task.Delay(1000, huy);
-                    if (!File.Exists(fJson) || File.GetLastWriteTimeUtc(fJson) <= truoc) continue;
-                    kq = Doc(fJson);
-                    if (kq?.Xong == true) break;
+                    try { p.Refresh(); if (p.MainWindowHandle != IntPtr.Zero) ShowWindow(p.MainWindowHandle, 0); } catch (Exception) { }   // CAD tự hiện cửa sổ: ẩn lại
+                    if (File.Exists(fJson) && File.GetLastWriteTimeUtc(fJson) > truoc)
+                    {
+                        if (!daBao) { bao("CAD đang quét, tạo file A, in PDF…"); daBao = true; }
+                        kq = Doc(fJson);
+                        if (kq?.Xong == true) break;
+                    }
+                    if (p.HasExited) { kq = File.Exists(fJson) && File.GetLastWriteTimeUtc(fJson) > truoc ? Doc(fJson) : null; break; }
                 }
-                await TrenLuongCad<object>(() => { try { doc.Close(false); } catch (Exception) { } return null; });
                 if (kq?.Xong != true)
-                    throw new TimeoutException("CAD chưa xuất xong sau " + GiayToiDa / 60 + " phút" + (kq != null ? " (" + kq.TrangThai + ")" : "") + ". Mở " + Path.GetFileName(fileS) + " trên CAD, gõ OHTA_XUAT_DON xem dòng lệnh báo gì.");
+                    throw new TimeoutException((p.HasExited ? "CAD đã tắt trước khi xuất xong" : "CAD chưa xuất xong sau " + GiayToiDa / 60 + " phút")
+                        + (kq != null ? " (" + kq.TrangThai + ")" : "") + ". Mở " + Path.GetFileName(fileS) + " trên CAD, gõ OHTA_XUAT_DON xem dòng lệnh báo gì.");
+                if (!p.WaitForExit(30000)) bao("CAD chưa tự thoát, đóng hộ.");
                 return kq;
             }
-            finally { Mot.Release(); }
+            finally
+            {
+                try { if (p != null && !p.HasExited) p.Kill(); } catch (Exception) { }
+                try { File.Delete(scr); } catch (Exception) { }
+                Mot.Release();
+            }
         }
     }
 }

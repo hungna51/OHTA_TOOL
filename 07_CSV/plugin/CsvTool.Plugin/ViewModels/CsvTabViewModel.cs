@@ -1243,6 +1243,7 @@ namespace CsvTool.ViewModels
             }
             try { Core.XuatDon.Ghi(_fKetQua, kq); }
             catch (Exception ex) { try { CadApplication.DocumentManager.MdiActiveDocument?.Editor.WriteMessage("\n[CSV] Khong ghi duoc xuat_don.json: " + ex.Message); } catch { } }
+            if (kq.Xong && CsvCommands.ThoatSauXong) CsvCommands.DongVaThoat();
         }
 
         /// <summary>2 nút Xuất file A / Xuất PDF: dùng kết quả lượt quét gần nhất, không cần tích ô.</summary>

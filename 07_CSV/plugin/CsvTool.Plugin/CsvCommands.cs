@@ -58,6 +58,55 @@ namespace CsvTool
             catch (System.Exception ex) { doc.Editor.WriteMessage("\n[CSV] Loi xuat don: " + ex.Message); }
         }
 
+        /// <summary>Đặt bởi OHTA_XUAT_DON_TEP: CAD này do OhtaTeams mở riêng, xuất xong thì đóng bản vẽ (không lưu) và thoát.</summary>
+        internal static bool ThoatSauXong;
+
+        /// <summary>
+        /// OhtaTeams mở ZWCAD riêng với script /b gọi lệnh này: hỏi đường dẫn bản vẽ S + công ty, mở bản vẽ CHỈ ĐỌC
+        /// (bản vẽ có thể đang mở ở CAD người dùng; không bao giờ lưu đè), rồi chạy OHTA_XUAT_DON trên đó.
+        /// </summary>
+        [CommandMethod("OHTA_XUAT_DON_TEP", CommandFlags.Session)]
+        public void XuatDonTep()
+        {
+            Document cu = CadApplication.DocumentManager.MdiActiveDocument;
+            if (cu == null) return;
+            PromptResult f = cu.Editor.GetString(new PromptStringOptions("\n[CSV] File ban ve S: ") { AllowSpaces = true });
+            if (f.Status != PromptStatus.OK) return;
+            PromptResult c = cu.Editor.GetString(new PromptStringOptions("\n[CSV] Cong ty (Enter = cong ty da luu): ") { AllowSpaces = true });
+            string tep = f.StringResult.Trim().Trim('"'), cty = c.Status == PromptStatus.OK ? c.StringResult : "";
+            ThoatSauXong = true;
+            Document doc;
+            try { doc = CadApplication.DocumentManager.Open(tep, true); }
+            catch (System.Exception ex)
+            {
+                // OhtaTeams đang đợi xuat_don.json: ghi lỗi để nó không phải đợi hết giờ
+                try
+                {
+                    var kq = new Core.KetQuaXuatDon { Xong = true, BatDau = System.DateTime.Now.ToString("s", System.Globalization.CultureInfo.InvariantCulture) };
+                    kq.Loi.Add("Không mở được " + tep + ": " + ex.Message);
+                    Core.XuatDon.Ghi(Core.XuatDon.DuongKetQua(System.IO.Path.GetDirectoryName(tep)), kq);
+                }
+                catch (System.Exception) { }
+                DongVaThoat();
+                return;
+            }
+            CadApplication.DocumentManager.MdiActiveDocument = doc;
+            doc.SendStringToExecute("OHTA_XUAT_DON\n" + cty.Replace("\n", " ") + "\n", true, false, true);
+        }
+
+        /// <summary>Lúc CAD rảnh (ngoài lệnh): đóng mọi bản vẽ không lưu rồi thoát CAD.</summary>
+        internal static void DongVaThoat()
+        {
+            void Ranh(object s, System.EventArgs e)
+            {
+                CadApplication.Idle -= Ranh;
+                foreach (Document d in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Cast<Document>(CadApplication.DocumentManager)))
+                    try { d.CloseAndDiscard(); } catch (System.Exception) { }
+                try { CadApplication.Quit(); } catch (System.Exception) { }
+            }
+            CadApplication.Idle += Ranh;
+        }
+
         /// <summary>Lệnh nội bộ, OHTA_XUAT_DON xếp sau OHTA_CSV_PDF: báo PDF đã in xong để ghi "xong" vào xuat_don.json.</summary>
         [CommandMethod("OHTA_XUAT_DON_KET")]
         public void XuatDonKet() => CsvTabViewModel.HienTai?.XongPdfTuDong();
