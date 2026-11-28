@@ -11,7 +11,7 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `--nhan-don <mã> [--nguoi <tên>] [--thu]` | Mốc bắt đầu làm: Người triển khai = người đăng nhập Teams trên máy (hoặc `--nguoi`), Trạng thái bỏ "Chưa triển khai", thêm "Đang triển khai". |
 | `--ve-lai <thư mục đơn>` | Luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI. |
 | `--xuat-don <thư mục đơn> [công ty]` | CAP: ZWCAD riêng thu nhỏ (~20 giây) → `<mã>.csv` có giá + `<mã>-A.dxf` + `<mã>.pdf`; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`. |
-| `--gui-chuoi-don <mã> --ai "<model>(<mức nỗ lực>)" [--tag <tên>]… [--thu]` | Gửi check: tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` + zip `<mã>.zip` (trừ `ai\`, `(2)`) vào chuỗi trao đổi đã có của đơn; gửi thật xong thì Người check = người tag đầu, Trạng thái bỏ "Chưa / Đang triển khai", thêm "Đang check". `--chu-tep` / `--tep` / `--tm` thay tin / tệp / thư mục tự tìm. |
+| `--gui-chuoi-don <mã> --ai "<model>(<mức nỗ lực>)" [--tag <tên>]… [--thu]` | Gửi check: tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` + zip `<mã>.zip` (trừ `ai\`, `(2)`) vào chuỗi trao đổi của đơn ở **kênh đơn** (OHTA-日本; chưa có chuỗi thì mở trao đổi mới và gắn vào đơn — không bao giờ gửi vào kênh nhận đơn OHTA-受注); gửi thật xong thì Người check = người tag đầu, Trạng thái bỏ "Chưa / Đang triển khai", thêm "Đang check". `--chu-tep` / `--tep` / `--tm` thay tin / tệp / thư mục tự tìm. |
 
 Cột người đã có người khác thì bị ghi đè và báo cũ → mới; đơn Đã hoàn thành / STOP thì không đổi Trạng thái. `--thu` chỉ in, không ghi / không gửi.
 

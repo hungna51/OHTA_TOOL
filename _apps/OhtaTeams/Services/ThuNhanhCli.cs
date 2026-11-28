@@ -144,10 +144,9 @@ namespace TeamsTool.Services
                 }
             }
             var (tab, d) = await TimDon(ma);
-            var chuoiDs = TraoDoi.DocHoiThoai(d.HoiThoaiMeta);
-            HoiThoai chuoi = chuoiDs.FirstOrDefault(h => h.ChannelId == tab[2]) ?? chuoiDs.FirstOrDefault()
-                ?? throw new InvalidOperationException("Đơn " + ma + " chưa có chuỗi trao đổi — tạo trao đổi trên OhtaTeams trước.");
-            var nhom = (!string.IsNullOrEmpty(chuoi.TeamInternalId) ? await GraphTeams.NhomCuaInternal(chuoi.TeamInternalId, CancellationToken.None) : null) ?? (tab[0], tab[1]);
+            // chỉ chuỗi ở kênh đơn (kênh có tab danh sách, tab[2]) — không lấy chuỗi ở kênh nhận đơn (đã gửi nhầm OHTA-受注 28/11)
+            HoiThoai chuoi = TraoDoi.DocHoiThoai(d.HoiThoaiMeta).FirstOrDefault(h => h.ChannelId == tab[2]);
+            var nhom = (chuoi != null && !string.IsNullOrEmpty(chuoi.TeamInternalId) ? await GraphTeams.NhomCuaInternal(chuoi.TeamInternalId, CancellationToken.None) : null) ?? (tab[0], tab[1]);
             var tags = new List<NguoiTag>();
             if (tenTag.Count > 0)
             {
@@ -161,11 +160,15 @@ namespace TeamsTool.Services
                 }
             }
             string noiDung = (tags.Count > 0 ? string.Join(" ", tags.Select(n => "@" + n.Ten)) + "\n" : "") + chu;
-            In("@ Đơn " + d.Title + " · nhóm " + nhom.Item2 + " · chuỗi " + chuoi.ConvId + " · tag " + (tags.Count == 0 ? "(không)" : string.Join(", ", tags.Select(n => n.Ten)))
+            In("@ Đơn " + d.Title + " · nhóm " + nhom.Item2 + " · " + (chuoi != null ? "chuỗi " + chuoi.ConvId : "chưa có chuỗi ở kênh đơn → tạo trao đổi mới") + " · tag " + (tags.Count == 0 ? "(không)" : string.Join(", ", tags.Select(n => n.Ten)))
                + " · tệp " + (tep.Count == 0 ? "(không)" : string.Join(", ", tep.Select(Path.GetFileName))));
             if (thu) { In("@ [THỬ — chưa gửi]\n" + noiDung); await CotDon(tab, d, MocDon.GuiCheck, tags.Count > 0 ? tags[0].Ten : "", true); return 0; }
-            await GraphTeams.TraLoi(nhom.Item1, chuoi, noiDung, CancellationToken.None, tags, null, tep, d.Title, x => In("@ " + x));
-            In("@ Đã gửi lên chuỗi đơn " + d.Title + ".");
+            if (chuoi != null)
+            {
+                await GraphTeams.TraLoi(nhom.Item1, chuoi, noiDung, CancellationToken.None, tags, null, tep, d.Title, x => In("@ " + x));
+                In("@ Đã gửi lên chuỗi đơn " + d.Title + ".");
+            }
+            else await TaoChuoi(tab, d, nhom.Item1, nhom.Item2, noiDung, tags, tep);
             await CotDon(tab, d, MocDon.GuiCheck, tags.Count > 0 ? tags[0].Ten : "", false);   // Người check = người tag đầu, Trạng thái → Đang check
             return 0;
         }
@@ -178,7 +181,41 @@ namespace TeamsTool.Services
             List<DonTeams> ds = PhanTichTeams.DocToanBo(await GraphTeams.TaiList(tab[5], tab[6], CancellationToken.None));
             var dsDon = ds.Where(x => string.Equals((x.Title ?? "").Trim(), ma, StringComparison.OrdinalIgnoreCase)).ToList();
             if (dsDon.Count != 1) throw new InvalidOperationException("Tìm thấy " + dsDon.Count + " đơn tên " + ma + " trong danh sách " + tab[4] + " (cần đúng 1).");
+            _cotMeta = ds.Select(x => x.HoiThoaiCot).FirstOrDefault(x => x.Length > 0);
             return (tab, dsDon[0]);
+        }
+
+        private static string _cotMeta; // tên cột chat ẩn của danh sách (đơn chưa có chuỗi thì lấy từ đơn khác)
+
+        /// <summary>
+        /// Kênh đơn chưa có chuỗi của đơn: mở trao đổi mới (tin đầu kèm thẻ "Về: đơn", tag, tệp) rồi gắn vào cột chat ẩn của đơn
+        /// — như nút Tạo trao đổi (TeamsTabControl.TaoChuoiChoDon; chép ở đây vì dòng lệnh không có màn hình).
+        /// </summary>
+        private static async Task TaoChuoi(string[] tab, DonTeams d, string nhomId, string nhomTen, string noiDung, List<NguoiTag> tags, List<string> tep)
+        {
+            TabTeams tabDon = null;
+            try { tabDon = await GraphTeams.TabDon(tab[0], tab[2], tab[4], tab[7], CancellationToken.None); }
+            catch (InvalidOperationException) { } // không đọc được tab: dùng link SharePoint
+            string urlMo = PhanTichTeams.UrlTeamsMoDon(tabDon, tab[2], d.Id, d.WebUrl, d.Title);
+            var (conv, kieu, loiThe) = await GraphTeams.TaoHoiThoai(nhomId, tab[2], noiDung, d.Title, urlMo, tabDon?.Id, CancellationToken.None, tags, null, tep, x => In("@ " + x));
+            In("@ Đã tạo trao đổi về đơn " + d.Title + " trong nhóm " + nhomTen + (loiThe.Length > 0 ? " (Teams không nhận thẻ: " + loiThe + ")" : "") + ".");
+            var chuoi = new HoiThoai { ConvId = conv, ChannelId = tab[2], TeamInternalId = await GraphTeams.InternalCuaNhom(nhomId, CancellationToken.None) ?? "" };
+            string cot = d.HoiThoaiCot.Length > 0 ? d.HoiThoaiCot : _cotMeta;
+            if (cot == null) { In("@ Chưa gắn được chuỗi vào đơn (danh sách chưa có cột chat ẩn) — xem trong kênh."); return; }
+            DonTeams moi = d;
+            for (int lan = 0; lan < 2; lan++)
+            {
+                var body = new JsonObject();
+                body.Set(cot, TraoDoi.ThemHoiThoai(moi.HoiThoaiMeta, chuoi));
+                try { await GraphTeams.SuaDon(tab[5], tab[6], d.Id, moi.ETag, JsonLite.Serialize(body), CancellationToken.None); In("@ Đã gắn chuỗi vào đơn."); return; }
+                catch (DonDaDoiException) when (lan == 0)
+                {
+                    // người khác vừa sửa đơn: đọc lại chuỗi đang gắn + eTag mới rồi ghi lại
+                    string json = await GraphTeams.TaiMotDon(tab[5], tab[6], d.Id, CancellationToken.None);
+                    List<CotList> cots = PhanTichTeams.DocCot(GraphTeams.DocTam(tab[6])?.Tho.Cot ?? "");
+                    moi = PhanTichTeams.DocDon(json, cots, PhanTichTeams.KhopCot(cots), id => "#" + id).FirstOrDefault() ?? moi;
+                }
+            }
         }
 
         /// <summary>Cập nhật cột đơn theo mốc (CapNhatDon), in từng dòng cũ → mới. Lỗi chỉ báo (tin đã gửi thì không tính là hỏng).</summary>

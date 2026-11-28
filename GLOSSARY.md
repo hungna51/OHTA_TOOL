@@ -82,6 +82,14 @@ _Avoid_: GURO, GRO (khi nói về cả bộ)
 Một yêu cầu gia công của khách, là một dòng trong danh sách đơn trên Teams; có thư mục đơn và một chuỗi trao đổi.
 _Avoid_: order, job
 
+**Kênh đơn**:
+Kênh Teams có tab danh sách đơn (OHTA-日本); trao đổi về đơn và gửi check diễn ra ở đây.
+_Avoid_: kênh chat, nhóm (khi nói về kênh)
+
+**Kênh nhận đơn**:
+Kênh khách / bên bán gửi đơn vào (OHTA-受注); tin ở đây được chuyển tiếp sang kênh đơn.
+_Avoid_: kênh đơn (khi nói về OHTA-受注)
+
 **Người triển khai**:
 Người làm đơn (đọc bản vẽ, vẽ, xuất). Khi AI làm thay thì là người giao việc cho AI. Được điền khi bắt đầu làm đơn.
 _Avoid_: người làm, người vẽ
@@ -91,7 +99,7 @@ Người kiểm lại đơn đã triển khai trước khi giao. Là người đ
 _Avoid_: người duyệt, reviewer
 
 **Gửi check**:
-Trả lời vào chuỗi trao đổi của đơn, kèm tệp đơn, tag người check để nhờ kiểm.
+Trả lời vào chuỗi trao đổi của đơn ở kênh đơn (chưa có thì mở trao đổi mới), kèm tệp đơn, tag người check để nhờ kiểm.
 _Avoid_: gửi duyệt, nộp
 
 **Trạng thái đơn**:
