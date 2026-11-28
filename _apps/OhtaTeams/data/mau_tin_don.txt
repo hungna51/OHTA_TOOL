@@ -1,0 +1,5 @@
+{nhan_ai}
+Đơn {ma} đã triển khai xong, nhờ anh check.
+Vẽ DXF trải phẳng + gom {ma}-s.dxf{sua_tay}.
+Nhờ check kỹ: {can_check}
+{hoi_dap}

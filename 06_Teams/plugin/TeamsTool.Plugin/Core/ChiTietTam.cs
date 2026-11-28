@@ -111,6 +111,10 @@ namespace TeamsTool.Core
         /// <summary>Bài học AI đề xuất từ chỗ người sửa (chờ Admin duyệt) + chữ ký các chỗ sửa đã gửi rút bài học.</summary>
         public List<DeXuatBaiHoc> BaiHoc = new List<DeXuatBaiHoc>();
         public HashSet<string> DaRutBaiHoc = new HashSet<string>();
+        /// <summary>Câu hỏi xác nhận đã hỏi người dùng (Q1, Q2…) + câu trả lời — gửi kèm tin chuỗi đơn.</summary>
+        public List<HoiDap> HoiDap = new List<HoiDap>();
+        /// <summary>Chỗ nhờ người check xem kỹ (dòng "Nhờ check kỹ:" của tin chuỗi đơn).</summary>
+        public string CanCheck = "";
     }
 
     /// <summary>Phòng 2 — Đọc bản vẽ: model + JSON + dựng yêu cầu Claude + đọc phản hồi (logic thuần).</summary>
@@ -219,6 +223,8 @@ namespace TeamsTool.Core
             o.Set("ghi_chu_don", gcd);
             o.Set("bai_hoc", ct.BaiHoc.Select(b => (object)PhongBaiHoc.GhiDeXuat(b)).ToList());
             o.Set("da_rut_bai_hoc", ct.DaRutBaiHoc.OrderBy(s => s).Cast<object>().ToList());
+            o.Set("hoi_dap", ct.HoiDap.Select(h => (object)TinChuoiDon.Ghi(h)).ToList());
+            o.Set("can_check", ct.CanCheck ?? "");
             return JsonLite.Serialize(o);
         }
 
@@ -247,6 +253,8 @@ namespace TeamsTool.Core
             foreach (JsonObject x in (o.Get("nghi_van") as List<object> ?? new List<object>()).OfType<JsonObject>()) ct.NghiVan.Add(PhongKiemTra.DocVanDe(x));
             foreach (JsonObject x in (o.Get("bai_hoc") as List<object> ?? new List<object>()).OfType<JsonObject>()) ct.BaiHoc.Add(PhongBaiHoc.DocDeXuat(x));
             ct.DaRutBaiHoc.UnionWith(DsChu(o.Get("da_rut_bai_hoc")));
+            foreach (JsonObject x in (o.Get("hoi_dap") as List<object> ?? new List<object>()).OfType<JsonObject>()) ct.HoiDap.Add(TinChuoiDon.Doc(x));
+            ct.CanCheck = Chu(o.Get("can_check"));
             return ct;
         }
 

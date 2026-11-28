@@ -104,16 +104,16 @@ namespace TeamsTool.Services
         private static string ThamSo(string[] args, string ten) { int i = Array.IndexOf(args, ten); return i > 0 && i + 1 < args.Length ? args[i + 1] : null; }
 
         /// <summary>
-        /// --gui-chuoi-don &lt;mã đơn&gt; --chu-tep &lt;tệp UTF-8 nội dung&gt; [--tag &lt;tên&gt;]… [--tep &lt;tệp đính kèm&gt;]… [--thu]
+        /// --gui-chuoi-don &lt;mã đơn&gt; [--chu-tep &lt;tệp UTF-8 nội dung&gt; | --ai "&lt;model&gt;(&lt;mức&gt;)" [--tm &lt;thư mục đơn&gt;]] [--tag &lt;tên&gt;]… [--tep &lt;tệp đính kèm&gt;]… [--thu]
+        /// Không --chu-tep: tự soạn theo _apps\OhtaTeams\data\mau_tin_don.txt (TinChuoiDon) + không --tep thì tự đóng gói &lt;mã&gt;.zip.
         /// Trả lời vào chuỗi trao đổi đã có của đơn trên kênh / danh sách đang chọn trong app (đăng nhập Teams của app), tag người theo tên
         /// (khớp bỏ dấu, phải ra đúng 1 người). --thu: chỉ in chuỗi, người tag, nội dung — không gửi.
         /// shortcut: đơn chưa có chuỗi trao đổi thì báo lỗi (tạo chuỗi phải ghi cột chat ẩn của đơn — làm trên app).
         /// </summary>
         private static async Task<int> GuiChuoiDon(string[] args)
         {
-            string ma = CanTs(args.Length > 1 ? args[1] : null), fChu = ThamSo(args, "--chu-tep");
-            if (fChu == null || !File.Exists(fChu)) throw new ArgumentException("Thiếu --chu-tep (tệp nội dung tin).");
-            string chu = File.ReadAllText(fChu, Encoding.UTF8).Replace("\r", "").Trim();
+            string ma = CanTs(args.Length > 1 ? args[1] : null), fChu = ThamSo(args, "--chu-tep"), tmDon = ThamSo(args, "--tm");
+            if (fChu != null && !File.Exists(fChu)) throw new FileNotFoundException("Không thấy tệp nội dung " + fChu);
             var tep = new List<string>();
             var tenTag = new List<string>();
             for (int i = 2; i + 1 < args.Length; i++)
@@ -122,6 +122,25 @@ namespace TeamsTool.Services
                 if (args[i] == "--tag") tenTag.Add(args[i + 1]);
             }
             bool thu = args.Contains("--thu");
+            string chu;
+            if (fChu != null) chu = File.ReadAllText(fChu, Encoding.UTF8).Replace("\r", "").Trim();
+            else
+            {
+                // tự soạn theo mẫu từ thư mục đơn; không --tep thì tự đóng gói <mã>.zip
+                tmDon = tmDon ?? PhongTiepNhan.ThuMucDon(CaiDatTeams.ThuMucGoc, ma);
+                if (tmDon == null || !Directory.Exists(tmDon)) throw new DirectoryNotFoundException("Không thấy thư mục đơn " + ma + " (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>.");
+                tmDon = Path.GetFullPath(tmDon);
+                string fMau = Path.Combine(AiDon.Goc, "_apps", "OhtaTeams", "data", "mau_tin_don.txt");
+                string mau = File.Exists(fMau) ? File.ReadAllText(fMau, Encoding.UTF8) : TinChuoiDon.MauMacDinh;
+                bool suaTay = TinChuoiDon.SDaSuaTay(AiDon.FileS(tmDon, ma), Path.Combine(tmDon, "ai", "gom_s.moc"));
+                chu = TinChuoiDon.Ghep(mau, ma, ThamSo(args, "--ai"), suaTay, AiDon.DocChiTiet(tmDon));
+                if (tep.Count == 0)
+                {
+                    string zip = TinChuoiDon.DongGoi(tmDon, ma);
+                    In("@ Đã đóng gói " + Path.GetFileName(zip) + " (" + TinChuoiDon.TepDongGoi(tmDon).Count + " tệp, " + new FileInfo(zip).Length / 1024 + " KB).");
+                    tep.Add(zip);
+                }
+            }
             string[] tab = CaiDatTeams.TabChon() ?? throw new InvalidOperationException("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).");
             In("@ Đang tải danh sách đơn…");
             List<DonTeams> ds = PhanTichTeams.DocToanBo(await GraphTeams.TaiList(tab[5], tab[6], CancellationToken.None));

@@ -19,7 +19,7 @@ Thuật ngữ (tấm, hình, F-name, bango, khung tấm…) theo `GLOSSARY.md`. 
 
 - `--ve-lai <thư mục đơn>`: chạy luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), tính trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI.
 - `--xuat-don <thư mục đơn> [công ty]`: ZWCAD riêng thu nhỏ trên thanh tác vụ (~20 giây) → CSV có giá + file A + PDF; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`.
-- `--gui-chuoi-don <mã> --chu-tep <tệp UTF-8> [--tag <tên>]… [--tep <tệp>]… [--thu]`: trả lời vào chuỗi trao đổi đã có của đơn (đăng nhập Teams + `teams.json` của thư mục chính — exe worktree không chạy được), tag theo tên (phải khớp đúng 1 người). Luôn chạy `--thu` trước, cho người dùng xem nội dung rồi mới gửi thật. Dòng việc AI làm ghi nhãn `[AI-<tên model>(<mức nỗ lực đang dùng>)]`. Exe đang bị app giữ khoá thì build ra thư mục tạm trong `_apps\OhtaTeams\` (ví dụ `bin_tam`), chạy xong xoá.
+- `--gui-chuoi-don <mã> --ai "<tên model>(<mức nỗ lực đang dùng>)" [--tag <tên>]… [--thu]`: tự soạn tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` (nhãn AI, sửa tay -s.dxf, `can_check`, `hoi_dap`, `nghi_van` còn mở), tự đóng gói `<mã>.zip` (trừ `ai\`, `(2)`) rồi trả lời vào chuỗi trao đổi đã có của đơn. Tag chỉ người dùng chỉ định (khớp đúng 1 người). Luôn chạy `--thu` trước, cho người dùng xem tin rồi mới gửi thật. Cần đăng nhập Teams + `teams.json` của thư mục chính (exe worktree không chạy được); exe bị app giữ khoá thì build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá. `--chu-tep <tệp>` / `--tep <tệp>` thay tin / tệp tự soạn, `--tm` khi không tìm ra thư mục đơn.
 
 Bản vẽ / file người đã sửa tay không bao giờ bị ghi đè: công cụ ghi bản `(2)` và báo. Xuất luôn theo `<mã>-s.dxf` (bản sửa tay thắng).
 
@@ -32,11 +32,12 @@ Xong khi: biết đủ danh sách tệp bản vẽ và trang của từng tấm.
 ### 2. Đọc bản vẽ
 Đọc từng trang (PDF: Read theo `pages`; ảnh: Read). Với **mỗi tấm**: tên, M (đúng một dòng `catalog.csv` — Z lấy theo M), T, Q, `kich_thuoc`, `td_x` / `td_y` (trải phẳng; tấm phẳng = kích thước bao), mẫu vẽ `bien_dang` (`ve_dxf\thu_vien\*\*.py`: `4canh`, `da_giac` — đỉnh viền ở ô `dinh` `[[x, y] | [x, y, R], …]`, `be`, `hop`, `cuon`, `dai_lom_loi`; đầu mỗi tệp mẫu có ví dụ tham số), lỗ (`d`, `so_luong`, `vi_tri` tâm từ góc trái dưới, `kieu`), `dim_khach` (chuỗi dim khách ghi, để chép lại).
 Bản vẽ tay: kích thước gần như luôn là đường ngang / dọc — vẽ theo số ghi, không theo nét vẽ.
-Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2…, mỗi câu kèm đáp án đề xuất, hỏi hết các câu hỏi được trong một vòng, chờ trả lời rồi mới ghi. Chuyện phải hỏi khách thì ghi vào `nghi_van`.
+Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2…, mỗi câu kèm đáp án đề xuất, hỏi hết các câu hỏi được trong một vòng, chờ trả lời rồi mới ghi. Mỗi câu đã hỏi + câu trả lời ghi vào `hoi_dap` (gửi kèm tin chuỗi đơn). Chuyện phải hỏi khách thì ghi vào `nghi_van`.
 Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình viền, vị trí lỗ — không còn ô đoán mà chưa hỏi.
 
 ### 3. Ghi `ai\chi_tiet.json`
 Chép [mau_chi_tiet.py](mau_chi_tiet.py) ra scratchpad, sửa danh sách tấm, chạy bằng `python -I`. Định dạng đầy đủ: `06_Teams\plugin\TeamsTool.Plugin\Core\ChiTietTam.cs` (`LoiDan`, `Schema`). Ghi script bằng Write (heredoc bash làm hỏng `\\`, chữ Nhật, tiếng Việt).
+Ghi luôn `can_check`: chỗ người check cần xem kỹ (hình vẽ tay, chỗ đã đoán).
 Xong khi: `python -I -c "import json;json.load(open(r'<tệp>',encoding='utf-8'))"` chạy được và số tấm đúng.
 
 ### 4. Công ty tính giá
@@ -51,4 +52,4 @@ Chạy `--xuat-don`. Đọc `#KQ` / `ai\xuat_don.json`: `loi` (lỗi đỏ chặ
 Xong khi: `thanh_cong: true`, hoặc lỗi còn lại cần người quyết.
 
 ### 7. Báo lại
-Liệt kê: tấm (mã, M, T, Q, X × Y), các file đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán. Gửi lên chuỗi chat Teams (đóng gói `<mã>.zip` = thư mục đơn trừ `ai\`, gửi bằng `--gui-chuoi-don`), sửa `-番号.PDF`, ghi đè bản người sửa — chỉ làm khi người dùng bảo.
+Liệt kê: tấm (mã, M, T, Q, X × Y), các file đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán. Gửi lên chuỗi chat Teams (`--gui-chuoi-don`, lệnh tự soạn tin + đóng gói zip), sửa `-番号.PDF`, ghi đè bản người sửa — chỉ làm khi người dùng bảo.
