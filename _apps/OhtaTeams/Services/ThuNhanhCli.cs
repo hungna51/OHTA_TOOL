@@ -56,6 +56,8 @@ namespace TeamsTool.Services
                         return KetQua(HoanTac(CanTs(ts)).GetAwaiter().GetResult());
                     case "--ve-lai":
                         return VeLai(CanTs(ts));
+                    case "--nhan-don":
+                        return NhanDon(args).GetAwaiter().GetResult();
                     case "--gui-chuoi-don":
                         return GuiChuoiDon(args).GetAwaiter().GetResult();
                     case "--xuat-don":
@@ -141,12 +143,7 @@ namespace TeamsTool.Services
                     tep.Add(zip);
                 }
             }
-            string[] tab = CaiDatTeams.TabChon() ?? throw new InvalidOperationException("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).");
-            In("@ Đang tải danh sách đơn…");
-            List<DonTeams> ds = PhanTichTeams.DocToanBo(await GraphTeams.TaiList(tab[5], tab[6], CancellationToken.None));
-            var dsDon = ds.Where(x => string.Equals((x.Title ?? "").Trim(), ma, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (dsDon.Count != 1) throw new InvalidOperationException("Tìm thấy " + dsDon.Count + " đơn tên " + ma + " trong danh sách " + tab[4] + " (cần đúng 1).");
-            DonTeams d = dsDon[0];
+            var (tab, d) = await TimDon(ma);
             var chuoiDs = TraoDoi.DocHoiThoai(d.HoiThoaiMeta);
             HoiThoai chuoi = chuoiDs.FirstOrDefault(h => h.ChannelId == tab[2]) ?? chuoiDs.FirstOrDefault()
                 ?? throw new InvalidOperationException("Đơn " + ma + " chưa có chuỗi trao đổi — tạo trao đổi trên OhtaTeams trước.");
@@ -166,10 +163,49 @@ namespace TeamsTool.Services
             string noiDung = (tags.Count > 0 ? string.Join(" ", tags.Select(n => "@" + n.Ten)) + "\n" : "") + chu;
             In("@ Đơn " + d.Title + " · nhóm " + nhom.Item2 + " · chuỗi " + chuoi.ConvId + " · tag " + (tags.Count == 0 ? "(không)" : string.Join(", ", tags.Select(n => n.Ten)))
                + " · tệp " + (tep.Count == 0 ? "(không)" : string.Join(", ", tep.Select(Path.GetFileName))));
-            if (thu) { In("@ [THỬ — chưa gửi]\n" + noiDung); return 0; }
+            if (thu) { In("@ [THỬ — chưa gửi]\n" + noiDung); await CotDon(tab, d, MocDon.GuiCheck, tags.Count > 0 ? tags[0].Ten : "", true); return 0; }
             await GraphTeams.TraLoi(nhom.Item1, chuoi, noiDung, CancellationToken.None, tags, null, tep, d.Title, x => In("@ " + x));
             In("@ Đã gửi lên chuỗi đơn " + d.Title + ".");
+            await CotDon(tab, d, MocDon.GuiCheck, tags.Count > 0 ? tags[0].Ten : "", false);   // Người check = người tag đầu, Trạng thái → Đang check
             return 0;
+        }
+
+        /// <summary>Đơn tên đúng mã trong danh sách đang chọn trên app (cần đúng 1).</summary>
+        private static async Task<(string[] Tab, DonTeams D)> TimDon(string ma)
+        {
+            string[] tab = CaiDatTeams.TabChon() ?? throw new InvalidOperationException("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).");
+            In("@ Đang tải danh sách đơn…");
+            List<DonTeams> ds = PhanTichTeams.DocToanBo(await GraphTeams.TaiList(tab[5], tab[6], CancellationToken.None));
+            var dsDon = ds.Where(x => string.Equals((x.Title ?? "").Trim(), ma, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (dsDon.Count != 1) throw new InvalidOperationException("Tìm thấy " + dsDon.Count + " đơn tên " + ma + " trong danh sách " + tab[4] + " (cần đúng 1).");
+            return (tab, dsDon[0]);
+        }
+
+        /// <summary>Cập nhật cột đơn theo mốc (CapNhatDon), in từng dòng cũ → mới. Lỗi chỉ báo (tin đã gửi thì không tính là hỏng).</summary>
+        private static async Task<bool> CotDon(string[] tab, DonTeams d, string moc, string tenNguoi, bool thu)
+        {
+            try
+            {
+                List<string> bao = await CapNhatDon.Chay(tab, d.Id, moc, tenNguoi, thu, CancellationToken.None);
+                foreach (string b in bao) In("@ " + (thu ? "[THỬ] " : "") + "Cột đơn — " + b);
+                if (bao.Count == 0) In("@ Cột đơn đã đúng, không đổi.");
+                return true;
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                In("@ Không cập nhật được cột đơn: " + ex.Message.Replace("\r", "").Replace("\n", " — "));
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// --nhan-don &lt;mã đơn&gt; [--nguoi &lt;tên&gt;] [--thu]: mốc bắt đầu làm đơn — Người triển khai = người đăng nhập (hoặc --nguoi),
+        /// Trạng thái thêm "Đang triển khai". --thu: chỉ in cột sẽ đổi.
+        /// </summary>
+        private static async Task<int> NhanDon(string[] args)
+        {
+            var (tab, d) = await TimDon(CanTs(args.Length > 1 ? args[1] : null));
+            return await CotDon(tab, d, MocDon.BatDau, ThamSo(args, "--nguoi"), args.Contains("--thu")) ? 0 : 1;
         }
 
         private static int XuatDon(string tm, string congTy)

@@ -8,6 +8,7 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 - Tab CSV: lệnh **`OHTA_XUAT_DON`** chạy cả lượt quét → CSV có giá → file A → PDF không hỏi gì; PDF tự động in giữ màu layer (cyan, trắng in đen). Chữ ケガキ / スリット viết bằng font mặc định được đổi sang font viền TXT trước khi tách nét.
 - Phòng AI: **F-name nhỏ theo cỡ tấm** (tấm nhỏ dưới 100 chữ cao 6, dưới 400 cao 12) thay vì luôn cao 24; **M và Z lấy đúng bảng tab Fname** (AI ghi `SUS304` thì tự thành `SUS304 No.1` / `2B` theo độ dày, Z theo M, kèm nhắc 🟡 kiểm lại; không có trong bảng → 🔴).
 - Phòng 1 có ô **Công ty (tính giá)**: tự điền từ cột Công ty của đơn, gợi ý tên chuẩn của bảng giá, bấm **✓ Xác nhận** thì lúc xuất CSV mới tính giá.
+- **Cột đơn tự cập nhật**: bấm ▶ Bắt đầu ở phòng 1 (hoặc dòng lệnh `--nhan-don <mã>`) ghi Người triển khai = người đăng nhập và thêm Trạng thái "Đang triển khai"; gửi check bằng `--gui-chuoi-don` ghi Người check = người được tag, đổi "Đang triển khai" thành "Đang check". Người cũ bị ghi đè được báo lại; đơn Đã hoàn thành / STOP không đổi Trạng thái.
 - OhtaTeams dòng lệnh **`--gui-chuoi-don <mã> --ai "<model>(<mức>)" --tag <tên>`**: tự soạn tin trả lời chuỗi đơn theo mẫu `_apps\OhtaTeams\data\mau_tin_don.txt` (nhãn AI, sửa tay -s.dxf, chỗ nhờ check kỹ, câu hỏi đã xác nhận, chuyện còn phải hỏi khách) và tự đóng gói `<mã>.zip`; `chi_tiet.json` thêm `hoi_dap` (câu hỏi Q1, Q2… + trả lời) và `can_check`.
 - Bảng triển khai của AI chuyển vào `ai\<đơn>-ai.csv`; `<đơn>.csv` ở thư mục đơn giờ là CSV có tính tiền.
 

@@ -88,6 +88,19 @@ namespace TeamsTool.Views
             HangAi.Ghi(_phong, _d.Title, s);
         }
 
+        /// <summary>Mốc bắt đầu làm đơn: Người triển khai = người đăng nhập, Trạng thái thêm Đang triển khai (CapNhatDon). Lỗi chỉ báo, không dừng phòng 1.</summary>
+        private async Task CotBatDau()
+        {
+            string[] tab = CaiDatTeams.TabChon();
+            if (tab == null || tab[6] != _listId) return;   // đơn không thuộc danh sách đang chọn
+            try
+            {
+                List<string> bao = await CapNhatDon.Chay(tab, _d.Id, MocDon.BatDau, null, false, _huy.Token);
+                if (bao.Count > 0) Bao("Cột đơn — " + string.Join("; ", bao));
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException)) { Bao("Không cập nhật được cột đơn: " + ex.Message); }
+        }
+
         /// <summary>Đưa đơn vào hàng phòng 1 (tải tệp → đọc) từ ngoài khung — ➕ Đưa vào phòng AI ở danh sách đơn.</summary>
         public void DuaVaoPhong1() => Chay(1, false);
 
@@ -265,6 +278,7 @@ namespace TeamsTool.Views
                     }
                 }
                 if (tu == 1 || tn == null) tn = await AiDon.TiepNhan(_d, _listUrl, _listId, _tm, Bao, _huy.Token);
+                if (tu == 1) await CotBatDau();
                 if (PhongTiepNhan.DungSauTiepNhan(tn.LoaiDon))
                     Bao("Đơn repeat hoàn toàn: dừng sau khi tải tệp, không gọi AI — làm theo QUY TRÌNH REPEAT. Đổi loại đơn nếu sai rồi bấm ↻ Đọc bản vẽ.");
                 else

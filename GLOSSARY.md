@@ -67,3 +67,25 @@ _Avoid_: module, nhóm, tab (khi nói về thư mục)
 **Guro**:
 Mục con chứa bộ lệnh đánh số tấm; lệnh chính của nó là `GRO`.
 _Avoid_: GURO, GRO (khi nói về cả bộ)
+
+## Đơn
+
+**Đơn**:
+Một yêu cầu gia công của khách, là một dòng trong danh sách đơn trên Teams; có thư mục đơn và một chuỗi trao đổi.
+_Avoid_: order, job
+
+**Người triển khai**:
+Người làm đơn (đọc bản vẽ, vẽ, xuất). Khi AI làm thay thì là người giao việc cho AI. Được điền khi bắt đầu làm đơn.
+_Avoid_: người làm, người vẽ
+
+**Người check**:
+Người kiểm lại đơn đã triển khai trước khi giao. Là người được tag khi gửi check.
+_Avoid_: người duyệt, reviewer
+
+**Gửi check**:
+Trả lời vào chuỗi trao đổi của đơn, kèm tệp đơn, tag người check để nhờ kiểm.
+_Avoid_: gửi duyệt, nộp
+
+**Trạng thái đơn**:
+Đơn đang ở bước nào; một đơn có thể mang nhiều giá trị cùng lúc. Các giá trị chính: Đang triển khai (từ lúc bắt đầu làm), Câu hỏi - xác nhận (đang chờ khách trả lời), Đang check (từ lúc gửi check, thay cho Đang triển khai), Đã hoàn thành, STOP (đơn dừng). Đơn đã hoàn thành hoặc STOP thì không tự đổi nữa.
+_Avoid_: status, ステータス (cột trạng thái tiếng Nhật là cột khác)
