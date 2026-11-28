@@ -1,0 +1,22 @@
+# Công cụ làm đơn OHTA (chung cho ohta-doc, ohta-ve, ohta-cap, ohta-gui)
+
+Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới thư mục ⚙ Thư mục đơn của OhtaTeams, ≤ 3 cấp; thường `%USERPROFILE%\OneDrive - OFT\DTK\<mã>`). Thuật ngữ (tấm, hình, F-name, bango, CAP, file A, Người triển khai…) theo `GLOSSARY.md`. Trả lời tiếng Việt.
+
+## OhtaTeams.exe
+
+Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams\bin\` (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công. Exe đang bị app giữ khoá mà cần bản mới → build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá.
+
+| Lệnh | Làm |
+|---|---|
+| `--nhan-don <mã> [--nguoi <tên>] [--thu]` | Mốc bắt đầu làm: Người triển khai = người đăng nhập Teams trên máy (hoặc `--nguoi`), Trạng thái bỏ "Chưa triển khai", thêm "Đang triển khai". |
+| `--ve-lai <thư mục đơn>` | Luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI. |
+| `--xuat-don <thư mục đơn> [công ty]` | CAP: ZWCAD riêng thu nhỏ (~20 giây) → `<mã>.csv` có giá + `<mã>-A.dxf` + `<mã>.pdf`; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`. |
+| `--gui-chuoi-don <mã> --ai "<model>(<mức nỗ lực>)" [--tag <tên>]… [--thu]` | Gửi check: tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` + zip `<mã>.zip` (trừ `ai\`, `(2)`) vào chuỗi trao đổi đã có của đơn; gửi thật xong thì Người check = người tag đầu, Trạng thái bỏ "Chưa / Đang triển khai", thêm "Đang check". `--chu-tep` / `--tep` / `--tm` thay tin / tệp / thư mục tự tìm. |
+
+Cột người đã có người khác thì bị ghi đè và báo cũ → mới; đơn Đã hoàn thành / STOP thì không đổi Trạng thái. `--thu` chỉ in, không ghi / không gửi.
+
+## Luật chung
+
+- Bản vẽ / tệp người đã sửa tay không bao giờ bị ghi đè: công cụ ghi bản `(2)` và báo. Xuất luôn theo `<mã>-s.dxf` (bản sửa tay thắng).
+- `ai\chi_tiet.json` đã có → đọc trước, giữ các ô `da_sua` (người đã sửa), chỉ bổ sung / sửa chỗ sai. Định dạng: `06_Teams\plugin\TeamsTool.Plugin\Core\ChiTietTam.cs` (`LoiDan`, `Schema`).
+- Script ghi tệp viết bằng Write rồi chạy `python -I` (heredoc bash làm hỏng `\\`, chữ Nhật, tiếng Việt).

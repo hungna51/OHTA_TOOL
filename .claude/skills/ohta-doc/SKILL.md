@@ -1,0 +1,26 @@
+---
+name: ohta-doc
+description: >
+  Đọc bản vẽ khách của một đơn OHTA và ghi ai\chi_tiet.json (tấm, M/T/Q, trải phẳng, hình viền, lỗ, câu hỏi xác nhận).
+  Dùng khi người dùng bảo "đọc đơn <mã>", "đọc bản vẽ đơn …", hoặc là bước đầu của ohta-lamdon.
+---
+
+# Đọc đơn OHTA
+
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước.
+Kết thúc khi `ai\chi_tiet.json` đủ mọi tấm, không còn ô đoán mà chưa hỏi.
+
+### 1. Lấy tệp khách
+Tệp khách ở `ai\goc\` (phòng 1 tải về) hoặc ngay thư mục đơn. Chưa có tệp → dừng, nhờ người dùng bấm ▶ Bắt đầu ở phòng 1 (OhtaTeams) hoặc chép tệp vào.
+Chạy `--nhan-don <mã>`; báo lại các dòng cột đơn đổi.
+Xong khi: biết đủ danh sách tệp bản vẽ và trang của từng tấm.
+
+### 2. Đọc bản vẽ
+Đọc từng trang (PDF: Read theo `pages`; ảnh: Read). Với **mỗi tấm**: tên, M (đúng một dòng `catalog.csv` — Z lấy theo M), T, Q, `kich_thuoc`, `td_x` / `td_y` (trải phẳng; tấm phẳng = kích thước bao), mẫu vẽ `bien_dang` (`_apps\OhtaTeams\ve_dxf\thu_vien\*\*.py`: `4canh`, `da_giac` — đỉnh viền ở ô `dinh` `[[x, y] | [x, y, R], …]`, `be`, `hop`, `cuon`, `dai_lom_loi`; đầu mỗi tệp mẫu có ví dụ tham số), lỗ (`d`, `so_luong`, `vi_tri` tâm từ góc trái dưới, `kieu`), `dim_khach` (chuỗi dim khách ghi, để chép lại).
+Bản vẽ tay: kích thước gần như luôn là đường ngang / dọc — vẽ theo số ghi, không theo nét vẽ.
+Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2…, mỗi câu kèm đáp án đề xuất, hỏi hết các câu hỏi được trong một vòng, chờ trả lời rồi mới ghi. Mỗi câu đã hỏi + câu trả lời ghi vào `hoi_dap` (gửi kèm tin check). Chuyện phải hỏi khách thì ghi vào `nghi_van`.
+Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình viền, vị trí lỗ — không còn ô đoán mà chưa hỏi.
+
+### 3. Ghi `ai\chi_tiet.json`
+Chép [mau_chi_tiet.py](mau_chi_tiet.py) ra scratchpad, sửa danh sách tấm, `HOI_DAP`, `CAN_CHECK` (chỗ người check cần xem kỹ: hình vẽ tay, chỗ đã đoán), chạy bằng `python -I`.
+Xong khi: `python -I -c "import json;json.load(open(r'<tệp>',encoding='utf-8'))"` chạy được và số tấm đúng.

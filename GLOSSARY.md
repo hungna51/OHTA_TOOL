@@ -30,6 +30,14 @@ _Avoid_: khung bao, zone
 
 ## Đầu ra
 
+**CAP**:
+Bộ ba tệp đầu ra của một đơn: CSV có tính giá, file A và PDF. "CAP đơn" là xuất cả ba.
+_Avoid_: xuất đơn (khi chỉ nói một tệp)
+
+**File A**:
+Bản vẽ DXF của đơn cho khâu cắt (`<đơn>-A.dxf`), chữ đã tách thành nét.
+_Avoid_: file cắt, -A
+
 **Bango**:
 Số thứ tự GRO đánh cho từng tấm trên bản vẽ (番号).
 _Avoid_: số tấm, số thứ tự

@@ -1,4 +1,4 @@
-"""Mẫu ghi ai\\chi_tiet.json cho skill ohta-lamdon (đọc tay thay phòng AI 1 + 2).
+"""Mẫu ghi ai\\chi_tiet.json cho skill ohta-doc (đọc tay thay phòng AI 1 + 2).
 Chép ra scratchpad, sửa TM / TEP / danh sách TAM / NGHI_VAN, chạy: python -I mau_chi_tiet.py
 Đơn đã có chi_tiet.json: script không ghi đè — đọc file cũ và sửa từng tấm thay vì chạy lại."""
 import hashlib
