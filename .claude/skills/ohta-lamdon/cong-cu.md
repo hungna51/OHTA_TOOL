@@ -2,6 +2,19 @@
 
 Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới thư mục ⚙ Thư mục đơn của OhtaTeams, ≤ 3 cấp; thường `%USERPROFILE%\OneDrive - OFT\DTK\<mã>`). Thuật ngữ (tấm, hình, F-name, bango, CAP, file A, Người triển khai…) theo `GLOSSARY.md`. Trả lời tiếng Việt.
 
+## Cách gọi (ưu tiên CLI-Anything)
+
+`OHTA_TOOL\_apps\OhtaTeams_Rust\bin\cli-anything-ohta-teams.exe lamdon …` gọi đúng 4 lệnh dưới của OhtaTeams.exe và trả **một** JSON (`--json`): `{"ok": true, "data": {"tien_do": [...], "ket_qua": …}}` hoặc `{"ok": false, "error": "… | ket_qua: … | tien_do: …"}` — không cần Start-Process / đọc tệp.
+
+| CLI-Anything | = OhtaTeams.exe |
+|---|---|
+| `lamdon start <mã> [--nguoi <tên>] [--dry-run] --json` | `--nhan-don` |
+| `lamdon redraw <thư mục đơn> --json` | `--ve-lai` |
+| `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
+| `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
+
+`cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng OhtaTeams.exe như dưới.
+
 ## OhtaTeams.exe
 
 Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams\bin\` (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công. Exe đang bị app giữ khoá mà cần bản mới → build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá.

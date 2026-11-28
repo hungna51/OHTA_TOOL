@@ -1,0 +1,317 @@
+use crate::gui::{GuiState, Screen};
+use dioxus::prelude::*;
+use ohta_teams_ai::llm_client::{
+    doc_cau_hinh_ai, doc_key_ai, doc_key_ling, ghi_cau_hinh_ai, luu_key_ai, luu_key_ling,
+    CauHinhAi, CAC_MODEL_LING, NGUON_CLAUDE, NGUON_CLI_AGY, NGUON_CLI_CLAUDE, NGUON_LING,
+};
+use ohta_teams_ai::pipeline::AiWorkspace;
+use ohta_teams_core::config;
+use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
+use ohta_teams_core::parse_graph::bo_dau;
+use ohta_teams_core::GraphClient;
+use std::collections::HashSet;
+
+#[component]
+pub fn SettingsModal() -> Element {
+    let mut state = use_context::<GuiState>();
+    let gc = (state.gc)();
+    let ma = gc.as_ref().map(|g| g.ma_teams()).unwrap_or_default();
+
+    let mut tab = use_signal(|| 0usize);
+    let mut tenant = use_signal(|| ma.tenant_id);
+    let mut client = use_signal(|| ma.client_id);
+    let mut thu_muc = use_signal(config::thu_muc_goc);
+    let mut tu_lm = use_signal(config::tu_lam_moi);
+    let mut chu_ky = use_signal(config::chu_ky_lam_moi_giay);
+    let mut tu_chuyen = use_signal(config::tu_chuyen_tiep);
+    let mut nv_loc = use_signal(String::new);
+    let mut err_msg = use_signal(String::new);
+
+    let danh_ba_all: Vec<String> = {
+        let mut s: Vec<String> = (state.danh_ba_du)().into_iter().map(|x| x.1).collect();
+        s.sort();
+        s.dedup();
+        s
+    };
+    let mut nv_an = use_signal(config::nhan_vien_an);
+
+    let ai_cfg0 = doc_cau_hinh_ai();
+    let ws0 = AiWorkspace::discover(None);
+    let mut ai_nguon = use_signal(|| ai_cfg0.nguon.clone());
+    let mut ai_model = use_signal(|| ai_cfg0.model.clone());
+    let mut ai_ling_model = use_signal(|| ai_cfg0.ling_model.clone());
+    let mut ai_suy_nghi = use_signal(|| ai_cfg0.suy_nghi);
+    let mut ai_bai_hoc_dir = use_signal(|| ai_cfg0.bai_hoc_dir.clone());
+    let mut ai_dong_y = use_signal(|| ai_cfg0.dong_y);
+    let mut ai_key_moi = use_signal(String::new);
+    let mut ling_key_moi = use_signal(String::new);
+    let mut py_check_msg = use_signal(String::new);
+    let co_claude_key = !doc_key_ai(Some(&ws0.goc_ohta), None).trim().is_empty();
+    let co_ling_key = !doc_key_ling(Some(&ws0.goc_ohta)).trim().is_empty();
+
+    rsx! {
+        div { class: "modal-backdrop",
+            div { class: "modal",
+                div { class: "modal-head",
+                    span { "Cài đặt OHTA Teams" }
+                    button { class: "btn btn-sec btn-sm", onclick: move |_| state.show_settings.set(false), "✕" }
+                }
+                div { class: "modal-body",
+                    div { class: "tabs",
+                        button { class: if (tab)() == 0 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(0), "Tài khoản & Đồng bộ" }
+                        button { class: if (tab)() == 1 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(1), "Thư mục đơn" }
+                        button { class: if (tab)() == 2 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(2), "Nhân viên" }
+                        button { class: if (tab)() == 3 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(3), "Chuyển tiếp chat" }
+                        button { class: if (tab)() == 4 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(4), "🤖 AI" }
+                    }
+
+                    if (tab)() == 0 {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Microsoft 365 (06_Teams\\data\\teams.json)" }
+                            label { class: "field-label", "Tenant ID" }
+                            input { class: "input-ui", value: "{tenant}", oninput: move |e| tenant.set(e.value()) }
+                            label { class: "field-label", "Client ID" }
+                            input { class: "input-ui", value: "{client}", oninput: move |e| client.set(e.value()) }
+                        }
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Tự động cập nhật nền" }
+                            label { class: "chk",
+                                input { r#type: "checkbox", checked: (tu_lm)(), onchange: move |e| tu_lm.set(e.checked()) }
+                                span { "Tự động kiểm tra danh sách đơn, tệp đính kèm và chat Teams ở nền" }
+                            }
+                            div { style: "display:flex;align-items:center;gap:8px;",
+                                span { "Chu kỳ:" }
+                                select {
+                                    class: "select-ui",
+                                    disabled: !(tu_lm)(),
+                                    value: "{chu_ky}",
+                                    onchange: move |e| {
+                                        if let Ok(v) = e.value().parse::<u64>() { chu_ky.set(v); }
+                                    },
+                                    option { value: "15", "15 giây" }
+                                    option { value: "30", "30 giây (mặc định)" }
+                                    option { value: "60", "60 giây" }
+                                    option { value: "120", "120 giây" }
+                                }
+                            }
+                        }
+                        div { class: "card", style: "display:flex;justify-content:space-between;align-items:center;",
+                            span {
+                                if GraphClient::da_co_dang_nhap() { "Tài khoản Teams đang đăng nhập trên máy này." } else { "Chưa đăng nhập." }
+                            }
+                            button {
+                                class: "btn btn-sec",
+                                disabled: !GraphClient::da_co_dang_nhap(),
+                                onclick: move |_| {
+                                    spawn(async move {
+                                        if let Some(gc) = (state.gc)() { gc.dang_xuat().await; }
+                                        state.toi_ten.set(String::new());
+                                        state.don.set(Vec::new());
+                                        state.screen.set(Screen::Login);
+                                        state.show_settings.set(false);
+                                        state.bao("Đã đăng xuất.", false);
+                                    });
+                                },
+                                "Đăng xuất"
+                            }
+                        }
+                    } else if (tab)() == 1 {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Thư mục đơn" }
+                            p { style: "margin:0;color:#52606D;", "Thư mục gốc chứa các thư mục đơn (dùng cho tab Teams trên CAD nhận diện bản vẽ)." }
+                            div { style: "display:flex;gap:8px;",
+                                input { class: "input-ui", style: "flex:1;", value: "{thu_muc}", oninput: move |e| thu_muc.set(e.value()) }
+                                button {
+                                    class: "btn btn-sec",
+                                    onclick: move |_| {
+                                        spawn(async move {
+                                            if let Ok(Some(p)) = tokio::task::spawn_blocking(|| rfd::FileDialog::new().pick_folder()).await {
+                                                thu_muc.set(p.display().to_string());
+                                            }
+                                        });
+                                    },
+                                    "Chọn…"
+                                }
+                            }
+                        }
+                    } else if (tab)() == 2 {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            input { class: "input-ui", placeholder: "Lọc tên nhân viên…", value: "{nv_loc}", oninput: move |e| nv_loc.set(e.value()) }
+                            div { style: "max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px;",
+                                for ten in danh_ba_all {
+                                    if (nv_loc)().is_empty() || bo_dau(&ten).contains(&bo_dau(&(nv_loc)())) {
+                                        {
+                                            let is_hien = !(nv_an)().contains(&ten);
+                                            let ten_c = ten.clone();
+                                            rsx! {
+                                                label { class: "chk",
+                                                    input {
+                                                        r#type: "checkbox",
+                                                        checked: is_hien,
+                                                        onchange: move |e| {
+                                                            let mut set = (nv_an)();
+                                                            if e.checked() { set.remove(&ten_c); } else { set.insert(ten_c.clone()); }
+                                                            nv_an.set(set);
+                                                        }
+                                                    }
+                                                    span { "{ten}" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (tab)() == 3 {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Chuyển tiếp chat" }
+                            label { class: "chk",
+                                input { r#type: "checkbox", checked: (tu_chuyen)(), onchange: move |e| tu_chuyen.set(e.checked()) }
+                                span { "Máy này tự chuyển tiếp chat OHTA-受注 → OHTA-日本 (5 phút một lần)" }
+                            }
+                            div { style: "color:#52606D;font-size:11.5px;",
+                                "Lần chuyển gần nhất: {config::ket_qua_chuyen()}"
+                            }
+                        }
+                    } else {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Cấu hình Phòng AI (Đọc, Kiểm tra, Triển khai & Vẽ DXF)" }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Nguồn AI:" }
+                                select {
+                                    class: "select-ui",
+                                    style: "flex:1;",
+                                    value: "{ai_nguon}",
+                                    onchange: move |e| ai_nguon.set(e.value()),
+                                    option { value: "{NGUON_CLAUDE}", "Claude API (05_AI\\data\\ai.key)" }
+                                    option { value: "{NGUON_CLI_CLAUDE}", "Claude Code CLI (`claude -p`)" }
+                                    option { value: "{NGUON_CLI_AGY}", "Antigravity CLI (`agy -p`)" }
+                                    option { value: "{NGUON_LING}", "Ling Proxy (05_AI\\data\\ling.key)" }
+                                }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Model Claude:" }
+                                input { class: "input-ui", style: "flex:1;", value: "{ai_model}", oninput: move |e| ai_model.set(e.value()) }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Model Ling:" }
+                                select {
+                                    class: "select-ui",
+                                    style: "flex:1;",
+                                    value: "{ai_ling_model}",
+                                    onchange: move |e| ai_ling_model.set(e.value()),
+                                    for m in CAC_MODEL_LING {
+                                        option { value: "{m}", "{m}" }
+                                    }
+                                }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Claude Key:" }
+                                input {
+                                    class: "input-ui",
+                                    style: "flex:1;",
+                                    r#type: "password",
+                                    placeholder: if co_claude_key { "(Đã có key — nhập mới nếu muốn đổi)" } else { "sk-ant-..." },
+                                    value: "{ai_key_moi}",
+                                    oninput: move |e| ai_key_moi.set(e.value()),
+                                }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Ling Key:" }
+                                input {
+                                    class: "input-ui",
+                                    style: "flex:1;",
+                                    r#type: "password",
+                                    placeholder: if co_ling_key { "(Đã có ling.key — nhập mới nếu muốn đổi)" } else { "ling-..." },
+                                    value: "{ling_key_moi}",
+                                    oninput: move |e| ling_key_moi.set(e.value()),
+                                }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                label { style: "min-width:95px;", "Thư mục bài học:" }
+                                input { class: "input-ui", style: "flex:1;", placeholder: "Mặc định 05_AI\\data\\bai_hoc", value: "{ai_bai_hoc_dir}", oninput: move |e| ai_bai_hoc_dir.set(e.value()) }
+                            }
+                            label { class: "chk",
+                                input { r#type: "checkbox", checked: (ai_suy_nghi)(), onchange: move |e| ai_suy_nghi.set(e.checked()) }
+                                span { "Hiện luồng suy nghĩ AI trực tiếp (Streaming Thinking)" }
+                            }
+                            label { class: "chk",
+                                input { r#type: "checkbox", checked: (ai_dong_y)(), onchange: move |e| ai_dong_y.set(e.checked()) }
+                                span { "Đã xác nhận đồng ý gửi bản vẽ qua AI" }
+                            }
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                button {
+                                    class: "btn btn-sec btn-sm",
+                                    onclick: move |_| {
+                                        let ws_l = AiWorkspace::discover(None);
+                                        match ws_l.kiem_python() {
+                                            Ok((py, ok)) => py_check_msg.set(format!("Python: {py} | ezdxf={ok}")),
+                                            Err(e) => py_check_msg.set(e),
+                                        }
+                                    },
+                                    "Kiểm tra Python / ezdxf"
+                                }
+                                if !(py_check_msg)().is_empty() {
+                                    span { style: "font-size:11.5px;color:#3F46B5;", "{py_check_msg}" }
+                                }
+                            }
+                        }
+                    }
+
+                    if !(err_msg)().is_empty() {
+                        div { class: "banner-err", "{err_msg}" }
+                    }
+                }
+                div { class: "modal-foot",
+                    button { class: "btn btn-sec", onclick: move |_| state.show_settings.set(false), "Huỷ" }
+                    button {
+                        class: "btn",
+                        onclick: move |_| {
+                            let tm = (thu_muc)().trim().trim_matches('"').to_string();
+                            if !tm.is_empty() && !std::path::Path::new(&tm).is_dir() {
+                                err_msg.set(format!("Thư mục đơn không tồn tại: {tm}"));
+                                return;
+                            }
+                            if let Some(ref g) = (state.gc)() {
+                                if let Err(e) = config::ghi_ma_vao_thu_muc(g.thu_muc_teams(), &(tenant)(), &(client)()) {
+                                    err_msg.set(format!("Không ghi được teams.json: {e}"));
+                                    return;
+                                }
+                            }
+                            config::set_thu_muc_goc(&tm);
+                            config::set_tu_lam_moi((tu_lm)());
+                            config::set_chu_ky_lam_moi_giay((chu_ky)());
+                            config::set_tu_chuyen_tiep((tu_chuyen)());
+                            let an_set: HashSet<String> = (nv_an)();
+                            config::set_nhan_vien_an(&an_set);
+                            let mut ai_cfg = doc_cau_hinh_ai();
+                            ai_cfg.nguon = (ai_nguon)();
+                            ai_cfg.model = (ai_model)();
+                            ai_cfg.ling_model = (ai_ling_model)();
+                            ai_cfg.suy_nghi = (ai_suy_nghi)();
+                            ai_cfg.bai_hoc_dir = (ai_bai_hoc_dir)().trim().to_string();
+                            ai_cfg.dong_y = (ai_dong_y)();
+                            let _ = ghi_cau_hinh_ai(&ai_cfg);
+                            let ws_save = AiWorkspace::discover(None);
+                            if !(ai_key_moi)().trim().is_empty() {
+                                let _ = luu_key_ai(&ws_save.goc_ohta, &(ai_key_moi)());
+                            }
+                            if !(ling_key_moi)().trim().is_empty() {
+                                let _ = luu_key_ling(&ws_save.goc_ohta, &(ling_key_moi)());
+                            }
+                            let _ = CauHinhAi::default();
+                            state.tu_lam_moi.set((tu_lm)());
+                            state.chu_ky_giay.set((chu_ky)());
+                            state.thu_muc_goc_label.set(tm);
+                            state.gop_danh_ba();
+                            let _ = ghi_dang_lam_tu_don(&(state.don)());
+                            state.show_settings.set(false);
+                            state.bao("Đã lưu cài đặt.", false);
+                        },
+                        "Lưu"
+                    }
+                }
+            }
+        }
+    }
+}

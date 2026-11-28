@@ -33,10 +33,20 @@ def in_json(o):
     sys.stdout.buffer.write(b"\n")
 
 
+def _fitz():
+    # PyMuPDF >= 1.24.3: tên "pymupdf"; "import fitz" in FutureWarning ra stderr, làm hỏng dòng JSON cuối mà OhtaTeams đọc
+    try:
+        import pymupdf
+        return pymupdf
+    except ImportError:
+        import fitz
+        return fitz
+
+
 def kiem():
     kq = {"python": sys.executable, "ezdxf": None, "matplotlib": False, "pymupdf": False}
     try:
-        import fitz  # noqa: F401 — PyMuPDF: cắt ảnh tấm từ PDF khách
+        _fitz()  # PyMuPDF: cắt ảnh tấm từ PDF khách
         kq["pymupdf"] = True
     except ImportError:
         pass
@@ -770,7 +780,7 @@ def cat_anh(tep_viec):
                 lx, ly = max(LE_ANH, (x1 - x0) * LE_ANH_VUNG), max(LE_ANH, (y1 - y0) * LE_ANH_VUNG)
                 hop = (max(0.0, x0 - lx), max(0.0, y0 - ly), min(1.0, x1 + lx), min(1.0, y1 + ly))
             if v["nguon"].lower().endswith(".pdf"):
-                import fitz
+                fitz = _fitz()
                 with fitz.open(v["nguon"]) as d:
                     trang = d[min(max(int(v.get("trang") or 1), 1), d.page_count) - 1]
                     r = trang.rect
