@@ -96,8 +96,11 @@ namespace TeamsTool.Services
         /// <summary>
         /// Script /b: mỗi dòng như gõ trên dòng lệnh; dòng trống = Enter (công ty đã lưu). OHTATOOL (in PDF) thường đã được
         /// OHTA_Loader nạp lúc mở CAD; nạp lại cũng chỉ báo trên dòng lệnh.
-        /// shortcut: script ghi UTF-8, đường dẫn đơn có chữ Nhật có thể hỏng; gặp thì đổi sang ghi theo mã trang của CAD.
+        /// Dòng tệp / công ty trong script chỉ để chạy tay; khi OhtaTeams mở CAD, giá trị thật đi qua biến môi trường BienTep / BienCongTy.
         /// </summary>
+        /// <summary>Tên biến môi trường OHTA_XUAT_DON_TEP đọc (giống hằng trong CsvCommands).</summary>
+        public const string BienTep = "OHTA_XUAT_DON_TEP", BienCongTy = "OHTA_XUAT_DON_CONG_TY";
+
         public static string Script(string fileS, string congTy, string dllOhta, string dllCsv) =>
             "FILEDIA 0\n"
             + "(command \"_.NETLOAD\" " + Lisp(dllOhta) + ")\n"
@@ -125,7 +128,12 @@ namespace TeamsTool.Services
                 bao("Đang mở " + (loai == "ZwCAD" ? "ZWCAD" : "AutoCAD") + " riêng (thu nhỏ trên thanh tác vụ)…");
                 // KHÔNG ẩn hẳn (27/11): CAD vô hình vẫn nhận file người dùng bấm đúp / CAD người dùng mở sau → người dùng không thấy gì.
                 // Thu nhỏ một lần lúc cửa sổ hiện; người dùng bấm mở ra thì để yên.
-                p = Process.Start(new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Minimized });
+                var psi = new ProcessStartInfo(exe, "/nologo /b \"" + scr + "\"") { UseShellExecute = false, WindowStyle = ProcessWindowStyle.Minimized };
+                // CAD đọc script theo mã trang ANSI (CP932): chữ Nhật / Việt trong dòng script hỏng (田坂鋼業 → 逕ｰ蝮…).
+                // Truyền nguyên văn qua biến môi trường; OHTA_XUAT_DON_TEP ưu tiên biến này hơn dòng script.
+                psi.EnvironmentVariables[BienTep] = fileS;
+                psi.EnvironmentVariables[BienCongTy] = (congTy ?? "").Replace("\n", " ").Trim();
+                p = Process.Start(psi);
                 KetQua kq = null;
                 bool daBao = false, daThuNho = Environment.GetEnvironmentVariable("OHTA_CAD_HIEN") == "1";   // =1: để cửa sổ CAD như thường khi gỡ lỗi
                 var dongHo = Stopwatch.StartNew();

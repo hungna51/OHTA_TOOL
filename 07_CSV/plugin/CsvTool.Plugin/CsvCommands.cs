@@ -74,6 +74,9 @@ namespace CsvTool
             if (f.Status != PromptStatus.OK) return;
             PromptResult c = cu.Editor.GetString(new PromptStringOptions("\n[CSV] Cong ty (Enter = cong ty da luu): ") { AllowSpaces = true });
             string tep = f.StringResult.Trim().Trim('"'), cty = c.Status == PromptStatus.OK ? c.StringResult : "";
+            // OhtaTeams (CadAn) truyền nguyên văn qua biến môi trường: CAD đọc script theo CP932 nên chữ Nhật trong dòng script bị hỏng
+            string tepEnv = System.Environment.GetEnvironmentVariable("OHTA_XUAT_DON_TEP"), ctyEnv = System.Environment.GetEnvironmentVariable("OHTA_XUAT_DON_CONG_TY");
+            if (!string.IsNullOrWhiteSpace(tepEnv)) { tep = tepEnv.Trim(); cty = ctyEnv ?? ""; }
             ThoatSauXong = true;
             Document doc;
             try { doc = CadApplication.DocumentManager.Open(tep, true); }
