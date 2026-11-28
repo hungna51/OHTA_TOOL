@@ -44,15 +44,15 @@ namespace TeamsTool.Tests
                 new CotList { Ten = "NguoiTK", TieuDe = "Người triển khai", Loai = "personOrGroup" },
                 new CotList { Ten = "Check1", TieuDe = "Người check 1", Loai = "personOrGroup" },
                 new CotList { Ten = "TrangThai", TieuDe = "Trạng thái", Loai = "choice", ChonNhieu = true,
-                              LuaChon = { "Câu hỏi - xác nhận", "Đang triển khai", "Đang check", "Đã nhập giá", "Đã hoàn thành", "STOP" } },
+                              LuaChon = { "Chưa triển khai", "Câu hỏi - xác nhận", "Đang triển khai", "Đang check", "Đã nhập giá", "Đã hoàn thành", "STOP" } },
             };
 
             var (doi, bao) = MocDon.Tinh(cots, Don("7", "Đang triển khai", "Đã nhập giá"), MocDon.GuiCheck, "9", "Hùng");
             Kiem("gui check: ghi de nguoi + doi trang thai", Hien(doi), "Check1=9 | TrangThai=Đã nhập giá,Đang check");
             Kiem("gui check: bao cu -> moi", string.Join(" / ", bao), "Người check 1: Quang → Hùng / Trạng thái: Đang triển khai, Đã nhập giá → Đã nhập giá, Đang check");
 
-            (doi, bao) = MocDon.Tinh(cots, Don(null), MocDon.BatDau, "5", "Lâm");
-            Kiem("bat dau: dien nguoi trien khai + Dang trien khai", Hien(doi), "NguoiTK=5 | TrangThai=Đang triển khai");
+            (doi, bao) = MocDon.Tinh(cots, Don(null, "Chưa triển khai", "Câu hỏi - xác nhận"), MocDon.BatDau, "5", "Lâm");
+            Kiem("bat dau: dien nguoi trien khai + Dang trien khai", Hien(doi), "NguoiTK=5 | TrangThai=Câu hỏi - xác nhận,Đang triển khai");
 
             (doi, _) = MocDon.Tinh(cots, Don("9", "Đang check"), MocDon.GuiCheck, "9", "Hùng");
             Kiem("gui check: da dung thi khong doi", doi.Count, 0);

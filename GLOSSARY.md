@@ -87,5 +87,5 @@ Trả lời vào chuỗi trao đổi của đơn, kèm tệp đơn, tag người
 _Avoid_: gửi duyệt, nộp
 
 **Trạng thái đơn**:
-Đơn đang ở bước nào; một đơn có thể mang nhiều giá trị cùng lúc. Các giá trị chính: Đang triển khai (từ lúc bắt đầu làm), Câu hỏi - xác nhận (đang chờ khách trả lời), Đang check (từ lúc gửi check, thay cho Đang triển khai), Đã hoàn thành, STOP (đơn dừng). Đơn đã hoàn thành hoặc STOP thì không tự đổi nữa.
+Đơn đang ở bước nào; một đơn có thể mang nhiều giá trị cùng lúc. Các giá trị chính: Chưa triển khai (chưa ai làm), Đang triển khai (từ lúc bắt đầu làm, thay cho Chưa triển khai), Câu hỏi - xác nhận (đang chờ khách trả lời), Đang check (từ lúc gửi check, thay cho Đang triển khai), Đã hoàn thành, STOP (đơn dừng). Đơn đã hoàn thành hoặc STOP thì không tự đổi nữa.
 _Avoid_: status, ステータス (cột trạng thái tiếng Nhật là cột khác)
