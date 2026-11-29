@@ -508,7 +508,26 @@ fn chon_tag_theo_ten(danh_ba: &[NguoiTag], names: &[String]) -> Result<Vec<Nguoi
     Ok(out)
 }
 
+/// Lệnh chỉ đọc (không ghi lên Teams / không chạy AI tốn tiền). Mọi lệnh khác coi là lệnh sửa.
+fn la_lenh_xem(c: &Cmd) -> bool {
+    matches!(
+        c,
+        Cmd::Status
+            | Cmd::Auth(AuthArgs { action: AuthAction::Whoami })
+            | Cmd::Nav(NavArgs { action: NavAction::Groups | NavAction::Channels { .. } | NavAction::Tabs { .. } })
+            | Cmd::Orders(OrdersArgs { action: OrdersAction::List { .. } | OrdersAction::Get { .. } | OrdersAction::Edit { dry_run: true, .. } })
+            | Cmd::Files(FilesArgs { action: FilesAction::List { .. } | FilesAction::Download { .. } })
+            | Cmd::Chat(ChatArgs { action: ChatAction::Read { .. } })
+            | Cmd::Ai(AiArgs { action: AiAction::Status })
+            | Cmd::Templates(TemplatesArgs { action: TemplatesAction::List })
+    )
+}
+
 pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
+    // Trợ lý trong app chạy Claude Code với OHTA_CHI_XEM=1 cho tới khi người dùng bấm "Thực hiện"
+    if std::env::var_os("OHTA_CHI_XEM").is_some() && !la_lenh_xem(&cmd) {
+        return Err("Chế độ chỉ xem: lệnh này sửa dữ liệu nên chưa được chạy. Hãy ghi nó vào khối ke_hoach để người dùng bấm Thực hiện.".into());
+    }
     match cmd {
         Cmd::Ai(a) => return chay_ai(a).await,
         Cmd::Lab(l) => return chay_lab(l).await,

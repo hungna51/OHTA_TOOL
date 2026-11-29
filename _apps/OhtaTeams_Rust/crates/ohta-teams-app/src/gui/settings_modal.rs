@@ -76,6 +76,9 @@ pub fn SettingsModal() -> Element {
     let mut ai_bai_hoc_dir = use_signal(|| ai_cfg0.bai_hoc_dir.clone());
     let mut ai_dong_y = use_signal(|| ai_cfg0.dong_y);
     let mut ai_key_moi = use_signal(String::new);
+    let tep_hd = crate::gui::tro_ly_pane::tep_huong_dan(state);
+    let tep_hd_doc = tep_hd.clone();
+    let mut ai_huong_dan = use_signal(move || tep_hd_doc.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default());
     let mut py_check_msg = use_signal(String::new);
     let ncc_cur = ncc(&ai_ncc());
     let co_key = co_key_ncc(Some(&ws0.goc_ohta), ncc_cur.ma);
@@ -638,6 +641,16 @@ pub fn SettingsModal() -> Element {
                                 label { style: "min-width:95px;", "Thư mục bài học:" }
                                 input { class: "input-ui", style: "flex:1;", placeholder: "Mặc định 05_AI\\data\\bai_hoc", value: "{ai_bai_hoc_dir}", oninput: move |e| ai_bai_hoc_dir.set(e.value()) }
                             }
+                            div { style: "display:flex;flex-direction:column;gap:4px;",
+                                label { "Hướng dẫn thêm cho 💬 Trợ lý (dùng chung mọi máy):" }
+                                textarea {
+                                    class: "input-ui",
+                                    style: "min-height:70px;resize:vertical;font-size:12.5px;",
+                                    placeholder: "Vd: Khi phân đơn thì chia đều theo số đơn Đang triển khai của mỗi người; không giao cho Administrator.",
+                                    value: "{ai_huong_dan}",
+                                    oninput: move |e| ai_huong_dan.set(e.value()),
+                                }
+                            }
                             label { class: "chk",
                                 input { r#type: "checkbox", checked: (ai_suy_nghi)(), onchange: move |e| ai_suy_nghi.set(e.checked()) }
                                 span { "Hiện luồng suy nghĩ AI trực tiếp (Streaming Thinking)" }
@@ -712,6 +725,15 @@ pub fn SettingsModal() -> Element {
                             ai_cfg.bai_hoc_dir = (ai_bai_hoc_dir)().trim().to_string();
                             ai_cfg.dong_y = (ai_dong_y)();
                             let _ = ghi_cau_hinh_ai(&ai_cfg);
+                            if let Some(f) = tep_hd.as_ref() {
+                                let cu = std::fs::read_to_string(f).unwrap_or_default();
+                                if cu != ai_huong_dan() {
+                                    if let Err(e) = std::fs::write(f, ai_huong_dan()) {
+                                        err_msg.set(format!("Không lưu được hướng dẫn trợ lý: {e}"));
+                                        return;
+                                    }
+                                }
+                            }
                             let ws_save = AiWorkspace::discover(None);
                             let key = ai_key_moi();
                             if !key.trim().is_empty() {

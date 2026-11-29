@@ -36,7 +36,11 @@ pub fn ChatPane(don_id: String) -> Element {
         });
     }));
 
-    let col_list = (cols)();
+    // kênh của danh sách đang xem (OHTA-日本) là chat chính, đứng đầu; kênh khác (OHTA-受注) nằm dưới, thu gọn được
+    let kenh_chinh = (state.tab_cfg)().map(|t| t.kenh_id).unwrap_or_default();
+    let mut col_list = (cols)();
+    col_list.sort_by_key(|c| c.kenh.channel_id != kenh_chinh);
+    let mut mo_phu = use_signal(|| ohta_teams_core::config::doc_reg("chat_mo_phu", "0") == "1");
     let toi = (state.toi_ten)();
     let don_opt = (state.don)().into_iter().find(|d| d.id == don_id);
     let Some(don) = don_opt else { return rsx! {}; };
@@ -48,13 +52,37 @@ pub fn ChatPane(don_id: String) -> Element {
         }
         div { class: "chat-cols",
             for (idx, col) in col_list.into_iter().enumerate() {
-                ChatColumn {
-                    key: "{don.id}-{idx}",
-                    don_id: don.id.clone(),
-                    don_title: don.title.clone(),
-                    toi_ten: toi.clone(),
-                    col,
-                    anh_cache,
+                if idx == 0 {
+                    div { style: "flex:2;display:flex;flex-direction:column;min-height:0;",
+                        ChatColumn { key: "{don.id}-{idx}", don_id: don.id.clone(), don_title: don.title.clone(), toi_ten: toi.clone(), col, anh_cache }
+                    }
+                } else {
+                    {
+                        let ten = col.nhom_ten.clone();
+                        let so = col.tin.len();
+                        let mo = mo_phu();
+                        rsx! {
+                            div { style: if mo { "flex:1;display:flex;flex-direction:column;min-height:0;" } else { "flex-shrink:0;" },
+                                div {
+                                    style: "display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #E2E8F0;border-radius:7px;background:#F8FAFC;cursor:pointer;user-select:none;font-size:12.5px;",
+                                    title: if mo { "Thu gọn" } else { "Mở xem" },
+                                    onclick: move |_| {
+                                        let v = !mo_phu();
+                                        ohta_teams_core::config::ghi_reg("chat_mo_phu", if v { "1" } else { "0" });
+                                        mo_phu.set(v);
+                                    },
+                                    span { style: "color:#52606D;", if mo { "▾" } else { "▸" } }
+                                    strong { style: "color:#3F46B5;", "Nhóm {ten}" }
+                                    span { class: "chip-cnt", "{so} tin" }
+                                    span { style: "flex:1;" }
+                                    span { style: "color:#7B8794;font-size:11.5px;", if mo { "Thu gọn" } else { "Mở" } }
+                                }
+                                if mo {
+                                    ChatColumn { key: "{don.id}-{idx}", don_id: don.id.clone(), don_title: don.title.clone(), toi_ten: toi.clone(), col, anh_cache }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

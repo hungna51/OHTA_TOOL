@@ -49,8 +49,8 @@ table.don-tbl td { padding: 6px 8px; vertical-align: middle; font-size: 11.5px; 
 .field-label { font-size: 11px; font-weight: 600; color: #52606D; margin-bottom: 4px; }
 .field-val { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 5px; padding: 5px 8px; font-size: 12px; min-height: 28px; cursor: pointer; }
 .field-val:hover { background: #EEF2FF; border-color: #A5B4FC; }
-.chat-cols { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; overflow: hidden; }
-.chat-col { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #E2E8F0; border-radius: 7px; padding: 8px; background: #FCFDFE; }
+.chat-cols { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; min-height: 0; }
+.chat-col { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #E2E8F0; border-radius: 7px; padding: 8px; background: #FCFDFE; }
 .chat-msgs { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
 .msg { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 7px; padding: 8px 10px; }
 .msg.mine { background: #EEF2FF; border-color: #C7D2FE; }

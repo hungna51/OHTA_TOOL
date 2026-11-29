@@ -399,6 +399,8 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
     let mut mo_rong = use_signal(HashSet::<String>::new);
     let mut tim_cot = use_signal(BTreeMap::<String, String>::new);
     let bl = loc().1;
+    let st = use_context::<GuiState>();
+    let lech = if (st.show_tro_ly)() { (st.tro_ly_rong)() } else { 0 };
     // ghi bộ lọc mới vào tín hiệu + tệp (closure chỉ chứa Signal nên Copy, dùng được ở nhiều nút)
     let mut dat = move |b: BoLoc| {
         let id = loc.peek().0.clone();
@@ -407,7 +409,7 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
     };
     rsx! {
         div {
-            style: "position:fixed;top:52px;right:0;bottom:30px;width:330px;background:#fff;border-left:1px solid #D9E2EC;box-shadow:-6px 0 18px rgba(0,0,0,.10);z-index:800;display:flex;flex-direction:column;",
+            style: "position:fixed;top:52px;right:{lech}px;bottom:30px;width:330px;background:#fff;border-left:1px solid #D9E2EC;box-shadow:-6px 0 18px rgba(0,0,0,.10);z-index:800;display:flex;flex-direction:column;",
             div { style: "display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #E4E7EB;",
                 div {
                     strong { "Bộ lọc" }

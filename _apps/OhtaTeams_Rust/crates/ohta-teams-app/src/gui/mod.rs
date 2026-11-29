@@ -27,6 +27,7 @@ pub mod order_list;
 pub mod quick_lab;
 pub mod settings_modal;
 pub mod template_gallery;
+pub mod tro_ly_pane;
 
 pub fn anh_data_uri(path: &std::path::Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -101,6 +102,11 @@ pub struct GuiState {
     pub ds_nen: Signal<Option<DsNen>>,
     /// đang chọn danh sách (nhóm → kênh → tab) cho ô nào
     pub chon_cho_o: Signal<Option<usize>>,
+    /// khung chat trợ lý (Claude Code)
+    pub tro_ly: Signal<tro_ly_pane::TroLy>,
+    pub show_tro_ly: Signal<bool>,
+    /// bề rộng khung trợ lý (px), kéo giãn được
+    pub tro_ly_rong: Signal<u32>,
 }
 
 /// Một danh sách không đang xem nhưng vẫn chạy nền.
@@ -287,6 +293,9 @@ fn ohta_teams_app_root() -> Element {
         o_xem: Signal::new(o_dau),
         ds_nen: Signal::new(None),
         chon_cho_o: Signal::new(None),
+        tro_ly: Signal::new(Default::default()),
+        show_tro_ly: Signal::new(false),
+        tro_ly_rong: Signal::new(config::doc_reg("tl_rong", "440").parse().unwrap_or(440)),
     });
 
     // Khởi động sau đăng nhập
@@ -478,6 +487,16 @@ fn ohta_teams_app_root() -> Element {
                             }
                         }
                     }
+                    button {
+                        class: "btn-hd",
+                        title: "Chat với Claude Code: giao đơn, phân đơn, chỉnh ngày",
+                        style: if (state.show_tro_ly)() { "background:#FFFFFF;color:#3F46B5;" } else { "" },
+                        onclick: move |_| { let v = (state.show_tro_ly)(); state.show_tro_ly.set(!v); },
+                        span { "💬 Trợ lý" }
+                        if (state.tro_ly)().dang {
+                            span { style: "font-size:10px;", "●" }
+                        }
+                    }
                     if !toi.is_empty() {
                         span { class: "user-pill",
                             KoboyoIcon { d: icons::USER, size: 13, color: "#FFFFFF" }
@@ -518,7 +537,9 @@ fn ohta_teams_app_root() -> Element {
             if (state.show_thong_bao)() {
                 BangThongBao {}
             }
-            div { class: "content",
+            // nội dung + khung trợ lý nằm cạnh nhau (không đè lên nhau)
+            div { style: "flex:1;display:flex;min-height:0;",
+            div { class: "content", style: "min-width:0;",
                 if (state.gc)().is_none() {
                     div { class: "banner-err", "Không tìm thấy thư mục 06_Teams. Hãy đặt exe trong OHTA_TOOL\\_apps\\OhtaTeams_Rust\\bin." }
                 }
@@ -541,6 +562,10 @@ fn ohta_teams_app_root() -> Element {
                         rsx! { order_detail::OrderDetailView { don_id: id } }
                     }
                 }
+            }
+            if (state.show_tro_ly)() {
+                tro_ly_pane::TroLyPane {}
+            }
             }
 
             footer { class: "footer",
