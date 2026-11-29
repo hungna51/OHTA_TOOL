@@ -71,6 +71,7 @@ Cầu nối sang `_apps\OhtaTeams\bin\OhtaTeams.exe` (C#), xem [cong-cu.md](../o
 ```powershell
 cli-anything-ohta-teams.exe lamdon start 130819 --dry-run --json
 cli-anything-ohta-teams.exe lamdon redraw "C:\...\DTK\130819" --json
+cli-anything-ohta-teams.exe lamdon render "C:\...\DTK\130819" --json   # CadCraft: <mã>-s.png / <mã>-A.png cạnh DXF, không sửa DXF
 cli-anything-ohta-teams.exe lamdon cap "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon send-check 130819 --ai "Opus 5.5(high)" --tag "An" --dry-run --json
 ```

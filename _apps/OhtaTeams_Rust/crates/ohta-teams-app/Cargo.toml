@@ -23,3 +23,9 @@ chrono.workspace = true
 base64.workspace = true
 rfd.workspace = true
 image.workspace = true
+ohta-teams-cad = { path = "../ohta-teams-cad", optional = true }
+
+# ADR 0012: build không có CadCraft vẫn chạy (lamdon render / ảnh -s.png báo không hỗ trợ).
+[features]
+default = ["cadcraft"]
+cadcraft = ["dep:ohta-teams-cad"]

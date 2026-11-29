@@ -348,11 +348,80 @@ pub fn OrderDetailView(don_id: String) -> Element {
                             }
                         }
                     }
+                    BanVeGom { title: d.title.clone() }
                 }
 
                 div { class: "detail-right",
                     ChatPane { don_id: d.id.clone() }
                 }
+            }
+        }
+    }
+}
+
+/// Ảnh `<mã>-s.png` do CadCraft render từ `<mã>-s.dxf` (ADR 0012). Chỉ hiện khi thư mục đơn đã có -s.dxf.
+#[component]
+fn BanVeGom(title: String) -> Element {
+    let mut state = use_context::<GuiState>();
+    let mut lan = use_signal(|| 0u32);
+    let mut dang = use_signal(|| false);
+    // (đường dẫn PNG, data URI, PNG cũ hơn DXF) — None khi chưa có -s.dxf
+    let anh = use_memo(use_reactive((&title, &lan()), |(t, _)| {
+        let goc = config::thu_muc_goc();
+        if goc.is_empty() {
+            return None;
+        }
+        let tm = PathBuf::from(goc).join(&t);
+        let s = ohta_teams_ai::ai_don::file_s(&tm, &ohta_teams_ai::ai_don::ma_don_cua(&tm));
+        if !s.is_file() {
+            return None;
+        }
+        let png = s.with_extension("png");
+        let sua = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let cu = matches!((sua(&png), sua(&s)), (Some(a), Some(b)) if a < b);
+        Some((tm, png.clone(), crate::gui::anh_data_uri(&png), cu))
+    }));
+    let Some((tm, png, uri, cu)) = anh() else { return rsx! {} };
+    rsx! {
+        div { class: "card", style: "margin-top:10px;",
+            div { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;",
+                div { style: "display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;",
+                    KoboyoIcon { d: icons::DOC, size: 15, color: "#3F46B5" }
+                    span { "Bản vẽ gom (-s.dxf)" }
+                    if cu {
+                        span { style: "color:#B44D12;font-size:11.5px;font-weight:400;", "ảnh cũ hơn DXF" }
+                    }
+                }
+                button {
+                    class: "btn btn-sec btn-sm",
+                    disabled: dang(),
+                    onclick: move |_| {
+                        let tm = tm.clone();
+                        dang.set(true);
+                        spawn(async move {
+                            let r = tokio::task::spawn_blocking(move || crate::lam_don::render_don(&tm)).await;
+                            match r {
+                                Ok(Ok(_)) => {}
+                                Ok(Err(e)) => state.bao(e, true),
+                                Err(e) => state.bao(e.to_string(), true),
+                            }
+                            dang.set(false);
+                            lan += 1;
+                        });
+                    },
+                    KoboyoIcon { d: icons::REFRESH, size: 13, color: "#102A43" }
+                    span { if dang() { "Đang render…" } else if uri.is_some() { "Render lại" } else { "Render" } }
+                }
+            }
+            if let Some(u) = uri {
+                img {
+                    src: "{u}",
+                    title: "Bấm để mở ảnh",
+                    style: "width:100%;cursor:zoom-in;border-radius:6px;background:#212830;",
+                    onclick: move |_| mo_ngoai(&png.display().to_string()),
+                }
+            } else {
+                div { style: "color:#52606D;font-size:12px;", "Chưa có ảnh — bấm Render (CadCraft)." }
             }
         }
     }

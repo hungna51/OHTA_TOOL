@@ -1,0 +1,36 @@
+# Tích hợp CadCraft vào OhtaTeams_Rust: xem trước, rồi thay dần ZWCAD trong CAP
+
+[CadCraft](https://github.com/storytold/cadcraft) là phần mềm CAD viết thuần Rust (MIT OR Apache-2.0, đang phát triển sớm). Nó đọc DXF R12–2018 và DWG, render ra PNG/SVG, plot ra PDF, và có kênh điều khiển JSON cùng MCP. OhtaTeams_Rust ([ADR 0011](0011-chuyen-doi-ohtateams-sang-rust-dioxus.md)) đang phải mở một ZWCAD riêng để CAP. Trên máy dùng bản ZWCAD Trial thì CAP bị chặn.
+
+- **Thứ tự hướng đi:**
+  1. Xem / render bản vẽ ngay trong OhtaTeams.
+  2. Thay ZWCAD trong CAP.
+  3. Sửa tay bằng app CadCraft.
+  4. Agent đọc / sửa DXF qua MCP của CadCraft.
+- **ZWCAD/AutoCAD vẫn là công cụ sửa và check chính.** CadCraft không bao giờ ghi đè `<mã>-s.dxf` hay DXF người đã sửa tay. Khi sửa tay, CadCraft lưu ra bản `(2)` cạnh tệp gốc, giống quy tắc của `ve.py`/`gom_s`. Chỉ cho ghi đè, kèm `.bak`, khi đã qua **cổng đọc DXF** và đã kiểm round-trip trên các đơn thật.
+- **Phụ thuộc:** dùng git dependency ghim theo commit, và chỉ dùng các crate headless `doc`, `io`, `render`, `engine`. Không kéo `ui-egui`/egui vào app Dioxus. Toàn bộ mã nằm trong crate `ohta-teams-cad`, sau cargo feature `cadcraft` (mặc định bật), để khi CadCraft đổi API thì chỉ phải sửa một chỗ. Cargo bỏ qua `[patch]` của dependency, nên mỗi lần đổi commit ghim phải chép lại khối `[patch.crates-io]` của CadCraft vào workspace gốc.
+- **Xem trước:** OhtaTeams gọi crate `render` của CadCraft (render bằng CPU), hiện PNG trong Dioxus và có lệnh CLI `lamdon render`. Có thêm nút "Mở trong CadCraft" nếu tìm thấy exe `cadcraft` trong `bin/`. Giai đoạn đầu chỉ render ảnh **mới**: `<mã>-s.png` và ảnh file A. `<bango>.png` do matplotlib của `ve.py` vẽ vẫn giữ nguyên, vì tab `05_AI`, `ohta-ve` và AI tinh chỉnh đang dùng nó. Chỉ thay khi so trên nhiều đơn thấy ảnh CadCraft đúng hơn.
+- **Cổng đọc DXF** (bắt buộc trước bước 2 và 3) là một công cụ chỉ đọc, chạy trên các thư mục đơn. Với mỗi `-s.dxf`, `-A.dxf` và `<bango>.dxf`:
+  - so số thực thể theo loại và layer giữa CadCraft và ezdxf;
+  - ghi lại các mục `skipped` / `readNotes`;
+  - render PNG để xem bằng mắt.
+
+  Bước 2 chỉ bắt đầu khi số thực thể bị bỏ trên các layer OHTA dùng là 0. Công cụ là exe `kiem-cong-dxf` trong crate `ohta-teams-cad`. Lần chạy 29/11/2026 trên `DTK`, CadCraft commit `348ab51`: 102/102 tệp đạt, không thiếu thực thể, không có mục bỏ qua.
+- **Bước 2 (thay ZWCAD trong CAP)** port 1:1 phần lõi CSVTOOL (`PhanTichHinh`, `PhanTichKhung`, `CsvXuat`, `TinhGia`, `PostgresDoc`, `XuatDon`) sang Rust. Phần CadServices (~1,3k dòng gọi API CAD) đổi thành truy vấn trên tài liệu CadCraft. Làm golden với bản C# giống Pha 3: CSV và file A phải giống từng byte thì mới bỏ đường ZWCAD.
+- **PDF của CAP chưa thay.** CadCraft chưa đọc font SHX và chưa có bảng nét `.ctb`, nên `<mã>.pdf` vẫn in bằng ZWCAD/OHTATOOL với `gro.ctb`. Ảnh xem trước dùng font thay thế thì chấp nhận được.
+- **Bước 4 (MCP):** `ve.py`/ezdxf vẫn là đường chính sinh DXF. Agent chỉ dùng MCP để xem, đo và sửa nhỏ trên bản `(2)`.
+- **Đóng gói:** exe `cadcraft` build từ đúng commit ghim, đặt trong `_apps/OhtaTeams_Rust/bin/`, kèm `THIRD_PARTY_NOTICES` ghi giấy phép của CadCraft và các fork craft-libs / egui.
+- **Lộ trình:**
+  1. Crate `ohta-teams-cad` và công cụ kiểm cổng.
+  2. `lamdon render` và `<mã>-s.png` hiện trong Dioxus.
+  3. Nút "Mở trong CadCraft".
+  4. Port CSV và file A.
+  5. Sửa tay và MCP.
+
+## Considered Options
+
+- **Mở app CadCraft (egui) làm cửa sổ xem duy nhất:** không cần render trong app, nhưng người dùng phải rời OhtaTeams, và AI không có ảnh để tự kiểm.
+- **Viết lại CAP từ đầu trên CadCraft:** không dính tới mã C# cũ, nhưng không còn golden để so, dễ sai giá và CSV.
+- **Cho CadCraft ghi đè `-s.dxf` ngay:** nhanh, nhưng CadCraft bỏ những thực thể nó không mô hình được khi lưu, nên có thể mất dữ liệu của đơn.
+- **MCP thay `ve.py`:** phải làm lại toàn bộ hệ mẫu vẽ, `tinh_chinh` và `ve_tam(nen)`.
+- **Vendor mã nguồn CadCraft vào repo:** không phụ thuộc mạng, nhưng khó cập nhật một dự án đang thay đổi nhanh.

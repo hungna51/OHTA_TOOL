@@ -24,6 +24,8 @@ pub enum OrderAction {
     },
     /// Luật + trải phẳng + vẽ ai\ban_ve + gom <mã>-s.dxf từ ai\chi_tiet.json (không gọi AI)
     Redraw { dir: PathBuf },
+    /// Render <mã>-s.dxf và <mã>-A.dxf bằng CadCraft ra <mã>-s.png / <mã>-A.png cạnh chúng (không sửa DXF)
+    Render { dir: PathBuf },
     /// CAP: ZWCAD ẩn xuất <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf; kết quả = ai\xuat_don.json
     Cap {
         dir: PathBuf,
@@ -69,6 +71,7 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             }
         }
         OrderAction::Redraw { dir } => v.extend(["--ve-lai".into(), s(dir)]),
+        OrderAction::Render { .. } => {} // chạy trong tiến trình — render_don
         OrderAction::Cap { dir, company } => {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
@@ -150,6 +153,12 @@ fn tim_exe_cs() -> Result<PathBuf, String> {
 }
 
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
+    if let OrderAction::Render { dir } = &a.action {
+        let anh = render_don(dir)?;
+        let human = anh.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("
+");
+        return Ok((json!({ "anh": anh }), human));
+    }
     let exe = tim_exe_cs()?;
     let out = std::process::Command::new(&exe)
         .args(tham_so_cs(&a.action))
@@ -169,6 +178,33 @@ pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
         loi.push_str(&format!(" | tien_do: {human}"));
     }
     Err(loi)
+}
+
+/// `<mã>-s.dxf` và `<mã>-A.dxf` (có thì) của thư mục đơn → PNG cùng tên. Trả về các PNG đã ghi.
+pub fn render_don(tm: &Path) -> Result<Vec<PathBuf>, String> {
+    let ma = ohta_teams_ai::ai_don::ma_don_cua(tm);
+    let s = ohta_teams_ai::ai_don::file_s(tm, &ma);
+    if !s.is_file() {
+        return Err(format!("Chưa có {} — vẽ lại (lamdon redraw) trước.", s.display()));
+    }
+    let a = tm.join(format!("{}-A.dxf", ohta_teams_ai::intake::ten_an_toan(&ma)));
+    let mut ra = Vec::new();
+    for dxf in [s, a].into_iter().filter(|p| p.is_file()) {
+        let png = dxf.with_extension("png");
+        std::fs::write(&png, ve_png(&dxf)?).map_err(|e| format!("{}: {e}", png.display()))?;
+        ra.push(png);
+    }
+    Ok(ra)
+}
+
+#[cfg(feature = "cadcraft")]
+fn ve_png(dxf: &Path) -> Result<Vec<u8>, String> {
+    ohta_teams_cad::png(&ohta_teams_cad::doc(dxf)?)
+}
+
+#[cfg(not(feature = "cadcraft"))]
+fn ve_png(_: &Path) -> Result<Vec<u8>, String> {
+    Err("Bản build này không có CadCraft (feature cadcraft).".into())
 }
 
 #[cfg(test)]

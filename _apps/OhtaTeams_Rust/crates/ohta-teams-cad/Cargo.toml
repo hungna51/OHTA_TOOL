@@ -1,0 +1,15 @@
+[package]
+name = "ohta-teams-cad"
+version.workspace = true
+edition.workspace = true
+
+# Chỉ crate này phụ thuộc CadCraft (ADR 0012). Đổi `rev` thì chép lại khối [patch.crates-io] ở Cargo.toml gốc.
+[dependencies]
+cadcraft-doc = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-io = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+serde.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "kiem-cong-dxf"
+path = "src/bin/kiem_cong_dxf.rs"

@@ -76,6 +76,14 @@ _Avoid_: module, nhóm, tab (khi nói về thư mục)
 Mục con chứa bộ lệnh đánh số tấm; lệnh chính của nó là `GRO`.
 _Avoid_: GURO, GRO (khi nói về cả bộ)
 
+**CadCraft**:
+Phần mềm CAD thuần Rust mà OhtaTeams dùng để đọc và render DXF (sau này là CAP và sửa tay). Không thay ZWCAD/AutoCAD trong việc check.
+_Avoid_: craft cad, CAD (khi nói riêng về CadCraft)
+
+**Cổng đọc DXF**:
+Phép kiểm chỉ đọc trên các thư mục đơn: CadCraft phải đọc đủ thực thể trên các layer OHTA, so với ezdxf, thì mới được dùng CadCraft vào CAP hay sửa tay.
+_Avoid_: test DXF, kiểm CadCraft
+
 ## Đơn
 
 **Đơn**:
