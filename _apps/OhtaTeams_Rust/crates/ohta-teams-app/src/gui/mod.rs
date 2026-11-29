@@ -8,7 +8,7 @@ use ohta_teams_ai::queue::HangAiQueue;
 use ohta_teams_core::chat::{doc_hoi_thoai, kenh_pho_bien};
 use ohta_teams_core::config::{self, TabDaChon};
 use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
-use ohta_teams_core::edit_order::{danh_ba, gop_danh_ba};
+use ohta_teams_core::edit_order::{body_sua_don, danh_ba, gop_danh_ba, phan_tich_lenh_set};
 use ohta_teams_core::forward::tin_can_chuyen;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::table_rules::{cot_mac_dinh, dau_van_tay_danh_sach};
@@ -420,6 +420,11 @@ fn ohta_teams_app_root() -> Element {
                 state.lan_chuyen_cuoi.set(Local::now());
                 for o in bat {
                     let _ = chay_chuyen_tiep(state, o, None).await;
+                }
+            }
+            for o in 0..config::SO_O_DS {
+                if config::doc_reg(&format!("td_bat_{o}"), "0") == "1" {
+                    let _ = chay_tu_dien(state, o).await;
                 }
             }
         }
@@ -1270,8 +1275,46 @@ struct NguCanhChuyen {
     nhom_dich: (String, String),
 }
 
+/// Tự điền ngày theo các quy tắc của ô `o` (vd Hạn hoàn thành = 切断スタート納期 − 1 ngày làm việc), ghi lên Teams.
+/// Chỉ dòng chưa xong; quy tắc không "tính lại" thì chỉ điền ô đang trống. Trả số ô đã ghi.
+pub async fn chay_tu_dien(state: GuiState, o: usize) -> Result<usize, String> {
+    let gc = (state.gc)().ok_or("Chưa đăng nhập Teams")?;
+    let (cfg, _, don, cots) = du_lieu_o(state, o).ok_or("Danh sách chưa tải xong")?;
+    let lich = ohta_teams_core::lich::doc_lich(gc.thu_muc_teams());
+    let qts: Vec<_> = ohta_teams_core::lich::doc_quy_tac(gc.thu_muc_teams()).into_iter().filter(|q| q.o == o).collect();
+    if qts.is_empty() {
+        return Ok(0);
+    }
+    let db = (state.danh_ba_du)();
+    let (mut so, mut loi) = (0usize, Vec::new());
+    for qt in &qts {
+        for (id, ten, ngay) in ohta_teams_core::lich::can_dien(&don, &cots, qt, &lich) {
+            let Some(d) = don.iter().find(|x| x.id == id) else { continue };
+            let (cot, val) = match phan_tich_lenh_set(&cots, &db, &format!("{}={}", qt.dich, ngay.format("%d/%m/%Y"))) {
+                Ok(x) => x,
+                Err(e) => {
+                    loi.push(e);
+                    continue;
+                }
+            };
+            match gc.sua_don(&cfg.site_id, &cfg.list_id, &d.id, &d.etag, &body_sua_don(&[(cot, &val)])).await {
+                Ok(_) => so += 1,
+                // 412: dòng vừa đổi (máy khác / lần trước đã ghi) — lượt sau đọc lại rồi tính tiếp
+                Err(e) if e.to_string().contains("412") => {}
+                Err(e) => loi.push(format!("{ten}: {e}")),
+            }
+        }
+    }
+    if so > 0 || !loi.is_empty() {
+        let luc = Local::now().format("%d/%m %H:%M");
+        let kq = if loi.is_empty() { format!("{luc} — điền {so} ô") } else { format!("{luc} — điền {so} ô, {} lỗi: {}", loi.len(), loi.join(" | ")) };
+        config::ghi_reg(&format!("td_kq_{o}"), &kq);
+    }
+    Ok(so)
+}
+
 /// Dữ liệu của ô `o`: đang xem thì lấy từ màn hình, không thì từ danh sách nền.
-fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeams>, Vec<DonTeams>, Vec<CotList>)> {
+pub fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeams>, Vec<DonTeams>, Vec<CotList>)> {
     if o == (state.o_xem)() {
         Some(((state.tab_cfg)()?, (state.tab_don)(), (state.don)(), (state.cots)()))
     } else {

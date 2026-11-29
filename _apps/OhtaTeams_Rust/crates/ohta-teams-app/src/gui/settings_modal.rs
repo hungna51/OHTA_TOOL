@@ -8,6 +8,7 @@ use ohta_teams_ai::pipeline::AiWorkspace;
 use ohta_teams_core::config;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::GraphClient;
+use ohta_teams_core::lich::{self, Lich, QuyTacNgay};
 use std::collections::HashSet;
 
 #[component]
@@ -29,6 +30,20 @@ pub fn SettingsModal() -> Element {
     let mut tk_o = use_signal(|| (state.o_xem)());
     let co_o: Vec<usize> = (0..config::SO_O_DS).filter(|o| config::o_danh_sach(*o).is_some()).collect();
     let mut ct_chu_ky = use_signal(|| config::doc_reg("ct_chu_ky", "2"));
+    // tự điền ngày: bật theo từng ô (máy này), quy tắc + lịch dùng chung (06_Teams\data)
+    let thu_muc_teams = gc.as_ref().map(|g| g.thu_muc_teams().to_path_buf());
+    let mut td_bat = use_signal(|| (0..config::SO_O_DS).map(|o| config::doc_reg(&format!("td_bat_{o}"), "0") == "1").collect::<Vec<bool>>());
+    let mut td_kq = use_signal(|| (0..config::SO_O_DS).map(|o| config::doc_reg(&format!("td_kq_{o}"), "")).collect::<Vec<String>>());
+    let tm_qt = thu_muc_teams.clone();
+    let mut qts = use_signal(move || tm_qt.as_deref().map(lich::doc_quy_tac).unwrap_or_default());
+    let mut f_o = use_signal(|| (state.o_xem)());
+    let mut f_dich = use_signal(String::new);
+    let mut f_nguon = use_signal(String::new);
+    let mut f_so = use_signal(|| "-1".to_string());
+    let mut f_lam = use_signal(|| true);
+    let mut f_lai = use_signal(|| false);
+    let mut td_dang = use_signal(|| false);
+    let mut hien_lich = use_signal(|| false);
     let mut ct_kq = use_signal(|| (0..config::SO_O_DS).map(config::ket_qua_chuyen).collect::<Vec<String>>());
     let mut ct_dang = use_signal(|| false);
     let mut tk_ngay = use_signal(|| 3i64);
@@ -315,6 +330,152 @@ pub fn SettingsModal() -> Element {
                                 }
                             }
                         }
+                        {
+                            let cot_ngay: Vec<ohta_teams_core::CotList> = crate::gui::du_lieu_o(state, f_o()).map(|x| x.3).unwrap_or_default().into_iter().filter(|c| c.loai == "dateTime").collect();
+                            let tieu_de = move |o: usize, ten: &str| crate::gui::du_lieu_o(state, o).and_then(|x| x.3.into_iter().find(|c| c.ten == ten).map(|c| c.tieu_de)).unwrap_or_else(|| ten.to_string());
+                            let tm_luu = thu_muc_teams.clone();
+                            let tm_xoa = thu_muc_teams.clone();
+                            rsx! {
+                                div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                                    div { style: "display:flex;justify-content:space-between;align-items:center;",
+                                        strong { "Tự điền ngày" }
+                                        button { class: "btn btn-sec btn-sm", onclick: move |_| hien_lich.set(true), "📅 Lịch làm việc" }
+                                    }
+                                    for o in co_o.clone() {
+                                        {
+                                            let ten = config::o_danh_sach(o).map(|x| x.1).unwrap_or_default();
+                                            let bat = td_bat().get(o).copied().unwrap_or(false);
+                                            let kq = td_kq().get(o).cloned().unwrap_or_default();
+                                            rsx! {
+                                                label { class: "chk",
+                                                    input { r#type: "checkbox", checked: bat, onchange: move |e| { let mut v = td_bat(); if let Some(x) = v.get_mut(o) { *x = e.checked(); } td_bat.set(v); } }
+                                                    span { "Máy này tự điền ngày cho {ten}" }
+                                                }
+                                                if !kq.is_empty() {
+                                                    div { style: "color:#52606D;font-size:11.5px;margin:-4px 0 0 24px;", "Lần gần nhất: {kq}" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if qts().is_empty() {
+                                        div { style: "color:#7B8794;font-size:12px;", "Chưa có quy tắc." }
+                                    }
+                                    for (i, q) in qts().into_iter().enumerate() {
+                                        {
+                                            let ds_ten = config::o_danh_sach(q.o).map(|x| x.1).unwrap_or_else(|| format!("Ô {}", q.o + 1));
+                                            let dau = if q.so_ngay >= 0 { "+" } else { "−" };
+                                            let mo_ta = format!(
+                                                "{} = {} {dau} {} {}{}",
+                                                tieu_de(q.o, &q.dich),
+                                                tieu_de(q.o, &q.nguon),
+                                                q.so_ngay.abs(),
+                                                if q.ngay_lam { "ngày làm việc" } else { "ngày" },
+                                                if q.tinh_lai { " · tính lại khi ô nguồn đổi" } else { " · chỉ điền ô trống" }
+                                            );
+                                            let tm = tm_xoa.clone();
+                                            rsx! {
+                                                div { style: "display:flex;align-items:center;gap:8px;font-size:12.5px;border:1px solid #E4E7EB;border-radius:6px;padding:5px 8px;",
+                                                    span { class: "badge-ai", "{ds_ten}" }
+                                                    span { style: "flex:1;", "{mo_ta}" }
+                                                    button {
+                                                        class: "btn btn-sec btn-sm",
+                                                        onclick: move |_| {
+                                                            let mut v = qts();
+                                                            v.remove(i);
+                                                            if let Some(t) = tm.as_deref() {
+                                                                if let Err(e) = lich::ghi_quy_tac(t, &v) { err_msg.set(e); return; }
+                                                            }
+                                                            qts.set(v);
+                                                        },
+                                                        "Xoá"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;",
+                                        if co_o.len() > 1 {
+                                            select {
+                                                class: "select-ui", value: "{f_o}",
+                                                onchange: move |e| { if let Ok(v) = e.value().parse() { f_o.set(v); f_dich.set(String::new()); f_nguon.set(String::new()); } },
+                                                for o in co_o.clone() {
+                                                    option { value: "{o}", "{config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()}" }
+                                                }
+                                            }
+                                        }
+                                        select {
+                                            class: "select-ui", value: if f_dich().is_empty() { "*".to_string() } else { f_dich() },
+                                            onchange: move |e| { let v = e.value(); f_dich.set(if v == "*" { String::new() } else { v }); },
+                                            option { value: "*", "(Ô điền vào)" }
+                                            for c in cot_ngay.clone() { option { value: "{c.ten}", "{c.tieu_de}" } }
+                                        }
+                                        span { "=" }
+                                        select {
+                                            class: "select-ui", value: if f_nguon().is_empty() { "*".to_string() } else { f_nguon() },
+                                            onchange: move |e| { let v = e.value(); f_nguon.set(if v == "*" { String::new() } else { v }); },
+                                            option { value: "*", "(Ô lấy ngày)" }
+                                            for c in cot_ngay.clone() { option { value: "{c.ten}", "{c.tieu_de}" } }
+                                        }
+                                        input { class: "input-ui", r#type: "number", style: "width:64px;padding:3px 6px;", value: "{f_so}", oninput: move |e| f_so.set(e.value()) }
+                                        label { class: "chk",
+                                            input { r#type: "checkbox", checked: f_lam(), onchange: move |e| f_lam.set(e.checked()) }
+                                            span { "ngày làm việc" }
+                                        }
+                                        label { class: "chk",
+                                            input { r#type: "checkbox", checked: f_lai(), onchange: move |e| f_lai.set(e.checked()) }
+                                            span { "tính lại khi ô nguồn đổi" }
+                                        }
+                                        button {
+                                            class: "btn btn-sm",
+                                            disabled: f_dich().is_empty() || f_nguon().is_empty() || f_dich() == f_nguon(),
+                                            onclick: move |_| {
+                                                let Ok(so) = f_so().trim().parse::<i64>() else { err_msg.set("Số ngày phải là số nguyên (vd -1)".into()); return; };
+                                                let mut v = qts();
+                                                v.push(QuyTacNgay { o: f_o(), dich: f_dich(), nguon: f_nguon(), so_ngay: so, ngay_lam: f_lam(), tinh_lai: f_lai() });
+                                                if let Some(t) = tm_luu.as_deref() {
+                                                    if let Err(e) = lich::ghi_quy_tac(t, &v) { err_msg.set(e); return; }
+                                                }
+                                                qts.set(v);
+                                                f_dich.set(String::new());
+                                                f_nguon.set(String::new());
+                                            },
+                                            "Thêm quy tắc"
+                                        }
+                                    }
+                                    div { style: "display:flex;align-items:center;gap:8px;",
+                                        button {
+                                            class: "btn btn-sm",
+                                            disabled: td_dang() || qts().is_empty(),
+                                            title: "Điền ngay theo các quy tắc, không đợi chu kỳ",
+                                            onclick: move |_| {
+                                                td_dang.set(true);
+                                                spawn(async move {
+                                                    let mut ds: Vec<usize> = qts().iter().map(|q| q.o).collect();
+                                                    ds.sort_unstable();
+                                                    ds.dedup();
+                                                    for o in ds {
+                                                        match crate::gui::chay_tu_dien(state, o).await {
+                                                            Ok(0) => config::ghi_reg(&format!("td_kq_{o}"), &format!("{} — không có ô nào cần điền", chrono::Local::now().format("%d/%m %H:%M"))),
+                                                            Ok(_) => {}
+                                                            Err(e) => config::ghi_reg(&format!("td_kq_{o}"), &format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M"))),
+                                                        }
+                                                    }
+                                                    td_kq.set((0..config::SO_O_DS).map(|o| config::doc_reg(&format!("td_kq_{o}"), "")).collect());
+                                                    td_dang.set(false);
+                                                });
+                                            },
+                                            if td_dang() { "Đang điền…" } else { "Điền ngay" }
+                                        }
+                                        span { style: "color:#52606D;font-size:11.5px;", "Chỉ điền dòng chưa xong. Quy tắc và lịch dùng chung cho mọi máy (06_Teams\\data)." }
+                                    }
+                                }
+                            }
+                        }
+                        if hien_lich() {
+                            if let Some(tm) = thu_muc_teams.clone() {
+                                BangLich { thu_muc: tm, hien: hien_lich }
+                            }
+                        }
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
                             strong { "Thống kê tin chưa chuyển tiếp" }
                             div { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;",
@@ -528,6 +689,7 @@ pub fn SettingsModal() -> Element {
                             config::set_tu_lam_moi((tu_lm)());
                             config::set_chu_ky_lam_moi_giay((chu_ky)());
                             for o in 0..config::SO_O_DS {
+                                config::ghi_reg(&format!("td_bat_{o}"), if td_bat().get(o).copied().unwrap_or(false) { "1" } else { "0" });
                                 config::set_tu_chuyen_tiep(o, tu_chuyen().get(o).copied().unwrap_or(false));
                                 config::set_thong_bao_o(o, tb_o().get(o).copied().unwrap_or(true));
                                 if config::o_danh_sach(o).is_some() {
@@ -571,6 +733,118 @@ pub fn SettingsModal() -> Element {
                             state.bao("Đã lưu cài đặt.", false);
                         },
                         "Lưu"
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Lịch làm việc: quy tắc tuần + bấm từng ngày để đổi làm ↔ nghỉ. Ghi ngay vào 06_Teams\data\lich_lam_viec.json.
+#[component]
+fn BangLich(thu_muc: std::path::PathBuf, hien: Signal<bool>) -> Element {
+    use chrono::{Datelike, Duration, NaiveDate};
+    let mut hien = hien;
+    let tm = thu_muc.clone();
+    let mut l = use_signal(move || lich::doc_lich(&tm));
+    let mut thang = use_signal(|| {
+        let h = chrono::Local::now().date_naive();
+        NaiveDate::from_ymd_opt(h.year(), h.month(), 1).unwrap()
+    });
+    let mut loi = use_signal(String::new);
+    // chỉ giữ Signal trong closure để nó Copy, dùng được ở nhiều nút
+    let tm_ghi = use_signal(|| thu_muc.clone());
+    let mut ghi = move |moi: Lich| {
+        match lich::ghi_lich(&tm_ghi.peek(), &moi) {
+            Ok(_) => loi.set(String::new()),
+            Err(e) => loi.set(format!("Không ghi được lịch: {e}")),
+        }
+        l.set(moi);
+    };
+    let dau = thang();
+    let sau = if dau.month() == 12 { NaiveDate::from_ymd_opt(dau.year() + 1, 1, 1) } else { NaiveDate::from_ymd_opt(dau.year(), dau.month() + 1, 1) }.unwrap();
+    let truoc = if dau.month() == 1 { NaiveDate::from_ymd_opt(dau.year() - 1, 12, 1) } else { NaiveDate::from_ymd_opt(dau.year(), dau.month() - 1, 1) }.unwrap();
+    let le = dau.weekday().num_days_from_monday() as usize;
+    let so_ngay = (sau - dau).num_days() as usize;
+    let hom_nay = chrono::Local::now().date_naive();
+    let ln = l();
+    let thu = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    rsx! {
+        div { class: "modal-backdrop", style: "z-index:1000;",
+            div { class: "modal", style: "max-width:460px;",
+                div { class: "modal-head",
+                    span { "📅 Lịch làm việc (dùng chung mọi máy)" }
+                    button { class: "btn btn-sec btn-sm", onclick: move |_| hien.set(false), "×" }
+                }
+                div { class: "modal-body", style: "display:flex;flex-direction:column;gap:8px;",
+                    div { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;",
+                        span { "Nghỉ cố định:" }
+                        for (i, t) in thu.iter().enumerate() {
+                            label { class: "chk",
+                                input {
+                                    r#type: "checkbox", checked: ln.nghi_tuan.contains(&(i as u32)),
+                                    onchange: move |e| {
+                                        let mut m = l();
+                                        m.nghi_tuan.retain(|x| *x != i as u32);
+                                        if e.checked() { m.nghi_tuan.push(i as u32); m.nghi_tuan.sort_unstable(); }
+                                        ghi(m);
+                                    }
+                                }
+                                span { "{t}" }
+                            }
+                        }
+                    }
+                    div { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;",
+                        span { "Thứ Bảy vẫn đi làm (trong tháng):" }
+                        for k in 1..=5u32 {
+                            label { class: "chk",
+                                input {
+                                    r#type: "checkbox", checked: ln.t7_lam.contains(&k),
+                                    onchange: move |e| {
+                                        let mut m = l();
+                                        m.t7_lam.retain(|x| *x != k);
+                                        if e.checked() { m.t7_lam.push(k); m.t7_lam.sort_unstable(); }
+                                        ghi(m);
+                                    }
+                                }
+                                span { "thứ {k}" }
+                            }
+                        }
+                    }
+                    div { style: "display:flex;justify-content:space-between;align-items:center;",
+                        button { class: "btn btn-sec btn-sm", onclick: move |_| thang.set(truoc), "‹" }
+                        strong { "Tháng {dau.month()}/{dau.year()}" }
+                        button { class: "btn btn-sec btn-sm", onclick: move |_| thang.set(sau), "›" }
+                    }
+                    div { style: "display:grid;grid-template-columns:repeat(7,1fr);gap:4px;",
+                        for t in thu.iter() {
+                            div { style: "text-align:center;font-size:11.5px;color:#7B8794;font-weight:600;", "{t}" }
+                        }
+                        for _ in 0..le {
+                            div {}
+                        }
+                        for k in 0..so_ngay {
+                            {
+                                let d = dau + Duration::days(k as i64);
+                                let lam = ln.lam(d);
+                                let rieng = ln.rieng.contains_key(&d.format("%Y-%m-%d").to_string());
+                                let nen = if lam { "#FFFFFF" } else { "#FEE2E2" };
+                                let chu = if lam { "#102A43" } else { "#B42318" };
+                                let vien = if rieng { "2px dashed #3F46B5" } else if d == hom_nay { "2px solid #3F46B5" } else { "1px solid #E4E7EB" };
+                                rsx! {
+                                    div {
+                                        style: "background:{nen};color:{chu};border:{vien};border-radius:6px;padding:6px 0;text-align:center;cursor:pointer;font-size:12.5px;user-select:none;",
+                                        title: if lam { "Ngày làm — bấm để thành ngày nghỉ" } else { "Ngày nghỉ — bấm để thành ngày làm" },
+                                        onclick: move |_| { let mut m = l(); m.dao(d); ghi(m); },
+                                        "{d.day()}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div { style: "font-size:11.5px;color:#52606D;", "Trắng = làm · Đỏ = nghỉ · Viền xanh nét đứt = ngày đặt riêng (khác quy tắc tuần)." }
+                    if !loi().is_empty() {
+                        div { class: "banner-err", "{loi}" }
                     }
                 }
             }

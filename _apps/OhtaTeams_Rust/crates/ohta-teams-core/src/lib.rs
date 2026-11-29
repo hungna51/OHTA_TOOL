@@ -7,6 +7,7 @@ pub mod mau_lua_chon;
 pub mod biet_danh;
 pub mod thong_bao;
 pub mod bo_loc;
+pub mod lich;
 pub mod forward;
 pub mod graph_client;
 pub mod moc_don;
