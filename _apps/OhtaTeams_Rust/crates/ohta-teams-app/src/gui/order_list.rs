@@ -77,6 +77,17 @@ pub fn OrderListView() -> Element {
         .filter(|d| khop_loc_nhanh(d, &ma_cur, hom_nay))
         .collect();
     let nhoms = nhom_theo_han(&loc);
+    let dong_set = (nhom_dong)();
+    let mut hang: Vec<Hang> = Vec::new();
+    for (han_opt, group) in nhoms {
+        let khoa = han_opt.map(|h| h.format("%d/%m/%Y").to_string()).unwrap_or_default();
+        let tieu_de = if khoa.is_empty() { "Chưa được gán".to_string() } else { khoa.clone() };
+        let dong = dong_set.contains(&khoa);
+        hang.push(Hang::Nhom { khoa, tieu_de, so: group.len(), dong });
+        if !dong {
+            hang.extend(group.into_iter().take(500).map(Hang::Don));
+        }
+    }
     let list_id = (state.tab_cfg)().map(|t| t.list_id).unwrap_or_default();
 
     let cot_sua: Vec<CotList> = all_cots
@@ -316,67 +327,66 @@ pub fn OrderListView() -> Element {
                     }
                 }
                 tbody {
-                    for (han_opt, group) in nhoms {
-                        {
-                            let khoa = han_opt.map(|h| h.format("%d/%m/%Y").to_string()).unwrap_or_default();
-                            let khoa_title = if khoa.is_empty() { "Chưa được gán".to_string() } else { khoa.clone() };
-                            let dong = (nhom_dong)().contains(&khoa);
-                            let khoa_c = khoa.clone();
-                            rsx! {
-                                tr {
-                                    class: "grp-row",
-                                    onclick: move |_| {
-                                        let mut set = (nhom_dong)();
-                                        if !set.remove(&khoa_c) { set.insert(khoa_c.clone()); }
-                                        nhom_dong.set(set);
-                                    },
-                                    td { colspan: "{cots.len() + 1}",
-                                        div { style: "display:flex;align-items:center;gap:8px;",
-                                            KoboyoIcon { d: if dong { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN }, size: 13, color: "#52606D" }
-                                            span { "HẠN HOÀN THÀNH: {khoa_title}" }
-                                            span { class: "chip-cnt", "{group.len()}" }
+                    // một danh sách phẳng, mỗi dòng có key: vòng lặp lồng không key làm Dioxus ghép nhầm dòng khi danh sách
+                    // tự cập nhật (nhóm hiện số đơn nhưng dòng lạc chỗ / mất)
+                    for h in hang {
+                        match h {
+                            Hang::Nhom { khoa, tieu_de, so, dong } => {
+                                let khoa_c = khoa.clone();
+                                rsx! {
+                                    tr {
+                                        key: "n-{khoa}",
+                                        class: "grp-row",
+                                        onclick: move |_| {
+                                            let mut set = (nhom_dong)();
+                                            if !set.remove(&khoa_c) { set.insert(khoa_c.clone()); }
+                                            nhom_dong.set(set);
+                                        },
+                                        td { colspan: "{cots.len() + 1}",
+                                            div { style: "display:flex;align-items:center;gap:8px;",
+                                                KoboyoIcon { d: if dong { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN }, size: 13, color: "#52606D" }
+                                                span { "HẠN HOÀN THÀNH: {tieu_de}" }
+                                                span { class: "chip-cnt", "{so}" }
+                                            }
                                         }
                                     }
                                 }
-                                if !dong {
-                                    for d in group.into_iter().take(500) {
-                                        {
-                                            let mau_bg = match mau_dong(d, hom_nay) {
-                                                Some("hong") => "#FFE4E8",
-                                                Some("do") => "#FEE2E2",
-                                                Some("vang") => "#FEF3C7",
-                                                Some("xanh") => "#E0F2FE",
-                                                _ => "#FFFFFF",
-                                            };
-                                            let did = d.id.clone();
-                                            let did_chk = d.id.clone();
-                                            let is_chk = (chon_ids)().contains(&d.id);
-                                            rsx! {
-                                                tr {
-                                                    class: "don-row",
-                                                    style: "background:{mau_bg};",
-                                                    onclick: move |_| {
-                                                        state.detail_banner.set(None);
-                                                        state.detail_editing_col.set(None);
-                                                        state.screen.set(Screen::Detail(did.clone()));
-                                                    },
-                                                    td {
-                                                        onclick: move |e| e.stop_propagation(),
-                                                        input {
-                                                            r#type: "checkbox",
-                                                            checked: is_chk,
-                                                            onchange: move |e| {
-                                                                let mut s = (chon_ids)();
-                                                                if e.checked() { s.insert(did_chk.clone()); } else { s.remove(&did_chk); }
-                                                                chon_ids.set(s);
-                                                            }
-                                                        }
-                                                    }
-                                                    for c in &cots {
-                                                        td { {render_cell(d, c, &pin_id)} }
-                                                    }
+                            }
+                            Hang::Don(d) => {
+                                let mau_bg = match mau_dong(d, hom_nay) {
+                                    Some("hong") => "#FFE4E8",
+                                    Some("do") => "#FEE2E2",
+                                    Some("vang") => "#FEF3C7",
+                                    Some("xanh") => "#E0F2FE",
+                                    _ => "#FFFFFF",
+                                };
+                                let did = d.id.clone();
+                                let did_chk = d.id.clone();
+                                let is_chk = (chon_ids)().contains(&d.id);
+                                rsx! {
+                                    tr {
+                                        key: "d-{d.id}",
+                                        class: "don-row",
+                                        style: "background:{mau_bg};",
+                                        onclick: move |_| {
+                                            state.detail_banner.set(None);
+                                            state.detail_editing_col.set(None);
+                                            state.screen.set(Screen::Detail(did.clone()));
+                                        },
+                                        td {
+                                            onclick: move |e| e.stop_propagation(),
+                                            input {
+                                                r#type: "checkbox",
+                                                checked: is_chk,
+                                                onchange: move |e| {
+                                                    let mut s = (chon_ids)();
+                                                    if e.checked() { s.insert(did_chk.clone()); } else { s.remove(&did_chk); }
+                                                    chon_ids.set(s);
                                                 }
                                             }
+                                        }
+                                        for c in &cots {
+                                            td { key: "{c.ten}", {render_cell(d, c, &pin_id)} }
                                         }
                                     }
                                 }
@@ -531,6 +541,12 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
             }
         }
     }
+}
+
+/// Một dòng của bảng: tiêu đề nhóm hạn hoặc một đơn.
+enum Hang<'a> {
+    Nhom { khoa: String, tieu_de: String, so: usize, dong: bool },
+    Don(&'a DonTeams),
 }
 
 fn chip(
