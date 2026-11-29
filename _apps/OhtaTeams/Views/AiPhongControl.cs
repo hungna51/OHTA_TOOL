@@ -199,6 +199,7 @@ namespace TeamsTool.Views
             {
                 Directory.CreateDirectory(_tm);
                 TiepNhan tn = AiDon.DocTiepNhan(_tm);
+                AiDon.CapNhatChuY(tn, _d, _tm);
                 switch (tu)
                 {
                     case 5:
@@ -415,6 +416,7 @@ namespace TeamsTool.Views
                                    + "rồi AI đọc mỗi bản vẽ MỘT lần: thông số tấm, tiết diện để trải phẳng, nghi vấn cần hỏi."));
                 return The(TenPhong1, p);
             }
+            if (tn.ChuY.Length > 0) p.Children.Add(new TextBlock { Text = "⚠ 注意 (Chú ý): " + tn.ChuY, Foreground = Brushes.Firebrick, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             var dong = new WrapPanel();
             dong.Children.Add(Chu("Loại đơn: "));
             var loaiDon = new ComboBox { MinWidth = 220, Margin = new Thickness(4, 0, 12, 4), IsEnabled = !chay, ItemsSource = TenLoaiDon, DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = tn.LoaiDon };

@@ -242,6 +242,8 @@ namespace TeamsTool.Services
         private static async Task<int> NhanDon(string[] args)
         {
             var (tab, d) = await TimDon(CanTs(args.Length > 1 ? args[1] : null));
+            string chuY = PhongTiepNhan.CotChuY(d.TatCa);
+            Bao("注意 (Chú ý) của đơn: " + (chuY.Length > 0 ? chuY : "(trống)"));
             return await CotDon(tab, d, MocDon.BatDau, ThamSo(args, "--nguoi"), args.Contains("--thu")) ? 0 : 1;
         }
 

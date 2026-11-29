@@ -72,6 +72,9 @@ pub struct TiepNhan {
     pub cong_ty_cot: String,
     #[serde(default)]
     pub cong_ty_gia: String,
+    /// Chữ ở cột 注意 (Chú Ý) của đơn trên Teams.
+    #[serde(default)]
+    pub chu_y: String,
     #[serde(default)]
     pub tep: Vec<TepDon>,
 }
@@ -88,6 +91,7 @@ impl Default for TiepNhan {
             ban_nhap_bango: String::new(),
             cong_ty_cot: String::new(),
             cong_ty_gia: String::new(),
+            chu_y: String::new(),
             tep: Vec::new(),
         }
     }
@@ -188,6 +192,28 @@ pub fn cot_cong_ty(cot: &[(String, String)]) -> String {
         .find(|(k, _)| bo_dau(k) == "cong ty")
         .map(|(_, v)| v.trim().to_string())
         .unwrap_or_default()
+}
+
+/// Chữ ở cột 注意 (Chú Ý) của đơn; nhiều cột khớp thì ghép, không có → "".
+pub fn cot_chu_y(cot: &[(String, String)]) -> String {
+    cot.iter()
+        .filter(|(k, _)| k.contains("注意") || bo_dau(k).contains("chu y"))
+        .map(|(_, v)| v.trim())
+        .filter(|v| !v.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Đoạn 注意 ghép vào đầu vào của mọi lượt gọi AI; trống → "".
+pub fn khoi_chu_y(chu_y: &str) -> String {
+    if chu_y.trim().is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n\nCHÚ Ý CỦA ĐƠN (cột 注意 trên Teams — người giao đơn ghi, bắt buộc xét, áp vào mọi tấm liên quan):\n{}\n\
+         Ý nào không tự làm được từ bản vẽ (vd 参考 + mã đơn = tham khảo đơn khác) hoặc trái bản vẽ → thêm vào van_de nếu kết quả có ô đó và câu ấy chưa có; không bịa nội dung đơn tham khảo.",
+        chu_y.trim()
+    )
 }
 
 pub fn dung_sau_tiep_nhan(loai_don: &str) -> bool {
@@ -295,6 +321,19 @@ pub fn doc_tiep_nhan(json_str: &str) -> Option<TiepNhan> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chu_y_cua_don() {
+        let cot = |k: &str, v: &str| vec![("Công ty".to_string(), "x".to_string()), (k.to_string(), v.to_string())];
+        assert_eq!(cot_chu_y(&cot("注意 (Chú Ý)", " 参考130852-1 ")), "参考130852-1");
+        assert_eq!(cot_chu_y(&cot("Chú ý", "a")), "a");
+        assert_eq!(cot_chu_y(&cot("担当者", "a")), "");
+        assert_eq!(khoi_chu_y(" "), "");
+        assert!(khoi_chu_y("参考130852-1").contains("参考130852-1"));
+        let tn = TiepNhan { chu_y: "参考130852-1".into(), ..Default::default() };
+        assert_eq!(doc_tiep_nhan(&ghi_tiep_nhan(&tn).unwrap()).unwrap(), tn);
+        assert_eq!(doc_tiep_nhan("{}").unwrap().chu_y, ""); // tiep_nhan.json cũ
+    }
 
     #[test]
     fn xep_loai_va_thu_tu_bango() {

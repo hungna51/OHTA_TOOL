@@ -12,8 +12,14 @@ Kết thúc khi `ai\chi_tiet.json` đủ mọi tấm, không còn ô đoán mà 
 
 ### 1. Lấy tệp khách
 Tệp khách ở `ai\goc\` (phòng 1 tải về) hoặc ngay thư mục đơn. Chưa có tệp → dừng, nhờ người dùng bấm ▶ Bắt đầu ở phòng 1 (OhtaTeams) hoặc chép tệp vào.
-Chạy `--nhan-don <mã>`; báo lại các dòng cột đơn đổi.
-Xong khi: biết đủ danh sách tệp bản vẽ và trang của từng tấm.
+Chạy `--nhan-don <mã>`; báo lại các dòng cột đơn đổi và **nguyên văn dòng `注意 (Chú ý) của đơn: …`**.
+Không thấy dòng 注意 (exe cũ / lệnh lỗi) → `cli-anything-ohta-teams.exe orders get <mã> --json`, đọc cột 注意 trong `tat_ca`. Đọc được cột mới đi tiếp.
+
+**注意 là yêu cầu bắt buộc của người giao đơn** — xét từng ý, áp vào mọi tấm liên quan:
+- `参考<mã>-<n>` (vd `参考130852-1`) = tham khảo tấm `<n>` của đơn `<mã>`: mở thư mục đơn đó (`ai\chi_tiet.json`, `<mã>-s.dxf`, PDF, bản vẽ gốc), xem cách làm rồi theo. Không thấy thư mục / tấm → hỏi người dùng, không đoán.
+- 注意 trái bản vẽ hoặc không rõ → hỏi người dùng ở bước 2.
+- Ghi lại: nguyên văn + cách đã áp vào `ghi_chu_don` (khoá `注意`); ý cần người check xem → `CAN_CHECK`.
+Xong khi: đã báo nguyên văn 注意 (hoặc "trống"), mỗi ý có cách áp hoặc câu hỏi, và biết đủ danh sách tệp bản vẽ và trang của từng tấm.
 
 ### 2. Đọc bản vẽ
 Đọc từng trang (PDF: Read theo `pages`; ảnh: Read). Với **mỗi tấm**: tên, M (đúng một dòng `catalog.csv` — Z lấy theo M), T, Q, `kich_thuoc`, `td_x` / `td_y` (trải phẳng; tấm phẳng = kích thước bao), mẫu vẽ `bien_dang` (`_apps\OhtaTeams\ve_dxf\thu_vien\*\*.py`: `4canh`, `da_giac` — đỉnh viền ở ô `dinh` `[[x, y] | [x, y, R], …]`, `be`, `hop`, `cuon`, `dai_lom_loi`; đầu mỗi tệp mẫu có ví dụ tham số), lỗ (`d`, `so_luong`, `vi_tri` tâm từ góc trái dưới, `kieu`), `dim_khach` (chuỗi dim khách ghi, để chép lại).

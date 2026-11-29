@@ -200,6 +200,17 @@ namespace TeamsTool.Services
 
         public static TiepNhan DocTiepNhan(string tm) => File.Exists(FileTiepNhan(tm)) ? PhongTiepNhan.Doc(File.ReadAllText(FileTiepNhan(tm), Encoding.UTF8)) : null;
         public static ChiTiet DocChiTiet(string tm) => File.Exists(FileChiTiet(tm)) ? PhongDocBanVe.Doc(File.ReadAllText(FileChiTiet(tm), Encoding.UTF8)) : null;
+        private static string ChuYDon(string tm) => PhongTiepNhan.KhoiChuY(DocTiepNhan(tm)?.ChuY);
+
+        /// <summary>Cột 注意 có thể sửa trên Teams sau khi tiếp nhận: lấy bản mới nhất trước khi gọi AI.</summary>
+        public static void CapNhatChuY(TiepNhan tn, DonTeams d, string tm)
+        {
+            string moi = PhongTiepNhan.CotChuY(d.TatCa);
+            if (tn == null || d.TatCa.Count == 0 || tn.ChuY == moi) return;
+            tn.ChuY = moi;
+            Ghi(tm, tn);
+        }
+
         public static void Ghi(string tm, TiepNhan tn) => GhiAnToan(FileTiepNhan(tm), PhongTiepNhan.Ghi(tn));
         public static void Ghi(string tm, ChiTiet ct) => GhiAnToan(FileChiTiet(tm), PhongDocBanVe.Ghi(ct));
 
@@ -230,6 +241,7 @@ namespace TeamsTool.Services
                 LoaiDon = cu?.LoaiDon ?? PhongTiepNhan.DoanLoaiDon(d.TatCa),
                 CongTy = cu?.CongTy ?? PhongTiepNhan.DoanCongTy(d.TatCa, DongCongTy()),
                 CongTyCot = PhongTiepNhan.CotCongTy(d.TatCa) is string cot && cot.Length > 0 ? cot : cu?.CongTyCot ?? "",
+                ChuY = PhongTiepNhan.CotChuY(d.TatCa),
                 CongTyGia = cu?.CongTyGia ?? "",   // người đã xác nhận: giữ, tải lại tệp không xoá
             };
             string dir = ThuMucTep(tm);
@@ -364,7 +376,7 @@ namespace TeamsTool.Services
                 BaiHoc = cu.BaiHoc, DaRutBaiHoc = cu.DaRutBaiHoc,
             };
             // Một lượt đọc trả cả thông số + tiết diện + nghi vấn; mẫu biên dạng để AI chọn (máy chưa có Python / ezdxf → rỗng)
-            string them = PhongDocBanVe.DauVao(tn.CongTy); // 13/11: chưa chọn mẫu — bước 2 (DocPhongTo) đọc kỹ ảnh cắt rồi chọn
+            string them = PhongDocBanVe.DauVao(tn.CongTy) + PhongTiepNhan.KhoiChuY(tn.ChuY); // 13/11: chưa chọn mẫu — bước 2 (DocPhongTo) đọc kỹ ảnh cắt rồi chọn
             string bangVl = PhongKiemTra.BangVatLieuChoAi(BangFname("catalog"));
             if (bangVl.Length > 0) them += "\n\n" + bangVl;
             var nghiVan = new List<VanDe>();
@@ -551,7 +563,7 @@ namespace TeamsTool.Services
                 // nghi vấn của tấm + nghi vấn chung của tệp (AI có thể đã trả lời được khi nhìn rõ)
                 string dauTep = "ai|" + t.Tep.ToLowerInvariant() + "|";
                 var nv = ct.NghiVan.Where(v => PhongHoSo.CuaTam(v, t, ct) || (v.Tam.Trim().Length == 0 && v.Ma.StartsWith(dauTep, StringComparison.Ordinal))).ToList();
-                string body = PhongPhongTo.Body(model, quyChuan, Convert.ToBase64String(File.ReadAllBytes(TepHoSo(tm, ten, ".png"))), PhongPhongTo.DauVao(t, thuVien, nv));
+                string body = PhongPhongTo.Body(model, quyChuan, Convert.ToBase64String(File.ReadAllBytes(TepHoSo(tm, ten, ".png"))), PhongPhongTo.DauVao(t, thuVien, nv) + ChuYDon(tm));
                 PhongPhongTo.PhanHoi ph = PhongPhongTo.DocPhanHoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy));
                 ct.TokenVao += ph.Vao + ph.GhiCache + ph.DocCache;
                 ct.TokenRa += ph.Ra;
@@ -581,7 +593,7 @@ namespace TeamsTool.Services
             var danhSo = PhongHoSo.DanhSo(ct, title);
             var thuVien = (await DanhSachMau(tm)).Select(m => m.Ten + ": " + m.MoTaAi + (m.ThamSoChu.Length > 0 ? " | thông số: " + m.ThamSoChu : ""));
             bao("Phòng 2: AI cập nhật thông số theo " + traLoi.Count + " câu trả lời (chỉ gửi chữ)…");
-            string body = PhongCapNhat.Body(model, QuyChuan(3), PhongCapNhat.DauVao(danhSo, thuVien, traLoi));
+            string body = PhongCapNhat.Body(model, QuyChuan(3), PhongCapNhat.DauVao(danhSo, thuVien, traLoi) + ChuYDon(tm));
             PhongCapNhat.KetQua kq = PhongCapNhat.ApDung(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy), danhSo);
             kt.TokenVao += kq.Vao + kq.GhiCache + kq.DocCache;
             kt.TokenRa += kq.Ra;
@@ -606,7 +618,7 @@ namespace TeamsTool.Services
             if (!kt.VanDe.Any(v => v.TraLoi.Trim().Length > 0)) { bao("Chưa có câu trả lời nào — đã chạy lại luật, không gọi AI."); return kt; }
             string key = KeyPhong(3), model = Model();
             bao("Phòng 2: AI xem câu trả lời (chỉ gửi chữ)…");
-            string body = PhongKiemTra.Body(model, QuyChuan(3), null, PhongKiemTra.DauVao("(cả đơn)", tn?.CongTy, ct.Tam.Where(t => t.Moi), kt.VanDe, kt.VanDe), null, PhongKiemTra.LoiDanChu);
+            string body = PhongKiemTra.Body(model, QuyChuan(3), null, PhongKiemTra.DauVao("(cả đơn)", tn?.CongTy, ct.Tam.Where(t => t.Moi), kt.VanDe, kt.VanDe) + ChuYDon(tm), null, PhongKiemTra.LoiDanChu);
             PhongKiemTra.PhanHoi ph = PhongKiemTra.DocPhanHoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy), "don");
             kt.TokenVao += ph.Vao + ph.GhiCache + ph.DocCache;
             kt.TokenRa += ph.Ra;
@@ -1034,7 +1046,7 @@ namespace TeamsTool.Services
             // Hồ sơ tấm đã xác nhận (thông số, mô tả, câu trả lời, trải phẳng) + ghi chú chung đơn
             string tenTam = PhongHoSo.DanhSo(ct, title).FirstOrDefault(x => ReferenceEquals(x.Tam, tam)).Ten ?? "";
             string hoSo = string.Join("\n\n", new[] { TepHoSo(tm, tenTam, ".md"), Path.Combine(ThuMucHoSo(tm), PhongHoSo.TepDon) }.Where(File.Exists).Select(x => File.ReadAllText(x, Encoding.UTF8)));
-            string dauVao = PhongTrienKhai.DauVaoMauMoi(tam, tk, daCo, viDu) + (hoSo.Length > 0 ? "\n\nHỒ SƠ TẤM ĐÃ XÁC NHẬN (dữ liệu đúng — vẽ theo đây):\n" + hoSo : "");
+            string dauVao = PhongTrienKhai.DauVaoMauMoi(tam, tk, daCo, viDu) + ChuYDon(tm) + (hoSo.Length > 0 ? "\n\nHỒ SƠ TẤM ĐÃ XÁC NHẬN (dữ liệu đúng — vẽ theo đây):\n" + hoSo : "");
             string body = PhongTrienKhai.BodyMauMoi(model, File.Exists(qcVe) ? File.ReadAllText(qcVe, Encoding.UTF8) : null, pdf, dauVao);
             PhongTrienKhai.MauMoi m = PhongTrienKhai.DocMauMoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy), daCo);
             kq.TokenVao += m.Vao + m.GhiCache + m.DocCache;
@@ -1163,7 +1175,7 @@ namespace TeamsTool.Services
             string key = KeyPhong(4);
 
             bao("AI đang đối chiếu Ảnh gốc & Hình vừa vẽ…");
-            string dauVao = PhongTinhChinh.DauVao(tam, bango, maHienTai, yeuCauNguoi);
+            string dauVao = PhongTinhChinh.DauVao(tam, bango, maHienTai, yeuCauNguoi) + ChuYDon(tm);
             string body = PhongTinhChinh.Body(model, File.Exists(qcVe) ? File.ReadAllText(qcVe, Encoding.UTF8) : null,
                 Convert.ToBase64String(File.ReadAllBytes(anhGoc)), Convert.ToBase64String(File.ReadAllBytes(anhVe)), dauVao);
             PhongTinhChinh.KetQuaTinhChinh kqTc = PhongTinhChinh.DocPhanHoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy));
@@ -1314,7 +1326,7 @@ namespace TeamsTool.Services
                     else dxf = DocDxf.TomTat(nhom.Key, DocDxf.DocFile(f));
                 }
                 catch (Exception ex) { loi.Add(nhom.Key + ": " + ex.Message); continue; }
-                string body = PhongTrienKhai.Body(model, quyChuan, pdf, PhongTrienKhai.DauVao(nhom.Key, nhom, kt?.VanDe, thuVien), dxf);
+                string body = PhongTrienKhai.Body(model, quyChuan, pdf, PhongTrienKhai.DauVao(nhom.Key, nhom, kt?.VanDe, thuVien) + ChuYDon(tm), dxf);
                 PhongTrienKhai.PhanHoi ph = PhongTrienKhai.DocPhanHoi(await GuiAi(key, PhongDocBanVe.CoFallback(model), body, huy));
                 kq.TokenVao += ph.Vao + ph.GhiCache + ph.DocCache;
                 kq.TokenRa += ph.Ra;

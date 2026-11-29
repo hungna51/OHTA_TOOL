@@ -1,3 +1,4 @@
+use crate::intake::khoi_chu_y;
 use crate::ai_refine::{body_tinh_chinh, doc_phan_hoi_tinh_chinh, kiem_ma_tam, KetQuaTinhChinh};
 use crate::dossier::ghi_ho_so_md;
 use crate::dxf_text::{doc_dxf_file, tom_tat};
@@ -503,6 +504,7 @@ impl AiWorkspace {
             ban_nhap_bango: String::new(),
             cong_ty_cot: crate::intake::cot_cong_ty(&don.tat_ca),
             cong_ty_gia: String::new(),
+            chu_y: crate::intake::cot_chu_y(&don.tat_ca),
             tep: tep_list,
         };
         luu_tiep_nhan_don(thu_muc_don, &tn)?;
@@ -538,7 +540,7 @@ impl AiWorkspace {
             quy_chuan_full.push_str(&bh);
         }
         let cfg = doc_cau_hinh_ai();
-        let dau_vao = dau_vao_doc(cong_ty);
+        let dau_vao = dau_vao_doc(cong_ty) + &khoi_chu_y(&tn.chu_y);
         let mut tam_moi: Vec<TamAi> = Vec::new();
         let mut tep_doc_lai = HashSet::new();
         let sorted_files = thu_tu_bango(&tn.tep);
@@ -607,7 +609,7 @@ impl AiWorkspace {
                 ct.token_ra += kq.usage.ra;
                 ct.tien += kq.usage.tien_usd(&cfg.model);
                 ct.ma_bam_da_doc.insert(tep.ten.clone(), tep.ma_bam.clone());
-                tam_moi.extend(kq.tam);
+                tam_moi.extend(nhan_phan_hoi_doc(&mut ct, kq, &tep.ten));
                 continue;
             }
 
@@ -630,7 +632,7 @@ impl AiWorkspace {
             ct.token_ra += kq.usage.ra;
             ct.tien += kq.usage.tien_usd(&cfg.model);
             ct.ma_bam_da_doc.insert(tep.ten.clone(), tep.ma_bam.clone());
-            tam_moi.extend(kq.tam);
+            tam_moi.extend(nhan_phan_hoi_doc(&mut ct, kq, &tep.ten));
         }
 
         ct.tam = gop_tam(&ct.tam, tam_moi, &tep_doc_lai);
@@ -668,7 +670,7 @@ impl AiWorkspace {
         }
         let b64 = image_to_png_b64(png_path)?;
         let cfg = doc_cau_hinh_ai();
-        let dau_vao = dau_vao_phong_to(&ct.tam[tam_idx], &[], &ct.nghi_van);
+        let dau_vao = dau_vao_phong_to(&ct.tam[tam_idx], &[], &ct.nghi_van) + &chu_y_don(thu_muc_don);
         let body = body_phong_to(&cfg.model, &self.quy_chuan_doc(), &b64, &dau_vao);
         let suy_cb = queue_thinking_cb(queue.cloned());
         let resp = gui_ai(
@@ -707,7 +709,7 @@ impl AiWorkspace {
             return Ok(ct);
         }
         let cfg = doc_cau_hinh_ai();
-        let dau_vao = dau_vao_cap_nhat(&ct, &da_tl, title, cong_ty);
+        let dau_vao = dau_vao_cap_nhat(&ct, &da_tl, title, cong_ty) + &chu_y_don(thu_muc_don);
         let body = body_cap_nhat(&dau_vao, &cfg.model, Some(&self.quy_chuan()));
         let suy_cb = queue_thinking_cb(queue.cloned());
         let resp = gui_ai(Some(&self.goc_ohta), Some(2), &body, &[], suy_cb).await?;
@@ -733,7 +735,7 @@ impl AiWorkspace {
             .ok_or_else(|| "Chưa có chi_tiet.json".to_string())?;
         let cfg = doc_cau_hinh_ai();
         let refs: Vec<&TamAi> = ct.tam.iter().collect();
-        let dau_vao = dau_vao_kt(title, cong_ty, &refs, &ct.nghi_van, &ct.nghi_van);
+        let dau_vao = dau_vao_kt(title, cong_ty, &refs, &ct.nghi_van, &ct.nghi_van) + &chu_y_don(thu_muc_don);
         let body = body_kt(
             &cfg.model,
             &self.quy_chuan(),
@@ -895,7 +897,7 @@ impl AiWorkspace {
         };
         let cfg = doc_cau_hinh_ai();
         let dau_vao =
-            crate::ai_refine::dau_vao_tinh_chinh(bango_ten, yeu_cau, &ma_hien_tai, "", None);
+            crate::ai_refine::dau_vao_tinh_chinh(bango_ten, yeu_cau, &ma_hien_tai, "", None) + &chu_y_don(thu_muc_don);
         let body = body_tinh_chinh(
             &dau_vao,
             None,
@@ -925,7 +927,7 @@ impl AiWorkspace {
 
     pub async fn de_xuat_mau(
         &self,
-        _thu_muc_don: &Path,
+        thu_muc_don: &Path,
         tam: &TamAi,
         tk: &TamTrienKhai,
         queue: Option<&HangAiQueue>,
@@ -933,7 +935,7 @@ impl AiWorkspace {
         let cfg = doc_cau_hinh_ai();
         let da_co = self.ten_da_co();
         let mau_vd = doc_tep_neu_co(&self.ve_dxf_dir.join("thu_vien").join("4canh.py"));
-        let dau_vao = dau_vao_mau_moi(tam, tk, &da_co, &mau_vd);
+        let dau_vao = dau_vao_mau_moi(tam, tk, &da_co, &mau_vd) + &chu_y_don(thu_muc_don);
         let qc = self.quy_chuan();
         let qc_opt = if qc.trim().is_empty() { None } else { Some(qc.as_str()) };
         let body = body_mau_moi(&cfg.model, qc_opt, None, &dau_vao);
@@ -1024,6 +1026,36 @@ impl AiWorkspace {
         }
         s
     }
+}
+
+/// Đoạn 注意 của đơn để ghép vào đầu vào AI (chưa tiếp nhận / thử nhanh → "").
+fn chu_y_don(thu_muc_don: &Path) -> String {
+    khoi_chu_y(&doc_tiep_nhan_don(thu_muc_don).unwrap_or_default().chu_y)
+}
+
+/// Cột 注意 có thể sửa trên Teams sau khi tiếp nhận: lấy bản mới nhất trước khi gọi AI. Đơn chưa nạp (không có cột) thì giữ bản cũ.
+pub fn cap_nhat_chu_y(thu_muc_don: &Path, don: &DonTeams) -> Result<(), String> {
+    let moi = crate::intake::cot_chu_y(&don.tat_ca);
+    match doc_tiep_nhan_don(thu_muc_don) {
+        Some(mut tn) if !don.tat_ca.is_empty() && tn.chu_y != moi => {
+            tn.chu_y = moi;
+            luu_tiep_nhan_don(thu_muc_don, &tn)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Nghi vấn + ghi chú chung của tệp vừa đọc thay bản cũ của tệp đó (mã nghi vấn = "ai|<tệp>|…"); trả các tấm đã gắn tên tệp.
+fn nhan_phan_hoi_doc(ct: &mut ChiTiet, kq: crate::plate_spec::PhanHoiDoc, ten_tep: &str) -> Vec<TamAi> {
+    let dau = format!("ai|{}|", ten_tep.to_lowercase());
+    ct.nghi_van.retain(|v| !v.ma.starts_with(&dau));
+    ct.nghi_van.extend(kq.van_de);
+    ct.ghi_chu_don.insert(ten_tep.into(), kq.ghi_chu_don);
+    let mut tam = kq.tam;
+    for t in &mut tam {
+        t.tep = ten_tep.into();
+    }
+    tam
 }
 
 pub fn doc_tiep_nhan_don(thu_muc_don: &Path) -> Option<TiepNhan> {
@@ -1147,6 +1179,34 @@ pub fn kiem_nhanh_tam_co_ban(t: &TamAi) -> TamTrienKhai {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn doc_xong_giu_nghi_van_va_ghi_chu_chung() {
+        let vd = |ma: &str| crate::qc_rules::VanDe { ma: ma.into(), ..Default::default() };
+        let mut ct = ChiTiet { nghi_van: vec![vd("ai|a.pdf||cu"), vd("ai|b.pdf||giu")], ..Default::default() };
+        let kq = crate::plate_spec::PhanHoiDoc {
+            tam: vec![TamAi::default()],
+            van_de: vec![vd("ai|a.pdf||moi")],
+            ghi_chu_don: "gc".into(),
+            ..Default::default()
+        };
+        assert_eq!(nhan_phan_hoi_doc(&mut ct, kq, "A.pdf")[0].tep, "A.pdf");
+        assert_eq!(ct.nghi_van.iter().map(|v| v.ma.as_str()).collect::<Vec<_>>(), ["ai|b.pdf||giu", "ai|a.pdf||moi"]);
+        assert_eq!(ct.ghi_chu_don["A.pdf"], "gc");
+    }
+
+    #[test]
+    fn chu_y_sua_sau_khi_tiep_nhan() {
+        let dir = std::env::temp_dir().join(format!("ohta_chu_y_{}", std::process::id()));
+        let don = |cot: &[(&str, &str)]| DonTeams { tat_ca: cot.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        tao_moi_truong_ai(&dir).unwrap();
+        cap_nhat_chu_y(&dir, &don(&[("注意 (Chú Ý)", "参考130852-1")])).unwrap();
+        cap_nhat_chu_y(&dir, &don(&[])).unwrap(); // đơn chưa nạp: giữ
+        assert!(chu_y_don(&dir).contains("参考130852-1"));
+        cap_nhat_chu_y(&dir, &don(&[("Title", "1")])).unwrap(); // người xoá chú ý
+        assert_eq!(chu_y_don(&dir), "");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn tim_duoc_ai_workspace_trong_repo() {

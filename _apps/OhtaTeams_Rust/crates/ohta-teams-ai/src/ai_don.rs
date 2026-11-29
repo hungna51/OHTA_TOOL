@@ -509,8 +509,12 @@ pub fn ghi_ho_so(ct: &ChiTiet, kt: Option<&KiemTra>, tm: &Path, title: &str, ds:
         ghi_neu_doi(&tep_ho_so(tm, ten, ".md"), &md_tam(ten, t, &cua, tk, anh.as_deref()));
     }
     let chung: Vec<&VanDe> = van_de.iter().copied().filter(|v| !dso.iter().any(|(i, _)| cua_tam(v, &ct.tam[*i], ct))).collect();
-    let cong_ty = doc_tiep_nhan(tm).map(|tn| tn.cong_ty);
-    ghi_neu_doi(&dir.join(TEP_DON), &md_don(title, cong_ty.as_deref(), ct, &chung));
+    let tn = doc_tiep_nhan(tm).unwrap_or_default();
+    let mut md = md_don(title, Some(tn.cong_ty.as_str()), ct, &chung);
+    if !tn.chu_y.trim().is_empty() {
+        md.push_str(&format!("\n## Chú ý của đơn (cột 注意 trên Teams)\n{}\n", tn.chu_y.trim()));
+    }
+    ghi_neu_doi(&dir.join(TEP_DON), &md);
 }
 
 // ---------- Luật, triển khai ----------

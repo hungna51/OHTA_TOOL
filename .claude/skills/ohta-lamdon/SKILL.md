@@ -10,13 +10,13 @@ description: >
 
 Lệnh tổng: chạy lần lượt các skill dưới; mỗi skill có bước và điều kiện xong riêng. Công cụ chung: [cong-cu.md](cong-cu.md).
 
-1. **ohta-doc** — tệp khách → `--nhan-don` → đọc bản vẽ, hỏi người dùng Q1, Q2… → `ai\chi_tiet.json`.
-   Sang bước 2 khi: không còn ô đoán mà chưa hỏi.
+1. **ohta-doc** — tệp khách → `--nhan-don` (in cột 注意) → đọc bản vẽ, hỏi người dùng Q1, Q2… → `ai\chi_tiet.json`.
+   Sang bước 2 khi: không còn ô đoán mà chưa hỏi, mọi ý trong 注意 đã áp hoặc đã hỏi.
 2. **ohta-ve** — `--ve-lai` → tự kiểm từng hình.
    Sang bước 3 khi: mọi tấm vẽ được, khớp bản vẽ khách, không còn 🔴.
 3. **ohta-cap** — chốt công ty tính giá → `--xuat-don` → CSV có giá + file A + PDF.
    Lỗi đỏ → quay lại bước 2. Sang bước 4 khi: `thanh_cong: true`.
-4. **Báo lại** — tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán.
+4. **Báo lại** — tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán, và **từng ý của 注意 đã áp ra sao**.
 5. **ohta-gui** — chỉ khi người dùng bảo gửi.
 
 Sửa `-番号.PDF`, ghi đè bản người sửa — chỉ làm khi người dùng bảo.

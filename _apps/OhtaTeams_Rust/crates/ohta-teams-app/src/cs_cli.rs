@@ -332,6 +332,8 @@ async fn nhan_don(args: &[String]) -> Result<i32, String> {
     let gc = graph()?;
     let (tab, _, _, d) = tim_don(&gc, can_ts(args.get(1).map(String::as_str))?).await?;
     let thu = args.iter().any(|a| a == "--thu");
+    let chu_y = ohta_teams_ai::intake::cot_chu_y(&d.tat_ca);
+    bao(&format!("注意 (Chú ý) của đơn: {}", if chu_y.is_empty() { "(trống)" } else { &chu_y }));
     Ok(if cot_don(&gc, &tab, &d, BAT_DAU, tham_so(args, "--nguoi"), thu).await { 0 } else { 1 })
 }
 

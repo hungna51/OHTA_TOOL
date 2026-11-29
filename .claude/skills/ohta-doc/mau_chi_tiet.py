@@ -43,6 +43,7 @@ TAM = [
 
 NGHI_VAN = []   # vấn đề cần hỏi khách: {"ma", "muc": vang|do, "nhom": khach, "tam", "noi_dung", …} — xem ChiTietTam.cs
 HOI_DAP = []    # câu đã hỏi người dùng: {"ma": "Q1", "tam": "<mã tấm>", "cau_hoi", "de_xuat", "tra_loi"} — gửi kèm tin chuỗi đơn
+CHU_Y = ""      # cột 注意 của đơn: nguyên văn + cách đã áp (trống = đơn không ghi)
 CAN_CHECK = ""  # dòng "Nhờ check kỹ:" của tin chuỗi đơn (trống = tự ghép từ khong_chac)
 
 
@@ -54,7 +55,7 @@ def ma_bam(f):
 f = os.path.join(AI, "chi_tiet.json")
 assert not os.path.exists(f), "chi_tiet.json đã có — sửa file cũ, không ghi đè"
 ct = {"token_vao": 0, "token_ra": 0, "tien": 0, "xac_nhan": "", "ma_bam_da_doc": {TEP: ma_bam(os.path.join(AI, "goc", TEP))},
-      "tam": TAM, "nghi_van": NGHI_VAN, "ghi_chu_don": {TEP: ""}, "bai_hoc": [], "da_rut_bai_hoc": [],
+      "tam": TAM, "nghi_van": NGHI_VAN, "ghi_chu_don": {TEP: "", "注意": CHU_Y}, "bai_hoc": [], "da_rut_bai_hoc": [],
       "hoi_dap": HOI_DAP, "can_check": CAN_CHECK}
 with io.open(f, "w", encoding="utf-8", newline="\n") as o:
     json.dump(ct, o, ensure_ascii=False, indent=2)

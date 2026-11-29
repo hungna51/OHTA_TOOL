@@ -129,6 +129,9 @@ pub fn md_don(
             tn.loai_don,
             tn.tep.len()
         ));
+        if !tn.chu_y.trim().is_empty() {
+            s.push_str(&format!("- **Chú ý (注意):** {}\n", tn.chu_y.trim()));
+        }
     }
 
     s.push_str("\n## Bảng thông số tấm\n\n");

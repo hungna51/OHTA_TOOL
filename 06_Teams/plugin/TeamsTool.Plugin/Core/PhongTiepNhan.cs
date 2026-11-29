@@ -24,6 +24,8 @@ namespace TeamsTool.Core
         /// người đã bấm ✓ xác nhận ("" = chưa xác nhận → xuất CSV không tính giá).
         /// </summary>
         public string CongTyCot = "", CongTyGia = "";
+        /// <summary>Chữ ở cột 注意 (Chú Ý) của đơn trên Teams — gửi kèm mọi lượt AI (PhongTiepNhan.KhoiChuY).</summary>
+        public string ChuY = "";
         public List<TepDon> Tep = new List<TepDon>();
     }
 
@@ -104,6 +106,17 @@ namespace TeamsTool.Core
             (cot ?? Enumerable.Empty<KeyValuePair<string, string>>())
                 .FirstOrDefault(kv => PhanTichTeams.BoDau(kv.Key ?? "").Trim() == "cong ty").Value?.Trim() ?? "";
 
+        /// <summary>Chữ ở cột 注意 (Chú Ý) của đơn; nhiều cột khớp thì ghép, không có → "".</summary>
+        public static string CotChuY(IEnumerable<KeyValuePair<string, string>> cot) =>
+            string.Join("\n", (cot ?? Enumerable.Empty<KeyValuePair<string, string>>())
+                .Where(kv => (kv.Key ?? "").Contains("注意") || PhanTichTeams.BoDau(kv.Key ?? "").Contains("chu y"))
+                .Select(kv => (kv.Value ?? "").Trim()).Where(v => v.Length > 0));
+
+        /// <summary>Đoạn 注意 ghép vào đầu vào của mọi lượt gọi AI (cùng chữ với intake.rs khoi_chu_y); trống → "".</summary>
+        public static string KhoiChuY(string chuY) => string.IsNullOrWhiteSpace(chuY) ? "" :
+            "\n\nCHÚ Ý CỦA ĐƠN (cột 注意 trên Teams — người giao đơn ghi, bắt buộc xét, áp vào mọi tấm liên quan):\n" + chuY.Trim()
+            + "\nÝ nào không tự làm được từ bản vẽ (vd 参考 + mã đơn = tham khảo đơn khác) hoặc trái bản vẽ → thêm vào van_de nếu kết quả có ô đó và câu ấy chưa có; không bịa nội dung đơn tham khảo.";
+
         /// <summary>Repeat hoàn toàn → dừng sau phòng 1, không gọi AI.</summary>
         public static bool DungSauTiepNhan(string loaiDon) => loaiDon == Repeat;
 
@@ -165,6 +178,7 @@ namespace TeamsTool.Core
             o.Set("ban_nhap_bango", tn.BanNhapBango);
             o.Set("cong_ty_cot", tn.CongTyCot);
             o.Set("cong_ty_gia", tn.CongTyGia);
+            o.Set("chu_y", tn.ChuY);
             o.Set("tep", tn.Tep.Select(t =>
             {
                 var x = new JsonObject();
@@ -187,6 +201,7 @@ namespace TeamsTool.Core
                 BanNhapBango = o.GetString("ban_nhap_bango") ?? "",
                 CongTyCot = o.GetString("cong_ty_cot") ?? "",
                 CongTyGia = o.GetString("cong_ty_gia") ?? "",
+                ChuY = o.GetString("chu_y") ?? "",
             };
             foreach (JsonObject x in (o.Get("tep") as List<object> ?? new List<object>()).OfType<JsonObject>())
                 tn.Tep.Add(new TepDon

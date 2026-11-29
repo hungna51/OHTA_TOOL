@@ -5,7 +5,7 @@ use ohta_teams_ai::intake::{ten_an_toan, LOAI_DON_TAT_CA, LOAI_TEP_BAN_VE};
 use ohta_teams_ai::lessons::DeXuatBaiHoc;
 use ohta_teams_ai::pipeline::{
     doc_chi_tiet_don, doc_kiem_tra_don, doc_tiep_nhan_don, doc_trien_khai_don,
-    luu_chi_tiet_don, luu_tiep_nhan_don, luu_trien_khai_don, tao_moi_truong_ai, AiWorkspace,
+    cap_nhat_chu_y, luu_chi_tiet_don, luu_tiep_nhan_don, luu_trien_khai_don, tao_moi_truong_ai, AiWorkspace,
 };
 use ohta_teams_ai::qc_rules::{ten_tam, TT_BO_QUA, TT_CHUA_XONG, TT_XONG};
 use ohta_teams_ai::queue::PhongAi;
@@ -101,6 +101,8 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
     let folder_p3_zip = folder.clone();
 
     let don_p1 = don_obj.clone();
+    let (don_p2, don_p2_ai, don_p2_ans) = (don_obj.clone(), don_obj.clone(), don_obj.clone());
+    let chu_y = ohta_teams_ai::intake::cot_chu_y(&don_obj.tat_ca);
     let title_p2 = title.clone();
     let title_p2_ai = title.clone();
     let title_p2_ans = title.clone();
@@ -174,6 +176,9 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                 }
             }
 
+            if !chu_y.is_empty() {
+                div { class: "banner-err", style: "white-space:pre-wrap;", "⚠ 注意 (Chú ý): {chu_y}" }
+            }
             if !(banner)().is_empty() {
                 div { class: "banner-ok", "{banner}" }
             }
@@ -336,6 +341,7 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                             disabled: (working)(),
                             onclick: move |_| {
                                 let f = folder_p2.clone();
+                                let _ = cap_nhat_chu_y(&f, &don_p2);
                                 let t_name = title_p2.clone();
                                 let cty = (cty_search)();
                                 working.set(true);
@@ -383,6 +389,7 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                             disabled: (working)(),
                             onclick: move |_| {
                                 let f = folder_p2_ai.clone();
+                                let _ = cap_nhat_chu_y(&f, &don_p2_ai);
                                 let t_name = title_p2_ai.clone();
                                 let cty = (cty_search)();
                                 working.set(true);
@@ -403,6 +410,7 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                             disabled: (working)(),
                             onclick: move |_| {
                                 let f = folder_p2_ans.clone();
+                                let _ = cap_nhat_chu_y(&f, &don_p2_ans);
                                 let t_name = title_p2_ans.clone();
                                 let cty = (cty_search)();
                                 working.set(true);
