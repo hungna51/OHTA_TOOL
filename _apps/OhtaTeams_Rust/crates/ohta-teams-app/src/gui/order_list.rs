@@ -32,6 +32,8 @@ pub fn OrderListView() -> Element {
     let mut loc_tc = use_signal(|| (String::new(), BoLoc::default()));
     let mut hien_loc = use_signal(|| false);
 
+    // thứ tự / cột hiển thị nằm trong registry (không phải tín hiệu) → theo dõi detail_tick để vẽ lại khi đổi cột
+    let _ = (state.detail_tick)();
     let don_all = (state.don)();
     let cots = state.cot_hien();
     let all_cots = (state.cots)();

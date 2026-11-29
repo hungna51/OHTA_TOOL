@@ -221,7 +221,7 @@ pub fn SettingsModal() -> Element {
                                                     onclick: move |_| {
                                                         state.chon_cho_o.set(Some(o));
                                                         state.show_settings.set(false);
-                                                        spawn(async move { crate::gui::mo_nhom(state).await; });
+                                                        spawn_forever(async move { crate::gui::mo_nhom(state).await; }); // cửa sổ cài đặt đóng ngay → spawn thường bị huỷ theo
                                                     },
                                                     "Chọn…"
                                                 }
@@ -232,7 +232,7 @@ pub fn SettingsModal() -> Element {
                                                         onclick: move |_| {
                                                             config::ghi_o_danh_sach(o, None);
                                                             if (state.o_xem)() == o {
-                                                                spawn(async move { crate::gui::xem_o(state, 0).await; state.ds_nen.set(None); });
+                                                                spawn_forever(async move { crate::gui::xem_o(state, 0).await; state.ds_nen.set(None); });
                                                             } else {
                                                                 state.ds_nen.set(None);
                                                             }
@@ -395,7 +395,7 @@ pub fn SettingsModal() -> Element {
                                                             onclick: move |_| {
                                                                 state.show_settings.set(false);
                                                                 let (o, id) = (tk_o(), id.clone());
-                                                                spawn(async move { crate::gui::mo_don_o(state, o, id).await; });
+                                                                spawn_forever(async move { crate::gui::mo_don_o(state, o, id).await; });
                                                             },
                                                             span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", "{x.title}" }
                                                             strong { "{x.so_tin} tin" }

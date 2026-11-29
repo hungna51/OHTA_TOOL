@@ -442,10 +442,15 @@ fn ohta_teams_app_root() -> Element {
                             if let Some((tc, ten)) = config::o_danh_sach(o) {
                                 button {
                                     class: "btn-hd",
-                                    style: if o == (state.o_xem)() { "background:rgba(255,255,255,.30);font-weight:700;box-shadow:inset 0 -2px 0 #FFFFFF;" } else { "opacity:.85;" },
+                                    // ô đang xem: nền trắng chữ chàm; ô kia: trong suốt, chữ trắng mờ
+                                    style: if o == (state.o_xem)() { "background:#FFFFFF;color:#3F46B5;font-weight:700;border-color:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.25);" } else { "background:transparent;color:rgba(255,255,255,.78);border-color:rgba(255,255,255,.35);" },
                                     title: "{tc.nhom_ten} › {tc.kenh_ten} › {tc.tab_ten} — đổi trong Cài đặt → Danh sách",
                                     onclick: move |_| { spawn(async move { xem_o(state, o).await; }); },
-                                    KoboyoIcon { d: icons::FOLDER, size: 13, color: "#FFFFFF" }
+                                    if o == (state.o_xem)() {
+                                        KoboyoIcon { d: icons::FOLDER, size: 13, color: "#3F46B5" }
+                                    } else {
+                                        KoboyoIcon { d: icons::FOLDER, size: 13, color: "#FFFFFF" }
+                                    }
                                     span { "{ten}" }
                                 }
                             }
@@ -749,6 +754,7 @@ fn render_columns_modal(mut state: GuiState) -> Element {
                                 class: "btn btn-sec",
                                 onclick: move |_| {
                                     config::set_cot_hien_saved(&list_id_def, &[]);
+                                    state.detail_tick.set((state.detail_tick)().wrapping_add(1));
                                     state.show_columns.set(false);
                                 },
                                 "Mặc định"
@@ -759,6 +765,7 @@ fn render_columns_modal(mut state: GuiState) -> Element {
                                     let chon: Vec<String> = (rows)().into_iter().filter(|x| x.2).map(|x| x.0).collect();
                                     if !chon.is_empty() {
                                         config::set_cot_hien_saved(&list_id_save, &chon);
+                                        state.detail_tick.set((state.detail_tick)().wrapping_add(1));
                                         state.show_columns.set(false);
                                     }
                                 },
@@ -1062,7 +1069,7 @@ fn BangThongBao() -> Element {
                                 if let Some(x) = v.get_mut(i) { x.da_doc = true; }
                                 state.thong_bao.set(v);
                                 let id = id.clone();
-                                spawn(async move { mo_don_o(state, o, id).await; });
+                                spawn_forever(async move { mo_don_o(state, o, id).await; }); // bảng chuông đóng giữa chừng
                             },
                             div { style: "font-weight:600;font-size:12.5px;", "{ten}" }
                             div { style: "font-size:12px;color:#334E68;", "{t.noi_dung}" }
@@ -1178,6 +1185,11 @@ pub async fn chon_tab_va_mo(
                 list_url,
             };
             let o = state.chon_cho_o.take().unwrap_or((state.o_xem)());
+            // 2 tab Teams có thể cùng trỏ vào một danh sách SharePoint (chỉ khác dạng xem) → 2 ô giống hệt nhau
+            if let Some(k) = (0..config::SO_O_DS).find(|k| *k != o && config::o_danh_sach(*k).is_some_and(|x| x.0.list_id == cfg.list_id)) {
+                state.bao(format!("Tab {} cùng một danh sách SharePoint với ô {} — hãy chọn danh sách khác (vd 見積り › BÁO GIÁ 2026).", cfg.tab_ten, k + 1), true);
+                return;
+            }
             config::ghi_o_danh_sach(o, Some(&cfg));
             if o != (state.o_xem)() {
                 // chọn cho ô kia: chuyển sang xem nó luôn (danh sách đang xem cất vào nền)
