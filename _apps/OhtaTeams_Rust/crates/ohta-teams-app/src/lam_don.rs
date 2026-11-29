@@ -26,6 +26,8 @@ pub enum OrderAction {
     Redraw { dir: PathBuf },
     /// Render <mã>-s.dxf và <mã>-A.dxf bằng CadCraft ra <mã>-s.png / <mã>-A.png cạnh chúng (không sửa DXF)
     Render { dir: PathBuf },
+    /// Mở bản sao "<mã>-s (2).dxf" trong app CadCraft (không bao giờ mở/ghi đè chính <mã>-s.dxf)
+    Open { dir: PathBuf },
     /// CAP: ZWCAD ẩn xuất <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf; kết quả = ai\xuat_don.json
     Cap {
         dir: PathBuf,
@@ -71,7 +73,7 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             }
         }
         OrderAction::Redraw { dir } => v.extend(["--ve-lai".into(), s(dir)]),
-        OrderAction::Render { .. } => {} // chạy trong tiến trình — render_don
+        OrderAction::Render { .. } | OrderAction::Open { .. } => {} // chạy trong tiến trình
         OrderAction::Cap { dir, company } => {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
@@ -153,6 +155,10 @@ fn tim_exe_cs() -> Result<PathBuf, String> {
 }
 
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
+    if let OrderAction::Open { dir } = &a.action {
+        let tep = mo_cadcraft(dir)?;
+        return Ok((json!({ "tep": tep }), format!("Đã mở {} trong CadCraft", tep.display())));
+    }
     if let OrderAction::Render { dir } = &a.action {
         let anh = render_don(dir)?;
         let human = anh.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("
@@ -197,6 +203,45 @@ pub fn render_don(tm: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(ra)
 }
 
+/// Exe app CadCraft: `bin\cadcraft\cadcraft.exe` cạnh exe này (bản đóng gói), dự phòng bản `cargo install`
+/// của build_rust.ps1 ở `%LOCALAPPDATA%\OHTA_TOOL\cadcraft\bin`. None → giao diện ẩn nút.
+pub fn tim_cadcraft() -> Option<PathBuf> {
+    let canh = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("cadcraft").join("cadcraft.exe")));
+    let cai = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("OHTA_TOOL").join("cadcraft").join("bin").join("cadcraft.exe"));
+    [canh, cai].into_iter().flatten().find(|p| p.is_file())
+}
+
+/// Bản sao để sửa trong CadCraft (ADR 0012, Q7): `<mã>-s (n).dxf` đầu tiên chưa có, hoặc bản đã có
+/// mà mới hơn `-s.dxf` (đang sửa dở — giữ). Bản cũ hơn `-s.dxf` không bị ghi đè, lấy số kế tiếp.
+pub fn ban_sao_sua(s: &Path) -> Result<PathBuf, String> {
+    let stem = s.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
+    let sua = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    for n in 2..100 {
+        let p = s.with_file_name(format!("{stem} ({n}).dxf"));
+        if !p.exists() {
+            std::fs::copy(s, &p).map_err(|e| format!("{}: {e}", p.display()))?;
+            return Ok(p);
+        }
+        if sua(&p) >= sua(s) {
+            return Ok(p);
+        }
+    }
+    Err("Quá nhiều bản (n).dxf — dọn bớt rồi thử lại.".into())
+}
+
+pub fn mo_cadcraft(tm: &Path) -> Result<PathBuf, String> {
+    let exe = tim_cadcraft().ok_or(r"Chưa có app CadCraft (bin\cadcraft\cadcraft.exe) — chạy build_rust.ps1 -CadCraft.")?;
+    let s = ohta_teams_ai::ai_don::file_s(tm, &ohta_teams_ai::ai_don::ma_don_cua(tm));
+    if !s.is_file() {
+        return Err(format!("Chưa có {} — vẽ lại (lamdon redraw) trước.", s.display()));
+    }
+    let p = ban_sao_sua(&s)?;
+    // log CadCraft không được lẫn vào stdout JSON của CLI
+    use std::process::Stdio;
+    std::process::Command::new(&exe).arg("--").arg(&p).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("Không mở được {}: {e}", exe.display()))?;
+    Ok(p)
+}
+
 #[cfg(feature = "cadcraft")]
 fn ve_png(dxf: &Path) -> Result<Vec<u8>, String> {
     ohta_teams_cad::png(&ohta_teams_cad::doc(dxf)?)
@@ -210,6 +255,26 @@ fn ve_png(_: &Path) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ban_sao_khong_ghi_de() {
+        let d = std::env::temp_dir().join(format!("ohta_ban_sao_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let s = d.join("1-s.dxf");
+        std::fs::write(&s, "goc").unwrap();
+        let p2 = ban_sao_sua(&s).unwrap();
+        assert!(p2.ends_with("1-s (2).dxf"));
+        std::fs::write(&p2, "sua tay").unwrap();
+        assert_eq!(ban_sao_sua(&s).unwrap(), p2); // đang sửa dở, mới hơn -s → dùng lại
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::write(&s, "ve lai").unwrap(); // -s vẽ lại sau → không đè bản (2)
+        let p3 = ban_sao_sua(&s).unwrap();
+        assert!(p3.ends_with("1-s (3).dxf"));
+        assert_eq!(std::fs::read_to_string(&p2).unwrap(), "sua tay");
+        assert_eq!(std::fs::read_to_string(&s).unwrap(), "ve lai");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn doc_giao_thuc() {

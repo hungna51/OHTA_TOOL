@@ -11,6 +11,7 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `lamdon start <mã> [--nguoi <tên>] [--dry-run] --json` | `--nhan-don` |
 | `lamdon redraw <thư mục đơn> --json` | `--ve-lai` |
 | `lamdon render <thư mục đơn> --json` | (CadCraft, không gọi exe) `<mã>-s.png` + `<mã>-A.png` để xem cả trang gom |
+| `lamdon open <thư mục đơn> --json` | (CadCraft) mở bản sao `<mã>-s (2).dxf` cho người sửa tay; không bao giờ mở chính `-s.dxf` |
 | `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
 

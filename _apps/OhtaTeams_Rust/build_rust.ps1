@@ -1,5 +1,6 @@
 ﻿param(
     [switch]$InstallToolchain,
+    [switch]$CadCraft,
     [switch]$TestOnly
 )
 
@@ -152,6 +153,25 @@ try {
         $DestExe = Join-Path $BinDir $exeName
         Copy-Item -Path $SrcExe -Destination $DestExe -Force
         Write-Host "  [OK] Da xuat thanh pham ve OneDrive: $DestExe" -ForegroundColor Green
+    }
+    # App CadCraft cho nut "Mo trong CadCraft" (ADR 0012): build tu dung commit ghim trong crates\ohta-teams-cad (lau, chi khi -CadCraft)
+    $CcRoot = Join-Path $env:LOCALAPPDATA "OHTA_TOOL\cadcraft"
+    $CcExe = Join-Path $CcRoot "bin\cadcraft.exe"
+    if ($CadCraft) {
+        $rev = [regex]::Match((Get-Content (Join-Path $RustRoot "crates\ohta-teams-cad\Cargo.toml") -Raw), 'rev = "([0-9a-f]{40})"').Groups[1].Value
+        if (-not $rev) { throw "Khong doc duoc rev CadCraft trong crates\ohta-teams-cad\Cargo.toml" }
+        Write-Host "=== Build app CadCraft @ $rev ===" -ForegroundColor Cyan
+        $env:CARGO_TARGET_DIR = Join-Path $TargetDir "cadcraft"
+        & $cargoExe install --git https://github.com/storytold/cadcraft --rev $rev --locked cadcraft --root $CcRoot
+        $env:CARGO_TARGET_DIR = $TargetDir
+        if ($LASTEXITCODE -ne 0) { throw "Build CadCraft THAT BAI!" }
+    }
+    if (Test-Path $CcExe) {
+        $CcBin = Join-Path $BinDir "cadcraft"
+        New-Item -ItemType Directory -Path $CcBin -Force | Out-Null
+        Copy-Item $CcExe (Join-Path $CcBin "cadcraft.exe") -Force
+        Copy-Item (Join-Path $RustRoot "THIRD_PARTY_NOTICES.md"), (Join-Path $RustRoot "third_party\cadcraft\*") $CcBin -Force
+        Write-Host "  [OK] Da chep app CadCraft: $CcBin" -ForegroundColor Green
     }
     Write-Host "  [OK] Thu muc tam Cargo giu ngoai OneDrive: $TargetDir" -ForegroundColor Gray
 }

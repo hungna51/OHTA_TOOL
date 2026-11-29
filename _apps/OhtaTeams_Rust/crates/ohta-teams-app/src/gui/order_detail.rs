@@ -382,6 +382,8 @@ fn BanVeGom(title: String) -> Element {
         Some((tm, png.clone(), crate::gui::anh_data_uri(&png), cu))
     }));
     let Some((tm, png, uri, cu)) = anh() else { return rsx! {} };
+    let tm_mo = tm.clone();
+    let co_cadcraft = crate::lam_don::tim_cadcraft().is_some();
     rsx! {
         div { class: "card", style: "margin-top:10px;",
             div { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;",
@@ -390,6 +392,19 @@ fn BanVeGom(title: String) -> Element {
                     span { "Bản vẽ gom (-s.dxf)" }
                     if cu {
                         span { style: "color:#B44D12;font-size:11.5px;font-weight:400;", "ảnh cũ hơn DXF" }
+                    }
+                }
+                div { style: "display:flex;gap:6px;",
+                if co_cadcraft {
+                    button {
+                        class: "btn btn-sec btn-sm",
+                        title: "Mở bản sao <mã>-s (2).dxf — không ghi đè -s.dxf",
+                        onclick: move |_| match crate::lam_don::mo_cadcraft(&tm_mo) {
+                            Ok(p) => state.bao(format!("Đã mở {} trong CadCraft", p.display()), false),
+                            Err(e) => state.bao(e, true),
+                        },
+                        KoboyoIcon { d: icons::EXTERNAL, size: 13, color: "#102A43" }
+                        span { "Mở trong CadCraft" }
                     }
                 }
                 button {
@@ -411,6 +426,7 @@ fn BanVeGom(title: String) -> Element {
                     },
                     KoboyoIcon { d: icons::REFRESH, size: 13, color: "#102A43" }
                     span { if dang() { "Đang render…" } else if uri.is_some() { "Render lại" } else { "Render" } }
+                }
                 }
             }
             if let Some(u) = uri {
