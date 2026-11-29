@@ -337,11 +337,16 @@ def tach(tm, moi_truong):
 # ---------- -番号 ----------
 
 XANH = (0.0, 0.55, 0.9)  # xanh da trời
+DO = (1.0, 0.0, 0.0)  # nhãn "<mã> 参考"
 RX_MA = re.compile(r"^(?:参考)?\s*([A-Z]?\d{5,6}(?:-\d+)?)\s*(?:参考)?$")
 
 
 def chu_giai(p):
     return [(a.rect, (a.info.get("content") or "").strip()) for a in p.annots() or [] if a.type[1] == "FreeText"]
+
+
+def fitz_rect(p, b):
+    return type(p.rect)(b[:4])
 
 
 def so_trang_rieng(d, ma):
@@ -352,13 +357,30 @@ def so_trang_rieng(d, ma):
             r = r * p.rotation_matrix if p.rotation else r
             if i and m and m.group(1) != ma and r.y0 < p.rect.height * 0.15:
                 return i
+        # nhãn do nhan_trang ghi là chữ của trang, không phải chú thích
+        for b in p.get_text("blocks") if i else []:
+            m = RX_MA.match(b[4].strip())
+            if m and "参考" in b[4] and m.group(1) != ma and (fitz_rect(p, b) * p.rotation_matrix).y0 < p.rect.height * 0.15:
+                return i
     return d.page_count
+
+
+def nhan_trang(fitz, p, s, co):
+    """Nhãn "<mã> 参考" giữa đầu trang, chữ của trang với font nhúng: FreeText font Nhật không nhúng thì tuỳ phần mềm xem mới hiện chữ."""
+    font = fitz.Font("japan")
+    w, h = font.text_length(s, co), co * 1.5
+    y = p.rect.height * 0.035  # dưới dòng đầu fax (ngày, tên khách) — nền trắng không được che
+    r = fitz.Rect(p.rect.width / 2 - w / 2 - co / 2, y, p.rect.width / 2 + w / 2 + co / 2, y + h)
+    p.wrap_contents()  # nội dung trang khách có thể để lại ma trận / màu lạ
+    p.draw_rect((r * p.derotation_matrix).normalize(), color=DO, fill=(1, 1, 1), width=1.2)
+    p.insert_font(fontname="OHTAJP", fontbuffer=font.buffer)
+    p.insert_text(fitz.Point(r.x0 + co / 2, r.y1 - co * 0.35) * p.derotation_matrix, s, fontname="OHTAJP", fontsize=co, color=DO, rotate=p.rotation)
 
 
 def o_chu(fitz, p, r, s, co):
     """Ô FreeText xanh; toạ độ r theo trang đang nhìn (đã xoay) → đổi về hệ chưa xoay."""
-    a = p.add_freetext_annot((r * p.derotation_matrix).normalize(), s, fontsize=co, fontname="japan" if any(ord(c) > 127 for c in s) else "helv",
-                             text_color=XANH, align=fitz.TEXT_ALIGN_CENTER, rotate=p.rotation)
+    a = p.add_freetext_annot((r * p.derotation_matrix).normalize(), s, fontsize=co, fontname="helv",
+                             text_color=XANH, fill_color=(1, 1, 1), align=fitz.TEXT_ALIGN_CENTER, rotate=p.rotation)
     a.set_border(width=1.2)
     a.update()
     return a
@@ -412,8 +434,8 @@ def bango(tep_viec):
             p = ra[i]
             co = max(12.0, min(p.rect.width, p.rect.height) / 30)
             s = t["ma"] + " 参考"
-            w = co * (len(t["ma"]) + 4)
-            o_chu(fitz, p, fitz.Rect(p.rect.width / 2 - w / 2, 4, p.rect.width / 2 + w / 2, 4 + co * 1.7), s, co)
+            nhan_trang(fitz, p, s, co)
+    ra.subset_fonts()  # chỉ nhúng chữ đã dùng (font Nhật đủ ~5 MB)
     ra.save(v["ra"], garbage=3, deflate=True)
     return {"ra": v["ra"], "trang": ra.page_count, "trang_chinh": so_chinh, "canh_bao": bao}
 
