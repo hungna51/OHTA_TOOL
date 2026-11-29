@@ -23,7 +23,11 @@
   - Phần ghi CSV + giá (`csv_xuat.rs`, `cap.rs`, `tinh_gia.rs`, `nguon_gia.rs`, lệnh `lamdon cap-csv`):
     - Chạy lại không tính giá trên bản sao 16 đơn DTK (exe `so-cap`): 15/16 khớp `<mã>.csv` và `data\<mã>-data.csv`. Đơn còn lại (131311) có `-s.dxf` sửa sau lần xuất.
     - Hai cài đặt của máy ghi golden phải đặt lại khi so: sắp xếp theo tên, chế độ tính 2 ở 131441.
-    - Công thức giá khớp 8 ca mẫu của web price-calc (`TestGia.cs`). Chưa so giá với database thật, vì máy làm port chưa cài chuỗi kết nối.
+    - Công thức giá khớp 8 ca mẫu của web price-calc (`TestGia.cs`).
+    - So với database thật (29/11/2026, `lamdon cap-csv` có tính giá trên bản sao 16 đơn DTK): **59/59 tấm khớp 単価**.
+      - 52 tấm tính lại bằng công thức (11 công ty, có tấm bẻ `m` và cuộn `r1`), 9 tấm giá sửa tay giữ nguyên.
+      - Đường đọc Postgres của Rust (TLS + SCRAM qua `tokio-postgres`, tài khoản `ohta_doc`) chạy được.
+      - Máy mới phải được mở IP trên máy chủ trước (script mở IP cho `ohta_doc` ở máy chủ), không thì báo hết thời gian chờ.
     - Bản sao bảng giá Rust ghi riêng `csv_bang_gia.rs.bin`. Bản của C# chỉ đọc, vì định dạng DateTime khác nhau.
   - File A (`file_a.rs`, `lamdon cap-csv` tạo luôn `<mã>-A.dxf` trừ khi có `--no-file-a`):
     - So theo nội dung với 21 file A golden (exe không có; script ezdxf: loại theo layer, hình `0-KAKOU`, chữ F-name, tổng dài nét khắc).
