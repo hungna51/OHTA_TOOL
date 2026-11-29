@@ -4115,7 +4115,9 @@ name = "ohta-teams-cad"
 version = "0.1.0"
 dependencies = [
  "cadcraft-doc",
+ "cadcraft-fonts",
  "cadcraft-io",
+ "cadcraft-render",
  "serde",
  "serde_json",
 ]

@@ -6,8 +6,30 @@ use std::path::Path;
 
 pub use cadcraft_doc::Drawing;
 
+pub mod csv_khung;
+
+/// Font Nhật của bản vẽ OHTA (`MS PGothic.ttf`, `MS Mincho`) nằm trong .ttc của Windows: CadCraft chỉ tìm
+/// được theo tên họ trong thư mục font người dùng (tối đa 200 tệp), nên chép các .ttc đó vào một thư mục riêng.
+/// Thiếu font thì CadCraft đo chữ bằng font nét (rộng hơn) → chữ F-name "lọt" ra ngoài khung.
+fn thiet_lap_font() {
+    static MOT_LAN: std::sync::Once = std::sync::Once::new();
+    MOT_LAN.call_once(|| {
+        let (Some(win), Some(l)) = (std::env::var_os("WINDIR"), std::env::var_os("LOCALAPPDATA")) else { return };
+        let dir = Path::new(&l).join("OHTA_TOOL").join("cadcraft_fonts");
+        let _ = std::fs::create_dir_all(&dir);
+        for f in ["msgothic.ttc", "msmincho.ttc"] {
+            let (tu, toi) = (Path::new(&win).join("Fonts").join(f), dir.join(f));
+            if tu.is_file() && !toi.is_file() {
+                let _ = std::fs::copy(&tu, &toi);
+            }
+        }
+        cadcraft_fonts::ttf::set_font_dirs(&[dir.to_string_lossy()]);
+    });
+}
+
 /// Đọc một DXF/DWG bằng CadCraft.
 pub fn doc(path: &Path) -> Result<Drawing, String> {
+    thiet_lap_font();
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     cadcraft_io::read(&bytes, path).map_err(|e| format!("{}: {e}", path.display()))
 }

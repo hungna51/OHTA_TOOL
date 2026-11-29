@@ -7,9 +7,15 @@ edition.workspace = true
 [dependencies]
 cadcraft-doc = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 cadcraft-io = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-fonts = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 serde.workspace = true
 serde_json.workspace = true
 
 [[bin]]
 name = "kiem-cong-dxf"
 path = "src/bin/kiem_cong_dxf.rs"
+
+[[bin]]
+name = "so-csv-khung"
+path = "src/bin/so_csv_khung.rs"
