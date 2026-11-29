@@ -3,6 +3,7 @@ pub mod cs_cli;
 pub mod gui;
 pub mod thong_bao_win;
 pub mod tro_ly;
+pub mod cai_skill;
 pub mod icons;
 pub mod lam_don;
 pub mod repl;

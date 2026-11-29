@@ -94,5 +94,7 @@ fn main() {
         return;
     }
     ohta_teams_app::thong_bao_win::dang_ky();
+    // cài / cập nhật skill OHTA_TOOL vào Claude Code của máy (chạy nền)
+    ohta_teams_app::cai_skill::dong_bo_nen();
     launch_gui();
 }
