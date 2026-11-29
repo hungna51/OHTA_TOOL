@@ -7,19 +7,12 @@ use ohta_teams_core::config;
 use ohta_teams_core::edit_order::{body_sua_don, phan_tich_lenh_set, CHUA_CO_MA};
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::table_rules::{
-    doi_cho, khop_loc_nhanh, khop_tim, mau_dong, mau_nhan, mau_trang_thai, nhom_nhanh,
+    doi_cho, khop_loc_nhanh, khop_tim, mau_dong, nhom_nhanh,
     nhom_theo_han, tach_nhan, LOC_CAU_HOI, LOC_DANG_CHECK, LOC_DANG_TK, LOC_KHAC, LOC_QUA_HAN,
     LOC_TAT_CA,
 };
 use ohta_teams_core::{CotList, DonTeams};
 use std::collections::{BTreeMap, HashSet};
-
-const MAU_NEN: &[&str] = &[
-    "#DCEBFF", "#FFE3D6", "#DDF3DC", "#F1E1FF", "#FFF0C2", "#D6F2F2", "#FFDDE8", "#E6E6F5",
-];
-const MAU_CHU: &[&str] = &[
-    "#1F4E99", "#9A3B10", "#1F6B2A", "#6B2C91", "#7A5B00", "#0F6466", "#9B1E4A", "#3D3D7A",
-];
 
 #[component]
 pub fn OrderListView() -> Element {
@@ -419,10 +412,8 @@ fn render_cell(d: &DonTeams, c: &CotList, pin_id: &str) -> Element {
                         }
                     } else {
                         {
-                            let tt = mau_trang_thai(&item);
-                            let idx = mau_nhan(&item, MAU_NEN.len());
-                            let bg = tt.map(|x| x.0).unwrap_or(MAU_NEN[idx]);
-                            let fg = tt.map(|x| x.1).unwrap_or(MAU_CHU[idx]);
+                            // màu chung với chi tiết đơn (người dùng tự chỉnh bằng nút 🎨)
+                            let (bg, fg) = ohta_teams_core::mau_lua_chon::mau(&c.ten, &item);
                             rsx! {
                                 span { class: "pill", style: "background:{bg};color:{fg};", "{item}" }
                             }

@@ -3,6 +3,7 @@ pub mod config;
 pub mod dang_lam;
 pub mod dpapi;
 pub mod edit_order;
+pub mod mau_lua_chon;
 pub mod forward;
 pub mod graph_client;
 pub mod moc_don;

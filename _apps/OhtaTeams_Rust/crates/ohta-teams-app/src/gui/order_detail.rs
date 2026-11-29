@@ -8,6 +8,7 @@ use ohta_teams_core::config;
 use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
 use ohta_teams_core::edit_order::{body_sua_don, phan_tich_lenh_set, CHUA_CO_MA};
 use ohta_teams_core::parse_graph::{doc_don, khop_cot, url_teams_mo_don};
+use ohta_teams_core::mau_lua_chon;
 use ohta_teams_core::table_rules::{mau_trang_thai, phan_form, tach_nhan, PHAN_NHAT, PHAN_VIET};
 use ohta_teams_core::{CotList, TepDinhKem};
 use std::collections::HashMap;
@@ -283,16 +284,8 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                         div { class: "field-label", "{c.tieu_de}" }
                                                         if is_editing && c.sua_duoc() {
                                                             div { style: "display:flex;flex-direction:column;gap:5px;",
-                                                                if c.loai == "choice" && !c.chon_nhieu {
-                                                                    select {
-                                                                        class: "select-ui",
-                                                                        value: "{inline_val}",
-                                                                        onchange: move |e| inline_val.set(e.value()),
-                                                                        option { value: "", "" }
-                                                                        for lc in &c.lua_chon {
-                                                                            option { value: "{lc}", "{lc}" }
-                                                                        }
-                                                                    }
+                                                                if c.loai == "choice" {
+                                                                    ChonMau { cot: c.ten.clone(), lua_chon: c.lua_chon.clone(), nhieu: c.chon_nhieu, gia_tri: inline_val }
                                                                 } else {
                                                                     input {
                                                                         class: "input-ui",
@@ -330,9 +323,16 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                                 },
                                                                 if gt.is_empty() {
                                                                     span { style: "color:#9AA5B1;", if c.sua_duoc() { "Nhập giá trị…" } else { "—" } }
-                                                                } else if c.loai == "personOrGroup" || c.loai == "choice" {
+                                                                } else if c.loai == "personOrGroup" {
                                                                     for x in tach_nhan(gt) {
                                                                         span { class: "pill pill-person", "{x}" }
+                                                                    }
+                                                                } else if c.loai == "choice" {
+                                                                    for x in tach_nhan(gt) {
+                                                                        {
+                                                                            let (bg, fg) = mau_lua_chon::mau(&c.ten, &x);
+                                                                            rsx! { span { class: "pill", style: "background:{bg};color:{fg};", "{x}" } }
+                                                                        }
                                                                     }
                                                                 } else {
                                                                     span { "{gt}" }
@@ -438,6 +438,121 @@ fn BanVeGom(title: String) -> Element {
                 }
             } else {
                 div { style: "color:#52606D;font-size:12px;", "Chưa có ảnh — bấm Render (CadCraft)." }
+            }
+        }
+    }
+}
+
+/// Ô chọn của cột lựa chọn khi sửa: mỗi lựa chọn là một nút màu, bấm để chọn / bỏ. Cột chọn nhiều (Trạng thái…)
+/// giữ thứ tự như danh sách lựa chọn, lưu dạng "a, b". Nút 🎨 mở bảng chỉnh màu từng lựa chọn (lưu trên máy).
+#[component]
+fn ChonMau(cot: String, lua_chon: Vec<String>, nhieu: bool, gia_tri: Signal<String>) -> Element {
+    let mut gia_tri = gia_tri;
+    let mut sua_mau = use_signal(|| false);
+    // vẽ lại sau khi đổi màu (màu nằm trong bộ nhớ của mau_lua_chon, không phải signal)
+    let mut lan = use_signal(|| 0u32);
+    let _ = lan();
+    let hien_tai = gia_tri();
+    let chon: Vec<String> = if nhieu {
+        hien_tai.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+    } else {
+        Some(hien_tai.trim().to_string()).filter(|x| !x.is_empty()).into_iter().collect()
+    };
+    // giá trị đang có nhưng không còn trong danh sách lựa chọn của cột: vẫn hiện để bỏ được
+    let mut ds: Vec<String> = lua_chon.clone();
+    for x in &chon {
+        if !ds.contains(x) {
+            ds.push(x.clone());
+        }
+    }
+    let ds_bam = ds.clone();
+    rsx! {
+        div { style: "display:flex;flex-wrap:wrap;gap:5px;align-items:center;",
+            for lc in ds.clone() {
+                {
+                    let (bg, fg) = mau_lua_chon::mau(&cot, &lc);
+                    let co = chon.contains(&lc);
+                    let kieu = if co {
+                        format!("background:{bg};color:{fg};border:1.5px solid {bg};")
+                    } else {
+                        format!("background:#FFFFFF;color:#52606D;border:1.5px dashed {bg};")
+                    };
+                    let thu_tu = ds_bam.clone();
+                    let chon_c = chon.clone();
+                    let lc_c = lc.clone();
+                    rsx! {
+                        button {
+                            r#type: "button",
+                            style: "{kieu}border-radius:10px;padding:2px 10px;font-size:12px;cursor:pointer;",
+                            onclick: move |_| {
+                                if nhieu {
+                                    let mut moi: Vec<String> = chon_c.clone();
+                                    match moi.iter().position(|x| *x == lc_c) {
+                                        Some(i) => {
+                                            moi.remove(i);
+                                        }
+                                        None => moi.push(lc_c.clone()),
+                                    }
+                                    moi.sort_by_key(|x| thu_tu.iter().position(|y| y == x).unwrap_or(usize::MAX));
+                                    gia_tri.set(moi.join(", "));
+                                } else if chon_c.first() == Some(&lc_c) {
+                                    gia_tri.set(String::new());
+                                } else {
+                                    gia_tri.set(lc_c.clone());
+                                }
+                            },
+                            if co { "✓ {lc}" } else { "{lc}" }
+                        }
+                    }
+                }
+            }
+            button {
+                r#type: "button",
+                class: "btn btn-sec btn-sm",
+                title: "Cài màu cho các lựa chọn của cột này",
+                onclick: move |_| sua_mau.set(!sua_mau()),
+                "🎨"
+            }
+        }
+        if sua_mau() {
+            div { style: "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;align-items:center;box-sizing:border-box;width:100%;max-width:320px;padding:8px;border:1px solid #D9E2EC;border-radius:8px;background:#F8FAFC;",
+                for lc in ds.clone() {
+                    {
+                        let (bg, fg) = mau_lua_chon::mau(&cot, &lc);
+                        let hex = mau_lua_chon::hex_cho_o_mau(&cot, &lc);
+                        let da_chinh = mau_lua_chon::da_chinh(&cot, &lc);
+                        let (cot_a, lc_a, cot_b, lc_b) = (cot.clone(), lc.clone(), cot.clone(), lc.clone());
+                        rsx! {
+                            span { class: "pill", style: "background:{bg};color:{fg};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", title: "{lc}", "{lc}" }
+                            input {
+                                r#type: "color",
+                                value: "{hex}",
+                                title: "Chọn màu nền",
+                                // onchange (đóng bảng màu) chứ không oninput: kéo trong bảng màu không ghi tệp liên tục
+                                onchange: move |e| {
+                                    let _ = mau_lua_chon::dat_mau(&cot_a, &lc_a, Some(&e.value()));
+                                    lan += 1;
+                                },
+                            }
+                            button {
+                                r#type: "button",
+                                // cùng cỡ ô màu; chưa chỉnh thì mờ nhưng vẫn thấy rõ biểu tượng
+                                style: if da_chinh {
+                                    "width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border:1px solid #3F46B5;border-radius:6px;background:#EEF0FF;color:#3F46B5;cursor:pointer;"
+                                } else {
+                                    "width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border:1px solid #D9E2EC;border-radius:6px;background:#FFFFFF;color:#9AA5B1;cursor:default;"
+                                },
+                                disabled: !da_chinh,
+                                title: if da_chinh { "Về màu mặc định" } else { "Đang dùng màu mặc định" },
+                                onclick: move |_| {
+                                    let _ = mau_lua_chon::dat_mau(&cot_b, &lc_b, None);
+                                    lan += 1;
+                                },
+                                "↺"
+                            }
+                        }
+                    }
+                }
             }
         }
     }
