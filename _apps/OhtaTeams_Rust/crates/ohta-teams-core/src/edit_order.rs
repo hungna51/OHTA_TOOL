@@ -1,6 +1,6 @@
 use crate::models::{CotList, DonTeams};
 use crate::parse_graph::{bo_dau, doc_ngay};
-use chrono::{DateTime, Local, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -405,6 +405,13 @@ pub fn phan_tich_lenh_set<'a>(
             {
                 let dt = Local.from_local_datetime(&d.and_hms_opt(0, 0, 0).unwrap()).single();
                 GiaTriSua::Ngay(dt)
+            } else if let Some(dt) = NaiveDateTime::parse_from_str(val_trim, "%d/%m/%Y %H:%M")
+                .or_else(|_| NaiveDateTime::parse_from_str(val_trim, "%Y-%m-%dT%H:%M"))
+                .ok()
+                .and_then(|n| Local.from_local_datetime(&n).single())
+            {
+                // cột có giờ: dạng hiển thị "dd/MM/yyyy HH:mm" và dạng của ô chọn ngày-giờ
+                GiaTriSua::Ngay(Some(dt))
             } else if let Some(dt) = doc_ngay(val_trim) {
                 GiaTriSua::Ngay(Some(dt))
             } else {

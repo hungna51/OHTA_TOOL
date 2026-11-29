@@ -12,6 +12,7 @@ use ohta_teams_core::edit_order::{danh_ba, gop_danh_ba};
 use ohta_teams_core::forward::tin_can_chuyen;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::table_rules::{cot_mac_dinh, dau_van_tay_danh_sach};
+use ohta_teams_core::thong_bao::{self, ThongBao};
 use ohta_teams_core::{
     tim_thu_muc_teams, CotList, DonTeams, GraphClient, NguoiTag, TabTeams, ThoList,
 };
@@ -88,6 +89,12 @@ pub struct GuiState {
     pub show_quick_lab: Signal<bool>,
     pub show_templates: Signal<bool>,
     pub ai_order_modal: Signal<Option<(String, String)>>,
+    /// (list_id, deltaLink) — mốc hỏi phần thay đổi của danh sách đơn
+    pub moc_delta: Signal<Option<(String, String)>>,
+    pub thong_bao: Signal<Vec<ThongBao>>,
+    pub show_thong_bao: Signal<bool>,
+    /// (ngày, mã đơn đã nhắc hạn trong ngày đó)
+    pub da_nhac: Signal<(chrono::NaiveDate, Vec<String>)>,
 }
 
 impl GuiState {
@@ -236,6 +243,10 @@ fn ohta_teams_app_root() -> Element {
         show_quick_lab: Signal::new(false),
         show_templates: Signal::new(false),
         ai_order_modal: Signal::new(None),
+        moc_delta: Signal::new(None),
+        thong_bao: Signal::new(Vec::new()),
+        show_thong_bao: Signal::new(false),
+        da_nhac: Signal::new((Local::now().date_naive(), Vec::new())),
     });
 
     // Khởi động sau đăng nhập
@@ -257,8 +268,13 @@ fn ohta_teams_app_root() -> Element {
             }
             let Some(gc) = (state.gc)() else { continue; };
             let Some(tab_cfg) = (state.tab_cfg)() else { continue; };
+            if !(state.don)().is_empty() {
+                cap_nhat_delta(state, &gc, &tab_cfg).await;
+                nhac_han(state);
+            }
             match (state.screen)() {
-                Screen::Orders => {
+                // shortcut: danh sách đơn tải lại toàn bộ chỉ khi delta chưa có mốc (lần đầu / mốc hỏng)
+                Screen::Orders if (state.moc_delta)().is_none() || (state.don)().is_empty() => {
                     let cu = dau_van_tay_danh_sach(&(state.don)());
                     if let Ok(tho) = gc.tai_list(&tab_cfg.site_id, &tab_cfg.list_id).await {
                         if (state.tab_cfg)().map(|x| x.list_id).as_deref() == Some(&tab_cfg.list_id) {
@@ -363,6 +379,21 @@ fn ohta_teams_app_root() -> Element {
                     }
                 }
                 div { class: "hd-right",
+                    {
+                        let chua_doc = (state.thong_bao)().iter().filter(|t| !t.da_doc).count();
+                        rsx! {
+                            button {
+                                class: "btn-hd",
+                                title: "Thông báo đơn",
+                                style: "position:relative;",
+                                onclick: move |_| { let v = (state.show_thong_bao)(); state.show_thong_bao.set(!v); },
+                                span { "🔔" }
+                                if chua_doc > 0 {
+                                    span { style: "background:#D92D20;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;", "{chua_doc}" }
+                                }
+                            }
+                        }
+                    }
                     if !toi.is_empty() {
                         span { class: "user-pill",
                             KoboyoIcon { d: icons::USER, size: 13, color: "#FFFFFF" }
@@ -400,6 +431,9 @@ fn ohta_teams_app_root() -> Element {
                 }
             }
 
+            if (state.show_thong_bao)() {
+                BangThongBao {}
+            }
             div { class: "content",
                 if (state.gc)().is_none() {
                     div { class: "banner-err", "Không tìm thấy thư mục 06_Teams. Hãy đặt exe trong OHTA_TOOL\\_apps\\OhtaTeams_Rust\\bin." }
@@ -656,6 +690,176 @@ fn render_columns_modal(mut state: GuiState) -> Element {
                                 },
                                 "Lưu"
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Hỏi Teams phần thay đổi từ mốc trước; đơn đổi thì tải lại riêng đơn đó, so cũ/mới để báo.
+/// Lỗi giữa chừng thì giữ mốc cũ (lần sau hỏi lại); mốc hỏng thì bỏ để vòng nền tải lại cả danh sách.
+async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaChon) {
+    let moc = (state.moc_delta)().filter(|(l, _)| *l == tab_cfg.list_id).map(|x| x.1);
+    let Some(moc) = moc else {
+        if let Ok((_, m)) = gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, None).await {
+            state.moc_delta.set(Some((tab_cfg.list_id.clone(), m)));
+        }
+        return;
+    };
+    let (trang, moc_moi) = match gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, Some(&moc)).await {
+        Ok(x) => x,
+        Err(_) => {
+            state.moc_delta.set(None);
+            return;
+        }
+    };
+    let (doi, xoa) = thong_bao::doc_delta(&trang);
+    let mut ds = (state.don)();
+    let toi = (state.toi_ten)();
+    let cots = (state.cots)();
+    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
+    let td = (state.tab_don)();
+    let mut moi_tb = Vec::new();
+    for id in &doi {
+        let Ok(js) = gc.tai_mot_don(&tab_cfg.site_id, &tab_cfg.list_id, id).await else { return; };
+        let Some(mut sau) = ohta_teams_core::parse_graph::doc_don(
+            &js,
+            &cots,
+            &ohta_teams_core::parse_graph::khop_cot(&cots),
+            &|uid| ten_map.get(uid).cloned().unwrap_or_else(|| format!("#{uid}")),
+        )
+        .into_iter()
+        .next() else { continue; };
+        sau.web_url = ohta_teams_core::parse_graph::url_teams_mo_don(td.as_ref(), Some(&tab_cfg.kenh_id), &sau.id, &sau.web_url, Some(&sau.title));
+        let vt = ds.iter().position(|x| x.id == *id);
+        for nd in thong_bao::so_sanh(vt.map(|p| &ds[p]), &sau, &toi) {
+            moi_tb.push(ThongBao { don_id: sau.id.clone(), don: sau.title.clone(), noi_dung: nd, luc: Local::now(), da_doc: false });
+        }
+        match vt {
+            Some(p) => ds[p] = sau,
+            None => ds.insert(0, sau),
+        }
+    }
+    let truoc = ds.len();
+    ds.retain(|x| !xoa.contains(&x.id));
+    if !doi.is_empty() || ds.len() != truoc {
+        state.don.set(ds.clone());
+        let _ = ghi_dang_lam_tu_don(&ds);
+        state.bao(format!("Đã cập nhật {} đơn thay đổi ({})", doi.len() + truoc - ds.len(), Local::now().format("%H:%M:%S")), false);
+    }
+    state.moc_delta.set(Some((tab_cfg.list_id.clone(), moc_moi)));
+    them_thong_bao(state, moi_tb);
+}
+
+/// Nhắc đơn của mình đến hạn hôm nay / ngày mai, mỗi đơn một lần mỗi ngày (tính trong lần chạy app này).
+fn nhac_han(mut state: GuiState) {
+    let hom_nay = Local::now().date_naive();
+    let (ngay, mut da) = (state.da_nhac)();
+    if ngay != hom_nay {
+        da.clear();
+    }
+    let mut moi_tb = Vec::new();
+    for (id, ten, loi) in thong_bao::can_nhac_han(&(state.don)(), &(state.toi_ten)(), hom_nay) {
+        if !da.contains(&id) {
+            da.push(id.clone());
+            moi_tb.push(ThongBao { don_id: id, don: ten, noi_dung: loi, luc: Local::now(), da_doc: false });
+        }
+    }
+    state.da_nhac.set((hom_nay, da));
+    them_thong_bao(state, moi_tb);
+}
+
+fn them_thong_bao(mut state: GuiState, moi: Vec<ThongBao>) {
+    if moi.is_empty() {
+        return;
+    }
+    if config::doc_reg("thong_bao_windows", "1") != "0" {
+        let (tieu_de, than) = if moi.len() == 1 {
+            (format!("{} — {}", moi[0].don, moi[0].noi_dung), String::from("OHTA Teams"))
+        } else {
+            let dong: Vec<String> = moi.iter().take(3).map(|t| format!("{}: {}", t.don, t.noi_dung)).collect();
+            (format!("OHTA Teams: {} thông báo đơn", moi.len()), dong.join("\n"))
+        };
+        thong_bao_windows(&tieu_de, &than);
+    }
+    let mut ds = (state.thong_bao)();
+    for t in moi.into_iter().rev() {
+        ds.insert(0, t);
+    }
+    ds.truncate(200);
+    state.thong_bao.set(ds);
+}
+
+/// Thông báo góc màn hình Windows qua PowerShell ẩn (không thêm thư viện). Chữ đi qua biến môi trường
+/// nên không chèn được lệnh. shortcut: hiện dưới tên "Windows PowerShell", bấm vào không mở app — đổi sang
+/// API WinRT + AppUserModelID riêng nếu cần.
+fn thong_bao_windows(tieu_de: &str, than: &str) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const PS: &str = "$m=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];\
+$x=$m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);\
+$n=$x.GetElementsByTagName('text');\
+$null=$n.Item(0).AppendChild($x.CreateTextNode($env:OT_TB_TIEUDE));\
+$null=$n.Item(1).AppendChild($x.CreateTextNode($env:OT_TB_THAN));\
+$m::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))";
+        let _ = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS])
+            .env("OT_TB_TIEUDE", tieu_de)
+            .env("OT_TB_THAN", than)
+            .creation_flags(0x0800_0000)
+            .spawn();
+    }
+}
+
+/// Bảng thông báo thả xuống dưới nút chuông; bấm một dòng để mở đơn.
+#[component]
+fn BangThongBao() -> Element {
+    let mut state = use_context::<GuiState>();
+    let ds = (state.thong_bao)();
+    rsx! {
+        div {
+            style: "position:fixed;top:52px;right:16px;width:380px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #D9E2EC;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:900;",
+            div { style: "display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #E4E7EB;",
+                strong { "Thông báo đơn" }
+                div { style: "display:flex;gap:6px;",
+                    button {
+                        class: "btn btn-sec btn-sm",
+                        onclick: move |_| {
+                            let mut v = (state.thong_bao)();
+                            for t in &mut v { t.da_doc = true; }
+                            state.thong_bao.set(v);
+                        },
+                        "Đã đọc hết"
+                    }
+                    button { class: "btn btn-sec btn-sm", onclick: move |_| state.thong_bao.set(Vec::new()), "Xoá" }
+                    button { class: "btn btn-sec btn-sm", onclick: move |_| state.show_thong_bao.set(false), "×" }
+                }
+            }
+            if ds.is_empty() {
+                div { style: "padding:16px;color:#7B8794;font-size:12.5px;", "Chưa có thông báo. App tự hỏi Teams phần thay đổi theo chu kỳ trong Cài đặt." }
+            }
+            for (i, t) in ds.into_iter().enumerate() {
+                {
+                    let id = t.don_id.clone();
+                    let luc = t.luc.format("%H:%M %d/%m").to_string();
+                    rsx! {
+                        div {
+                            style: if t.da_doc { "padding:8px 12px;border-bottom:1px solid #F0F4F8;cursor:pointer;" } else { "padding:8px 12px;border-bottom:1px solid #F0F4F8;cursor:pointer;background:#EEF4FF;" },
+                            onclick: move |_| {
+                                let mut v = (state.thong_bao)();
+                                if let Some(x) = v.get_mut(i) { x.da_doc = true; }
+                                state.thong_bao.set(v);
+                                state.show_thong_bao.set(false);
+                                state.detail_editing_col.set(None);
+                                state.screen.set(Screen::Detail(id.clone()));
+                                state.detail_tick.set((state.detail_tick)().wrapping_add(1));
+                            },
+                            div { style: "font-weight:600;font-size:12.5px;", "{t.don}" }
+                            div { style: "font-size:12px;color:#334E68;", "{t.noi_dung}" }
+                            div { style: "font-size:11px;color:#9AA5B1;", "{luc}" }
                         }
                     }
                 }

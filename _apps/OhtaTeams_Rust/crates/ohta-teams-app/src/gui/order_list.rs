@@ -104,7 +104,7 @@ pub fn OrderListView() -> Element {
                         onchange: move |e| nv_chon.set(e.value()),
                         option { value: "", "(Mọi nhân viên)" }
                         for (id, ten) in danh_ba {
-                            option { value: "{id}", "{ten}" }
+                            option { value: "{id}", "{ohta_teams_core::biet_danh::hien(&ten)}" }
                         }
                     }
                     label { class: "chk",
@@ -404,9 +404,9 @@ fn render_cell(d: &DonTeams, c: &CotList, pin_id: &str) -> Element {
                         {
                             let dot = if bo_dau(&c.tieu_de).contains("trien khai") { "#C13B76" } else { "#1F8A65" };
                             rsx! {
-                                span { class: "pill pill-person",
+                                span { class: "pill pill-person", title: "{item}",
                                     span { class: "dot-sm", style: "background:{dot};" }
-                                    span { "{item}" }
+                                    span { "{ohta_teams_core::biet_danh::hien(&item)}" }
                                 }
                             }
                         }

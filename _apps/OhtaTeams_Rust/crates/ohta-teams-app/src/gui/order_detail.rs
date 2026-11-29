@@ -8,10 +8,11 @@ use ohta_teams_core::config;
 use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
 use ohta_teams_core::edit_order::{body_sua_don, phan_tich_lenh_set, CHUA_CO_MA};
 use ohta_teams_core::parse_graph::{doc_don, khop_cot, url_teams_mo_don};
-use ohta_teams_core::mau_lua_chon;
+use ohta_teams_core::{biet_danh, mau_lua_chon};
+use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::table_rules::{mau_trang_thai, phan_form, tach_nhan, PHAN_NHAT, PHAN_VIET};
 use ohta_teams_core::{CotList, TepDinhKem};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 #[component]
@@ -21,6 +22,10 @@ pub fn OrderDetailView(don_id: String) -> Element {
     let mut tep_status = use_signal(|| String::from("Đang tải danh sách tệp…"));
     let mut an_trong = use_signal(config::an_o_trong);
     let mut inline_val = use_signal(String::new);
+    // Bản nháp: sửa ô chỉ ghi vào đây (tên cột → giá trị mới), bấm 💾 Lưu trên đầu đơn mới đẩy lên Teams một lần.
+    // Gắn với mã đơn: sang đơn khác thì bản nháp cũ không áp vào.
+    let mut nhap = use_signal(|| (String::new(), BTreeMap::<String, String>::new()));
+    let mut dang_luu = use_signal(|| false);
 
     let tick = (state.detail_tick)();
     let did_for_effect = don_id.clone();
@@ -58,6 +63,18 @@ pub fn OrderDetailView(don_id: String) -> Element {
     let tt_chu = if !d.trang_thai.is_empty() { &d.trang_thai } else { &d.status_jp };
     let mau_tt = mau_trang_thai(tt_chu.split(',').next().unwrap_or("").trim());
     let editing_col = (state.detail_editing_col)();
+    let ds_nhap: BTreeMap<String, String> = {
+        let n = nhap();
+        if n.0 == d.id { n.1 } else { BTreeMap::new() }
+    };
+    let so_nhap = ds_nhap.len();
+    let ds_nguoi: Vec<String> = {
+        let mut v: Vec<String> = (state.danh_ba)().into_iter().map(|x| x.1).collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let id_luu = d.id.clone();
     let did_refresh = d.id.clone();
     let d_pin = d.clone();
     let d_web = d.web_url.clone();
@@ -71,8 +88,26 @@ pub fn OrderDetailView(don_id: String) -> Element {
                     button {
                         class: "btn btn-sec btn-sm",
                         onclick: move |_| {
-                            state.detail_editing_col.set(None);
-                            state.screen.set(Screen::Orders);
+                            spawn(async move {
+                                if so_nhap > 0 {
+                                    let bo = tokio::task::spawn_blocking(move || {
+                                        rfd::MessageDialog::new()
+                                            .set_title("Chưa lưu")
+                                            .set_description(format!("Còn {so_nhap} thay đổi chưa lưu lên Teams. Bỏ các thay đổi này?"))
+                                            .set_buttons(rfd::MessageButtons::YesNo)
+                                            .show()
+                                    })
+                                    .await
+                                    .map(|r| r == rfd::MessageDialogResult::Yes)
+                                    .unwrap_or(false);
+                                    if !bo {
+                                        return;
+                                    }
+                                    nhap.set((String::new(), BTreeMap::new()));
+                                }
+                                state.detail_editing_col.set(None);
+                                state.screen.set(Screen::Orders);
+                            });
                         },
                         KoboyoIcon { d: icons::BACK, size: 13, color: "#102A43" }
                         span { "Danh sách" }
@@ -101,13 +136,43 @@ pub fn OrderDetailView(don_id: String) -> Element {
                         }
                     }
                     if !d.trien_khai.is_empty() {
-                        span { style: "color:#52606D;font-size:11.5px;", "TK: {d.trien_khai}" }
+                        span { style: "color:#52606D;font-size:11.5px;", title: "{d.trien_khai}", "TK: {biet_danh::hien_ds(&d.trien_khai)}" }
                     }
                     if !d.check.is_empty() {
-                        span { style: "color:#52606D;font-size:11.5px;", "Check: {d.check}" }
+                        span { style: "color:#52606D;font-size:11.5px;", title: "{d.check}", "Check: {biet_danh::hien_ds(&d.check)}" }
                     }
                 }
                 div { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;",
+                    if so_nhap > 0 {
+                        button {
+                            class: "btn btn-sm",
+                            style: "background:#B54708;border-color:#B54708;",
+                            disabled: dang_luu(),
+                            title: "Đẩy tất cả thay đổi lên Teams",
+                            onclick: move |_| {
+                                let id = id_luu.clone();
+                                let thay = nhap().1;
+                                state.detail_editing_col.set(None);
+                                dang_luu.set(true);
+                                spawn(async move {
+                                    if luu_chi_tiet(state, id, thay).await {
+                                        nhap.set((String::new(), BTreeMap::new()));
+                                    }
+                                    dang_luu.set(false);
+                                });
+                            },
+                            if dang_luu() { "Đang lưu…" } else { "💾 Lưu ({so_nhap})" }
+                        }
+                        button {
+                            class: "btn btn-sec btn-sm",
+                            disabled: dang_luu(),
+                            onclick: move |_| {
+                                state.detail_editing_col.set(None);
+                                nhap.set((String::new(), BTreeMap::new()));
+                            },
+                            "Bỏ thay đổi"
+                        }
+                    }
                     button {
                         class: if dang_chon_pin { "btn btn-sec btn-sm" } else { "btn btn-sm" },
                         onclick: move |_| {
@@ -250,7 +315,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                         {
                             let mut cot_phan: Vec<CotList> = cots.iter().filter(|c| phan_form(c) == phan).cloned().collect();
                             if (an_trong)() {
-                                cot_phan.retain(|c| c.ten == "Title" || editing_col.as_deref() == Some(&c.ten) || !d.gia_tri_cot(&c.tieu_de).is_empty());
+                                cot_phan.retain(|c| c.ten == "Title" || editing_col.as_deref() == Some(&c.ten) || ds_nhap.contains_key(&c.ten) || !d.gia_tri_cot(&c.tieu_de).is_empty());
                             }
                             rsx! {
                                 div { class: "card",
@@ -273,11 +338,15 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                     div { class: "fields-grid",
                                         for c in cot_phan {
                                             {
-                                                let gt = if c.ten == "Title" { d.title.as_str() } else { d.gia_tri_cot(&c.tieu_de) };
+                                                let goc = if c.ten == "Title" { d.title.as_str() } else { d.gia_tri_cot(&c.tieu_de) };
+                                                let da_sua = ds_nhap.get(&c.ten);
+                                                let gt: &str = da_sua.map(|x| x.as_str()).unwrap_or(goc);
                                                 let is_editing = editing_col.as_deref() == Some(&c.ten);
                                                 let c_ten = c.ten.clone();
                                                 let title_hint = if c.sua_duoc() { format!("Bấm để sửa {}", c.tieu_de) } else { String::new() };
                                                 let d_id_save = d.id.clone();
+                                                let goc_s = goc.to_string();
+                                                let c_ten_xong = c.ten.clone();
                                                 let init_gt = gt.to_string();
                                                 rsx! {
                                                     div {
@@ -286,6 +355,23 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                             div { style: "display:flex;flex-direction:column;gap:5px;",
                                                                 if c.loai == "choice" {
                                                                     ChonMau { cot: c.ten.clone(), lua_chon: c.lua_chon.clone(), nhieu: c.chon_nhieu, gia_tri: inline_val }
+                                                                } else if c.loai == "personOrGroup" {
+                                                                    ChonNguoi { ds: ds_nguoi.clone(), nhieu: c.chon_nhieu, gia_tri: inline_val }
+                                                                } else if c.loai == "dateTime" {
+                                                                    {
+                                                                        let co_gio = c.co_gio;
+                                                                        let iso = ngay_sang_iso(&inline_val(), co_gio);
+                                                                        rsx! {
+                                                                            input {
+                                                                                class: "input-ui",
+                                                                                r#type: if co_gio { "datetime-local" } else { "date" },
+                                                                                value: "{iso}",
+                                                                                // bấm vào đâu trong ô cũng mở bảng chọn ngày, không phải bấm đúng biểu tượng lịch
+                                                                                onclick: move |_| { let _ = dioxus::document::eval("document.activeElement?.showPicker?.()"); },
+                                                                                oninput: move |e| inline_val.set(iso_sang_ngay(&e.value(), co_gio)),
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 } else {
                                                                     input {
                                                                         class: "input-ui",
@@ -296,13 +382,23 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                                 div { style: "display:flex;gap:5px;",
                                                                     button {
                                                                         class: "btn btn-sm",
+                                                                        title: "Ghi vào bản nháp; bấm 💾 Lưu trên đầu đơn để đẩy lên Teams",
                                                                         onclick: move |_| {
-                                                                            let id = d_id_save.clone();
-                                                                            let cten = c_ten.clone();
-                                                                            let val = (inline_val)();
-                                                                            spawn(async move { luu_o_chi_tiet(state, id, cten, val).await; });
+                                                                            let val = inline_val();
+                                                                            let mut n = nhap();
+                                                                            if n.0 != d_id_save {
+                                                                                n = (d_id_save.clone(), BTreeMap::new());
+                                                                            }
+                                                                            // sửa về đúng giá trị gốc = bỏ thay đổi ô này
+                                                                            if val.trim() == goc_s.trim() {
+                                                                                n.1.remove(&c_ten_xong);
+                                                                            } else {
+                                                                                n.1.insert(c_ten_xong.clone(), val);
+                                                                            }
+                                                                            nhap.set(n);
+                                                                            state.detail_editing_col.set(None);
                                                                         },
-                                                                        "Lưu"
+                                                                        "Xong"
                                                                     }
                                                                     button {
                                                                         class: "btn btn-sec btn-sm",
@@ -314,7 +410,8 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                         } else {
                                                             div {
                                                                 class: "field-val",
-                                                                title: "{title_hint}",
+                                                                style: if da_sua.is_some() { "background:#FFF4CC;border-color:#F5B83D;" } else { "" },
+                                                                title: if da_sua.is_some() { format!("Chưa lưu — giá trị cũ: {goc}") } else { title_hint.clone() },
                                                                 onclick: move |_| {
                                                                     if c.sua_duoc() {
                                                                         inline_val.set(init_gt.clone());
@@ -325,7 +422,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                                                     span { style: "color:#9AA5B1;", if c.sua_duoc() { "Nhập giá trị…" } else { "—" } }
                                                                 } else if c.loai == "personOrGroup" {
                                                                     for x in tach_nhan(gt) {
-                                                                        span { class: "pill pill-person", "{x}" }
+                                                                        span { class: "pill pill-person", title: "{x}", "{biet_danh::hien(&x)}" }
                                                                     }
                                                                 } else if c.loai == "choice" {
                                                                     for x in tach_nhan(gt) {
@@ -621,45 +718,180 @@ async fn tai_len_tep_don(mut state: GuiState, don_id: String, paths: Vec<PathBuf
     state.bao(format!("Đã đính kèm {cnt} tệp lên đơn."), false);
 }
 
-async fn luu_o_chi_tiet(mut state: GuiState, don_id: String, cot_ten: String, val_txt: String) {
-    let Some(gc) = (state.gc)() else { return; };
-    let Some(cfg) = (state.tab_cfg)() else { return; };
-    let Some(d) = (state.don)().into_iter().find(|x| x.id == don_id) else { return; };
-    let cots = (state.cots)();
-    let db_du = (state.danh_ba_du)();
-    let expr = format!("{cot_ten}={val_txt}");
-    let (cot, mut val) = match phan_tich_lenh_set(&cots, &db_du, &expr) {
-        Ok(x) => x,
-        Err(e) => {
-            state.bao(e, true);
-            return;
-        }
-    };
-    if let ohta_teams_core::edit_order::GiaTriSua::Nguoi(ref pids) = val {
-        let mut moi = Vec::new();
-        for p in pids {
-            if let Some(email) = p.strip_prefix(CHUA_CO_MA) {
-                match gc.ma_nguoi(&cfg.list_url, email).await {
-                    Ok(m) => moi.push(m),
-                    Err(e) => {
-                        state.bao(e.to_string(), true);
-                        return;
+/// Ô chọn người khi sửa: người đã chọn hiện thành thẻ (× để bỏ), gõ để lọc theo tên thật hoặc biệt danh rồi bấm
+/// một dòng để chọn. Cột 1 người thì chọn người mới sẽ thay người cũ. Giá trị vẫn là tên thật "a, b".
+#[component]
+fn ChonNguoi(ds: Vec<String>, nhieu: bool, gia_tri: Signal<String>) -> Element {
+    let mut gia_tri = gia_tri;
+    let mut loc = use_signal(String::new);
+    let chon: Vec<String> = gia_tri().split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    let tu = bo_dau(&loc());
+    let goi_y: Vec<String> = ds
+        .iter()
+        .filter(|t| !chon.contains(t))
+        .filter(|t| tu.is_empty() || bo_dau(t).contains(&tu) || bo_dau(&biet_danh::cua(t)).contains(&tu))
+        .cloned()
+        .collect();
+    let chon_bo = chon.clone();
+    rsx! {
+        if !chon.is_empty() {
+            div { style: "display:flex;flex-wrap:wrap;gap:4px;",
+                for x in chon.clone() {
+                    {
+                        let ds_cu = chon_bo.clone();
+                        let x_c = x.clone();
+                        rsx! {
+                            span { class: "pill pill-person", title: "{x}",
+                                "{biet_danh::hien(&x)}"
+                                span {
+                                    style: "cursor:pointer;margin-left:6px;font-weight:700;",
+                                    title: "Bỏ người này",
+                                    onclick: move |_| {
+                                        let moi: Vec<String> = ds_cu.iter().filter(|y| **y != x_c).cloned().collect();
+                                        gia_tri.set(moi.join(", "));
+                                    },
+                                    "×"
+                                }
+                            }
+                        }
                     }
                 }
-            } else {
-                moi.push(p.clone());
             }
         }
-        val = ohta_teams_core::edit_order::GiaTriSua::Nguoi(moi);
+        input {
+            class: "input-ui",
+            placeholder: "Gõ để lọc tên / biệt danh…",
+            value: "{loc}",
+            oninput: move |e| loc.set(e.value()),
+        }
+        div { style: "max-height:180px;overflow:auto;border:1px solid #D9E2EC;border-radius:6px;background:#FFFFFF;",
+            if goi_y.is_empty() {
+                div { style: "padding:6px 8px;color:#9AA5B1;font-size:12px;", "Không có tên khớp." }
+            }
+            for t in goi_y {
+                {
+                    let bd = biet_danh::cua(&t);
+                    let t_c = t.clone();
+                    let ds_cu = chon_bo.clone();
+                    rsx! {
+                        div {
+                            style: "padding:4px 8px;cursor:pointer;font-size:12.5px;border-bottom:1px solid #F0F4F8;",
+                            onclick: move |_| {
+                                if nhieu {
+                                    let mut moi = ds_cu.clone();
+                                    moi.push(t_c.clone());
+                                    gia_tri.set(moi.join(", "));
+                                } else {
+                                    gia_tri.set(t_c.clone());
+                                }
+                                loc.set(String::new());
+                            },
+                            if bd.is_empty() {
+                                span { "{t}" }
+                            } else {
+                                strong { "{bd}" }
+                                span { style: "color:#7B8794;margin-left:6px;font-size:11.5px;", "{t}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
-    let body = body_sua_don(&[(cot, &val)]);
+}
+
+/// "dd/MM/yyyy[ HH:mm]" (dạng hiển thị) → giá trị của ô <input type=date / datetime-local>.
+fn ngay_sang_iso(s: &str, co_gio: bool) -> String {
+    use chrono::{NaiveDate, NaiveDateTime};
+    let s = s.trim();
+    if co_gio {
+        if let Ok(n) = NaiveDateTime::parse_from_str(s, "%d/%m/%Y %H:%M") {
+            return n.format("%Y-%m-%dT%H:%M").to_string();
+        }
+    }
+    let ngay = s.split_whitespace().next().unwrap_or("");
+    match NaiveDate::parse_from_str(ngay, "%d/%m/%Y") {
+        Ok(d) if co_gio => d.format("%Y-%m-%dT00:00").to_string(),
+        Ok(d) => d.format("%Y-%m-%d").to_string(),
+        Err(_) => String::new(),
+    }
+}
+
+/// Ngược lại: giá trị ô chọn ngày → dạng hiển thị (xoá ngày → "").
+fn iso_sang_ngay(s: &str, co_gio: bool) -> String {
+    use chrono::{NaiveDate, NaiveDateTime};
+    if co_gio {
+        if let Ok(n) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M") {
+            return n.format("%d/%m/%Y %H:%M").to_string();
+        }
+    }
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ngay_qua_lai() {
+        assert_eq!(ngay_sang_iso("21/11/2026", false), "2026-11-21");
+        assert_eq!(iso_sang_ngay("2026-11-21", false), "21/11/2026");
+        assert_eq!(ngay_sang_iso("21/11/2026 09:30", true), "2026-11-21T09:30");
+        assert_eq!(iso_sang_ngay("2026-11-21T09:30", true), "21/11/2026 09:30");
+        assert_eq!(ngay_sang_iso("21/11/2026", true), "2026-11-21T00:00");
+        assert_eq!(ngay_sang_iso("", false), "");
+        assert_eq!(iso_sang_ngay("", false), "");
+    }
+}
+
+/// Đẩy mọi ô trong bản nháp lên Teams trong một lần sửa. Lỗi ở ô nào thì không gửi gì (giữ nguyên bản nháp).
+async fn luu_chi_tiet(mut state: GuiState, don_id: String, thay: BTreeMap<String, String>) -> bool {
+    let Some(gc) = (state.gc)() else { return false; };
+    let Some(cfg) = (state.tab_cfg)() else { return false; };
+    let Some(d) = (state.don)().into_iter().find(|x| x.id == don_id) else { return false; };
+    let cots = (state.cots)();
+    let db_du = (state.danh_ba_du)();
+    let mut ds = Vec::new();
+    for (cot_ten, val_txt) in &thay {
+        let (cot, mut val) = match phan_tich_lenh_set(&cots, &db_du, &format!("{cot_ten}={val_txt}")) {
+            Ok(x) => x,
+            Err(e) => {
+                state.bao(e, true);
+                return false;
+            }
+        };
+        if let ohta_teams_core::edit_order::GiaTriSua::Nguoi(ref pids) = val {
+            let mut moi = Vec::new();
+            for p in pids {
+                if let Some(email) = p.strip_prefix(CHUA_CO_MA) {
+                    match gc.ma_nguoi(&cfg.list_url, email).await {
+                        Ok(m) => moi.push(m),
+                        Err(e) => {
+                            state.bao(e.to_string(), true);
+                            return false;
+                        }
+                    }
+                } else {
+                    moi.push(p.clone());
+                }
+            }
+            val = ohta_teams_core::edit_order::GiaTriSua::Nguoi(moi);
+        }
+        ds.push((cot, val));
+    }
+    let cap: Vec<(&CotList, &ohta_teams_core::edit_order::GiaTriSua)> = ds.iter().map(|(c, v)| (*c, v)).collect();
+    let body = body_sua_don(&cap);
     state.bao("Đang lưu lên Teams…", false);
     match gc.sua_don(&cfg.site_id, &cfg.list_id, &d.id, &d.etag, &body).await {
         Ok(_) => {
-            state.detail_editing_col.set(None);
-            state.detail_banner.set(Some(format!("Đã lưu {} lên Teams.", cot.tieu_de)));
+            let ten: Vec<&str> = ds.iter().map(|(c, _)| c.tieu_de.as_str()).collect();
+            state.detail_banner.set(Some(format!("Đã lưu {} ô lên Teams: {}.", ten.len(), ten.join(", "))));
             lam_moi_chi_tiet(state, don_id).await;
+            true
         }
-        Err(e) => state.bao(format!("Lỗi lưu: {e}"), true),
+        Err(e) => {
+            state.bao(format!("Lỗi lưu: {e}"), true);
+            false
+        }
     }
 }

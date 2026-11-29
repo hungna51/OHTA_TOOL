@@ -34,6 +34,8 @@ pub fn SettingsModal() -> Element {
         s
     };
     let mut nv_an = use_signal(config::nhan_vien_an);
+    let mut bd = use_signal(ohta_teams_core::biet_danh::tat_ca);
+    let mut tb_win = use_signal(|| config::doc_reg("thong_bao_windows", "1") != "0");
 
     let ai_cfg0 = doc_cau_hinh_ai();
     let ws0 = AiWorkspace::discover(None);
@@ -94,6 +96,10 @@ pub fn SettingsModal() -> Element {
                                     option { value: "120", "120 giây" }
                                 }
                             }
+                            label { class: "chk",
+                                input { r#type: "checkbox", checked: tb_win(), onchange: move |e| tb_win.set(e.checked()) }
+                                span { "Hiện thông báo Windows ở góc màn hình (đơn mới, đơn giao cho bạn, đổi trạng thái / hạn, nhắc hạn)" }
+                            }
                         }
                         div { class: "card", style: "display:flex;justify-content:space-between;align-items:center;",
                             span {
@@ -136,15 +142,19 @@ pub fn SettingsModal() -> Element {
                         }
                     } else if (tab)() == 2 {
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
-                            input { class: "input-ui", placeholder: "Lọc tên nhân viên…", value: "{nv_loc}", oninput: move |e| nv_loc.set(e.value()) }
+                            input { class: "input-ui", placeholder: "Lọc tên nhân viên / biệt danh…", value: "{nv_loc}", oninput: move |e| nv_loc.set(e.value()) }
+                            div { style: "color:#52606D;font-size:11.5px;", "Bỏ tích = ẩn khỏi danh sách chọn. Biệt danh: tên ngắn chỉ để hiển thị trên máy này (Teams vẫn giữ tên thật)." }
                             div { style: "max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px;",
                                 for ten in danh_ba_all {
-                                    if (nv_loc)().is_empty() || bo_dau(&ten).contains(&bo_dau(&(nv_loc)())) {
+                                    if (nv_loc)().is_empty() || bo_dau(&ten).contains(&bo_dau(&(nv_loc)())) || bo_dau(bd().get(&ten).map(|x| x.as_str()).unwrap_or("")).contains(&bo_dau(&(nv_loc)())) {
                                         {
                                             let is_hien = !(nv_an)().contains(&ten);
                                             let ten_c = ten.clone();
+                                            let ten_bd = ten.clone();
+                                            let bd_hien = bd().get(&ten).cloned().unwrap_or_default();
                                             rsx! {
-                                                label { class: "chk",
+                                                div { style: "display:flex;align-items:center;gap:8px;",
+                                                label { class: "chk", style: "flex:1;min-width:0;",
                                                     input {
                                                         r#type: "checkbox",
                                                         checked: is_hien,
@@ -155,6 +165,18 @@ pub fn SettingsModal() -> Element {
                                                         }
                                                     }
                                                     span { "{ten}" }
+                                                }
+                                                input {
+                                                    class: "input-ui",
+                                                    style: "width:160px;padding:3px 8px;",
+                                                    placeholder: "Biệt danh…",
+                                                    value: "{bd_hien}",
+                                                    oninput: move |e| {
+                                                        let mut m = bd();
+                                                        m.insert(ten_bd.clone(), e.value());
+                                                        bd.set(m);
+                                                    }
+                                                }
                                                 }
                                             }
                                         }
@@ -284,6 +306,11 @@ pub fn SettingsModal() -> Element {
                             config::set_tu_chuyen_tiep((tu_chuyen)());
                             let an_set: HashSet<String> = (nv_an)();
                             config::set_nhan_vien_an(&an_set);
+                            config::ghi_reg("thong_bao_windows", if tb_win() { "1" } else { "0" });
+                            if let Err(e) = ohta_teams_core::biet_danh::ghi(&bd()) {
+                                err_msg.set(format!("Không lưu được biệt danh: {e}"));
+                                return;
+                            }
                             let mut ai_cfg = doc_cau_hinh_ai();
                             ai_cfg.nguon = (ai_nguon)();
                             ai_cfg.model = (ai_model)();

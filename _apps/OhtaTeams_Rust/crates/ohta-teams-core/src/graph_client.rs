@@ -633,6 +633,30 @@ impl GraphClient {
         }
     }
 
+    /// Hỏi phần thay đổi của danh sách. `moc` = None: lấy mốc hiện tại (không tải đơn nào);
+    /// có mốc (deltaLink lần trước): trả các trang đơn đã đổi/xoá từ mốc đó + mốc mới.
+    pub async fn delta_list(&self, site_id: &str, list_id: &str, moc: Option<&str>) -> Result<(Vec<String>, String), LoiTeams> {
+        let mut url = Some(
+            moc.map(str::to_string)
+                .unwrap_or_else(|| format!("/sites/{site_id}/lists/{list_id}/items/delta?token=latest")),
+        );
+        let mut trang = Vec::new();
+        while let Some(u) = url {
+            let js = self.get_json(&u, None, None).await?;
+            let v: Value = serde_json::from_str(&js).map_err(|e| LoiTeams::ThongThuong(e.to_string()))?;
+            if let Some(d) = v.get("@odata.deltaLink").and_then(Value::as_str) {
+                trang.push(js);
+                return Ok((trang, d.to_string()));
+            }
+            url = trang_sau(&js);
+            trang.push(js);
+            if trang.len() > 50 {
+                break;
+            }
+        }
+        Err(LoiTeams::ThongThuong("Teams không trả mốc thay đổi (deltaLink)".into()))
+    }
+
     pub async fn tai_mot_don(&self, site_id: &str, list_id: &str, item_id: &str) -> Result<String, LoiTeams> {
         let url = format!(
             "/sites/{site_id}/lists/{list_id}/items/{}?$expand=fields",
