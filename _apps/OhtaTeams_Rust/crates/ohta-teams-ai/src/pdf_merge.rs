@@ -1,7 +1,6 @@
 use lopdf::{Bookmark, Document, Object, ObjectId};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Gộp nhiều tệp PDF thành một tệp (`<Title>-番号.PDF`) thuần Rust bằng `lopdf`;
 /// nếu gặp PDF khách đặc biệt làm `lopdf` lỗi và máy có Python + `fitz` (PyMuPDF), tự động thử dự phòng bằng `fitz`.
@@ -185,7 +184,7 @@ for f in sys.argv[2:]:
         out.insert_pdf(src)
 out.save(sys.argv[1])
 "#;
-    let mut cmd = Command::new(exe);
+    let mut cmd = crate::lenh_an(exe);
     for a in parts {
         cmd.arg(a);
     }

@@ -41,7 +41,6 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
@@ -145,6 +144,12 @@ impl AiWorkspace {
     }
 
     pub fn python_exe(&self) -> Option<String> {
+        // tìm một lần mỗi phiên: mỗi lần dò là 1–2 tiến trình Python
+        static PY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        PY.get_or_init(Self::tim_python).clone()
+    }
+
+    fn tim_python() -> Option<String> {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
             let base = PathBuf::from(local).join("OHTA_TOOL");
             for sub in &["ve_dxf", "kev"] {
@@ -155,7 +160,7 @@ impl AiWorkspace {
             }
         }
         for cmd in &["python", "py"] {
-            if Command::new(cmd)
+            if crate::lenh_an(cmd)
                 .arg("--version")
                 .output()
                 .map(|o| o.status.success())
@@ -224,11 +229,19 @@ impl AiWorkspace {
         let py = self
             .python_exe()
             .ok_or_else(|| "Không tìm thấy Python trên máy".to_string())?;
-        let ok_ezdxf = Command::new(&py)
+        // ezdxf đã có thì nhớ cả phiên (import ezdxf ~0.4 s); chưa có thì kiểm lại mỗi lần (vừa cài xong)
+        static CO_EZDXF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if CO_EZDXF.load(std::sync::atomic::Ordering::Relaxed) {
+            return Ok((py, true));
+        }
+        let ok_ezdxf = crate::lenh_an(&py)
             .args(["-c", "import ezdxf; print(ezdxf.__version__)"])
             .output()
             .map(|o| o.status.success())
             .unwrap_or(false);
+        if ok_ezdxf {
+            CO_EZDXF.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         Ok((py, ok_ezdxf))
     }
 
@@ -236,7 +249,7 @@ impl AiWorkspace {
         let py = self
             .python_exe()
             .ok_or_else(|| "Không tìm thấy Python trên máy".to_string())?;
-        let out = Command::new(&py)
+        let out = crate::lenh_an(&py)
             .args(["-m", "pip", "install", "ezdxf", "matplotlib"])
             .output()
             .map_err(|e| format!("Lỗi chạy pip: {e}"))?;
@@ -282,7 +295,7 @@ impl AiWorkspace {
             return Err(format!("Không thấy {}", ve_py.display()));
         }
         let dirs = self.thu_vien_dirs();
-        let out = Command::new(&py)
+        let out = crate::lenh_an(&py)
             .arg(&ve_py)
             .arg("--thu-vien")
             .args(&dirs)
@@ -362,7 +375,7 @@ impl AiWorkspace {
             .map_err(|e| e.to_string())?;
 
         let ve_py = self.ve_dxf_dir.join("ve.py");
-        let out = Command::new(&py)
+        let out = crate::lenh_an(&py)
             .arg(&ve_py)
             .arg(&viec_path)
             .current_dir(&self.ve_dxf_dir)

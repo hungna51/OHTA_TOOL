@@ -192,7 +192,7 @@ pub fn tim_cli(ten: &str) -> Option<String> {
         other => vec![other],
     };
     for cmd in candidates {
-        if std::process::Command::new(cmd)
+        if crate::lenh_an(cmd)
             .arg("--version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -644,6 +644,8 @@ pub async fn gui_cli(
     }
 
     let mut cmd = Command::new(&bin);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: không bật cửa sổ đen khi gọi CLI từ giao diện
     cmd.current_dir(&tmp_dir)
         .arg("-p")
         .arg(prompt)
