@@ -19,6 +19,8 @@ pub struct CaiDat {
     pub che_do_tinh: i32,
     pub dung_sai: f64,
     pub buoc_spline: f64,
+    /// Tạo <đơn>-A.dxf sau khi quét (khi không còn lỗi / cảnh báo ngoài giá); nét ケガキ / スリット ngoài hình chính là lỗi
+    pub tao_file_a: bool,
 }
 
 impl Default for CaiDat {
@@ -31,6 +33,7 @@ impl Default for CaiDat {
             che_do_tinh: 0,
             dung_sai: csv_hinh::DUNG_SAI_KHE_HO,
             buoc_spline: csv_hinh::BUOC_SPLINE,
+            tao_file_a: false,
         }
     }
 }
@@ -45,6 +48,12 @@ pub struct DongTam {
     pub bo_qua: bool,
     pub canh_bao: Vec<String>,
     pub dong_fname: Vec<String>,
+    /// Phần file A cần: handle + hộp khung, biên ngoài / lỗ (khi hình không lỗi), hộp cụm F-name
+    pub handle: u64,
+    pub khung_hop: (f64, f64, f64, f64),
+    pub bien_ngoai: Option<Vec<(f64, f64)>>,
+    pub lo: Vec<Vec<(f64, f64)>>,
+    pub fname_hop: Option<(f64, f64, f64, f64)>,
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -52,8 +61,14 @@ pub struct KetQua {
     pub so_tam: usize,
     pub data: Option<PathBuf>,
     pub csv: Option<PathBuf>,
+    pub file_a: Option<PathBuf>,
+    /// Giờ sửa (ticks UTC kiểu .NET) của file A lúc ghi; khác đi tức là đã bị sửa tay (như moc_a của C#)
+    pub moc_a: i64,
     pub loi: Vec<String>,
+    /// Cảnh báo hình / bẻ / Tapu: chặn tạo file A như C#
     pub canh_bao: Vec<String>,
+    /// Cảnh báo giá: không chặn file A
+    pub canh_bao_gia: Vec<String>,
     pub trang_thai: String,
 }
 
@@ -66,7 +81,7 @@ fn noi(a: Option<String>, b: Option<String>) -> Option<String> {
 }
 
 /// Quét toàn bản vẽ S và ghép thông tin tấm (QuetCad + SauQuet, không ghi file).
-pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &GiaDon, khong_can_z: &dyn Fn(&str) -> bool) -> Result<Vec<DongTam>, String> {
+pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &GiaDon, khong_can_z: &dyn Fn(&str) -> bool) -> Result<(crate::Drawing, Vec<DongTam>), String> {
     let d = crate::doc(dxf)?;
     let (khung, dimzin) = csv_khung::quet(&d, &csv_khung::tat_ca_khung(&d, &cd.lop_khung));
     if !khung.iter().any(|k| csv_khung::co_fname(k) && !csv_khung::la_khung_chu_thich(k)) {
@@ -78,8 +93,9 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
     let mut quet: HashMap<u64, ThongTinTam> = HashMap::new();
     let mut loi_hinh: HashMap<u64, String> = HashMap::new();
     let mut canh_bao: HashMap<u64, Vec<String>> = HashMap::new();
+    let mut hinh_tam: HashMap<u64, (Option<Vec<(f64, f64)>>, Vec<Vec<(f64, f64)>>)> = HashMap::new();
     for h in &hinh {
-        let r = csv_hinh::chay(h, &chu_quanh, &dan, cd.dung_sai, che_do);
+        let r = csv_hinh::chay(h, &chu_quanh, &dan, cd.dung_sai, che_do, cd.tao_file_a);
         if let Some(t) = r.tam {
             quet.insert(h.handle_khung, t);
         }
@@ -87,14 +103,27 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
             loi_hinh.insert(h.handle_khung, r.loi.join("\n"));
         }
         canh_bao.insert(h.handle_khung, r.canh_bao);
+        hinh_tam.insert(h.handle_khung, (r.bien_ngoai, r.lo));
     }
+    // DongTam mới cho khung k: phần file A cần lấy từ kết quả hình
+    let dong_tam = |k: &KhungTho, ten: Option<String>, tam: Option<Tam>, loi: Option<String>, bo_qua: bool, canh_bao: Vec<String>, dong_fname: Vec<String>| {
+        let (bien_ngoai, lo) = hinh_tam.get(&k.handle).cloned().unwrap_or_default();
+        let fname_hop = hinh.iter().find(|h| h.handle_khung == k.handle).and_then(|h| {
+            let c = &h.chu_fname;
+            (!c.is_empty()).then(|| {
+                let f = |g: fn(f64, f64) -> f64, v: &dyn Fn(&csv_hinh::ChuHinh) -> f64| c.iter().map(v).reduce(g).unwrap();
+                (f(f64::min, &|x| x.min_x), f(f64::min, &|x| x.min_y), f(f64::max, &|x| x.max_x), f(f64::max, &|x| x.max_y))
+            })
+        });
+        DongTam { ten, tam, loi, bo_qua, canh_bao, dong_fname, handle: k.handle, khung_hop: (k.min_x, k.min_y, k.max_x, k.max_y), bien_ngoai, lo, fname_hop }
+    };
 
     let mut loi_ds = Vec::new();
     let mut tot: Vec<(Tam, DongTam)> = Vec::new();
     for k in khung.iter().filter(|k| csv_khung::co_fname(k)) {
         let dong_fname = csv_khung::dong_fname(k);
         if csv_khung::la_khung_chu_thich(k) {
-            loi_ds.push(DongTam { ten: None, tam: None, loi: Some("Bỏ qua: khung chú thích, không tính vào CSV.".into()), bo_qua: true, canh_bao: vec![], dong_fname });
+            loi_ds.push(dong_tam(k, None, None, Some("Bỏ qua: khung chú thích, không tính vào CSV.".into()), true, vec![], dong_fname));
             continue;
         }
         let cb = canh_bao.remove(&k.handle).unwrap_or_default();
@@ -122,11 +151,11 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
                     let (x, y, t) = (tam.khung.x.clone(), tam.khung.y.clone(), tam.khung.t.clone());
                     csv_hinh::them_cuon_tu_hinh(&mut tam.tt, &x, &y, &t, h, &be);
                 }
-                tot.push((tam.clone(), DongTam { ten: Some(tam.khung.n.clone()), tam: Some(tam), loi: lh, bo_qua: false, canh_bao: cb, dong_fname }));
+                tot.push((tam.clone(), dong_tam(k, Some(tam.khung.n.clone()), Some(tam), lh, false, cb, dong_fname)));
             }
             Err(e) => {
                 let khac = if lh.is_some() && e == csv_xuat::LOI_CHUA_CO_THONG_TIN { None } else { Some(e) };
-                loi_ds.push(DongTam { ten, tam: None, loi: noi(lh, khac), bo_qua: false, canh_bao: cb, dong_fname });
+                loi_ds.push(dong_tam(k, ten, None, noi(lh, khac), false, cb, dong_fname));
             }
         }
     }
@@ -149,7 +178,54 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
         };
         d.loi = noi(d.loi.take(), khac);
     }
-    Ok(ds)
+    Ok((d, ds))
+}
+
+/// Giờ sửa của tệp theo ticks UTC của .NET (File.GetLastWriteTimeUtc(f).Ticks); không có tệp → 0.
+pub fn moc_tep(f: &Path) -> i64 {
+    std::fs::metadata(f)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| (d.as_nanos() / 100) as i64 + 621_355_968_000_000_000)
+}
+
+/// XuatDon.TepRa: chưa có, hoặc vẫn đúng bản lệnh ghi lần trước (mốc khớp) → ghi đè; đã sửa tay → "<tên> (2)".
+pub fn tep_ra(f: &Path, moc_cu: i64) -> PathBuf {
+    if !f.exists() || (moc_cu != 0 && moc_tep(f) == moc_cu) {
+        return f.to_path_buf();
+    }
+    f.with_file_name(format!("{} (2).{}", f.file_stem().unwrap_or_default().to_string_lossy(), f.extension().unwrap_or_default().to_string_lossy()))
+}
+
+/// Tạo file A từ kết quả quét (TaoNhanh của C#). Lỗi → danh sách lỗi, không ghi gì.
+fn xuat_file_a(d: &crate::Drawing, ds: &[DongTam], f: &Path) -> Result<(), Vec<String>> {
+    let mut tam = Vec::new();
+    let mut loi = Vec::new();
+    for x in ds.iter().filter(|x| !x.bo_qua) {
+        let Some(t) = &x.tam else { continue };
+        let cho = match (&x.bien_ngoai, x.fname_hop, t.khung.y.parse::<f64>()) {
+            (Some(ngoai), Some(h), Ok(y)) => crate::file_a::tim_cho(ngoai, &x.lo, h.2 - h.0, h.3 - h.1, y).map(|c| (c, h)),
+            _ => None,
+        };
+        match cho {
+            Some((c, h)) => tam.push(crate::file_a::TamFileA {
+                handle_khung: x.handle,
+                ten: t.khung.n.clone(),
+                khung: x.khung_hop,
+                goc: (h.0, h.1),
+                ti_le: c.ti_le,
+                den: (c.x, c.y),
+                dong_fname: x.dong_fname.clone(),
+            }),
+            None => loi.push(format!("{}: Không đặt được F-name vào phần thịt sau {} lần thu nhỏ. Kiểm tra lại hình.", t.khung.n, crate::file_a::SO_LAN_THU)),
+        }
+    }
+    if !loi.is_empty() {
+        return Err(loi);
+    }
+    let a = crate::file_a::tao(d, &tam)?;
+    crate::file_a::ghi(&a, f).map_err(|e| vec![e])
 }
 
 /// Quét + ghi data CSV + (không còn tấm lỗi) <đơn>.csv. `tinh_gia` (nếu có) tính lại giá các tấm trước khi ghi.
@@ -169,7 +245,7 @@ pub fn xuat_csv(
     } else {
         HashMap::new()
     };
-    let mut ds = quet(dxf, cd, &cu, &gia, khong_can_z)?;
+    let (d_s, ds) = quet(dxf, cd, &cu, &gia, khong_can_z)?;
     let mut kq = KetQua::default();
     for d in &ds {
         let ten = d.ten.clone().unwrap_or_else(|| "?".into());
@@ -182,14 +258,14 @@ pub fn xuat_csv(
         kq.trang_thai = format!("Tên tấm trùng \"{t}\". Sửa N rồi quét lại.");
         return Ok(kq);
     }
-    let mut tam: Vec<Tam> = ds.iter_mut().filter_map(|d| d.tam.take()).collect();
+    let mut tam: Vec<Tam> = ds.iter().filter_map(|d| d.tam.clone()).collect();
     kq.so_tam = tam.len();
     if tam.is_empty() {
         kq.trang_thai = "Không có tấm đọc được. Giữ nguyên file data.".into();
         return Ok(kq);
     }
     if let Some(f) = tinh_gia {
-        kq.canh_bao.extend(f(&mut tam, &gia));
+        kq.canh_bao_gia.extend(f(&mut tam, &gia));
     }
     // file data sắp mất dòng: giữ 1 bản để lấy lại số đã nhập nếu quét nhầm
     let con: std::collections::HashSet<&str> = tam.iter().map(|t| t.khung.n.as_str()).collect();
@@ -205,5 +281,29 @@ pub fn xuat_csv(
     csv_xuat::ghi_cac_file(&tm, &[(f_cuoi.clone(), csv_xuat::noi_dung_cuoi(&ma, &tam))])?;
     kq.trang_thai = format!("Đã cập nhật {ma}.csv ({} tấm).", tam.len());
     kq.csv = Some(f_cuoi);
+    if cd.tao_file_a {
+        if !kq.canh_bao.is_empty() {
+            kq.trang_thai += &format!(" Còn {} cảnh báo, chưa tạo file A.", kq.canh_bao.len());
+            return Ok(kq);
+        }
+        // mốc lần ghi trước (ai\xuat_don.json): file A chưa bị sửa tay thì ghi đè, đã sửa thì ghi "(2)"
+        let moc_cu = std::fs::read_to_string(tm.join("ai").join("xuat_don.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(s.trim_start_matches('\u{feff}')).ok())
+            .and_then(|v| v["moc_a"].as_i64())
+            .unwrap_or(0);
+        let f_a = tep_ra(&tm.join(format!("{ma}-A.dxf")), moc_cu);
+        match xuat_file_a(&d_s, &ds, &f_a) {
+            Ok(()) => {
+                kq.moc_a = moc_tep(&f_a);
+                kq.trang_thai += &format!(" Đã tạo {}.", f_a.file_name().unwrap_or_default().to_string_lossy());
+                kq.file_a = Some(f_a);
+            }
+            Err(l) => {
+                kq.trang_thai += &format!(" {} lỗi khi tạo file A, chưa tạo file A.", l.len());
+                kq.loi.extend(l);
+            }
+        }
+    }
     Ok(kq)
 }

@@ -24,7 +24,15 @@
     - Chạy lại không tính giá trên bản sao 16 đơn DTK (exe `so-cap`): 15/16 khớp `<mã>.csv` và `data\<mã>-data.csv`. Đơn còn lại (131311) có `-s.dxf` sửa sau lần xuất.
     - Hai cài đặt của máy ghi golden phải đặt lại khi so: sắp xếp theo tên, chế độ tính 2 ở 131441.
     - Công thức giá khớp 8 ca mẫu của web price-calc (`TestGia.cs`). Chưa so giá với database thật, vì máy làm port chưa cài chuỗi kết nối.
-    - Bản sao bảng giá Rust ghi riêng `csv_bang_gia.rs.bin`. Bản của C# chỉ đọc, vì định dạng DateTime khác nhau. Hai bẫy khi đo "nằm trọn trong khung":
+    - Bản sao bảng giá Rust ghi riêng `csv_bang_gia.rs.bin`. Bản của C# chỉ đọc, vì định dạng DateTime khác nhau.
+  - File A (`file_a.rs`, `lamdon cap-csv` tạo luôn `<mã>-A.dxf` trừ khi có `--no-file-a`):
+    - So theo nội dung với 21 file A golden (exe không có; script ezdxf: loại theo layer, hình `0-KAKOU`, chữ F-name, tổng dài nét khắc).
+      - 15 đơn khớp.
+      - 2 đơn (131152, 131310) golden còn LWPOLYLINE, ghi trước khi C# thêm quy tắc "dạng đơn".
+      - 4 đơn không phải CSVTOOL làm: không có `data\`, dim không ở `1-XY`.
+    - TXTEXP chữ khắc bằng `txt.shx` thật (thư mục Fonts của ZWCAD qua đăng ký COM, `OHTA_SHX_DIR` ghi đè) khớp ZWCAD tuyệt đối: 131432 / 131434 / 131485 cùng số đoạn (141 / 472 / 655) và cùng tổng dài.
+    - Giữ quy tắc không ghi đè của Q7: `moc_a` gộp vào `ai\xuat_don.json`; file A đã sửa tay thì ghi `(2)`.
+    - Chưa làm: PDF (Q10). Vị trí TEXT khi tách MTEXT F-name tính theo khoảng cách dòng mặc định (`shortcut:` trong mã); nội dung đã kiểm. Hai bẫy khi đo "nằm trọn trong khung":
   - `entity_bounds` của crate `doc` chỉ ước lượng bề rộng chữ. Phải đo bằng font thật (`cadcraft_render::place_text_entity` / `layout_mtext_entity`). Dim phải đo bằng hợp các đối tượng trong khối `*D`, vì `entity_bounds` của dim cộng thêm lề.
   - `MS PGothic` nằm trong `msgothic.ttc`. CadCraft chỉ tìm được nó theo tên họ trong thư mục font người dùng (tối đa 200 tệp), nên chép `msgothic.ttc` / `msmincho.ttc` sang `%LOCALAPPDATA%\OHTA_TOOL\cadcraft_fonts` rồi gọi `set_font_dirs`.
 - **PDF của CAP chưa thay.** CadCraft chưa đọc font SHX và chưa có bảng nét `.ctb`, nên `<mã>.pdf` vẫn in bằng ZWCAD/OHTATOOL với `gro.ctb`. Ảnh xem trước dùng font thay thế thì chấp nhận được.

@@ -10,6 +10,7 @@ pub mod cap;
 pub mod csv_hinh;
 pub mod csv_khung;
 pub mod csv_xuat;
+pub mod file_a;
 pub mod nguon_gia;
 pub mod tinh_gia;
 
@@ -29,7 +30,28 @@ fn thiet_lap_font() {
             }
         }
         cadcraft_fonts::ttf::set_font_dirs(&[dir.to_string_lossy()]);
+        // SHX (txt.shx, romans.shx…) lấy từ thư mục Fonts của CAD trên máy, như ZWCAD vẽ / TXTEXP
+        cadcraft_fonts::shx::set_font_dirs(thu_muc_font_cad());
     });
+}
+
+/// Thư mục Fonts của ZWCAD / AutoCAD (theo đăng ký COM, như headless_cad tìm CAD); OHTA_SHX_DIR ghi đè.
+pub fn thu_muc_font_cad() -> Vec<std::path::PathBuf> {
+    use winreg::{enums::HKEY_CLASSES_ROOT, RegKey};
+    if let Some(d) = std::env::var_os("OHTA_SHX_DIR") {
+        return vec![d.into()];
+    }
+    let cr = RegKey::predef(HKEY_CLASSES_ROOT);
+    ["ZWCAD.Application", "AutoCAD.Application"]
+        .iter()
+        .filter_map(|ten| {
+            let clsid: String = cr.open_subkey(format!(r"{ten}\CLSID")).ok()?.get_value("").ok()?;
+            let lenh: String = cr.open_subkey(format!(r"CLSID\{clsid}\LocalServer32")).ok()?.get_value("").ok()?;
+            let exe = lenh.trim().trim_matches('"').split(".exe").next()?.to_string() + ".exe";
+            let d = Path::new(exe.trim_matches('"')).parent()?.join("Fonts");
+            d.is_dir().then_some(d)
+        })
+        .collect()
 }
 
 /// Đọc một DXF/DWG bằng CadCraft.

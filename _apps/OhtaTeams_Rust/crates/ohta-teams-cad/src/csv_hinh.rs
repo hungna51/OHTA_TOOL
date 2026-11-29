@@ -121,6 +121,9 @@ pub struct KetQuaHinh {
     pub tam: Option<ThongTinTam>,
     pub loi: Vec<String>,
     pub canh_bao: Vec<String>,
+    /// Biên ngoài và các lỗ đã làm phẳng (chỉ có khi không lỗi): phần thịt để đặt F-name trong file A
+    pub bien_ngoai: Option<Vec<P>>,
+    pub lo: Vec<Vec<P>>,
 }
 
 fn cung_lop(a: &str, b: &str) -> bool {
@@ -548,10 +551,18 @@ fn kc(a: P, b: P) -> f64 {
 }
 
 /// Chay: phân tích 1 khung. chu_quanh / dan dùng chung cho mọi khung (ký hiệu bẻ có thể nằm ngoài khung).
-pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64, che_do_tinh: i32) -> KetQuaHinh {
+/// kiem_net_phu: đang tạo file A → nét ケガキ / スリット ngoài hình chính là lỗi.
+pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64, che_do_tinh: i32, kiem_net_phu: bool) -> KetQuaHinh {
     let mut kq = KetQuaHinh::default();
-    let (loi, nho, lon) = bien(d, tol);
+    let (loi, nho, lon, hinh) = bien(d, tol);
     kq.loi = loi;
+    if let Some((ngoai, lo)) = hinh {
+        if kiem_net_phu {
+            kq.loi.extend(net_phu_ngoai_hinh(d, &ngoai, tol));
+        }
+        kq.bien_ngoai = Some(ngoai);
+        kq.lo = lo;
+    }
     if !kq.loi.is_empty() {
         return kq;
     }
@@ -812,7 +823,26 @@ fn lan_chong(a: &Vong, b: &Vong) -> bool {
 }
 
 /// Bien: mọi lỗi biên dạng + số lỗ nhỏ (chu vi ≤ π·30) / lớn.
-fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32) {
+/// Biên ngoài + các lỗ (đa giác đã làm phẳng) khi không lỗi.
+type HinhTam = Option<(Vec<P>, Vec<Vec<P>>)>;
+
+/// NetPhuNgoaiHinh: nét 3-KEGAKI / 4-SHT có điểm ngoài biên ngoài (quá dung sai) → file A có nét lạc ngoài tấm.
+fn net_phu_ngoai_hinh(d: &DuLieuHinh, ngoai: &[P], tol: f64) -> Vec<String> {
+    let sai = tol.max(0.1);
+    let ngoai_p = |p: &P| !trong_da_giac(*p, ngoai) && (0..ngoai.len()).all(|i| kc_doan(*p, ngoai[i], ngoai[(i + 1) % ngoai.len()]) > sai);
+    let mut lop: Vec<String> = Vec::new();
+    for (l, diem, _) in &d.net_phu {
+        let l = l.to_uppercase();
+        if diem.iter().any(ngoai_p) && !lop.contains(&l) {
+            lop.push(l);
+        }
+    }
+    lop.into_iter()
+        .map(|l| format!("Nét {l}{} nằm ngoài hình chính. Xoá hoặc dời vào trong tấm.", if l == "4-SHT" { " (スリット)" } else { " (ケガキ)" }))
+        .collect()
+}
+
+fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32, HinhTam) {
     let mut kq = Vec::new();
     let khac = |v: &[(String, Hop)]| {
         let mut s: Vec<&str> = Vec::new();
@@ -834,7 +864,7 @@ fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32) {
     }
     if d.net.is_empty() {
         kq.push("Khung chưa có nét cắt (layer 0-KAKOU).".into());
-        return (kq, 0, 0);
+        return (kq, 0, 0, None);
     }
     let bang0: Vec<usize> = d.net.iter().filter(|n| n.loai != "CIRCLE" && !n.kin && kc(n.dau(), n.cuoi()) <= EPS && n.do_dai <= EPS).map(|n| n.id).collect();
     if !bang0.is_empty() {
@@ -871,7 +901,7 @@ fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32) {
         if kq.is_empty() {
             kq.push("Không xác định được biên ngoài của tấm.".into());
         }
-        return (kq, 0, 0);
+        return (kq, 0, 0, None);
     };
     let ngoai = &vong[ni];
     let tin_bien_ngoai = hong.iter().chain(nhom_ho.iter().flatten()).all(|&i| {
@@ -903,11 +933,11 @@ fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32) {
         kq.push("Có lỗ trùng hoặc chồng nhau. Xoá bớt hoặc sửa lại.".into());
     }
     if !kq.is_empty() {
-        return (kq, 0, 0);
+        return (kq, 0, 0, None);
     }
     let chu_vi30 = std::f64::consts::PI * 30.0;
     let nho = lo.iter().filter(|v| v.chu_vi <= chu_vi30 + EPS).count() as i32;
-    (kq, nho, lo.len() as i32 - nho)
+    (kq, nho, lo.len() as i32 - nho, Some((ngoai.diem.clone(), lo.iter().map(|v| v.diem.clone()).collect())))
 }
 
 // ── Đường bẻ ──
@@ -1421,7 +1451,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let (loi, nho, lon) = bien(&d, DUNG_SAI_KHE_HO);
+        let (loi, nho, lon, _) = bien(&d, DUNG_SAI_KHE_HO);
         assert!(loi.is_empty(), "{loi:?}");
         assert_eq!((nho, lon), (1, 1));
     }
