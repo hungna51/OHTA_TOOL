@@ -195,7 +195,7 @@ pub fn tao_graph_tu_exe() -> Option<GraphClient> {
 pub fn launch_gui() {
     LaunchBuilder::desktop()
         .with_cfg(
-            Config::new().with_window(
+            Config::new().with_menu(None).with_window(
                 WindowBuilder::new()
                     .with_title("OHTA Teams (Rust) — Quản lý đơn Microsoft Teams")
                     .with_inner_size(LogicalSize::new(1460.0, 880.0))
@@ -255,6 +255,34 @@ fn ohta_teams_app_root() -> Element {
             spawn(async move {
                 sau_dang_nhap(state).await;
             });
+        }
+    });
+
+    // Bấm thông báo Windows → exe mới ghi mo_don.txt rồi thoát; ở đây đọc và mở đơn, đưa cửa sổ lên trước
+    let cua_so = dioxus::desktop::use_window();
+    use_future(move || {
+        let cua_so = cua_so.clone();
+        async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                if (state.don)().is_empty() {
+                    continue;
+                }
+                let Some(id) = crate::thong_bao_win::lay_yeu_cau_mo() else { continue; };
+                cua_so.set_minimized(false);
+                cua_so.set_visible(true);
+                cua_so.set_focus();
+                if !id.is_empty() {
+                    let mut v = (state.thong_bao)();
+                    for t in v.iter_mut().filter(|t| t.don_id == id) {
+                        t.da_doc = true;
+                    }
+                    state.thong_bao.set(v);
+                    state.detail_editing_col.set(None);
+                    state.screen.set(Screen::Detail(id));
+                    state.detail_tick.set((state.detail_tick)().wrapping_add(1));
+                }
+            }
         }
     });
 
@@ -777,12 +805,13 @@ fn them_thong_bao(mut state: GuiState, moi: Vec<ThongBao>) {
     }
     if config::doc_reg("thong_bao_windows", "1") != "0" {
         let (tieu_de, than) = if moi.len() == 1 {
-            (format!("{} — {}", moi[0].don, moi[0].noi_dung), String::from("OHTA Teams"))
+            (moi[0].don.clone(), moi[0].noi_dung.clone())
         } else {
             let dong: Vec<String> = moi.iter().take(3).map(|t| format!("{}: {}", t.don, t.noi_dung)).collect();
-            (format!("OHTA Teams: {} thông báo đơn", moi.len()), dong.join("\n"))
+            (format!("{} thông báo đơn", moi.len()), dong.join("\n"))
         };
-        thong_bao_windows(&tieu_de, &than);
+        let mo = if moi.len() == 1 { moi[0].don_id.clone() } else { String::new() };
+        crate::thong_bao_win::hien(&tieu_de, &than, &mo);
     }
     let mut ds = (state.thong_bao)();
     for t in moi.into_iter().rev() {
@@ -790,28 +819,6 @@ fn them_thong_bao(mut state: GuiState, moi: Vec<ThongBao>) {
     }
     ds.truncate(200);
     state.thong_bao.set(ds);
-}
-
-/// Thông báo góc màn hình Windows qua PowerShell ẩn (không thêm thư viện). Chữ đi qua biến môi trường
-/// nên không chèn được lệnh. shortcut: hiện dưới tên "Windows PowerShell", bấm vào không mở app — đổi sang
-/// API WinRT + AppUserModelID riêng nếu cần.
-fn thong_bao_windows(tieu_de: &str, than: &str) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const PS: &str = "$m=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];\
-$x=$m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);\
-$n=$x.GetElementsByTagName('text');\
-$null=$n.Item(0).AppendChild($x.CreateTextNode($env:OT_TB_TIEUDE));\
-$null=$n.Item(1).AppendChild($x.CreateTextNode($env:OT_TB_THAN));\
-$m::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))";
-        let _ = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS])
-            .env("OT_TB_TIEUDE", tieu_de)
-            .env("OT_TB_THAN", than)
-            .creation_flags(0x0800_0000)
-            .spawn();
-    }
 }
 
 /// Bảng thông báo thả xuống dưới nút chuông; bấm một dòng để mở đơn.

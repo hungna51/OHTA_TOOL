@@ -89,5 +89,10 @@ fn main() {
         println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
         return;
     }
+    // bấm thông báo → ohtateams://don/<mã>; app đã chạy thì để app đó mở đơn, exe này thoát
+    if ohta_teams_app::thong_bao_win::xu_ly_tham_so(&args) {
+        return;
+    }
+    ohta_teams_app::thong_bao_win::dang_ky();
     launch_gui();
 }

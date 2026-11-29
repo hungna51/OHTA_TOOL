@@ -1,7 +1,7 @@
 use crate::gui::GuiState;
 use crate::icons::{self, KoboyoIcon};
 use dioxus::prelude::*;
-use ohta_teams_ai::llm_client::{doc_cau_hinh_ai, doc_key_ai, doc_key_ling};
+use ohta_teams_ai::llm_client::{co_key_ncc, doc_cau_hinh_ai, mo_ta_nguon, NGUON_CLAUDE};
 use ohta_teams_ai::pipeline::AiWorkspace;
 
 #[component]
@@ -9,8 +9,9 @@ pub fn AiOverviewModal() -> Element {
     let mut state = use_context::<GuiState>();
     let ws = AiWorkspace::discover(None);
     let cfg = doc_cau_hinh_ai();
-    let has_claude = !doc_key_ai(Some(&ws.goc_ohta), None).trim().is_empty();
-    let has_ling = !doc_key_ling(Some(&ws.goc_ohta)).trim().is_empty();
+    let la_api = cfg.nguon == NGUON_CLAUDE;
+    let co_key = co_key_ncc(Some(&ws.goc_ohta), &cfg.ncc);
+    let nguon = mo_ta_nguon(&cfg);
     let snap = (state.ai_queue)().snapshot();
 
     let robot_color: &'static str = "#3F46B5";
@@ -33,10 +34,11 @@ pub fn AiOverviewModal() -> Element {
                 }
                 div { class: "modal-body",
                     div { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;",
-                        span { class: "badge-ai", "Nguồn: {cfg.nguon} ({cfg.model})" }
+                        span { class: "badge-ai", "Nguồn: {nguon}" }
                         span { class: "badge-ai", if ws.la_may_admin() { "Máy Admin" } else { "Máy Thành viên" } }
-                        span { class: "badge-ai", if has_claude { "Claude Key: OK" } else { "Claude Key: Thiếu" } }
-                        span { class: "badge-ai", if has_ling { "Ling Key: OK" } else { "Ling Key: Thiếu" } }
+                        if la_api {
+                            span { class: "badge-ai", if co_key { "API Key: OK" } else { "API Key: Thiếu" } }
+                        }
                     }
 
                     div { class: "room-grid",

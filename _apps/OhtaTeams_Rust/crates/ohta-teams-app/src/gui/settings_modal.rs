@@ -1,8 +1,8 @@
 use crate::gui::{GuiState, Screen};
 use dioxus::prelude::*;
 use ohta_teams_ai::llm_client::{
-    doc_cau_hinh_ai, doc_key_ai, doc_key_ling, ghi_cau_hinh_ai, luu_key_ai, luu_key_ling,
-    CauHinhAi, CAC_MODEL_LING, NGUON_CLAUDE, NGUON_CLI_AGY, NGUON_CLI_CLAUDE, NGUON_LING,
+    co_key_ncc, doc_cau_hinh_ai, ghi_cau_hinh_ai, luu_key_ai, luu_key_ncc, ncc, CAC_NCC, NGUON_CLAUDE,
+    NGUON_CLI_AGY, NGUON_CLI_CLAUDE,
 };
 use ohta_teams_ai::pipeline::AiWorkspace;
 use ohta_teams_core::config;
@@ -39,17 +39,22 @@ pub fn SettingsModal() -> Element {
 
     let ai_cfg0 = doc_cau_hinh_ai();
     let ws0 = AiWorkspace::discover(None);
-    let mut ai_nguon = use_signal(|| ai_cfg0.nguon.clone());
+    // chế độ: NGUON_CLAUDE = gọi API theo nhà cung cấp; còn lại là CLI trên máy
+    let mut ai_nguon = use_signal(|| match ai_cfg0.nguon.as_str() {
+        NGUON_CLI_CLAUDE | "cli_claude" => NGUON_CLI_CLAUDE.to_string(),
+        NGUON_CLI_AGY | "cli_agy" => NGUON_CLI_AGY.to_string(),
+        _ => NGUON_CLAUDE.to_string(),
+    });
+    let mut ai_ncc = use_signal(|| ai_cfg0.ncc.clone());
     let mut ai_model = use_signal(|| ai_cfg0.model.clone());
-    let mut ai_ling_model = use_signal(|| ai_cfg0.ling_model.clone());
     let mut ai_suy_nghi = use_signal(|| ai_cfg0.suy_nghi);
     let mut ai_bai_hoc_dir = use_signal(|| ai_cfg0.bai_hoc_dir.clone());
     let mut ai_dong_y = use_signal(|| ai_cfg0.dong_y);
     let mut ai_key_moi = use_signal(String::new);
-    let mut ling_key_moi = use_signal(String::new);
     let mut py_check_msg = use_signal(String::new);
-    let co_claude_key = !doc_key_ai(Some(&ws0.goc_ohta), None).trim().is_empty();
-    let co_ling_key = !doc_key_ling(Some(&ws0.goc_ohta)).trim().is_empty();
+    let ncc_cur = ncc(&ai_ncc());
+    let co_key = co_key_ncc(Some(&ws0.goc_ohta), ncc_cur.ma);
+    let la_api = ai_nguon() == NGUON_CLAUDE;
 
     rsx! {
         div { class: "modal-backdrop",
@@ -199,54 +204,61 @@ pub fn SettingsModal() -> Element {
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
                             strong { "Cấu hình Phòng AI (Đọc, Kiểm tra, Triển khai & Vẽ DXF)" }
                             div { style: "display:flex;gap:8px;align-items:center;",
-                                label { style: "min-width:95px;", "Nguồn AI:" }
+                                label { style: "min-width:95px;", "Chế độ:" }
                                 select {
                                     class: "select-ui",
                                     style: "flex:1;",
                                     value: "{ai_nguon}",
                                     onchange: move |e| ai_nguon.set(e.value()),
-                                    option { value: "{NGUON_CLAUDE}", "Claude API (05_AI\\data\\ai.key)" }
-                                    option { value: "{NGUON_CLI_CLAUDE}", "Claude Code CLI (`claude -p`)" }
-                                    option { value: "{NGUON_CLI_AGY}", "Antigravity CLI (`agy -p`)" }
-                                    option { value: "{NGUON_LING}", "Ling Proxy (05_AI\\data\\ling.key)" }
+                                    option { value: "{NGUON_CLAUDE}", "API — dán API key của hãng AI" }
+                                    option { value: "{NGUON_CLI_CLAUDE}", "Claude Code (lệnh claude trên máy)" }
+                                    option { value: "{NGUON_CLI_AGY}", "Antigravity CLI (lệnh agy trên máy)" }
                                 }
                             }
-                            div { style: "display:flex;gap:8px;align-items:center;",
-                                label { style: "min-width:95px;", "Model Claude:" }
-                                input { class: "input-ui", style: "flex:1;", value: "{ai_model}", oninput: move |e| ai_model.set(e.value()) }
-                            }
-                            div { style: "display:flex;gap:8px;align-items:center;",
-                                label { style: "min-width:95px;", "Model Ling:" }
-                                select {
-                                    class: "select-ui",
-                                    style: "flex:1;",
-                                    value: "{ai_ling_model}",
-                                    onchange: move |e| ai_ling_model.set(e.value()),
-                                    for m in CAC_MODEL_LING {
-                                        option { value: "{m}", "{m}" }
+                            if la_api {
+                                div { style: "display:flex;gap:8px;align-items:center;",
+                                    label { style: "min-width:95px;", "Nhà cung cấp:" }
+                                    select {
+                                        class: "select-ui",
+                                        style: "flex:1;",
+                                        value: "{ai_ncc}",
+                                        onchange: move |e| {
+                                            let ma = e.value();
+                                            ai_model.set(ncc(&ma).goi_y[0].to_string());
+                                            ai_key_moi.set(String::new());
+                                            ai_ncc.set(ma);
+                                        },
+                                        for n in CAC_NCC {
+                                            option { value: "{n.ma}", "{n.ten}" }
+                                        }
                                     }
                                 }
-                            }
-                            div { style: "display:flex;gap:8px;align-items:center;",
-                                label { style: "min-width:95px;", "Claude Key:" }
-                                input {
-                                    class: "input-ui",
-                                    style: "flex:1;",
-                                    r#type: "password",
-                                    placeholder: if co_claude_key { "(Đã có key — nhập mới nếu muốn đổi)" } else { "sk-ant-..." },
-                                    value: "{ai_key_moi}",
-                                    oninput: move |e| ai_key_moi.set(e.value()),
+                                div { style: "display:flex;gap:8px;align-items:center;",
+                                    label { style: "min-width:95px;", "Model:" }
+                                    input { class: "input-ui", style: "flex:1;", list: "ds_model_ai", value: "{ai_model}", oninput: move |e| ai_model.set(e.value()) }
+                                    datalist { id: "ds_model_ai",
+                                        for m in ncc_cur.goi_y {
+                                            option { value: "{m}" }
+                                        }
+                                    }
                                 }
-                            }
-                            div { style: "display:flex;gap:8px;align-items:center;",
-                                label { style: "min-width:95px;", "Ling Key:" }
-                                input {
-                                    class: "input-ui",
-                                    style: "flex:1;",
-                                    r#type: "password",
-                                    placeholder: if co_ling_key { "(Đã có ling.key — nhập mới nếu muốn đổi)" } else { "ling-..." },
-                                    value: "{ling_key_moi}",
-                                    oninput: move |e| ling_key_moi.set(e.value()),
+                                div { style: "display:flex;gap:8px;align-items:center;",
+                                    label { style: "min-width:95px;", "API Key:" }
+                                    input {
+                                        class: "input-ui",
+                                        style: "flex:1;",
+                                        r#type: "password",
+                                        placeholder: if co_key { format!("(Đã có key {} — dán key mới nếu muốn đổi)", ncc_cur.ten) } else { format!("Dán API key {}", ncc_cur.ten) },
+                                        value: "{ai_key_moi}",
+                                        oninput: move |e| ai_key_moi.set(e.value()),
+                                    }
+                                }
+                                if ncc_cur.ma != "claude" {
+                                    div { style: "color:#52606D;font-size:11.5px;", "Hãng ngoài Claude: không đọc được tệp PDF gửi kèm (chỉ chữ và ảnh); DeepSeek không đọc ảnh." }
+                                }
+                            } else {
+                                div { style: "color:#52606D;font-size:11.5px;",
+                                    if ai_nguon() == NGUON_CLI_CLAUDE { "Dùng lệnh claude đã cài và đăng nhập sẵn trên máy (không cần API key)." } else { "Dùng lệnh agy (Antigravity) đã cài và đăng nhập sẵn trên máy (không cần API key)." }
                                 }
                             }
                             div { style: "display:flex;gap:8px;align-items:center;",
@@ -313,20 +325,24 @@ pub fn SettingsModal() -> Element {
                             }
                             let mut ai_cfg = doc_cau_hinh_ai();
                             ai_cfg.nguon = (ai_nguon)();
-                            ai_cfg.model = (ai_model)();
-                            ai_cfg.ling_model = (ai_ling_model)();
+                            ai_cfg.model = (ai_model)().trim().to_string();
+                            ai_cfg.ncc = ai_ncc();
                             ai_cfg.suy_nghi = (ai_suy_nghi)();
                             ai_cfg.bai_hoc_dir = (ai_bai_hoc_dir)().trim().to_string();
                             ai_cfg.dong_y = (ai_dong_y)();
                             let _ = ghi_cau_hinh_ai(&ai_cfg);
                             let ws_save = AiWorkspace::discover(None);
-                            if !(ai_key_moi)().trim().is_empty() {
-                                let _ = luu_key_ai(&ws_save.goc_ohta, &(ai_key_moi)());
+                            let key = ai_key_moi();
+                            if !key.trim().is_empty() {
+                                if ai_ncc() == "claude" {
+                                    if let Err(e) = luu_key_ai(&ws_save.goc_ohta, &key) {
+                                        err_msg.set(format!("Không lưu được API key: {e}"));
+                                        return;
+                                    }
+                                } else {
+                                    luu_key_ncc(&ai_ncc(), &key);
+                                }
                             }
-                            if !(ling_key_moi)().trim().is_empty() {
-                                let _ = luu_key_ling(&ws_save.goc_ohta, &(ling_key_moi)());
-                            }
-                            let _ = CauHinhAi::default();
                             state.tu_lam_moi.set((tu_lm)());
                             state.chu_ky_giay.set((chu_ky)());
                             state.thu_muc_goc_label.set(tm);

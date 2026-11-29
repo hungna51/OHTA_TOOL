@@ -275,6 +275,9 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                             class: "select-ui",
                             onchange: move |e| {
                                 let v = e.value();
+                                if v == "*" {
+                                    return;
+                                }
                                 cty_search.set(v.clone());
                                 let p_cty = folder_load.clone();
                                 if let Some(mut tn) = doc_tiep_nhan_don(&p_cty) {
@@ -282,7 +285,7 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
                                     let _ = luu_tiep_nhan_don(&p_cty, &tn);
                                 }
                             },
-                            option { value: "", "(Chọn gợi ý công ty)" }
+                            option { value: "*", "(Chọn gợi ý công ty)" }
                             for m in cty_suggestions.iter().take(25) {
                                 option { value: "{m.ten}", "{m.nhan_tam_don()}" }
                             }

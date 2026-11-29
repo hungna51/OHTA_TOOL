@@ -1,7 +1,7 @@
 use clap::{Args, Parser, Subcommand};
 use ohta_teams_ai::llm_client::{
-    doc_cau_hinh_ai, doc_key_ai, doc_key_ling, ghi_cau_hinh_ai, tim_cli, NGUON_CLI_AGY,
-    NGUON_CLI_CLAUDE, NGUON_CLAUDE, NGUON_LING,
+    co_key_ncc, doc_cau_hinh_ai, doc_key_ai, ghi_cau_hinh_ai, mo_ta_nguon, tim_cli, CAC_NCC,
+    NGUON_CLI_AGY, NGUON_CLI_CLAUDE, NGUON_CLAUDE,
 };
 use ohta_teams_ai::pipeline::{
     doc_chi_tiet_don, doc_kiem_tra_don, doc_tiep_nhan_don, doc_trien_khai_don,
@@ -81,6 +81,9 @@ pub enum AiAction {
     ConfigSet {
         #[arg(long)]
         source: Option<String>,
+        /// Nhà cung cấp khi source=api: claude | openai | gemini | deepseek | grok | mistral | qwen
+        #[arg(long)]
+        provider: Option<String>,
         #[arg(long)]
         model: Option<String>,
         #[arg(long)]
@@ -1114,7 +1117,7 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
         AiAction::Status => {
             let cfg = doc_cau_hinh_ai();
             let has_claude_key = !doc_key_ai(Some(&ws.goc_ohta), None).trim().is_empty();
-            let has_ling_key = !doc_key_ling(Some(&ws.goc_ohta)).trim().is_empty();
+            let has_ncc_key = co_key_ncc(Some(&ws.goc_ohta), &cfg.ncc);
             let cli_claude = tim_cli(NGUON_CLI_CLAUDE);
             let cli_agy = tim_cli(NGUON_CLI_AGY);
             let py = ws.kiem_python().ok();
@@ -1133,20 +1136,19 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
                 "la_may_admin": ws.la_may_admin(),
                 "cau_hinh": cfg,
                 "co_claude_key": has_claude_key,
-                "co_ling_key": has_ling_key,
+                "co_key_nha_cung_cap": has_ncc_key,
                 "cli_claude": cli_claude,
                 "cli_agy": cli_agy,
                 "python": py.as_ref().map(|(exe, ezdxf)| json!({"exe": exe, "ezdxf": ezdxf})),
                 "so_mau_ve_dxf": so_mau,
             });
             let human = format!(
-                "OHTA Root: {}\nAdmin: {}\nNguồn AI: {} ({})\nKey Claude: {} | Key Ling: {}\nPython: {} | Mẫu vẽ DXF: {}",
+                "OHTA Root: {}\nAdmin: {}\nNguồn AI: {}\nKey Claude: {} | Key nhà cung cấp: {}\nPython: {} | Mẫu vẽ DXF: {}",
                 ws.goc_ohta.display(),
                 ws.la_may_admin(),
-                cfg.nguon,
-                cfg.model,
+                mo_ta_nguon(&cfg),
                 has_claude_key,
-                has_ling_key,
+                has_ncc_key,
                 py.map(|(e, ok)| format!("{e} (ezdxf={ok})")).unwrap_or_else(|| "không có".into()),
                 so_mau
             );
@@ -1154,6 +1156,7 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
         }
         AiAction::ConfigSet {
             source,
+            provider,
             model,
             thinking,
             lessons_dir,
@@ -1164,11 +1167,17 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
                 let norm = match s.as_str() {
                     "cli_claude" | "claude_cli" => NGUON_CLI_CLAUDE.to_string(),
                     "cli_agy" | "antigravity" => NGUON_CLI_AGY.to_string(),
-                    "claude" => NGUON_CLAUDE.to_string(),
-                    "ling" => NGUON_LING.to_string(),
-                    _ => return Err("Nguồn AI hợp lệ: claude | claude_cli | antigravity | ling".into()),
+                    "api" | "claude" => NGUON_CLAUDE.to_string(),
+                    _ => return Err("Nguồn AI hợp lệ: api | claude_cli | antigravity".into()),
                 };
                 cfg.nguon = norm;
+            }
+            if let Some(p) = provider {
+                if !CAC_NCC.iter().any(|n| n.ma == p) {
+                    let ds: Vec<&str> = CAC_NCC.iter().map(|n| n.ma).collect();
+                    return Err(format!("Nhà cung cấp hợp lệ: {}", ds.join(" | ")));
+                }
+                cfg.ncc = p;
             }
             if let Some(m) = model {
                 cfg.model = m;
@@ -1185,7 +1194,7 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
             ghi_cau_hinh_ai(&cfg)?;
             Ok((
                 json!(cfg),
-                format!("Đã lưu cấu hình AI: nguồn={} model={}", cfg.nguon, cfg.model),
+                format!("Đã lưu cấu hình AI: {}", mo_ta_nguon(&cfg)),
             ))
         }
         AiAction::Init {

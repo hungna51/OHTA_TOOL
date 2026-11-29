@@ -19,22 +19,36 @@ use winreg::RegKey;
 pub const NGUON_CLAUDE: &str = "claude";
 pub const NGUON_CLI_CLAUDE: &str = "claude_cli";
 pub const NGUON_CLI_AGY: &str = "antigravity";
-pub const NGUON_LING: &str = "ling";
 
-pub const CAC_MODEL_LING: &[&str] = &[
-    "claude-sonnet-4-6",
-    "claude-opus-4-6",
-    "gemini-2.5-pro",
-    "gpt-5",
+/// Nhà cung cấp AI khi chạy bằng API. Claude gọi API riêng của Anthropic; các hãng khác dùng chuẩn OpenAI Chat Completions.
+pub struct NhaCungCap {
+    pub ma: &'static str,
+    pub ten: &'static str,
+    pub url: &'static str,
+    pub goi_y: &'static [&'static str],
+}
+
+pub const CAC_NCC: &[NhaCungCap] = &[
+    NhaCungCap { ma: "claude", ten: "Claude (Anthropic)", url: URL_CLAUDE, goi_y: &["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] },
+    NhaCungCap { ma: "openai", ten: "ChatGPT (OpenAI)", url: "https://api.openai.com/v1/chat/completions", goi_y: &["gpt-5", "gpt-5-mini", "gpt-4.1"] },
+    NhaCungCap { ma: "gemini", ten: "Gemini (Google)", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", goi_y: &["gemini-2.5-pro", "gemini-2.5-flash"] },
+    NhaCungCap { ma: "deepseek", ten: "DeepSeek", url: "https://api.deepseek.com/chat/completions", goi_y: &["deepseek-chat", "deepseek-reasoner"] },
+    NhaCungCap { ma: "grok", ten: "Grok (xAI)", url: "https://api.x.ai/v1/chat/completions", goi_y: &["grok-4", "grok-3-mini"] },
+    NhaCungCap { ma: "mistral", ten: "Mistral", url: "https://api.mistral.ai/v1/chat/completions", goi_y: &["mistral-large-latest", "pixtral-large-latest"] },
+    NhaCungCap { ma: "qwen", ten: "Qwen (Alibaba)", url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", goi_y: &["qwen-max", "qwen-vl-max"] },
 ];
 
-pub const URL_LING_CHAT: &str = "https://ling.ohtatool.com/v1/chat/completions";
+/// Nhà cung cấp theo mã (không có → Claude).
+pub fn ncc(ma: &str) -> &'static NhaCungCap {
+    CAC_NCC.iter().find(|n| n.ma == ma).unwrap_or(&CAC_NCC[0])
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CauHinhAi {
     pub nguon: String,
     pub model: String,
-    pub ling_model: String,
+    /// mã nhà cung cấp khi nguon = API (xem CAC_NCC)
+    pub ncc: String,
     pub key_rieng: String,
     pub suy_nghi: bool,
     pub bai_hoc_dir: String,
@@ -52,7 +66,8 @@ fn reg_ai_fallback(ten: &str) -> String {
 pub fn doc_cau_hinh_ai() -> CauHinhAi {
     let nguon_raw = doc_reg("ai_nguon", "");
     let nguon = match nguon_raw.trim() {
-        "" => NGUON_CLAUDE.to_string(),
+        // "ling" (đã bỏ) → về API
+        "" | "ling" => NGUON_CLAUDE.to_string(),
         "cli_agy" => NGUON_CLI_AGY.to_string(),
         "cli_claude" => NGUON_CLI_CLAUDE.to_string(),
         other => other.to_string(),
@@ -64,14 +79,10 @@ pub fn doc_cau_hinh_ai() -> CauHinhAi {
     if model.trim().is_empty() {
         model = crate::ai_schema::MODEL_MAC_DINH.to_string();
     }
-    let mut ling_model = reg_ai_fallback("ling_model");
-    if ling_model.trim().is_empty() {
-        ling_model = CAC_MODEL_LING[0].to_string();
-    }
     CauHinhAi {
         nguon,
         model,
-        ling_model,
+        ncc: ncc(&doc_reg("ai_ncc", "claude")).ma.to_string(),
         key_rieng: doc_reg("ai_key_rieng", ""),
         suy_nghi: doc_reg("ai_suy_nghi", "0") == "1",
         bai_hoc_dir: doc_reg("ai_bai_hoc_dir", ""),
@@ -82,6 +93,7 @@ pub fn doc_cau_hinh_ai() -> CauHinhAi {
 pub fn ghi_cau_hinh_ai(cfg: &CauHinhAi) -> Result<(), String> {
     ghi_reg("ai_nguon", &cfg.nguon);
     ghi_reg("ai_model", &cfg.model);
+    ghi_reg("ai_ncc", &cfg.ncc);
     ghi_reg("ai_key_rieng", &cfg.key_rieng);
     ghi_reg("ai_suy_nghi", if cfg.suy_nghi { "1" } else { "0" });
     ghi_reg("ai_bai_hoc_dir", &cfg.bai_hoc_dir);
@@ -101,9 +113,6 @@ pub fn tep_key_phong(goc_ohta: &Path, phong: u8) -> PathBuf {
     goc_ohta.join("05_AI").join("data").join(name)
 }
 
-pub fn tep_key_ling(goc_ohta: &Path) -> PathBuf {
-    goc_ohta.join("05_AI").join("data").join("ling.key")
-}
 
 fn doc_dong_key(path: &Path) -> String {
     let Ok(txt) = fs::read_to_string(path) else {
@@ -148,24 +157,13 @@ pub fn doc_key_ai(goc_ohta: Option<&Path>, phong: Option<u8>) -> String {
     doc_dong_key(&tep_key_ai(&root))
 }
 
-pub fn doc_key_ling(goc_ohta: Option<&Path>) -> String {
-    if let Ok(env_key) = std::env::var("LING_API_KEY") {
-        if !env_key.trim().is_empty() {
-            return env_key.trim().to_string();
-        }
-    }
-    let root = goc_ohta
-        .map(|p| p.to_path_buf())
-        .or_else(|| {
-            let s = thu_muc_goc();
-            if s.trim().is_empty() {
-                None
-            } else {
-                Some(PathBuf::from(s))
-            }
-        })
-        .unwrap_or_else(|| PathBuf::from("."));
-    doc_dong_key(&tep_key_ling(&root))
+/// API key của nhà cung cấp (không phải Claude): registry HKCU `ai_key_<mã>` (cùng chỗ với key Claude dán trong Cài đặt).
+pub fn doc_key_ncc(ma: &str) -> String {
+    doc_reg(&format!("ai_key_{ma}"), "").trim().to_string()
+}
+
+pub fn luu_key_ncc(ma: &str, key: &str) {
+    ghi_reg(&format!("ai_key_{ma}"), key.trim());
 }
 
 pub fn luu_key_ai(goc_ohta: &Path, key: &str) -> Result<(), String> {
@@ -176,12 +174,23 @@ pub fn luu_key_ai(goc_ohta: &Path, key: &str) -> Result<(), String> {
     fs::write(p, format!("{}\n", key.trim())).map_err(|e| e.to_string())
 }
 
-pub fn luu_key_ling(goc_ohta: &Path, key: &str) -> Result<(), String> {
-    let p = tep_key_ling(goc_ohta);
-    if let Some(parent) = p.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+
+/// Mô tả ngắn nguồn đang dùng, vd "API · ChatGPT (OpenAI) · gpt-5" / "Claude Code CLI".
+pub fn mo_ta_nguon(cfg: &CauHinhAi) -> String {
+    match cfg.nguon.as_str() {
+        NGUON_CLI_CLAUDE | "cli_claude" => "Claude Code CLI".into(),
+        NGUON_CLI_AGY | "cli_agy" => "Antigravity CLI".into(),
+        _ => format!("API · {} · {}", ncc(&cfg.ncc).ten, cfg.model),
     }
-    fs::write(p, format!("{}\n", key.trim())).map_err(|e| e.to_string())
+}
+
+/// Đã có API key cho nhà cung cấp `ma` chưa (Claude: ai.key / registry / ANTHROPIC_API_KEY).
+pub fn co_key_ncc(goc_ohta: Option<&Path>, ma: &str) -> bool {
+    if ma == "claude" {
+        !doc_key_ai(goc_ohta, None).trim().is_empty()
+    } else {
+        !doc_key_ncc(ma).is_empty()
+    }
 }
 
 /// Tìm lệnh `claude` hoặc `agy` có sẵn trên máy.
@@ -417,8 +426,9 @@ pub async fn gui_claude(
     Err("Không gọi được Claude API".into())
 }
 
-/// Chuyển payload Claude chuẩn sang OpenAI Chat Completions (dùng cho Ling / OpenRouter).
-pub fn body_ling(body_claude_val: &Value, model_override: Option<&str>) -> Value {
+/// Chuyển payload Claude chuẩn sang OpenAI Chat Completions (ChatGPT, Gemini, DeepSeek, Grok, Mistral, Qwen).
+/// Lược đồ JSON bắt buộc (output_config / tool) được chép vào lời hệ thống vì các hãng này không nhận dạng của Claude.
+pub fn body_openai(body_claude_val: &Value, model_override: Option<&str>) -> Value {
     let model = model_override
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.to_string())
@@ -428,11 +438,11 @@ pub fn body_ling(body_claude_val: &Value, model_override: Option<&str>) -> Value
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
         })
-        .unwrap_or_else(|| CAC_MODEL_LING[0].to_string());
+        .unwrap_or_default();
 
     let mut messages: Vec<Value> = Vec::new();
+    let mut sys_text = String::new();
     if let Some(sys) = body_claude_val.get("system") {
-        let mut sys_text = String::new();
         match sys {
             Value::String(s) => sys_text.push_str(s),
             Value::Array(arr) => {
@@ -447,9 +457,19 @@ pub fn body_ling(body_claude_val: &Value, model_override: Option<&str>) -> Value
             }
             _ => {}
         }
-        if !sys_text.is_empty() {
-            messages.push(json!({"role": "system", "content": sys_text}));
-        }
+    }
+    let schema = body_claude_val
+        .get("output_config")
+        .and_then(|o| o.get("format"))
+        .and_then(|f| f.get("schema"))
+        .or_else(|| body_claude_val.get("tools").and_then(|t| t.get(0)).and_then(|t| t.get("input_schema")));
+    if let Some(sc) = schema {
+        sys_text.push_str("\n\n## JSON Schema bat buoc\n");
+        sys_text.push_str(&serde_json::to_string(sc).unwrap_or_default());
+        sys_text.push_str("\nChi tra ve DUY NHAT mot JSON object hop le theo schema tren.");
+    }
+    if !sys_text.is_empty() {
+        messages.push(json!({"role": "system", "content": sys_text}));
     }
 
     if let Some(arr) = body_claude_val.get("messages").and_then(|v| v.as_array()) {
@@ -489,9 +509,9 @@ pub fn body_ling(body_claude_val: &Value, model_override: Option<&str>) -> Value
     })
 }
 
-pub fn doi_phan_hoi_ling(ling_json: &str) -> Result<String, String> {
-    let v: Value = serde_json::from_str(ling_json)
-        .map_err(|e| format!("Ling trả về không phải JSON: {e}"))?;
+pub fn doi_phan_hoi_openai(js: &str) -> Result<String, String> {
+    let v: Value = serde_json::from_str(js)
+        .map_err(|e| format!("AI trả về không phải JSON: {e}"))?;
     let text = v
         .get("choices")
         .and_then(|c| c.get(0))
@@ -501,7 +521,7 @@ pub fn doi_phan_hoi_ling(ling_json: &str) -> Result<String, String> {
         .unwrap_or("");
     let u = v.get("usage").cloned().unwrap_or_else(|| json!({}));
     let wrapped = json!({
-        "model": v.get("model").cloned().unwrap_or(Value::String("ling".into())),
+        "model": v.get("model").cloned().unwrap_or(Value::String(String::new())),
         "content": [{"type": "text", "text": text}],
         "usage": {
             "input_tokens": u.get("prompt_tokens").and_then(|x| x.as_u64()).unwrap_or(0),
@@ -511,13 +531,14 @@ pub fn doi_phan_hoi_ling(ling_json: &str) -> Result<String, String> {
     serde_json::to_string(&wrapped).map_err(|e| e.to_string())
 }
 
-pub async fn gui_ling(
+pub async fn gui_openai(
+    n: &NhaCungCap,
     key: &str,
     body_json: &str,
     model_override: Option<&str>,
 ) -> Result<String, String> {
     if key.trim().is_empty() {
-        return Err("Chưa có API Key Ling (05_AI\\data\\ling.key)".into());
+        return Err(format!("Chưa có API Key {} (Cài đặt → 🤖 AI)", n.ten));
     }
     let body: Value =
         serde_json::from_str(body_json).map_err(|e| format!("Body JSON lỗi: {e}"))?;
@@ -525,20 +546,20 @@ pub async fn gui_ling(
         .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| e.to_string())?;
-    let payload = body_ling(&body, model_override);
+    let payload = body_openai(&body, model_override);
     let resp = client
-        .post(URL_LING_CHAT)
+        .post(n.url)
         .bearer_auth(key.trim())
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Lỗi gọi Ling API: {e}"))?;
+        .map_err(|e| format!("Lỗi gọi {}: {e}", n.ten))?;
     let status = resp.status();
     let txt = resp.text().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
-        return Err(format!("Ling HTTP {status}: {txt}"));
+        return Err(format!("{} HTTP {status}: {txt}", n.ten));
     }
-    doi_phan_hoi_ling(&txt)
+    doi_phan_hoi_openai(&txt)
 }
 
 /// Trích JSON từ văn bản trả về của CLI (`claude -p` / `agy -p`).
@@ -668,7 +689,7 @@ pub async fn gui_cli(
     serde_json::to_string(&enveloped).map_err(|e| e.to_string())
 }
 
-/// Cổng gọi AI thống nhất (Claude API / Claude CLI / AGY CLI / Ling), tôn trọng cấu hình Registry.
+/// Cổng gọi AI thống nhất (API theo nhà cung cấp / Claude Code CLI / Antigravity CLI), theo cấu hình Registry.
 pub async fn gui_ai(
     goc_ohta: Option<&Path>,
     phong: Option<u8>,
@@ -684,9 +705,11 @@ pub async fn gui_ai(
         NGUON_CLI_AGY | "cli_agy" => {
             gui_cli(NGUON_CLI_AGY, body_json, tep_kem_cli, suy_nghi).await
         }
-        NGUON_LING => {
-            let key = doc_key_ling(goc_ohta);
-            gui_ling(&key, body_json, Some(&cfg.ling_model)).await
+        _ if cfg.ncc != "claude" => {
+            let n = ncc(&cfg.ncc);
+            // model trong body là model Claude do phòng AI dựng sẵn → luôn thay bằng model của hãng đã chọn
+            let model = if cfg.model.trim().is_empty() || cfg.model.starts_with("claude-") { n.goi_y[0] } else { cfg.model.as_str() };
+            gui_openai(n, &doc_key_ncc(n.ma), body_json, Some(model)).await
         }
         _ => {
             let key = doc_key_ai(goc_ohta, phong);
@@ -735,11 +758,30 @@ mod tests {
         assert_eq!(usage.vao, 12);
         assert_eq!(usage.ra, 7);
 
-        let l = doi_phan_hoi_ling(
+        let l = doi_phan_hoi_openai(
             r#"{"model":"gpt-5","choices":[{"message":{"content":"{\"a\":1}"}}],"usage":{"prompt_tokens":3,"completion_tokens":4}}"#,
         )
         .unwrap();
         let (p2, _) = parse_claude_envelope(&l);
         assert_eq!(p2.unwrap()["a"], json!(1));
+    }
+
+    #[test]
+    fn body_openai_chep_schema_va_anh() {
+        let b = json!({
+            "model": "claude-opus-5-5",
+            "system": [{"type": "text", "text": "Doc ban ve"}],
+            "output_config": {"format": {"schema": {"type": "object", "required": ["tam"]}}},
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "xin chao"},
+                {"type": "image", "source": {"media_type": "image/png", "data": "QUJD"}}
+            ]}]
+        });
+        let o = body_openai(&b, Some("gpt-5"));
+        assert_eq!(o["model"], "gpt-5");
+        let sys = o["messages"][0]["content"].as_str().unwrap();
+        assert!(sys.starts_with("Doc ban ve") && sys.contains("\"required\":[\"tam\"]"));
+        assert_eq!(o["messages"][1]["content"][1]["image_url"]["url"], "data:image/png;base64,QUJD");
+        assert_eq!(ncc("khong-co").ma, "claude");
     }
 }

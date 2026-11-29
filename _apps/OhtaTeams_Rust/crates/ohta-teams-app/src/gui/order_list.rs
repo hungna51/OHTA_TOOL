@@ -100,9 +100,10 @@ pub fn OrderListView() -> Element {
                     }
                     select {
                         class: "select-ui",
-                        value: "{nv_chon}",
-                        onchange: move |e| nv_chon.set(e.value()),
-                        option { value: "", "(Mọi nhân viên)" }
+                        value: if nv_id.is_empty() { "*".to_string() } else { nv_id.clone() },
+                        // giá trị rỗng bị Dioxus bỏ khỏi <option> → trình duyệt trả chữ "(Mọi nhân viên)" và lọc ra 0 đơn; dùng "*"
+                        onchange: move |e| { let v = e.value(); nv_chon.set(if v == "*" { String::new() } else { v }); },
+                        option { value: "*", "(Mọi nhân viên)" }
                         for (id, ten) in danh_ba {
                             option { value: "{id}", "{ohta_teams_core::biet_danh::hien(&ten)}" }
                         }
