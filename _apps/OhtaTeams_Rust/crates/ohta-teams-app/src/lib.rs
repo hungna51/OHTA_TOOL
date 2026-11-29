@@ -5,6 +5,7 @@ pub mod thong_bao_win;
 pub mod tro_ly;
 pub mod cai_skill;
 pub mod icons;
+pub mod don_tham_khao;
 pub mod lam_don;
 pub mod repl;
 pub mod theme;

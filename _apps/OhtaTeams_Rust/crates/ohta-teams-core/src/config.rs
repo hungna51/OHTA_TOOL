@@ -190,6 +190,19 @@ pub fn thu_muc_goc() -> String {
     doc_reg("thu_muc_goc", "")
 }
 
+/// Thư mục đơn hoàn thành (kho, chỉ đọc), nhiều đường dẫn cách nhau ";".
+pub fn thu_muc_hoan_thanh() -> String {
+    doc_reg("thu_muc_hoan_thanh", "")
+}
+
+pub fn set_thu_muc_hoan_thanh(v: &str) {
+    ghi_reg("thu_muc_hoan_thanh", v);
+}
+
+pub fn ds_thu_muc_hoan_thanh() -> Vec<std::path::PathBuf> {
+    thu_muc_hoan_thanh().split(';').map(|s| s.trim().trim_matches('"')).filter(|s| !s.is_empty()).map(Into::into).collect()
+}
+
 pub fn set_thu_muc_goc(v: &str) {
     ghi_reg("thu_muc_goc", v);
 }

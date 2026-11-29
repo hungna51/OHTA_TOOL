@@ -782,6 +782,9 @@ pub fn ve_ban_ve(
     chi_hinh: bool,
     dung_lai_ma: bool,
 ) -> Result<Vec<KetQuaVe>, String> {
+    if let Some(l) = crate::tham_khao::chan(tm) {
+        return Err(l);
+    }
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
         return Err(tt.loi);
@@ -845,6 +848,18 @@ pub fn gom_s(goc: &Path, tm: &Path, title: &str) -> Result<String, String> {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
         return Err(tt.loi);
+    }
+    // đơn tham khảo: tấm chuyển sang repeat thì DXF vẽ trước đó không được gom vào -s.dxf → dời sang ban_ve/cu
+    if let (Some(_), Some(ct)) = (crate::tham_khao::doc(tm), doc_chi_tiet(tm)) {
+        let con: HashSet<String> = danh_so(&ct, title).into_iter().map(|(_, t)| t.to_lowercase()).collect();
+        for p in fs::read_dir(thu_muc_ban_ve(tm)).into_iter().flatten().flatten().map(|e| e.path()) {
+            let stem = p.file_stem().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf")) && !stem.contains(" (") && !con.contains(&stem) {
+                let cu = thu_muc_ban_ve(tm).join("cu");
+                fs::create_dir_all(&cu).map_err(|e| e.to_string())?;
+                fs::rename(&p, cu.join(p.file_name().unwrap_or_default())).map_err(|e| e.to_string())?;
+            }
+        }
     }
     let ve_dxf = thu_muc_ve_dxf(goc);
     let r = chay_lenh(
@@ -980,6 +995,7 @@ pub fn xuat_don(
     gom: bool,
     bao: &mut dyn FnMut(&str),
 ) -> Result<(headless_cad::KetQua, Option<String>), String> {
+    chan_cap(tm)?;
     let mut ghi_chu = None;
     chuyen_cau_truc_cu(tm, title); // <đơn>.csv cũ của AI phải vào ai\ trước khi tab CSV ghi <đơn>.csv có giá
     let csv_gia = file_csv_gia(tm, title);
@@ -1017,6 +1033,17 @@ pub fn xuat_don(
         DA_TAO_CTB.store(true, Ordering::Relaxed);
     }
     Ok((headless_cad::xuat_don(&fs_don, cong_ty, goc, bao)?, ghi_chu))
+}
+
+/// Đơn tham khảo chưa chốt, hoặc repeat hoàn toàn (không có tấm nào để CAP) → Err.
+pub fn chan_cap(tm: &Path) -> Result<(), String> {
+    if let Some(l) = crate::tham_khao::chan(tm) {
+        return Err(l);
+    }
+    if crate::tham_khao::repeat_het(tm) {
+        return Err("Đơn repeat hoàn toàn: không CAP, dùng Tạo tệp repeat (lamdon ref-build).".into());
+    }
+    Ok(())
 }
 
 // ---------- Thử nhanh (không gọi AI) ----------

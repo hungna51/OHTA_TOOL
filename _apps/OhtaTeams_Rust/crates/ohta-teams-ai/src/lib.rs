@@ -19,6 +19,7 @@ pub mod qa_update;
 pub mod qc_rules;
 pub mod queue;
 pub mod tin_chuoi_don;
+pub mod tham_khao;
 pub mod tinh_chinh;
 pub mod trav;
 pub mod unfold;

@@ -257,6 +257,13 @@ pub fn mo_ta(g: &Path, tm: &Path, kv: Option<&KetQuaVe>) -> Value {
 fn ve_lai(g: &Path, tm: &Path) -> Result<i32, String> {
     let tm = std::path::absolute(tm).map_err(|e| e.to_string())?;
     let title = ai_don::ma_don_cua(&tm);
+    if let Some(l) = ohta_teams_ai::tham_khao::chan(&tm) {
+        return Err(l);
+    }
+    if ohta_teams_ai::tham_khao::repeat_het(&tm) {
+        bao("Đơn repeat hoàn toàn: không có tấm mới để vẽ — lamdon ref-build để tạo tệp.");
+        return Ok(0);
+    }
     let mut ct = ai_don::doc_chi_tiet(&tm).ok_or("Chưa có ai\\chi_tiet.json (đơn chưa đọc).")?;
     let kt = ai_don::kiem_luat(g, &mut ct, &tm, &title)?;
     bao(&format!("Luật: {} vấn đề ({} đỏ).", kt.van_de.len(), kt.do_con_mo()));
@@ -393,10 +400,16 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
             .filter(|t| t.is_dir())
             .ok_or_else(|| format!("Không thấy thư mục đơn {ma} (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>."))?;
         let tm = std::path::absolute(&tm).map_err(|e| e.to_string())?;
+        if let Some(l) = crate::don_tham_khao::chan_gui(&tm, &ma) {
+            return Err(l);
+        }
         let mau = std::fs::read_to_string(g.join("_apps").join("OhtaTeams").join("data").join("mau_tin_don.txt"))
             .unwrap_or_else(|_| tin_chuoi_don::MAU_MAC_DINH.to_string());
         let sua_tay = tin_chuoi_don::s_da_sua_tay(&ai_don::file_s(&tm, &ma), &tm.join("ai").join("gom_s.moc"));
+        // đơn repeat hoàn toàn không vẽ gì: bỏ dòng nói về -s.dxf
+        let mau = if ohta_teams_ai::tham_khao::repeat_het(&tm) { mau.lines().filter(|l| !l.contains("-s.dxf")).collect::<Vec<_>>().join("\n") } else { mau };
         let chu = tin_chuoi_don::ghep(&mau, &ma, tham_so(args, "--ai").unwrap_or(""), sua_tay, ai_don::doc_chi_tiet(&tm).as_ref());
+        let chu = format!("{chu}\n{}", ohta_teams_ai::tham_khao::tin(&tm)).trim().to_string();
         if tep.is_empty() {
             let zip = tin_chuoi_don::dong_goi(&tm, &ma)?;
             let kb = std::fs::metadata(&zip).map(|m| m.len() / 1024).unwrap_or(0);

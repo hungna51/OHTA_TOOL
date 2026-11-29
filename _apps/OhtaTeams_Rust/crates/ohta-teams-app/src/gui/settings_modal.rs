@@ -21,6 +21,7 @@ pub fn SettingsModal() -> Element {
     let mut tenant = use_signal(|| ma.tenant_id);
     let mut client = use_signal(|| ma.client_id);
     let mut thu_muc = use_signal(config::thu_muc_goc);
+    let mut thu_muc_ht = use_signal(config::thu_muc_hoan_thanh);
     let mut tu_lm = use_signal(config::tu_lam_moi);
     let mut chu_ky = use_signal(config::chu_ky_lam_moi_giay);
     // theo từng ô danh sách
@@ -171,6 +172,23 @@ pub fn SettingsModal() -> Element {
                                         });
                                     },
                                     "Chọn…"
+                                }
+                            }
+                            strong { "Thư mục đơn hoàn thành" }
+                            p { style: "margin:0;color:#52606D;", "Kho đơn đã làm, dùng để đối chiếu đơn tham khảo (参考). App chỉ đọc. Nhiều thư mục cách nhau dấu ;" }
+                            div { style: "display:flex;gap:8px;",
+                                input { class: "input-ui", style: "flex:1;", value: "{thu_muc_ht}", oninput: move |e| thu_muc_ht.set(e.value()) }
+                                button {
+                                    class: "btn btn-sec",
+                                    onclick: move |_| {
+                                        spawn(async move {
+                                            if let Ok(Some(p)) = tokio::task::spawn_blocking(|| rfd::FileDialog::new().pick_folder()).await {
+                                                let cu = thu_muc_ht().trim().trim_end_matches(';').to_string();
+                                                thu_muc_ht.set(if cu.is_empty() { p.display().to_string() } else { format!("{cu};{}", p.display()) });
+                                            }
+                                        });
+                                    },
+                                    "Thêm…"
                                 }
                             }
                         }
@@ -699,6 +717,7 @@ pub fn SettingsModal() -> Element {
                                 }
                             }
                             config::set_thu_muc_goc(&tm);
+                            config::set_thu_muc_hoan_thanh(thu_muc_ht().trim());
                             config::set_tu_lam_moi((tu_lm)());
                             config::set_chu_ky_lam_moi_giay((chu_ky)());
                             for o in 0..config::SO_O_DS {

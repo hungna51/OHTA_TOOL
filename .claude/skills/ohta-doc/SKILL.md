@@ -16,7 +16,7 @@ Chạy `--nhan-don <mã>`; báo lại các dòng cột đơn đổi và **nguyê
 Không thấy dòng 注意 (exe cũ / lệnh lỗi) → `cli-anything-ohta-teams.exe orders get <mã> --json`, đọc cột 注意 trong `tat_ca`. Đọc được cột mới đi tiếp.
 
 **注意 là yêu cầu bắt buộc của người giao đơn** — xét từng ý, áp vào mọi tấm liên quan:
-- `参考<mã>-<n>` (vd `参考130852-1`) = tham khảo tấm `<n>` của đơn `<mã>`: mở thư mục đơn đó (`ai\chi_tiet.json`, `<mã>-s.dxf`, PDF, bản vẽ gốc), xem cách làm rồi theo. Không thấy thư mục / tấm → hỏi người dùng, không đoán.
+- Nêu mã đơn cũ (`参考128125`, `130852-1 図面参考`, `リピート124725`) = đơn tham khảo: đọc phiếu mới xong chạy **ohta-thamkhao** để đối chiếu với đơn gốc. Mã sau `見積No` / `前回` không phải. Thông số phiếu không ghi thì để trống, không lấy theo đơn cũ ở bước này.
 - 注意 trái bản vẽ hoặc không rõ → hỏi người dùng ở bước 2.
 - Ghi lại: nguyên văn + cách đã áp vào `ghi_chu_don` (khoá `注意`); ý cần người check xem → `CAN_CHECK`.
 Xong khi: đã báo nguyên văn 注意 (hoặc "trống"), mỗi ý có cách áp hoặc câu hỏi, và biết đủ danh sách tệp bản vẽ và trang của từng tấm.

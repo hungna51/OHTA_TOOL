@@ -90,6 +90,22 @@ _Avoid_: test DXF, kiểm CadCraft
 Một yêu cầu gia công của khách, là một dòng trong danh sách đơn trên Teams; có thư mục đơn và một chuỗi trao đổi.
 _Avoid_: order, job
 
+**Đơn tham khảo**:
+Đơn mới mà cột 注意 nêu mã đơn làm trước (`参考128125`, `120177 図面参考`) để đối chiếu. Đối chiếu xong mới biết đơn lặp lại toàn bộ, lặp lại một phần, chỉ để xem, hay người tạo đơn ghi nhầm mã.
+_Avoid_: đơn repeat (khi chưa đối chiếu), đơn cũ
+
+**Đơn được nêu**:
+Đơn có mã ghi trong 注意 của đơn tham khảo. Chưa chắc giữ dữ liệu, vì chính nó có thể là đơn repeat.
+_Avoid_: đơn gốc (khi chưa biết dữ liệu nằm ở đâu), đơn cũ
+
+**Đơn gốc**:
+Đơn thật sự giữ dữ liệu đã làm của một tấm được lặp lại. Các tấm của một đơn tham khảo có thể có đơn gốc khác nhau.
+_Avoid_: đơn được nêu, đơn cũ
+
+**Repeat**:
+Kết quả đối chiếu: tấm của đơn mới giống hệt tấm ở đơn gốc nên dùng lại tên tấm và dữ liệu cũ, chỉ đổi số lượng. Đơn repeat hoàn toàn là đơn mà mọi tấm đều repeat; nó không chứa bản vẽ, chỉ trỏ về đơn gốc.
+_Avoid_: tham khảo (khi đã xác định giống hệt)
+
 **Danh sách đơn**:
 Danh sách trên Teams (tab ở kênh đơn, vd 注文書2026.1-VN) mà mỗi dòng là một đơn.
 _Avoid_: list, tab đơn

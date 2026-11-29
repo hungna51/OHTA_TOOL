@@ -88,6 +88,7 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
     });
 
     let folder_btn = folder.clone();
+    let folder_tk = folder.clone();
     let folder_p1 = folder.clone();
     let folder_p1_pdf = folder.clone();
     let folder_p2 = folder.clone();
@@ -178,6 +179,9 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
 
             if !chu_y.is_empty() {
                 div { class: "banner-err", style: "white-space:pre-wrap;", "⚠ 注意 (Chú ý): {chu_y}" }
+            }
+            if !ohta_teams_ai::tham_khao::ma_tham_khao(&chu_y).is_empty() {
+                DonThamKhao { tm: folder_tk, chu_y: chu_y.clone(), lan: tick() , on_doi: move |_| tick.set(tick().wrapping_add(1)) }
             }
             if !(banner)().is_empty() {
                 div { class: "banner-ok", "{banner}" }
@@ -816,5 +820,153 @@ fn sua_trien_khai(
         }
         let _ = luu_trien_khai_don(folder, &tk);
         tick.set(tick().wrapping_add(1));
+    }
+}
+
+/// Khối đơn tham khảo (参考) trong phòng AI: đối chiếu với đơn gốc, người chốt từng tấm, tạo tệp repeat.
+#[component]
+fn DonThamKhao(tm: PathBuf, chu_y: String, lan: u64, on_doi: EventHandler<()>) -> Element {
+    use ohta_teams_ai::tham_khao as tk;
+    let _ = lan; // đổi thì vẽ lại từ tệp
+    let mut dang = use_signal(|| false);
+    let mut loi = use_signal(String::new);
+    let mut xong = use_signal(String::new);
+    let mut ly_do = use_signal(String::new);
+    let k = tk::doc(&tm);
+    let chan = tk::chan(&tm);
+    let co_repeat = k.as_ref().is_some_and(|k| k.tam.iter().any(|t| t.quyet == tk::REPEAT));
+    let (tm_dc, tm_tao, tm_bq, tm_xem) = (tm.clone(), tm.clone(), tm.clone(), tm.clone());
+    rsx! {
+        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+            div { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;",
+                strong { "Đơn tham khảo: {tk::ma_tham_khao(&chu_y).join(\", \")}" }
+                button {
+                    class: "btn btn-sm",
+                    disabled: dang(),
+                    onclick: move |_| {
+                        let (f, c) = (tm_dc.clone(), chu_y.clone());
+                        dang.set(true);
+                        loi.set(String::new());
+                        xong.set(String::new());
+                        spawn(async move {
+                            let r = tokio::task::spawn_blocking(move || tk::doi_chieu(&crate::cs_cli::goc(), &f, &c, &config::ds_thu_muc_hoan_thanh())).await;
+                            match r {
+                                Ok(Ok(_)) => {}
+                                Ok(Err(e)) => loi.set(e),
+                                Err(e) => loi.set(e.to_string()),
+                            }
+                            dang.set(false);
+                            on_doi.call(());
+                        });
+                    },
+                    if dang() { "Đang chạy…" } else { "Đối chiếu đơn gốc" }
+                }
+                if co_repeat {
+                    button {
+                        class: "btn btn-sm",
+                        disabled: dang() || chan.is_some(),
+                        onclick: move |_| {
+                            let f = tm_tao.clone();
+                            dang.set(true);
+                            loi.set(String::new());
+                            xong.set(String::new());
+                            spawn(async move {
+                                match tokio::task::spawn_blocking(move || crate::don_tham_khao::tao_tep(&crate::cs_cli::goc(), &f)).await {
+                                    Ok(Ok(r)) => xong.set(r.tep.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).chain(r.canh_bao.iter().map(|c| format!("⚠ {c}"))).collect::<Vec<_>>().join("\n")),
+                                    Ok(Err(e)) => loi.set(e),
+                                    Err(e) => loi.set(e.to_string()),
+                                }
+                                dang.set(false);
+                                on_doi.call(());
+                            });
+                        },
+                        "Tạo tệp repeat"
+                    }
+                }
+            }
+            if !loi().is_empty() {
+                div { class: "banner-err", style: "white-space:pre-wrap;", "{loi}" }
+            }
+            if !xong().is_empty() {
+                div { class: "banner-ok", style: "white-space:pre-wrap;", "Đã tạo: {xong}" }
+            }
+            if let Some(c) = chan.as_ref() {
+                div { style: "color:#B42318;", "{c}" }
+            }
+            if let Some(k) = k {
+                for d in k.don_neu.iter().filter(|d| d.thu_muc.is_some()) {
+                    {
+                        let p = d.thu_muc.clone().unwrap_or_default().display().to_string();
+                        rsx! {
+                            div { style: "display:flex;gap:8px;align-items:center;",
+                                span { if d.la_repeat { "Đơn {d.ma} là đơn repeat" } else { "Đơn {d.ma}" } }
+                                button { class: "btn btn-sec btn-sm", onclick: move |_| mo_ngoai(&p), "Mở thư mục" }
+                            }
+                        }
+                    }
+                }
+                if !k.can_xem.is_empty() {
+                    for c in k.can_xem.iter() {
+                        div { style: "color:#B42318;", "🔴 {c}" }
+                    }
+                    if k.bo_qua.is_empty() {
+                        div { style: "display:flex;gap:8px;",
+                            input { class: "input-ui", style: "flex:1;", placeholder: "Lý do bỏ qua…", value: "{ly_do}", oninput: move |e| ly_do.set(e.value()) }
+                            button {
+                                class: "btn btn-sec btn-sm",
+                                disabled: ly_do().trim().is_empty(),
+                                onclick: move |_| {
+                                    if let Err(e) = tk::bo_qua(&tm_bq, &ly_do()) { loi.set(e); }
+                                    on_doi.call(());
+                                },
+                                "Đã xem, bỏ qua"
+                            }
+                        }
+                    } else {
+                        div { "Đã bỏ qua: {k.bo_qua}" }
+                    }
+                }
+                if !k.tam.is_empty() {
+                    table { class: "mini-tbl",
+                        thead { tr { th { "Tấm" } th { "Q" } th { "Tấm gốc" } th { "So sánh" } th { "Khác / cần nhìn" } th { "Chốt" } } }
+                        tbody {
+                            for (i, t) in k.tam.iter().enumerate() {
+                                for (n, u) in t.ung_vien.iter().take(4).enumerate() {
+                                    {
+                                        let (f1, f2, f3, ten_goc) = (tm_xem.clone(), tm_xem.clone(), u.thu_muc.display().to_string(), u.ten.clone());
+                                        let nhan = match u.ket_qua.as_str() { tk::GIONG => "✅ giống", tk::KHAC => "❌ khác", _ => "❔ không rõ" };
+                                        let chi = u.khac.iter().cloned().chain(u.khong_ro.iter().map(|s| format!("xem: {s}"))).chain(u.de_xuat.iter().map(|s| format!("đề xuất {s}"))).collect::<Vec<_>>().join("; ");
+                                        let da = t.quyet == tk::REPEAT && t.chon == u.ten;
+                                        rsx! {
+                                            tr {
+                                                td { if n == 0 { "{t.ten}" } }
+                                                td { if n == 0 { "{t.q}" } }
+                                                td { "{u.ten}" button { class: "btn btn-sec btn-sm", title: "Mở thư mục đơn gốc", onclick: move |_| mo_ngoai(&f3), "…" } }
+                                                td { "{nhan}" }
+                                                td { "{chi}" }
+                                                td {
+                                                    button {
+                                                        class: if da { "btn btn-sm" } else { "btn btn-sec btn-sm" },
+                                                        onclick: move |_| { if let Err(e) = tk::chot(&f1, i, tk::REPEAT, &ten_goc) { loi.set(e); } on_doi.call(()); },
+                                                        if da { "✓ Repeat" } else { "Repeat" }
+                                                    }
+                                                    if n == 0 {
+                                                        button {
+                                                            class: if t.quyet == tk::MOI { "btn btn-sm" } else { "btn btn-sec btn-sm" },
+                                                            onclick: move |_| { if let Err(e) = tk::chot(&f2, i, tk::MOI, "") { loi.set(e); } on_doi.call(()); },
+                                                            if t.quyet == tk::MOI { "✓ Làm mới" } else { "Làm mới" }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

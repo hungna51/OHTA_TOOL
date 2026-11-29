@@ -121,6 +121,12 @@ fn moi_tep(dir: &Path, ra: &mut Vec<PathBuf>) {
 pub fn tep_dong_goi(tm: &Path) -> Vec<PathBuf> {
     let mut tat_ca = Vec::new();
     moi_tep(tm, &mut tat_ca);
+    if crate::tham_khao::repeat_het(tm) {
+        // đơn repeat hoàn toàn chỉ gửi -番号.PDF, .pdf, -rp.csv
+        let ma = crate::intake::ten_an_toan(&crate::ai_don::ma_don_cua(tm)).to_lowercase();
+        let chi = [format!("{ma}-番号.pdf"), format!("{ma}.pdf"), format!("{ma}-rp.csv")];
+        tat_ca.retain(|f| f.parent() == Some(tm) && f.file_name().is_some_and(|n| chi.contains(&n.to_string_lossy().to_lowercase())));
+    }
     let mut ra: Vec<PathBuf> = tat_ca
         .into_iter()
         .filter(|f| {

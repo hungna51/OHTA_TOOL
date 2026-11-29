@@ -88,10 +88,10 @@ fn dimdec(d: &Drawing, dim: &cadcraft_doc::Dimension) -> i32 {
     d.dim_style(&dim.style).map(|s| s.decimals as i32).unwrap_or(4)
 }
 
-/// DoDaiDim: số đo -1 (bản vẽ chưa regen) → dim thẳng tự tính từ 2 điểm gốc.
+/// DoDaiDim: số đo -1 (bản vẽ chưa regen) hoặc thiếu nhóm 42 (DXF do ve.py ghi → đọc ra 0) → dim thẳng tự tính từ 2 điểm gốc.
 fn do_dai_dim(dim: &cadcraft_doc::Dimension) -> f64 {
     let m = dim.measurement;
-    if m >= 0.0 {
+    if m > 0.0 {
         return m;
     }
     let (vx, vy) = (dim.p14.x - dim.p13.x, dim.p14.y - dim.p13.y);

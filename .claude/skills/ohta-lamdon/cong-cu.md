@@ -14,6 +14,7 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `lamdon open <thư mục đơn> --json` | (CadCraft) mở bản sao `<mã>-s (2).dxf` cho người sửa tay; không bao giờ mở chính `-s.dxf` |
 | `lamdon cap-csv <thư mục đơn> [công ty] [--no-price] [--no-file-a] [--no-pdf] [--pdf-gro] --json` | (CadCraft, không cần ZWCAD) đủ bộ ba CAP: `data\<mã>-data.csv` + `<mã>.csv` có giá + `<mã>-A.dxf` + `<mã>.pdf` (A3, ô 材料寸法チェック); tệp đã sửa tay thì ghi `(2)`. Dùng khi ZWCAD Trial / lỗi chặn `cap` |
 | `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
+| `lamdon ref <thư mục đơn> [--note "<注意>"]` · `ref-decide … --plate <stt> --repeat <tấm gốc> \| --new` · `ref-skip … --reason "…"` · `ref-build …` | (Rust, không gọi exe) đơn tham khảo: đối chiếu, ghi quyết định của người dùng, tạo `-rp.csv` + PDF + `-番号` — xem ohta-thamkhao |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
 
 `cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng exe ứng dụng như dưới.

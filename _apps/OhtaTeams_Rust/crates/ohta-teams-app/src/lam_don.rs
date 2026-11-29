@@ -44,6 +44,33 @@ pub enum OrderAction {
         #[arg(long)]
         pdf_gro: bool,
     },
+    /// Đơn tham khảo (参考): truy đơn gốc, so từng tấm → ai\tham_khao.json (chưa chốt gì, không ghi kho)
+    Ref {
+        dir: PathBuf,
+        /// Nguyên văn cột 注意 (bỏ trống = chu_y trong ai\tiep_nhan.json)
+        #[arg(long)]
+        note: Option<String>,
+    },
+    /// Ghi quyết định NGƯỜI DÙNG đã chốt cho một tấm (số thứ tự từ 1)
+    RefDecide {
+        dir: PathBuf,
+        #[arg(long)]
+        plate: usize,
+        /// Tên tấm gốc để repeat
+        #[arg(long, conflicts_with = "new", required_unless_present = "new")]
+        repeat: Option<String>,
+        /// Làm mới, không dùng lại
+        #[arg(long)]
+        new: bool,
+    },
+    /// Ghi lý do NGƯỜI DÙNG bỏ qua cảnh báo 🔴 (không thấy đơn gốc, nghi nhầm mã…)
+    RefSkip {
+        dir: PathBuf,
+        #[arg(long)]
+        reason: String,
+    },
+    /// Tạo tệp repeat đã chốt: <mã>-rp.csv, <mã>.pdf, <mã>-番号.PDF, data\<mã>-rp.json
+    RefBuild { dir: PathBuf },
     /// Mở bản sao "<mã>-s (2).dxf" trong app CadCraft (không bao giờ mở/ghi đè chính <mã>-s.dxf)
     Open { dir: PathBuf },
     /// CAP: ZWCAD ẩn xuất <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf; kết quả = ai\xuat_don.json
@@ -91,7 +118,13 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             }
         }
         OrderAction::Redraw { dir } => v.extend(["--ve-lai".into(), s(dir)]),
-        OrderAction::Render { .. } | OrderAction::Open { .. } | OrderAction::CapCsv { .. } => {} // chạy trong tiến trình
+        OrderAction::Render { .. }
+        | OrderAction::Open { .. }
+        | OrderAction::CapCsv { .. }
+        | OrderAction::Ref { .. }
+        | OrderAction::RefDecide { .. }
+        | OrderAction::RefSkip { .. }
+        | OrderAction::RefBuild { .. } => {} // chạy trong tiến trình
         OrderAction::Cap { dir, company } => {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
@@ -176,6 +209,41 @@ pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
     if let OrderAction::CapCsv { dir, company, no_price, no_file_a, no_pdf, pdf_gro } = &a.action {
         let tuy_chon = TuyChonCap { tinh_gia: !no_price, tao_file_a: !no_file_a, in_pdf: !no_pdf, pdf_mau: !pdf_gro };
         return cap_csv_json(dir, company.as_deref().unwrap_or(""), &tuy_chon);
+    }
+    use ohta_teams_ai::tham_khao as tk;
+    let tra_tk = |tm: &Path, k: tk::ThamKhao| {
+        let chan = tk::chan(tm);
+        let human = k
+            .tam
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let u = t.ung_vien.first().map(|u| format!("{} [{}] {}", u.ten, u.ket_qua, u.khac.iter().chain(&u.khong_ro).cloned().collect::<Vec<_>>().join(", "))).unwrap_or_else(|| "không có tấm gốc".into());
+                format!("{}. {} Q={} → {u} | chốt: {} {}", i + 1, t.ten, t.q, if t.quyet.is_empty() { "chưa" } else { &t.quyet }, t.chon)
+            })
+            .chain(k.can_xem.iter().map(|c| format!("🔴 {c}")))
+            .chain(chan.iter().cloned())
+            .collect::<Vec<_>>()
+            .join("\n");
+        (json!({ "tham_khao": k, "con_chan": chan }), human)
+    };
+    match &a.action {
+        OrderAction::Ref { dir, note } => {
+            let k = tk::doi_chieu(&crate::cs_cli::goc(), dir, note.as_deref().unwrap_or(""), &ohta_teams_core::config::ds_thu_muc_hoan_thanh())?;
+            return Ok(tra_tk(dir, k));
+        }
+        OrderAction::RefDecide { dir, plate, repeat, .. } => {
+            let i = plate.checked_sub(1).ok_or("--plate đếm từ 1.")?;
+            let k = tk::chot(dir, i, if repeat.is_some() { tk::REPEAT } else { tk::MOI }, repeat.as_deref().unwrap_or(""))?;
+            return Ok(tra_tk(dir, k));
+        }
+        OrderAction::RefSkip { dir, reason } => return Ok(tra_tk(dir, tk::bo_qua(dir, reason)?)),
+        OrderAction::RefBuild { dir } => {
+            let kq = crate::don_tham_khao::tao_tep(&crate::cs_cli::goc(), dir)?;
+            let human = kq.tep.iter().map(|p| p.display().to_string()).chain(kq.canh_bao.iter().map(|c| format!("⚠ {c}"))).collect::<Vec<_>>().join("\n");
+            return Ok((serde_json::to_value(&kq).map_err(|e| e.to_string())?, human));
+        }
+        _ => {}
     }
     if let OrderAction::Open { dir } = &a.action {
         let tep = mo_cadcraft(dir)?;
@@ -267,6 +335,7 @@ pub fn mo_cadcraft(tm: &Path) -> Result<PathBuf, String> {
 /// CAP phần CSV trên CadCraft (ADR 0012 bước 4): cài đặt tab CSV + bảng giá của máy, như lệnh OHTA_XUAT_DON phần CSV.
 #[cfg(feature = "cadcraft")]
 pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_cad::cap::KetQua, String> {
+    ohta_teams_ai::ai_don::chan_cap(tm)?;
     let tinh_gia = tc.tinh_gia;
     use ohta_teams_cad::{cap, csv_xuat::KieuSapXep, nguon_gia, tinh_gia as tg};
     let ma = ohta_teams_ai::ai_don::ma_don_cua(tm);
