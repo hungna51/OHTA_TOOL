@@ -1,5 +1,7 @@
 # OhtaTeams.exe — ứng dụng xem đơn Teams chạy ngoài CAD
 
+> **Bản cũ (C#), không còn build.** Từ 29/11/2026 ứng dụng OHTA chính là `_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe` ([ADR 0011](../../_docs/adr/0011-chuyen-doi-ohtateams-sang-rust-dioxus.md)): cùng dữ liệu, cùng các cờ dòng lệnh. Thư mục này còn giữ `ve_dxf\` và `data\` dùng chung cho bản Rust, và mã nguồn C# để tra cứu.
+
 Thiết kế: [_docs/specs/2026-11-10-ung-dung-teams-rieng.md](../../_docs/specs/2026-11-10-ung-dung-teams-rieng.md).
 
 - Mở `_apps\OhtaTeams\bin\OhtaTeams.exe` (không cần mở CAD). Giao diện hiện đại (icon vector Koboyo, thanh đường dẫn trên header, thanh trạng thái đáy, dải lọc nhanh theo trạng thái, bảng có tiêu đề cột cố định, chi tiết đơn 2 cột co giãn, khung Phòng AI đóng/mở linh hoạt): đăng nhập Microsoft 365 → nhóm → kênh → tab Lists → đơn.

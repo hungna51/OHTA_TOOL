@@ -87,6 +87,12 @@ namespace AiTool.Tests
             Kiem("exe nam o <OHTA_TOOL>\\_apps\\OhtaTeams\\bin",
                  DuongDan.Exe(Path.Combine("C:\\x", "OHTA_TOOL", "05_AI")), Path.Combine("C:\\x", "OHTA_TOOL", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
             Kiem("thu muc module co \\ cuoi", DuongDan.Exe("C:\\x\\OHTA_TOOL\\05_AI\\"), Path.Combine("C:\\x", "OHTA_TOOL", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
+            string gocTam = Path.Combine(Path.GetTempPath(), "ohta_exe_" + Guid.NewGuid().ToString("N"));
+            string rust = Path.Combine(gocTam, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(rust));
+            File.WriteAllText(rust, "");
+            Kiem("co ban Rust (ung dung chinh) thi dung ban Rust", DuongDan.Exe(Path.Combine(gocTam, "05_AI")), rust);
+            Directory.Delete(gocTam, true);
             Kiem("Tham so co khoang trang duoc boc ngoac kep", DuongDan.ThamSo("--thu-nhanh-moi", "C:\\a b\\x.png"), "--thu-nhanh-moi \"C:\\a b\\x.png\"");
             Kiem("Tham so ket thuc bang \\ khong nuot ngoac kep", DuongDan.ThamSo("--thu-nhanh-ve", "C:\\a b\\"), "--thu-nhanh-ve \"C:\\a b\\\\\"");
 

@@ -142,9 +142,16 @@ namespace AiTool.Core
 
     public static class DuongDan
     {
-        /// <summary>OhtaTeams.exe nằm ở &lt;OHTA_TOOL&gt;\_apps\OhtaTeams\bin (cạnh thư mục tab 05_AI).</summary>
-        public static string Exe(string thuMucModuleAi) =>
-            Path.Combine(Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName, "_apps", "OhtaTeams", "bin", "OhtaTeams.exe");
+        /// <summary>
+        /// Ứng dụng OHTA chính: &lt;OHTA_TOOL&gt;\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe (ADR 0011, cùng các cờ --thu-nhanh-*);
+        /// máy chưa có bản Rust thì dùng OhtaTeams.exe C# cũ ở _apps\OhtaTeams\bin.
+        /// </summary>
+        public static string Exe(string thuMucModuleAi)
+        {
+            string goc = Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName;
+            string rust = Path.Combine(goc, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
+            return File.Exists(rust) ? rust : Path.Combine(goc, "_apps", "OhtaTeams", "bin", "OhtaTeams.exe");
+        }
 
         /// <summary>Ghép tham số dòng lệnh Windows: có khoảng trắng / ngoặc kép thì bọc "…", \ cuối nhân đôi để không nuốt ngoặc kép.</summary>
         public static string ThamSo(params string[] ts) => string.Join(" ", ts.Select(Boc));

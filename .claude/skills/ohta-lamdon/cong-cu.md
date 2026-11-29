@@ -16,11 +16,11 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
 
-`cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng OhtaTeams.exe như dưới.
+`cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng exe ứng dụng như dưới.
 
-## OhtaTeams.exe
+## OhtaTeams_Rust.exe (ứng dụng chính, cùng cờ với OhtaTeams.exe C# cũ)
 
-Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams\bin\` (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công. Exe đang bị app giữ khoá mà cần bản mới → build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá.
+Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe`; máy chưa có bản Rust thì `OHTA_TOOL\_apps\OhtaTeams\bin\OhtaTeams.exe` (C#) (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công. Exe đang bị app giữ khoá mà cần bản mới → build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá.
 
 | Lệnh | Làm |
 |---|---|

@@ -4,6 +4,8 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 
 ## Chưa phát hành
 
+- **Ứng dụng OHTA chính chuyển sang bản Rust** (`_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe`): cùng đăng nhập, dữ liệu và cờ dòng lệnh với `OhtaTeams.exe` cũ, nên không phải đăng nhập lại. Nút mở ứng dụng trên tab Teams và tab Photo-to-DXF tự dùng bản mới; máy chưa có bản mới thì vẫn chạy bản cũ. Kèm `cli-anything-ohta-teams.exe`: lệnh `lamdon cap-csv` làm CAP (CSV có giá + file A + PDF) không cần mở ZWCAD.
+
 - **OhtaTeams xuất đơn không cần mở CAD**: phòng 3 vẽ xong thì tự gom bản vẽ thành `<đơn>-s.dxf` và để ZWCAD chạy ẩn xuất `<đơn>.csv` có tính tiền, file A và PDF (có ô tắt, có nút **📦 Gom & xuất**). Còn lỗi đỏ thì không tạo file A / PDF, phòng 3 hiện lỗi. File A / PDF đã sửa tay không bị ghi đè (ghi bản `(2)`).
 - Tab CSV: lệnh **`OHTA_XUAT_DON`** chạy cả lượt quét → CSV có giá → file A → PDF không hỏi gì; PDF tự động in giữ màu layer (cyan, trắng in đen). Chữ ケガキ / スリット viết bằng font mặc định được đổi sang font viền TXT trước khi tách nét.
 - Phòng AI: **F-name nhỏ theo cỡ tấm** (tấm nhỏ dưới 100 chữ cao 6, dưới 400 cao 12) thay vì luôn cao 24; **M và Z lấy đúng bảng tab Fname** (AI ghi `SUS304` thì tự thành `SUS304 No.1` / `2B` theo độ dày, Z theo M, kèm nhắc 🟡 kiểm lại; không có trong bảng → 🔴).

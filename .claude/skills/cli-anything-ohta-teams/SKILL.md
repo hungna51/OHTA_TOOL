@@ -66,7 +66,7 @@ cli-anything-ohta-teams.exe templates test 4canh --x 300 --y 200 --json
 
 ## Làm đơn (skill ohta-lamdon)
 
-Cầu nối sang `_apps\OhtaTeams\bin\OhtaTeams.exe` (C#), xem [cong-cu.md](../ohta-lamdon/cong-cu.md):
+Cầu nối sang ứng dụng chính `OhtaTeams_Rust.exe` cạnh exe này (dự phòng `_apps\OhtaTeams\bin\OhtaTeams.exe` C# cũ), xem [cong-cu.md](../ohta-lamdon/cong-cu.md):
 
 ```powershell
 cli-anything-ohta-teams.exe lamdon start 130819 --dry-run --json
