@@ -368,7 +368,7 @@ fn ohta_teams_app_root() -> Element {
             }
 
             if config::tu_chuyen_tiep()
-                && (Local::now() - (state.lan_chuyen_cuoi)()) >= chrono::Duration::minutes(5)
+                && (Local::now() - (state.lan_chuyen_cuoi)()) >= chrono::Duration::minutes(config::doc_reg("ct_chu_ky", "2").parse::<i64>().unwrap_or(2).clamp(1, 60))
             {
                 state.lan_chuyen_cuoi.set(Local::now());
                 let _ = chay_chuyen_tiep_tu_dong(state).await;
@@ -1039,78 +1039,160 @@ pub async fn cap_nhat_danh_sach_nen(mut state: GuiState, cfg: TabDaChon, im_lang
     }
 }
 
-pub async fn chay_chuyen_tiep_tu_dong(state: GuiState) -> Result<(), String> {
-    let Some(gc) = (state.gc)() else { return Ok(()); };
-    let Some(cfg) = (state.tab_cfg)() else { return Ok(()); };
+struct NguCanhChuyen {
+    gc: GraphClient,
+    cfg: TabDaChon,
+    don: Vec<DonTeams>,
+    nguon: ohta_teams_core::HoiThoai,
+    dich: ohta_teams_core::HoiThoai,
+    nhom_nguon: (String, String),
+    nhom_dich: (String, String),
+}
+
+/// Kênh nguồn (OHTA-受注) / kênh đích (kênh của tab đơn) và nhóm của chúng.
+async fn ngu_canh_chuyen(state: GuiState) -> Result<NguCanhChuyen, String> {
+    let gc = (state.gc)().ok_or("Chưa đăng nhập Teams")?;
+    let cfg = (state.tab_cfg)().ok_or("Chưa chọn tab đơn")?;
     let don = (state.don)();
     let kenh = kenh_pho_bien(&don, 2);
-    let Some(dich) = kenh.iter().find(|k| k.channel_id == cfg.kenh_id) else { return Ok(()); };
-    let Some(nguon) = kenh.iter().find(|k| k.channel_id != cfg.kenh_id) else { return Ok(()); };
-    let bat_dau = Local::now();
-    let nhom_nguon = match gc.nhom_cua_internal(&nguon.team_internal_id).await {
-        Ok(Some(n)) => n,
-        _ => {
-            config::set_ket_qua_chuyen(&format!("{} — chưa vào nhóm nguồn", bat_dau.format("%d/%m %H:%M")));
-            return Ok(());
-        }
-    };
-    let nhom_dich = match gc.nhom_cua_internal(&dich.team_internal_id).await {
-        Ok(Some(n)) => n,
-        _ => {
-            config::set_ket_qua_chuyen(&format!("{} — chưa vào nhóm đích", bat_dau.format("%d/%m %H:%M")));
-            return Ok(());
-        }
-    };
-    let moc = config::moc_chuyen().unwrap_or_else(|| bat_dau).naive_local();
-    let tin = gc.tin_kenh_tu_moc(&nhom_nguon.0, &nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
-    let mut don_theo_goc: HashMap<String, &DonTeams> = HashMap::new();
-    let mut goc_set = HashSet::new();
-    for d in &don {
+    let dich = kenh.iter().find(|k| k.channel_id == cfg.kenh_id).cloned().ok_or("Chưa thấy kênh đích trong các đơn")?;
+    let nguon = kenh.iter().find(|k| k.channel_id != cfg.kenh_id).cloned().ok_or("Chưa thấy kênh nguồn trong các đơn")?;
+    let nhom_nguon = gc.nhom_cua_internal(&nguon.team_internal_id).await.ok().flatten().ok_or("Tài khoản chưa vào nhóm nguồn")?;
+    let nhom_dich = gc.nhom_cua_internal(&dich.team_internal_id).await.ok().flatten().ok_or("Tài khoản chưa vào nhóm đích")?;
+    Ok(NguCanhChuyen { gc, cfg, don, nguon, dich, nhom_nguon, nhom_dich })
+}
+
+/// Chuỗi tin gốc ở kênh nguồn → đơn có chuỗi đó.
+fn don_theo_goc<'a>(nc: &'a NguCanhChuyen) -> HashMap<String, &'a DonTeams> {
+    let mut m = HashMap::new();
+    for d in &nc.don {
         for h in doc_hoi_thoai(&d.hoi_thoai_meta) {
-            if h.channel_id == nguon.channel_id && h.team_internal_id == nguon.team_internal_id {
-                goc_set.insert(h.conv_id.clone());
-                don_theo_goc.insert(h.conv_id, d);
+            if h.channel_id == nc.nguon.channel_id && h.team_internal_id == nc.nguon.team_internal_id {
+                m.insert(h.conv_id, d);
             }
         }
     }
-    let can = tin_can_chuyen(&tin, moc, &goc_set);
+    m
+}
+
+/// Chuyển tự động theo mốc đã lưu (5 phút/lần cũ → chu kỳ trong tab Auto).
+pub async fn chay_chuyen_tiep_tu_dong(state: GuiState) -> Result<(), String> {
+    chay_chuyen_tiep(state, None).await.map(|_| ())
+}
+
+/// Chuyển các tin người viết ở kênh nguồn từ `tu_luc` (None = mốc đã lưu) sang chuỗi của đơn ở kênh đích.
+/// Tin đã có bên đích thì bỏ qua (không chuyển trùng), nên chạy lại cùng khoảng thời gian là an toàn.
+/// Có đơn chuyển lỗi thì giữ nguyên mốc để lần sau thử lại — trước đây mốc vẫn dời lên nên tin lỗi bị sót hẳn.
+/// Trả (số tin đã chuyển, số đơn lỗi).
+pub async fn chay_chuyen_tiep(state: GuiState, tu_luc: Option<chrono::NaiveDateTime>) -> Result<(usize, usize), String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DANG_CHAY: AtomicBool = AtomicBool::new(false);
+    // tự động và bấm tay chạy chồng nhau thì cả hai cùng thấy "chưa có bên đích" → chuyển trùng
+    if DANG_CHAY.swap(true, Ordering::SeqCst) {
+        return Err("Đang chuyển tiếp, đợi lượt trước xong".into());
+    }
+    struct Nha;
+    impl Drop for Nha {
+        fn drop(&mut self) {
+            DANG_CHAY.store(false, Ordering::SeqCst);
+        }
+    }
+    let _nha = Nha;
+    let bat_dau = Local::now();
+    let nc = match ngu_canh_chuyen(state).await {
+        Ok(x) => x,
+        Err(e) => {
+            config::set_ket_qua_chuyen(&format!("{} — {e}", bat_dau.format("%d/%m %H:%M")));
+            return Err(e);
+        }
+    };
+    let moc = tu_luc.unwrap_or_else(|| config::moc_chuyen().unwrap_or(bat_dau).naive_local());
+    let tin = nc.gc.tin_kenh_tu_moc(&nc.nhom_nguon.0, &nc.nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
+    let theo_goc = don_theo_goc(&nc);
+    let goc_set: HashSet<String> = theo_goc.keys().cloned().collect();
     let mut by_goc: HashMap<String, Vec<ohta_teams_core::TinNhan>> = HashMap::new();
-    for t in can {
+    for t in tin_can_chuyen(&tin, moc, &goc_set) {
         by_goc.entry(t.goc_id.clone()).or_default().push(t);
     }
-    let mut ten_map = HashMap::new();
-    for (k, v) in (state.danh_ba_du)() {
-        ten_map.insert(k, v);
-    }
+    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
     let cots = (state.cots)();
     let tags = (state.nguoi_tag)();
-    let mut so = 0usize;
+    let (mut so, mut loi) = (0usize, Vec::new());
     for (goc_id, msgs) in by_goc {
-        if let Some(d) = don_theo_goc.get(&goc_id) {
-            if let Ok(n) = gc
-                .chuyen_tin_don(
-                    &cfg,
-                    (state.tab_don)().as_ref(),
-                    d,
-                    &don,
-                    &msgs,
-                    &nhom_nguon.1,
-                    dich,
-                    &nhom_dich.0,
-                    &nhom_dich.1,
-                    &cots,
-                    &tags,
-                    &ten_map,
-                )
-                .await
-            {
-                so += n;
-            }
+        let Some(d) = theo_goc.get(&goc_id) else { continue };
+        match nc
+            .gc
+            .chuyen_tin_don(&nc.cfg, (state.tab_don)().as_ref(), d, &nc.don, &msgs, &nc.nhom_nguon.1, &nc.dich, &nc.nhom_dich.0, &nc.nhom_dich.1, &cots, &tags, &ten_map)
+            .await
+        {
+            Ok(n) => so += n,
+            Err(e) => loi.push(format!("{}: {e}", d.title)),
         }
     }
-    config::set_moc_chuyen(Some(bat_dau - chrono::Duration::minutes(2)));
-    config::set_ket_qua_chuyen(&format!("{} — {so} tin", bat_dau.format("%d/%m %H:%M")));
-    Ok(())
+    if loi.is_empty() {
+        // chỉ dời mốc khi lần này không có đơn lỗi; chuyển bù (tu_luc) không đụng mốc tự động
+        if tu_luc.is_none() {
+            config::set_moc_chuyen(Some(bat_dau - chrono::Duration::minutes(2)));
+        }
+        config::set_ket_qua_chuyen(&format!("{} — {so} tin", bat_dau.format("%d/%m %H:%M")));
+    } else {
+        config::set_ket_qua_chuyen(&format!(
+            "{} — {so} tin, {} đơn lỗi (sẽ thử lại): {}",
+            bat_dau.format("%d/%m %H:%M"),
+            loi.len(),
+            loi.join(" | ")
+        ));
+    }
+    Ok((so, loi.len()))
+}
+
+/// Một dòng thống kê: đơn còn tin ở kênh nguồn chưa có bên kênh đích.
+#[derive(Clone, PartialEq)]
+pub struct DongChuaChuyen {
+    pub don_id: String,
+    pub title: String,
+    pub so_tin: usize,
+    pub tin_cuoi: Option<chrono::NaiveDateTime>,
+}
+
+/// Đếm tin người viết trong `so_ngay` ngày qua ở kênh nguồn mà chưa có bên kênh đích.
+/// Trả (theo đơn, số tin ở chuỗi chưa gắn đơn nào — loại này app không tự chuyển được).
+pub async fn thong_ke_chua_chuyen(state: GuiState, so_ngay: i64) -> Result<(Vec<DongChuaChuyen>, usize), String> {
+    let nc = ngu_canh_chuyen(state).await?;
+    let moc = (Local::now() - chrono::Duration::days(so_ngay)).naive_local();
+    let tin = nc.gc.tin_kenh_tu_moc(&nc.nhom_nguon.0, &nc.nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
+    let theo_goc = don_theo_goc(&nc);
+    let chua_gan = tin
+        .iter()
+        .filter(|t| t.la_tin_nguoi && t.luc.map(|l| l > moc).unwrap_or(false) && !theo_goc.contains_key(&t.goc_id))
+        .count();
+    let goc_set: HashSet<String> = theo_goc.keys().cloned().collect();
+    let mut by_goc: HashMap<String, Vec<ohta_teams_core::TinNhan>> = HashMap::new();
+    for t in tin_can_chuyen(&tin, moc, &goc_set) {
+        by_goc.entry(t.goc_id.clone()).or_default().push(t);
+    }
+    let mut kq = Vec::new();
+    for (goc_id, msgs) in by_goc {
+        let Some(d) = theo_goc.get(&goc_id) else { continue };
+        let chuoi_dich = doc_hoi_thoai(&d.hoi_thoai_meta)
+            .into_iter()
+            .find(|h| h.channel_id == nc.dich.channel_id && h.team_internal_id == nc.dich.team_internal_id);
+        let da_co = match chuoi_dich {
+            Some(h) => nc.gc.tai_chuoi(&h).await.map_err(|e| e.to_string())?.map(|x| x.2).unwrap_or_default(),
+            None => Vec::new(),
+        };
+        let thieu: Vec<_> = msgs.iter().filter(|t| !ohta_teams_core::forward::da_chuyen(&da_co, &nc.nhom_nguon.1, t)).collect();
+        if !thieu.is_empty() {
+            kq.push(DongChuaChuyen {
+                don_id: d.id.clone(),
+                title: d.title.clone(),
+                so_tin: thieu.len(),
+                tin_cuoi: thieu.iter().filter_map(|t| t.luc).max(),
+            });
+        }
+    }
+    kq.sort_by(|a, b| b.tin_cuoi.cmp(&a.tin_cuoi));
+    Ok((kq, chua_gan))
 }
 
 pub fn loc_nhan_vien_theo_ten(danh_ba: &[(String, String)], q: &str) -> Vec<(String, String)> {

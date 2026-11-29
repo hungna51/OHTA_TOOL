@@ -24,6 +24,12 @@ pub fn SettingsModal() -> Element {
     let mut tu_lm = use_signal(config::tu_lam_moi);
     let mut chu_ky = use_signal(config::chu_ky_lam_moi_giay);
     let mut tu_chuyen = use_signal(config::tu_chuyen_tiep);
+    let mut ct_chu_ky = use_signal(|| config::doc_reg("ct_chu_ky", "2"));
+    let mut ct_kq = use_signal(config::ket_qua_chuyen);
+    let mut ct_dang = use_signal(|| false);
+    let mut tk_ngay = use_signal(|| 3i64);
+    // None = chưa thống kê; Some(Ok((dòng theo đơn, số tin ở chuỗi chưa gắn đơn)))
+    let mut tk_kq = use_signal(|| None::<Result<(Vec<crate::gui::DongChuaChuyen>, usize), String>>);
     let mut nv_loc = use_signal(String::new);
     let mut err_msg = use_signal(String::new);
 
@@ -68,7 +74,7 @@ pub fn SettingsModal() -> Element {
                         button { class: if (tab)() == 0 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(0), "Tài khoản & Đồng bộ" }
                         button { class: if (tab)() == 1 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(1), "Thư mục đơn" }
                         button { class: if (tab)() == 2 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(2), "Nhân viên" }
-                        button { class: if (tab)() == 3 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(3), "Chuyển tiếp chat" }
+                        button { class: if (tab)() == 3 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(3), "⚡ Auto" }
                         button { class: if (tab)() == 4 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(4), "🤖 AI" }
                     }
 
@@ -191,13 +197,127 @@ pub fn SettingsModal() -> Element {
                         }
                     } else if (tab)() == 3 {
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
-                            strong { "Chuyển tiếp chat" }
+                            strong { "Chuyển tiếp chat OHTA-受注 → OHTA-日本" }
                             label { class: "chk",
                                 input { r#type: "checkbox", checked: (tu_chuyen)(), onchange: move |e| tu_chuyen.set(e.checked()) }
-                                span { "Máy này tự chuyển tiếp chat OHTA-受注 → OHTA-日本 (5 phút một lần)" }
+                                span { "Máy này tự chuyển tiếp chat" }
                             }
-                            div { style: "color:#52606D;font-size:11.5px;",
-                                "Lần chuyển gần nhất: {config::ket_qua_chuyen()}"
+                            div { style: "display:flex;align-items:center;gap:8px;",
+                                span { "Chu kỳ:" }
+                                select {
+                                    class: "select-ui",
+                                    value: "{ct_chu_ky}",
+                                    onchange: move |e| ct_chu_ky.set(e.value()),
+                                    option { value: "1", "1 phút" }
+                                    option { value: "2", "2 phút (mặc định)" }
+                                    option { value: "5", "5 phút" }
+                                    option { value: "10", "10 phút" }
+                                    option { value: "15", "15 phút" }
+                                }
+                                button {
+                                    class: "btn btn-sm",
+                                    disabled: ct_dang(),
+                                    title: "Chuyển các tin mới ngay, không đợi chu kỳ",
+                                    onclick: move |_| {
+                                        ct_dang.set(true);
+                                        spawn(async move {
+                                            state.lan_chuyen_cuoi.set(chrono::Local::now());
+                                            if let Err(e) = crate::gui::chay_chuyen_tiep(state, None).await {
+                                                config::set_ket_qua_chuyen(&format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
+                                            }
+                                            ct_kq.set(config::ket_qua_chuyen());
+                                            ct_dang.set(false);
+                                        });
+                                    },
+                                    if ct_dang() { "Đang chuyển…" } else { "Chuyển ngay" }
+                                }
+                            }
+                            div { style: "color:#52606D;font-size:11.5px;", "Lần chuyển gần nhất: {ct_kq}" }
+                        }
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Thống kê tin chưa chuyển tiếp" }
+                            div { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;",
+                                span { "Trong:" }
+                                select {
+                                    class: "select-ui",
+                                    value: "{tk_ngay}",
+                                    onchange: move |e| { if let Ok(v) = e.value().parse() { tk_ngay.set(v); } },
+                                    option { value: "1", "1 ngày qua" }
+                                    option { value: "3", "3 ngày qua" }
+                                    option { value: "7", "7 ngày qua" }
+                                }
+                                button {
+                                    class: "btn btn-sec btn-sm",
+                                    disabled: ct_dang(),
+                                    onclick: move |_| {
+                                        ct_dang.set(true);
+                                        tk_kq.set(None);
+                                        spawn(async move {
+                                            tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, tk_ngay()).await));
+                                            ct_dang.set(false);
+                                        });
+                                    },
+                                    "Thống kê"
+                                }
+                                if matches!(tk_kq(), Some(Ok((ref v, _))) if !v.is_empty()) {
+                                    button {
+                                        class: "btn btn-sm",
+                                        disabled: ct_dang(),
+                                        title: "Chuyển lại mọi tin trong khoảng này; tin đã có bên OHTA-日本 sẽ được bỏ qua",
+                                        onclick: move |_| {
+                                            ct_dang.set(true);
+                                            spawn(async move {
+                                                let tu = (chrono::Local::now() - chrono::Duration::days(tk_ngay())).naive_local();
+                                                if let Err(e) = crate::gui::chay_chuyen_tiep(state, Some(tu)).await {
+                                                    config::set_ket_qua_chuyen(&format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
+                                                }
+                                                ct_kq.set(config::ket_qua_chuyen());
+                                                tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, tk_ngay()).await));
+                                                ct_dang.set(false);
+                                            });
+                                        },
+                                        "Chuyển bù các tin này"
+                                    }
+                                }
+                                if ct_dang() {
+                                    span { style: "color:#52606D;font-size:11.5px;", "Đang đọc Teams…" }
+                                }
+                            }
+                            match tk_kq() {
+                                None => rsx! {},
+                                Some(Err(e)) => rsx! { div { class: "banner-err", "{e}" } },
+                                Some(Ok((ds, chua_gan))) => rsx! {
+                                    if ds.is_empty() {
+                                        div { style: "color:#027A48;font-size:12.5px;", "✓ Không có tin nào bị sót trong khoảng này." }
+                                    } else {
+                                        div { style: "font-size:12.5px;", "{ds.iter().map(|x| x.so_tin).sum::<usize>()} tin chưa chuyển ở {ds.len()} đơn:" }
+                                        div { style: "max-height:220px;overflow:auto;border:1px solid #E4E7EB;border-radius:6px;",
+                                            for x in ds {
+                                                {
+                                                    let id = x.don_id.clone();
+                                                    let cuoi = x.tin_cuoi.map(|l| l.format("%d/%m %H:%M").to_string()).unwrap_or_default();
+                                                    rsx! {
+                                                        div {
+                                                            style: "display:flex;gap:8px;padding:5px 8px;border-bottom:1px solid #F0F4F8;cursor:pointer;font-size:12.5px;",
+                                                            title: "Mở đơn",
+                                                            onclick: move |_| {
+                                                                state.show_settings.set(false);
+                                                                state.detail_editing_col.set(None);
+                                                                state.screen.set(Screen::Detail(id.clone()));
+                                                            },
+                                                            span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", "{x.title}" }
+                                                            strong { "{x.so_tin} tin" }
+                                                            span { style: "color:#7B8794;", "{cuoi}" }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if chua_gan > 0 {
+                                        div { style: "color:#B54708;font-size:11.5px;", "Còn {chua_gan} tin ở chuỗi chưa gắn với đơn nào — app không biết chuyển vào đơn nào nên không tự chuyển." }
+                                    }
+                                },
                             }
                         }
                     } else {
@@ -316,6 +436,7 @@ pub fn SettingsModal() -> Element {
                             config::set_tu_lam_moi((tu_lm)());
                             config::set_chu_ky_lam_moi_giay((chu_ky)());
                             config::set_tu_chuyen_tiep((tu_chuyen)());
+                            config::ghi_reg("ct_chu_ky", &ct_chu_ky());
                             let an_set: HashSet<String> = (nv_an)();
                             config::set_nhan_vien_an(&an_set);
                             config::ghi_reg("thong_bao_windows", if tb_win() { "1" } else { "0" });
