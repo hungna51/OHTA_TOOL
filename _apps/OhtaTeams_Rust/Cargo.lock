@@ -551,6 +551,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadcraft-constraints"
+version = "0.21.0"
+source = "git+https://github.com/storytold/cadcraft?rev=348ab510b46c41018cad630b5aade8d279acf26e#348ab510b46c41018cad630b5aade8d279acf26e"
+dependencies = [
+ "cadcraft-doc",
+ "cadcraft-geom",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cadcraft-doc"
 version = "0.21.0"
 source = "git+https://github.com/storytold/cadcraft?rev=348ab510b46c41018cad630b5aade8d279acf26e#348ab510b46c41018cad630b5aade8d279acf26e"
@@ -558,6 +569,29 @@ dependencies = [
  "cadcraft-color",
  "cadcraft-geom",
  "craft-dxf",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cadcraft-engine"
+version = "0.21.0"
+source = "git+https://github.com/storytold/cadcraft?rev=348ab510b46c41018cad630b5aade8d279acf26e#348ab510b46c41018cad630b5aade8d279acf26e"
+dependencies = [
+ "cadcraft-color",
+ "cadcraft-constraints",
+ "cadcraft-doc",
+ "cadcraft-fonts",
+ "cadcraft-geom",
+ "cadcraft-render",
+ "craft-csv",
+ "craft-docpath",
+ "craft-dxf",
+ "craft-mime",
+ "libc",
+ "log",
+ "rstar",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -607,6 +641,23 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cadcraft-mcp"
+version = "0.21.0"
+source = "git+https://github.com/storytold/cadcraft?rev=348ab510b46c41018cad630b5aade8d279acf26e#348ab510b46c41018cad630b5aade8d279acf26e"
+dependencies = [
+ "cadcraft-engine",
+ "cadcraft-io",
+ "cadcraft-render",
+ "clap",
+ "craft-jsonrpc",
+ "craft-mcp",
+ "getrandom 0.4.3",
+ "libc",
+ "log",
+ "serde_json",
 ]
 
 [[package]]
@@ -1089,11 +1140,27 @@ version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
 
 [[package]]
+name = "craft-csv"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "craft-dds"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
 dependencies = [
  "rayon",
+]
+
+[[package]]
+name = "craft-docpath"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -1167,6 +1234,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-jsonrpc"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "craft-mcp"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
+dependencies = [
+ "craft-jsonrpc",
+ "serde_json",
+]
+
+[[package]]
 name = "craft-metadata"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
@@ -1176,6 +1260,16 @@ dependencies = [
  "craft-tiff",
  "quick-xml",
  "serde",
+]
+
+[[package]]
+name = "craft-mime"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=8fa4db64a9bb943520259ea95331a303ba788f21#8fa4db64a9bb943520259ea95331a303ba788f21"
+dependencies = [
+ "chrono",
+ "craft-codepage",
+ "encoding_rs",
 ]
 
 [[package]]
@@ -2729,6 +2823,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2816,6 +2919,16 @@ dependencies = [
  "smallvec",
  "stringprep",
  "zune-jpeg",
+]
+
+[[package]]
+name = "heapless"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -4231,8 +4344,10 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cadcraft-doc",
+ "cadcraft-engine",
  "cadcraft-fonts",
  "cadcraft-io",
+ "cadcraft-mcp",
  "cadcraft-render",
  "chrono",
  "lopdf",
@@ -5169,6 +5284,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rstar"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90e7279515baf3838062fa9c495a408bc2f3abbf9cd2ac8c2d4108b90fa29b89"
+dependencies = [
+ "heapless",
+ "num-traits",
+ "smallvec",
 ]
 
 [[package]]

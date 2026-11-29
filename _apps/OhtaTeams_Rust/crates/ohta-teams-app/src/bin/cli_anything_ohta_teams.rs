@@ -1,0 +1,36 @@
+use clap::Parser;
+use ohta_teams_app::cli::{chay_lenh, ket_qua_json, CliRoot};
+use ohta_teams_app::repl::run_repl;
+
+fn main() {
+    let cli = CliRoot::parse();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("Khong khoi tao duoc Tokio runtime");
+
+    let code = rt.block_on(async move {
+        let Some(cmd) = cli.command else {
+            return run_repl().await;
+        };
+        match chay_lenh(cmd).await {
+            Ok((data, human)) => {
+                if cli.json {
+                    println!("{}", ket_qua_json(true, data, None));
+                } else if !human.is_empty() {
+                    println!("{human}");
+                }
+                0
+            }
+            Err(err) => {
+                if cli.json {
+                    println!("{}", ket_qua_json(false, serde_json::Value::Null, Some(&err)));
+                } else {
+                    eprintln!("Lỗi: {err}");
+                }
+                1
+            }
+        }
+    });
+    std::process::exit(code);
+}

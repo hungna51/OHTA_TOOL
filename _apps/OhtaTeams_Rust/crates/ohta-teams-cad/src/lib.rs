@@ -11,6 +11,7 @@ pub mod csv_hinh;
 pub mod csv_khung;
 pub mod csv_xuat;
 pub mod file_a;
+pub mod mcp_ohta;
 pub mod nguon_gia;
 pub mod pdf_cap;
 pub mod tinh_gia;
@@ -53,6 +54,11 @@ pub fn thu_muc_font_cad() -> Vec<std::path::PathBuf> {
             d.is_dir().then_some(d)
         })
         .collect()
+}
+
+/// Thiết lập font (TTF Nhật + SHX của CAD) một lần cho mọi phiên CadCraft trong tiến trình.
+pub fn thiet_lap_font_pub() {
+    thiet_lap_font();
 }
 
 /// Đọc một DXF/DWG bằng CadCraft.
@@ -132,4 +138,43 @@ mod tests {
         assert_eq!(t.the.get(&khoa("0-KAKOU", "LINE")), Some(&1));
         assert!(png(&d).unwrap().starts_with(b"\x89PNG"));
     }
+}
+
+/// Đếm thực thể model space theo "LAYER|LOẠI" bằng ezdxf (Python đầu tiên có ezdxf), mỗi tệp một bảng; tệp hỏng → {"!loi": …}.
+/// Script tạm ghi vào `tam`.
+const EZDXF: &str = r#"
+import json, sys
+import ezdxf
+ra = {}
+for p in open(sys.argv[1], encoding="utf-8").read().splitlines():
+    try:
+        d = ezdxf.readfile(p)
+        m = {}
+        for e in d.modelspace():
+            k = e.dxf.get("layer", "0").upper() + "|" + e.dxftype().upper()
+            m[k] = m.get(k, 0) + 1
+        ra[p] = m
+    except Exception as e:
+        ra[p] = {"!loi": str(e)}
+sys.stdout.reconfigure(encoding="utf-8")
+print(json.dumps(ra, ensure_ascii=False))
+"#;
+
+pub fn dem_ezdxf(tep: &[std::path::PathBuf], tam: &Path) -> Result<BTreeMap<String, BTreeMap<String, serde_json::Value>>, String> {
+    let ds = tam.join("ds.txt");
+    let sc = tam.join("dem.py");
+    std::fs::write(&ds, tep.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n")).map_err(|e| e.to_string())?;
+    std::fs::write(&sc, EZDXF).map_err(|e| e.to_string())?;
+    let mut loi = "không tìm thấy Python (py -3 / python)".to_string();
+    // Python đầu tiên có ezdxf thắng (máy có thể có nhiều bản Python).
+    for (exe, dau) in [("py", vec!["-3"]), ("python", vec![])] {
+        let Ok(o) = std::process::Command::new(exe).args(&dau).arg(&sc).arg(&ds).env("PYTHONWARNINGS", "ignore").output() else {
+            continue;
+        };
+        if o.status.success() {
+            return serde_json::from_slice(&o.stdout).map_err(|e| format!("đọc kết quả ezdxf: {e}"));
+        }
+        loi = String::from_utf8_lossy(&o.stderr).into_owned();
+    }
+    Err(loi)
 }

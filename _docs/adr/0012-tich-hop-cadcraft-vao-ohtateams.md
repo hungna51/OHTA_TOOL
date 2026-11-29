@@ -48,6 +48,17 @@
     - Thứ tự trang khác ở 5 đơn do cài đặt sắp xếp của máy.
   - Còn khác: khung đứng in ra trang A3 dọc, trong khi ZWCAD xoay 90° trên giấy ngang (`shortcut:` trong mã). Khổ giấy cố định A3, chưa đọc profile in của tab PRINT.
 - **Bước 4 (MCP):** `ve.py`/ezdxf vẫn là đường chính sinh DXF. Agent chỉ dùng MCP để xem, đo và sửa nhỏ trên bản `(2)`.
+  - Làm ngày 29/11/2026: exe `ohta-cad-mcp` nhúng `cadcraft_mcp::Server` + `Headless` (đọc / ghi qua cadcraft-io như `cadcraft-cli`) và bọc rào chắn trong `mcp_ohta.rs`:
+    - `open` DXF đơn → bản sao `(n)`;
+    - `save` chỉ cho bản `(n)` / ảnh / PDF mới;
+    - SAVE / EXPORT / PLOT / OPEN gõ qua `command_line` / `script` / `execute` bị chặn.
+  - Đăng ký ở `.mcp.json` gốc repo. `AutomationRoots` của CadCraft chỉ giới hạn theo thư mục, không đủ vì bản gốc và bản `(n)` cùng một thư mục.
+  - Đã thử như agent trên bản sao 131427: mở, tìm F-name, lọc khung, render, chặn ghi đè, lưu bản sao; tệp gốc không đổi một byte.
+- **Cổng Q7 → (b) "ghi đè có `.bak`" — CHƯA QUA** (exe `kiem-round-trip`, 29/11/2026, 102 DXF trong DTK):
+  - Số thực thể theo LAYER|LOẠI và nội dung (toạ độ, chữ) khớp 102/102.
+  - CadCraft ghi lại **số đo dim góc thành 2π** (5 dim trong 131326, 131347, 131434, 131485). ZWCAD tính lại thì chữ dim có thể thành 360°.
+  - Dim thẳng thì ngược lại, có lợi: CadCraft ghi số đo thật thay cho 0 của ezdxf.
+  - Giữ (a): chỉ ghi bản `(n)`. Chạy lại `kiem-round-trip` khi đổi commit CadCraft; hết lệch dim góc thì mới mở (b).
 - **Đóng gói:** exe `cadcraft` build từ đúng commit ghim, đặt trong `_apps/OhtaTeams_Rust/bin/`, kèm `THIRD_PARTY_NOTICES` ghi giấy phép của CadCraft và các fork craft-libs / egui.
 - **Lộ trình:**
   1. Crate `ohta-teams-cad` và công cụ kiểm cổng.

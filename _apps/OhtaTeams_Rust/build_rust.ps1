@@ -144,10 +144,13 @@ try {
     Write-Host "=== [3/3] Bien dich Release & chep .exe ve OneDrive ===" -ForegroundColor Cyan
     & $cargoExe build --release --bins -p ohta-teams-app
     if ($LASTEXITCODE -ne 0) { throw "cargo build --release THAT BAI!" }
+    # MCP CadCraft co rao chan cho agent (.mcp.json o goc OHTA_TOOL, ADR 0012)
+    & $cargoExe build --release -p ohta-teams-cad --bin ohta-cad-mcp
+    if ($LASTEXITCODE -ne 0) { throw "cargo build --release THAT BAI!" }
 
     $BinDir = Join-Path $RustRoot "bin"
     if (-not (Test-Path $BinDir)) { New-Item -ItemType Directory -Path $BinDir -Force | Out-Null }
-    foreach ($exeName in @("OhtaTeams_Rust.exe", "cli-anything-ohta-teams.exe")) {
+    foreach ($exeName in @("OhtaTeams_Rust.exe", "cli-anything-ohta-teams.exe", "ohta-cad-mcp.exe")) {
         $SrcExe = Join-Path $TargetDir "release\$exeName"
         if (-not (Test-Path $SrcExe)) { throw "Thieu thanh pham sau build: $SrcExe" }
         $DestExe = Join-Path $BinDir $exeName

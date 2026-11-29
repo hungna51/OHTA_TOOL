@@ -9,6 +9,8 @@ cadcraft-doc = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b
 cadcraft-io = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 cadcraft-fonts = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-mcp = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-engine = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 serde.workspace = true
 regex.workspace = true
 lopdf.workspace = true
@@ -36,3 +38,11 @@ path = "src/bin/so_csv_khung.rs"
 [[bin]]
 name = "so-cap"
 path = "src/bin/so_cap.rs"
+
+[[bin]]
+name = "kiem-round-trip"
+path = "src/bin/kiem_round_trip.rs"
+
+[[bin]]
+name = "ohta-cad-mcp"
+path = "src/bin/ohta_cad_mcp.rs"

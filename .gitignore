@@ -42,3 +42,6 @@ _apps/OhtaTeams/data/quy_chuan/
 
 # Python tu sinh khi chay thu vien ve DXF (phong 4)
 __pycache__/
+
+# bin/ ở trên là thư mục thành phẩm; src/bin/ của Cargo là mã nguồn (điểm vào exe) phải được commit
+!**/src/bin/

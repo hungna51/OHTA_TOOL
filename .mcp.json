@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cadcraft-ohta": {
+      "type": "stdio",
+      "command": "_apps/OhtaTeams_Rust/bin/ohta-cad-mcp.exe",
+      "args": []
+    }
+  }
+}
