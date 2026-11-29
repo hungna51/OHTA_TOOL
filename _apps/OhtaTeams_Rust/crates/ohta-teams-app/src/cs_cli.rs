@@ -49,7 +49,7 @@ fn can_ts(ts: Option<&str>) -> Result<&str, String> {
 }
 
 /// Gốc OHTA_TOOL: thư mục cha của 06_Teams tìm ngược từ exe (giống AiDon.Goc), dự phòng thư mục hiện tại.
-fn goc() -> PathBuf {
+pub(crate) fn goc() -> PathBuf {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_else(|| PathBuf::from("."));
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     tim_thu_muc_teams(&exe_dir)

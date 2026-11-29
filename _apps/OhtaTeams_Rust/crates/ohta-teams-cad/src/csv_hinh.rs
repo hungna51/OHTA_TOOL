@@ -94,16 +94,26 @@ pub struct DuLieuHinh {
     pub net_phu: Vec<(String, Vec<P>, Hop)>,
 }
 
-/// Thông tin gia công đo được từ hình (phần quét của ThongTinTam).
+/// Thông tin gia công của 1 tấm, lưu ở data\<đơn>-data.csv (ThongTinTam của C#).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ThongTinTam {
     pub lo_nho: i32,
     pub lo_lon: i32,
     pub tappu: i32,
     pub sara: i32,
+    pub pitchi_so_lan: i32,
+    pub pitchi_dai: i32,
+    pub vat: i32,
+    /// "m, m(non), r1, t, s, k" — loại pitchi và cuộn nằm ở đây
     pub loai_gia_cong: String,
     /// (Dài, Số lượng)
     pub duong_be: Vec<(i32, i32)>,
+    /// 4 trường giữ nguyên chuỗi người dùng gõ
+    pub che_do_tinh: String,
+    pub gia_bao_gia: String,
+    pub tien_vat_lieu: String,
+    /// gia_bao_gia là giá sửa tay: tính lại không đè
+    pub gia_tay: bool,
 }
 
 #[derive(Debug, Default)]
@@ -538,7 +548,7 @@ fn kc(a: P, b: P) -> f64 {
 }
 
 /// Chay: phân tích 1 khung. chu_quanh / dan dùng chung cho mọi khung (ký hiệu bẻ có thể nằm ngoài khung).
-pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64) -> KetQuaHinh {
+pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64, che_do_tinh: i32) -> KetQuaHinh {
     let mut kq = KetQuaHinh::default();
     let (loi, nho, lon) = bien(d, tol);
     kq.loi = loi;
@@ -566,6 +576,8 @@ pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64) 
         sara,
         loai_gia_cong: loai_gia_cong(&d.chu_trong_khung, !be.is_empty(), tapu_ghi > 0, sara > 0),
         duong_be: be,
+        che_do_tinh: che_do_tinh.to_string(),
+        ..Default::default()
     });
     kq
 }
@@ -1340,13 +1352,13 @@ fn phan_thang(a: &CungHinh, b: &CungHinh, doan: &[NetBe], do_day: f64, be: &[(f6
     tong
 }
 
-/// CsvXuat.LoaiCuon: "r1" / "r2" có trong mã gia công → mã đó, không có → "0".
+/// CsvXuat.LoaiCuon (CSV--coil-type): "R2" → "2", "R1" → "1", không có → "0" (tìm chữ, không phân biệt hoa thường).
 pub fn loai_cuon(loai: &str) -> &'static str {
-    let ma: Vec<&str> = loai.split(',').map(str::trim).collect();
-    if ma.contains(&"r2") {
-        "r2"
-    } else if ma.contains(&"r1") {
-        "r1"
+    let u = loai.to_uppercase();
+    if u.contains("R2") {
+        "2"
+    } else if u.contains("R1") {
+        "1"
     } else {
         "0"
     }

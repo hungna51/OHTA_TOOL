@@ -26,6 +26,15 @@ pub enum OrderAction {
     Redraw { dir: PathBuf },
     /// Render <mã>-s.dxf và <mã>-A.dxf bằng CadCraft ra <mã>-s.png / <mã>-A.png cạnh chúng (không sửa DXF)
     Render { dir: PathBuf },
+    /// CAP phần CSV không cần ZWCAD (CadCraft): quét <mã>-s.dxf → data\<mã>-data.csv + <mã>.csv có giá (bảng giá từ database)
+    CapCsv {
+        dir: PathBuf,
+        /// Công ty tính giá (bỏ trống = CongTy trong data\<mã>-gia.json)
+        company: Option<String>,
+        /// Không tính giá, giữ giá đang có
+        #[arg(long)]
+        no_price: bool,
+    },
     /// Mở bản sao "<mã>-s (2).dxf" trong app CadCraft (không bao giờ mở/ghi đè chính <mã>-s.dxf)
     Open { dir: PathBuf },
     /// CAP: ZWCAD ẩn xuất <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf; kết quả = ai\xuat_don.json
@@ -73,7 +82,7 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             }
         }
         OrderAction::Redraw { dir } => v.extend(["--ve-lai".into(), s(dir)]),
-        OrderAction::Render { .. } | OrderAction::Open { .. } => {} // chạy trong tiến trình
+        OrderAction::Render { .. } | OrderAction::Open { .. } | OrderAction::CapCsv { .. } => {} // chạy trong tiến trình
         OrderAction::Cap { dir, company } => {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
@@ -155,6 +164,9 @@ fn tim_exe_cs() -> Result<PathBuf, String> {
 }
 
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
+    if let OrderAction::CapCsv { dir, company, no_price } = &a.action {
+        return cap_csv_json(dir, company.as_deref().unwrap_or(""), !no_price);
+    }
     if let OrderAction::Open { dir } = &a.action {
         let tep = mo_cadcraft(dir)?;
         return Ok((json!({ "tep": tep }), format!("Đã mở {} trong CadCraft", tep.display())));
@@ -240,6 +252,54 @@ pub fn mo_cadcraft(tm: &Path) -> Result<PathBuf, String> {
     use std::process::Stdio;
     std::process::Command::new(&exe).arg("--").arg(&p).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("Không mở được {}: {e}", exe.display()))?;
     Ok(p)
+}
+
+/// CAP phần CSV trên CadCraft (ADR 0012 bước 4): cài đặt tab CSV + bảng giá của máy, như lệnh OHTA_XUAT_DON phần CSV.
+#[cfg(feature = "cadcraft")]
+pub fn cap_csv(tm: &Path, cong_ty: &str, tinh_gia: bool) -> Result<ohta_teams_cad::cap::KetQua, String> {
+    use ohta_teams_cad::{cap, csv_xuat::KieuSapXep, nguon_gia, tinh_gia as tg};
+    let ma = ohta_teams_ai::ai_don::ma_don_cua(tm);
+    let s = ohta_teams_ai::ai_don::file_s(tm, &ma);
+    if !s.is_file() {
+        return Err(format!("Chưa có {} — vẽ lại (lamdon redraw) trước.", s.display()));
+    }
+    let (sap_xep, che_do_tinh, khong_toi_thieu_kg) = nguon_gia::cai_dat_may();
+    let cd = cap::CaiDat { sap_xep: KieuSapXep::tu_so(sap_xep), che_do_tinh: che_do_tinh as i32, ..Default::default() };
+    let cat = ohta_teams_ai::fname_store::FnameCatalogData::load_from_module_dir(&crate::cs_cli::goc().join("01_Fname"), None);
+    let khong_can_z = |m: &str| cat.find_material(m).is_some_and(|x| x.z.trim().is_empty());
+    let gia_vl = ohta_teams_cad::tinh_gia::doc_gia_vl(&ohta_teams_cad::csv_xuat::duong_gia_vl(tm, &ma))?;
+    let bang = if tinh_gia { nguon_gia::doc_bang_gia()? } else { None };
+    let mut kq = match &bang {
+        Some((b, _)) => {
+            let f = tg::ham_tinh_gia(b, cong_ty, &gia_vl, khong_toi_thieu_kg);
+            cap::xuat_csv(&s, &cd, &khong_can_z, Some(&f))?
+        }
+        None => cap::xuat_csv(&s, &cd, &khong_can_z, None)?,
+    };
+    match (&bang, tinh_gia) {
+        (Some((_, Some(ghi_chu))), _) => kq.canh_bao.push(ghi_chu.clone()),
+        (None, true) => kq.canh_bao.push("Chưa cài kết nối bảng giá (tab CSV ⚙): giữ giá đang có.".into()),
+        _ => {}
+    }
+    Ok(kq)
+}
+
+/// Kết quả cap_csv cho CLI: chưa ghi được <mã>.csv (còn lỗi) thì là lỗi kèm kết quả để agent sửa đúng chỗ.
+#[cfg(feature = "cadcraft")]
+fn cap_csv_json(tm: &Path, cong_ty: &str, tinh_gia: bool) -> Result<(Value, String), String> {
+    let kq = cap_csv(tm, cong_ty, tinh_gia)?;
+    let human = std::iter::once(kq.trang_thai.clone()).chain(kq.loi.iter().cloned()).chain(kq.canh_bao.iter().cloned()).collect::<Vec<_>>().join("\n");
+    let v = serde_json::to_value(&kq).map_err(|e| e.to_string())?;
+    if kq.csv.is_some() {
+        Ok((v, human))
+    } else {
+        Err(format!("{} | ket_qua: {v}", kq.trang_thai))
+    }
+}
+
+#[cfg(not(feature = "cadcraft"))]
+fn cap_csv_json(_: &Path, _: &str, _: bool) -> Result<(Value, String), String> {
+    Err("Bản build này không có CadCraft (feature cadcraft).".into())
 }
 
 #[cfg(feature = "cadcraft")]
