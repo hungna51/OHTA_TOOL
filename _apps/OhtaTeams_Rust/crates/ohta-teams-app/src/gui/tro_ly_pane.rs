@@ -199,7 +199,6 @@ pub fn TroLyPane() -> Element {
     let mut o_nhap = use_signal(String::new);
     // đang mở danh sách chọn nào ("tl_model" / "tl_effort" / "tl_che_do" / "skill")
     let mut mo = use_signal(String::new);
-    let mut keo = use_signal(|| None::<(f64, u32)>);
     // ảnh chờ gửi: (tệp, data URI để xem nhỏ)
     let mut anh = use_signal(Vec::<(std::path::PathBuf, String)>::new);
     // Ctrl+V ảnh vào ô nhập: JS đọc ảnh trong clipboard → gửi data URL về đây → lưu tệp tạm
@@ -213,6 +212,16 @@ pub fn TroLyPane() -> Element {
             }
         }
     });
+    // cây đơn bấm 💬 → chèn đường dẫn vào ô nhập
+    if let Some(x) = (state.tro_ly_chen)() {
+        state.tro_ly_chen.set(None);
+        let mut v = o_nhap.peek().clone();
+        if !v.is_empty() && !v.ends_with(' ') {
+            v.push(' ');
+        }
+        v.push_str(&x);
+        o_nhap.set(v);
+    }
     let tl = (state.tro_ly)();
     let so_dong = tl.dong.len();
     use_effect(use_reactive!(|so_dong| {
@@ -236,31 +245,9 @@ pub fn TroLyPane() -> Element {
     let ten = |ds: &[(&str, &str)], ma: &str| ds.iter().find(|x| x.0 == ma).map(|x| x.1.to_string()).unwrap_or_else(|| ma.to_string());
     let (cd_nhan, cd_mo_ta) = CHE_DO.iter().find(|x| x.0 == che_do).map(|x| (x.1, x.2)).unwrap_or((CHE_DO[0].1, CHE_DO[0].2));
     let skills = if mo() == "skill" { goc_ohta(state).map(|g| tro_ly::ds_skill(&g)).unwrap_or_default() } else { Vec::new() };
-    let rong = (state.tro_ly_rong)();
     let la_bao_gia = (state.o_xem)() != 0;
     rsx! {
-        div {
-            style: "width:{rong}px;flex-shrink:0;display:flex;background:#FAFBFF;border-left:1px solid #D9E2EC;position:relative;",
-            // tay kéo đổi bề rộng
-            div {
-                style: "width:6px;cursor:col-resize;flex-shrink:0;background:transparent;",
-                title: "Kéo để đổi bề rộng",
-                onmousedown: move |e| keo.set(Some((e.client_coordinates().x, (state.tro_ly_rong)()))),
-            }
-            if keo().is_some() {
-                // lớp phủ bắt chuột khi đang kéo
-                div {
-                    style: "position:fixed;inset:0;z-index:2000;cursor:col-resize;",
-                    onmousemove: move |e| {
-                        if let Some((x0, w0)) = keo() {
-                            let w = (w0 as f64 + x0 - e.client_coordinates().x).clamp(320.0, 900.0) as u32;
-                            state.tro_ly_rong.set(w);
-                        }
-                    },
-                    onmouseup: move |_| { keo.set(None); config::ghi_reg("tl_rong", &(state.tro_ly_rong)().to_string()); },
-                }
-            }
-            div { style: "flex:1;min-width:0;display:flex;flex-direction:column;",
+            div { style: "flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;",
                 div { style: "display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #E4E7EB;background:#fff;",
                     strong { style: "font-size:13px;", "✳ Claude Code" }
                     div { style: "display:flex;gap:6px;",
@@ -442,6 +429,5 @@ pub fn TroLyPane() -> Element {
                     }
                 }
             }
-        }
     }
 }

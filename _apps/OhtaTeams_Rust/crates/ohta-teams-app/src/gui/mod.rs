@@ -28,6 +28,7 @@ pub mod quick_lab;
 pub mod settings_modal;
 pub mod template_gallery;
 pub mod tro_ly_pane;
+pub mod khung_phai;
 
 pub fn anh_data_uri(path: &std::path::Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -107,6 +108,11 @@ pub struct GuiState {
     pub show_tro_ly: Signal<bool>,
     /// bề rộng khung trợ lý (px), kéo giãn được
     pub tro_ly_rong: Signal<u32>,
+    /// chữ chèn vào ô nhập trợ lý (vd đường dẫn từ cây đơn)
+    pub tro_ly_chen: Signal<Option<String>>,
+    /// khung 📁 Đơn (cây thư mục đơn) và bề rộng riêng
+    pub show_cay: Signal<bool>,
+    pub cay_rong: Signal<u32>,
 }
 
 /// Một danh sách không đang xem nhưng vẫn chạy nền.
@@ -296,6 +302,9 @@ fn ohta_teams_app_root() -> Element {
         tro_ly: Signal::new(Default::default()),
         show_tro_ly: Signal::new(false),
         tro_ly_rong: Signal::new(config::doc_reg("tl_rong", "440").parse().unwrap_or(440)),
+        tro_ly_chen: Signal::new(None),
+        show_cay: Signal::new(config::doc_reg("cay_mo", "0") == "1"),
+        cay_rong: Signal::new(config::doc_reg("cay_rong", "320").parse().unwrap_or(320)),
     });
 
     // Khởi động sau đăng nhập
@@ -489,6 +498,17 @@ fn ohta_teams_app_root() -> Element {
                     }
                     button {
                         class: "btn-hd",
+                        title: "Cây thư mục đơn (như Explorer của VS Code)",
+                        style: if (state.show_cay)() { "background:#FFFFFF;color:#3F46B5;" } else { "" },
+                        onclick: move |_| {
+                            let v = !(state.show_cay)();
+                            config::ghi_reg("cay_mo", if v { "1" } else { "0" });
+                            state.show_cay.set(v);
+                        },
+                        span { "📁 Đơn" }
+                    }
+                    button {
+                        class: "btn-hd",
                         title: "Chat với Claude Code: giao đơn, phân đơn, chỉnh ngày",
                         style: if (state.show_tro_ly)() { "background:#FFFFFF;color:#3F46B5;" } else { "" },
                         onclick: move |_| { let v = (state.show_tro_ly)(); state.show_tro_ly.set(!v); },
@@ -563,8 +583,11 @@ fn ohta_teams_app_root() -> Element {
                     }
                 }
             }
+            if (state.show_cay)() {
+                khung_phai::KhungKeo { rong: state.cay_rong, khoa: "cay_rong", khung_phai::CayDon {} }
+            }
             if (state.show_tro_ly)() {
-                tro_ly_pane::TroLyPane {}
+                khung_phai::KhungKeo { rong: state.tro_ly_rong, khoa: "tl_rong", tro_ly_pane::TroLyPane {} }
             }
             }
 

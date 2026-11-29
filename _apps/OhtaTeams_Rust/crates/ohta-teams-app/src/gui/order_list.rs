@@ -400,7 +400,7 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
     let mut tim_cot = use_signal(BTreeMap::<String, String>::new);
     let bl = loc().1;
     let st = use_context::<GuiState>();
-    let lech = if (st.show_tro_ly)() { (st.tro_ly_rong)() } else { 0 };
+    let lech = if (st.show_tro_ly)() { (st.tro_ly_rong)() } else { 0 } + if (st.show_cay)() { (st.cay_rong)() } else { 0 };
     // ghi bộ lọc mới vào tín hiệu + tệp (closure chỉ chứa Signal nên Copy, dùng được ở nhiều nút)
     let mut dat = move |b: BoLoc| {
         let id = loc.peek().0.clone();

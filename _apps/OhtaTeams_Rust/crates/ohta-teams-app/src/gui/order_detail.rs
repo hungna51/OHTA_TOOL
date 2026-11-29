@@ -25,6 +25,9 @@ pub fn OrderDetailView(don_id: String) -> Element {
     // Gắn với mã đơn: sang đơn khác thì bản nháp cũ không áp vào.
     let mut nhap = use_signal(|| (String::new(), BTreeMap::<String, String>::new()));
     let mut dang_luu = use_signal(|| false);
+    // bề rộng cột thông tin đơn (px); kéo thanh giữa để đổi, phần chat chiếm phần còn lại
+    let mut trai_rong = use_signal(|| config::doc_reg("ct_trai_rong", "620").parse::<f64>().unwrap_or(620.0));
+    let mut keo_ct = use_signal(|| None::<(f64, f64)>);
 
     let tick = (state.detail_tick)();
     let did_for_effect = don_id.clone();
@@ -185,35 +188,19 @@ pub fn OrderDetailView(don_id: String) -> Element {
                     if !config::thu_muc_goc().is_empty() {
                         button {
                             class: "btn btn-sec btn-sm",
+                            title: "Mở thư mục đơn (tự tạo kèm môi trường AI: ai/goc, ho_so, ban_ve nếu chưa có)",
                             onclick: move |_| {
                                 let p = PathBuf::from(config::thu_muc_goc()).join(&d_title_tm);
-                                let _ = std::fs::create_dir_all(&p);
-                                mo_ngoai(&p.display().to_string());
+                                // danh sách đơn: tạo luôn môi trường AI (chỉ tạo phần còn thiếu); báo giá chưa có quy trình AI
+                                let kq = if (state.o_xem)() == 0 { tao_moi_truong_ai(&p).map(|_| ()) } else { std::fs::create_dir_all(&p).map_err(|e| e.to_string()) };
+                                match kq {
+                                    Ok(_) => mo_ngoai(&p.display().to_string()),
+                                    Err(e) => state.bao(e, true),
+                                }
                             },
                             KoboyoIcon { d: icons::FOLDER, size: 13, color: "#102A43" }
                             span { "Thư mục" }
                         }
-                        // báo giá chưa có quy trình cho AI → ẩn Môi trường AI / Phòng AI ở danh sách báo giá
-                        if (state.o_xem)() == 0 {{
-                            let t_ai = d.title.clone();
-                            rsx! {
-                                button {
-                                    class: "btn btn-sec btn-sm",
-                                    onclick: move |_| {
-                                        let p = PathBuf::from(config::thu_muc_goc()).join(&t_ai);
-                                        match tao_moi_truong_ai(&p) {
-                                            Ok(_) => {
-                                                state.detail_banner.set(Some(format!("Đã tạo môi trường AI tại {}", p.join("ai").display())));
-                                                mo_ngoai(&p.join("ai").display().to_string());
-                                            }
-                                            Err(e) => state.bao(e, true),
-                                        }
-                                    },
-                                    KoboyoIcon { d: icons::FOLDER, size: 13, color: "#3F46B5" }
-                                    span { "Môi trường AI" }
-                                }
-                            }
-                        }}
                     }
                     if (state.o_xem)() == 0 {{
                         let aid = d.id.clone();
@@ -252,7 +239,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
             }
 
             div { class: "detail-split",
-                div { class: "detail-left",
+                div { class: "detail-left", style: "width:{trai_rong}px;flex-shrink:0;",
                     div { class: "card",
                         div { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;",
                             div { style: "display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;",
@@ -448,7 +435,23 @@ pub fn OrderDetailView(don_id: String) -> Element {
                     BanVeGom { title: d.title.clone() }
                 }
 
-                div { class: "detail-right",
+                div {
+                    class: "tach-doc",
+                    title: "Kéo để đổi bề rộng thông tin đơn / chat",
+                    onmousedown: move |e| keo_ct.set(Some((e.client_coordinates().x, trai_rong()))),
+                }
+                if keo_ct().is_some() {
+                    div {
+                        style: "position:fixed;inset:0;z-index:2000;cursor:col-resize;",
+                        onmousemove: move |e| {
+                            if let Some((x0, w0)) = keo_ct() {
+                                trai_rong.set((w0 + e.client_coordinates().x - x0).clamp(300.0, 2000.0));
+                            }
+                        },
+                        onmouseup: move |_| { keo_ct.set(None); config::ghi_reg("ct_trai_rong", &format!("{:.0}", trai_rong())); },
+                    }
+                }
+                div { class: "detail-right", style: "flex:1;min-width:260px;",
                     ChatPane { don_id: d.id.clone() }
                 }
             }

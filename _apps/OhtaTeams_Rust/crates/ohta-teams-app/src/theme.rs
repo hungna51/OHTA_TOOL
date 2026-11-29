@@ -42,13 +42,19 @@ table.don-tbl td { padding: 6px 8px; vertical-align: middle; font-size: 11.5px; 
 .dot-sm { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .detail-root { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .detail-top { background: #FFF; border: 1px solid #D9E2EC; border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
-.detail-split { flex: 1; display: grid; grid-template-columns: 1fr 1.08fr; gap: 10px; overflow: hidden; }
+.detail-split { flex: 1; display: flex; gap: 0; overflow: hidden; min-height: 0; }
+.tach-doc { width: 10px; flex-shrink: 0; cursor: col-resize; position: relative; }
+.tach-doc::after { content: ""; position: absolute; top: 40%; bottom: 40%; left: 4px; width: 2px; border-radius: 2px; background: #CBD2D9; }
+.tach-doc:hover::after { top: 0; bottom: 0; background: #3F46B5; }
 .detail-left { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
 .detail-right { background: #FFF; border: 1px solid #D9E2EC; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; overflow: hidden; }
 .fields-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .field-label { font-size: 11px; font-weight: 600; color: #52606D; margin-bottom: 4px; }
 .field-val { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 5px; padding: 5px 8px; font-size: 12px; min-height: 28px; cursor: pointer; }
 .field-val:hover { background: #EEF2FF; border-color: #A5B4FC; }
+.cay-dong:hover { background: #EEF2FF !important; }
+.cay-nut { display: none; gap: 6px; font-size: 12px; flex-shrink: 0; }
+.cay-dong:hover .cay-nut { display: inline-flex; }
 .chat-cols { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; min-height: 0; }
 .chat-col { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #E2E8F0; border-radius: 7px; padding: 8px; background: #FCFDFE; }
 .chat-msgs { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
