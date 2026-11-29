@@ -12,6 +12,7 @@ pub mod csv_khung;
 pub mod csv_xuat;
 pub mod file_a;
 pub mod nguon_gia;
+pub mod pdf_cap;
 pub mod tinh_gia;
 
 /// Font Nhật của bản vẽ OHTA (`MS PGothic.ttf`, `MS Mincho`) nằm trong .ttc của Windows: CadCraft chỉ tìm

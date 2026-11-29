@@ -73,7 +73,7 @@ cli-anything-ohta-teams.exe lamdon start 130819 --dry-run --json
 cli-anything-ohta-teams.exe lamdon redraw "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon render "C:\...\DTK\130819" --json   # CadCraft: <mã>-s.png / <mã>-A.png cạnh DXF, không sửa DXF
 cli-anything-ohta-teams.exe lamdon open "C:\...\DTK\130819" --json     # mở bản sao "<mã>-s (2).dxf" trong app CadCraft (người sửa tay), không đụng -s.dxf
-cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" --json  # CSV + giá + file A bằng CadCraft, không cần ZWCAD (chưa có PDF); còn lỗi tấm thì ok=false kèm danh sách loi
+cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" --json  # CAP đủ CSV + giá + file A + PDF bằng CadCraft, không cần ZWCAD; còn lỗi tấm thì ok=false kèm danh sách loi
 cli-anything-ohta-teams.exe lamdon cap "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon send-check 130819 --ai "Opus 5.5(high)" --tag "An" --dry-run --json
 ```

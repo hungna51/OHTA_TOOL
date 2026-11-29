@@ -4235,6 +4235,7 @@ dependencies = [
  "cadcraft-io",
  "cadcraft-render",
  "chrono",
+ "lopdf",
  "native-tls",
  "ohta-teams-core",
  "postgres-native-tls",

@@ -21,6 +21,10 @@ pub struct CaiDat {
     pub buoc_spline: f64,
     /// Tạo <đơn>-A.dxf sau khi quét (khi không còn lỗi / cảnh báo ngoài giá); nét ケガキ / スリット ngoài hình chính là lỗi
     pub tao_file_a: bool,
+    /// In <đơn>.pdf (mỗi tấm 1 trang A3, ô 材料寸法チェック) khi không còn lỗi / cảnh báo ngoài giá
+    pub in_pdf: bool,
+    /// Bảng nét ohta_mau (giữ màu, như OHTA_XUAT_DON chạy tự động); không thì in đen (như gro.ctb)
+    pub pdf_mau: bool,
 }
 
 impl Default for CaiDat {
@@ -34,6 +38,8 @@ impl Default for CaiDat {
             dung_sai: csv_hinh::DUNG_SAI_KHE_HO,
             buoc_spline: csv_hinh::BUOC_SPLINE,
             tao_file_a: false,
+            in_pdf: false,
+            pdf_mau: true,
         }
     }
 }
@@ -64,6 +70,8 @@ pub struct KetQua {
     pub file_a: Option<PathBuf>,
     /// Giờ sửa (ticks UTC kiểu .NET) của file A lúc ghi; khác đi tức là đã bị sửa tay (như moc_a của C#)
     pub moc_a: i64,
+    pub pdf: Option<PathBuf>,
+    pub moc_pdf: i64,
     pub loi: Vec<String>,
     /// Cảnh báo hình / bẻ / Tapu: chặn tạo file A như C#
     pub canh_bao: Vec<String>,
@@ -281,29 +289,58 @@ pub fn xuat_csv(
     csv_xuat::ghi_cac_file(&tm, &[(f_cuoi.clone(), csv_xuat::noi_dung_cuoi(&ma, &tam))])?;
     kq.trang_thai = format!("Đã cập nhật {ma}.csv ({} tấm).", tam.len());
     kq.csv = Some(f_cuoi);
+    if !cd.tao_file_a && !cd.in_pdf {
+        return Ok(kq);
+    }
+    // TaoNhanh của C#: còn lỗi / cảnh báo (trừ giá) thì không tạo file A và PDF
+    if !kq.canh_bao.is_empty() {
+        kq.trang_thai += &format!(" Còn {} cảnh báo, chưa tạo file A và PDF.", kq.canh_bao.len());
+        return Ok(kq);
+    }
+    // mốc lần ghi trước (ai\xuat_don.json): file chưa bị sửa tay thì ghi đè, đã sửa thì ghi "(2)"
+    let moc = std::fs::read_to_string(tm.join("ai").join("xuat_don.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(s.trim_start_matches('\u{feff}')).ok())
+        .unwrap_or_default();
+    let ten = |f: &Path| f.file_name().unwrap_or_default().to_string_lossy().into_owned();
     if cd.tao_file_a {
-        if !kq.canh_bao.is_empty() {
-            kq.trang_thai += &format!(" Còn {} cảnh báo, chưa tạo file A.", kq.canh_bao.len());
-            return Ok(kq);
-        }
-        // mốc lần ghi trước (ai\xuat_don.json): file A chưa bị sửa tay thì ghi đè, đã sửa thì ghi "(2)"
-        let moc_cu = std::fs::read_to_string(tm.join("ai").join("xuat_don.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str::<serde_json::Value>(s.trim_start_matches('\u{feff}')).ok())
-            .and_then(|v| v["moc_a"].as_i64())
-            .unwrap_or(0);
-        let f_a = tep_ra(&tm.join(format!("{ma}-A.dxf")), moc_cu);
+        let f_a = tep_ra(&tm.join(format!("{ma}-A.dxf")), moc["moc_a"].as_i64().unwrap_or(0));
         match xuat_file_a(&d_s, &ds, &f_a) {
             Ok(()) => {
                 kq.moc_a = moc_tep(&f_a);
-                kq.trang_thai += &format!(" Đã tạo {}.", f_a.file_name().unwrap_or_default().to_string_lossy());
+                kq.trang_thai += &format!(" Đã tạo {}.", ten(&f_a));
                 kq.file_a = Some(f_a);
             }
             Err(l) => {
-                kq.trang_thai += &format!(" {} lỗi khi tạo file A, chưa tạo file A.", l.len());
+                kq.trang_thai += &format!(" {} lỗi khi tạo file A, chưa tạo file A và PDF.", l.len());
                 kq.loi.extend(l);
+                return Ok(kq);
             }
         }
     }
+    if cd.in_pdf {
+        // tấm gia công (bẻ, pitchi, vát, Tapu, Sara, cuộn) in trước, giữ thứ tự danh sách
+        let theo_thu_tu: Vec<&DongTam> = ds.iter().filter(|x| !x.bo_qua && x.tam.is_some()).collect();
+        let gia_cong = |x: &&DongTam| x.tam.as_ref().is_some_and(|t| la_tam_gia_cong(&t.tt));
+        let khung: Vec<(f64, f64, f64, f64)> =
+            theo_thu_tu.iter().filter(|x| gia_cong(x)).chain(theo_thu_tu.iter().filter(|x| !gia_cong(x))).map(|x| x.khung_hop).collect();
+        let f_pdf = tep_ra(&tm.join(format!("{ma}.pdf")), moc["moc_pdf"].as_i64().unwrap_or(0));
+        match crate::pdf_cap::in_khung(&d_s, &khung, cd.pdf_mau).and_then(|b| {
+            let tam_f = f_pdf.with_extension("pdf.tmp");
+            std::fs::write(&tam_f, b).and_then(|_| std::fs::rename(&tam_f, &f_pdf)).map_err(|e| format!("{}: {e} (PDF đang mở?)", f_pdf.display()))
+        }) {
+            Ok(()) => {
+                kq.moc_pdf = moc_tep(&f_pdf);
+                kq.trang_thai += &format!(" Đã in {} ({} trang).", ten(&f_pdf), khung.len());
+                kq.pdf = Some(f_pdf);
+            }
+            Err(e) => kq.loi.push(format!("Không in được PDF: {e}")),
+        }
+    }
     Ok(kq)
+}
+
+/// PhanTichKhung.LaTamGiaCong: có bẻ, pitchi, vát, Tapu, Sara hoặc cuộn (chỉ có lỗ thì không).
+pub fn la_tam_gia_cong(t: &ThongTinTam) -> bool {
+    !t.duong_be.is_empty() || t.pitchi_so_lan > 0 || t.vat > 0 || t.tappu > 0 || t.sara > 0 || csv_hinh::loai_cuon(&t.loai_gia_cong) != "0"
 }

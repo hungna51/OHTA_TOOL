@@ -11,6 +11,7 @@ cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "348ab5
 cadcraft-fonts = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
 serde.workspace = true
 regex.workspace = true
+lopdf.workspace = true
 ohta-teams-core = { path = "../ohta-teams-core" }
 winreg.workspace = true
 base64.workspace = true

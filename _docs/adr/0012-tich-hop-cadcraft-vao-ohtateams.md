@@ -32,10 +32,21 @@
       - 4 đơn không phải CSVTOOL làm: không có `data\`, dim không ở `1-XY`.
     - TXTEXP chữ khắc bằng `txt.shx` thật (thư mục Fonts của ZWCAD qua đăng ký COM, `OHTA_SHX_DIR` ghi đè) khớp ZWCAD tuyệt đối: 131432 / 131434 / 131485 cùng số đoạn (141 / 472 / 655) và cùng tổng dài.
     - Giữ quy tắc không ghi đè của Q7: `moc_a` gộp vào `ai\xuat_don.json`; file A đã sửa tay thì ghi `(2)`.
-    - Chưa làm: PDF (Q10). Vị trí TEXT khi tách MTEXT F-name tính theo khoảng cách dòng mặc định (`shortcut:` trong mã); nội dung đã kiểm. Hai bẫy khi đo "nằm trọn trong khung":
-  - `entity_bounds` của crate `doc` chỉ ước lượng bề rộng chữ. Phải đo bằng font thật (`cadcraft_render::place_text_entity` / `layout_mtext_entity`). Dim phải đo bằng hợp các đối tượng trong khối `*D`, vì `entity_bounds` của dim cộng thêm lề.
-  - `MS PGothic` nằm trong `msgothic.ttc`. CadCraft chỉ tìm được nó theo tên họ trong thư mục font người dùng (tối đa 200 tệp), nên chép `msgothic.ttc` / `msmincho.ttc` sang `%LOCALAPPDATA%\OHTA_TOOL\cadcraft_fonts` rồi gọi `set_font_dirs`.
-- **PDF của CAP chưa thay.** CadCraft chưa đọc font SHX và chưa có bảng nét `.ctb`, nên `<mã>.pdf` vẫn in bằng ZWCAD/OHTATOOL với `gro.ctb`. Ảnh xem trước dùng font thay thế thì chấp nhận được.
+    - Vị trí TEXT khi tách MTEXT F-name tính theo khoảng cách dòng mặc định (`shortcut:` trong mã); nội dung đã kiểm.
+  - Hai bẫy khi đo "nằm trọn trong khung":
+    - `entity_bounds` của crate `doc` chỉ ước lượng bề rộng chữ. Phải đo bằng font thật (`cadcraft_render::place_text_entity` / `layout_mtext_entity`). Dim phải đo bằng hợp các đối tượng trong khối `*D`, vì `entity_bounds` của dim cộng thêm lề.
+    - `MS PGothic` nằm trong `msgothic.ttc`. CadCraft chỉ tìm được nó theo tên họ trong thư mục font người dùng (tối đa 200 tệp), nên chép `msgothic.ttc` / `msmincho.ttc` sang `%LOCALAPPDATA%\OHTA_TOOL\cadcraft_fonts` rồi gọi `set_font_dirs`.
+- **PDF của CAP (Q10, đã làm ngày 29/11/2026):** CadCraft đọc được SHX của ZWCAD, và bảng nét dựng ngay trong mã. Vì vậy `lamdon cap-csv` in luôn `<mã>.pdf` (`pdf_cap.rs`, `--no-pdf` để bỏ):
+  - Mỗi tấm một trang A3, cửa sổ = `Khung_IN`, vừa trang, căn giữa, tấm gia công in trước.
+  - Lề máy in đặt bằng 0. Nếu để page setup Model của bản vẽ S thì nội dung nhỏ đi 4,5%.
+  - Bảng nét: `ohta_mau` (giữ màu, ACI 4/7 in đen) hoặc `--pdf-gro` (đen hết, màu 1 giữ đỏ, như `03_Guro/plot/gro.ctb`).
+  - Ô `材料寸法チェック` đóng bằng `lopdf` theo `PrintCheckBoxLayout`; chữ vẽ bằng đường viền glyph MS Gothic nên không cần nhúng font.
+  - So với 16 PDF golden (`--pdf-gro`, ghép trang giống nhất):
+    - Cùng số trang, hộp bao nội dung trùng đến từng pixel.
+    - Pixel lệch 2–12%, gần như toàn bộ do nét Rust đậm hơn nét mảnh khử răng cưa của ZWCAD.
+    - 131311 lệch 30% vì golden cũ hơn bản vẽ.
+    - Thứ tự trang khác ở 5 đơn do cài đặt sắp xếp của máy.
+  - Còn khác: khung đứng in ra trang A3 dọc, trong khi ZWCAD xoay 90° trên giấy ngang (`shortcut:` trong mã). Khổ giấy cố định A3, chưa đọc profile in của tab PRINT.
 - **Bước 4 (MCP):** `ve.py`/ezdxf vẫn là đường chính sinh DXF. Agent chỉ dùng MCP để xem, đo và sửa nhỏ trên bản `(2)`.
 - **Đóng gói:** exe `cadcraft` build từ đúng commit ghim, đặt trong `_apps/OhtaTeams_Rust/bin/`, kèm `THIRD_PARTY_NOTICES` ghi giấy phép của CadCraft và các fork craft-libs / egui.
 - **Lộ trình:**
