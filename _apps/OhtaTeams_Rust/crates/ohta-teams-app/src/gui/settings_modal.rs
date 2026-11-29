@@ -6,7 +6,6 @@ use ohta_teams_ai::llm_client::{
 };
 use ohta_teams_ai::pipeline::AiWorkspace;
 use ohta_teams_core::config;
-use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::GraphClient;
 use std::collections::HashSet;
@@ -23,9 +22,14 @@ pub fn SettingsModal() -> Element {
     let mut thu_muc = use_signal(config::thu_muc_goc);
     let mut tu_lm = use_signal(config::tu_lam_moi);
     let mut chu_ky = use_signal(config::chu_ky_lam_moi_giay);
-    let mut tu_chuyen = use_signal(config::tu_chuyen_tiep);
+    // theo từng ô danh sách
+    let mut tu_chuyen = use_signal(|| (0..config::SO_O_DS).map(config::tu_chuyen_tiep).collect::<Vec<bool>>());
+    let mut tb_o = use_signal(|| (0..config::SO_O_DS).map(config::thong_bao_o).collect::<Vec<bool>>());
+    let mut ten_o = use_signal(|| (0..config::SO_O_DS).map(|o| config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()).collect::<Vec<String>>());
+    let mut tk_o = use_signal(|| (state.o_xem)());
+    let co_o: Vec<usize> = (0..config::SO_O_DS).filter(|o| config::o_danh_sach(*o).is_some()).collect();
     let mut ct_chu_ky = use_signal(|| config::doc_reg("ct_chu_ky", "2"));
-    let mut ct_kq = use_signal(config::ket_qua_chuyen);
+    let mut ct_kq = use_signal(|| (0..config::SO_O_DS).map(config::ket_qua_chuyen).collect::<Vec<String>>());
     let mut ct_dang = use_signal(|| false);
     let mut tk_ngay = use_signal(|| 3i64);
     // None = chưa thống kê; Some(Ok((dòng theo đơn, số tin ở chuỗi chưa gắn đơn)))
@@ -76,6 +80,7 @@ pub fn SettingsModal() -> Element {
                         button { class: if (tab)() == 2 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(2), "Nhân viên" }
                         button { class: if (tab)() == 3 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(3), "⚡ Auto" }
                         button { class: if (tab)() == 4 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(4), "🤖 AI" }
+                        button { class: if (tab)() == 5 { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(5), "📋 Danh sách" }
                     }
 
                     if (tab)() == 0 {
@@ -195,12 +200,82 @@ pub fn SettingsModal() -> Element {
                                 }
                             }
                         }
+                    } else if (tab)() == 5 {
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:10px;",
+                            strong { "Danh sách trên thanh đầu" }
+                            div { style: "color:#52606D;font-size:11.5px;", "Cả 2 danh sách cùng tự cập nhật và báo thông báo; nút trên thanh đầu để chuyển nhanh. Ô 1 là danh sách đơn (CLI và làm đơn dùng ô này)." }
+                            for o in 0..config::SO_O_DS {
+                                {
+                                    let ds = config::o_danh_sach(o);
+                                    let duong = ds.as_ref().map(|(t, _)| format!("{} › {} › {}", t.nhom_ten, t.kenh_ten, t.tab_ten)).unwrap_or_else(|| "(chưa chọn)".into());
+                                    let co = ds.is_some();
+                                    let ten_hien = ten_o().get(o).cloned().unwrap_or_default();
+                                    let bat_tb = tb_o().get(o).copied().unwrap_or(true);
+                                    rsx! {
+                                        div { style: "border:1px solid #E4E7EB;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;",
+                                            div { style: "display:flex;align-items:center;gap:8px;",
+                                                strong { style: "min-width:150px;", if o == 0 { "Ô 1 — Danh sách đơn" } else { "Ô 2 — Danh sách báo giá" } }
+                                                span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52606D;font-size:12px;", title: "{duong}", "{duong}" }
+                                                button {
+                                                    class: "btn btn-sec btn-sm",
+                                                    onclick: move |_| {
+                                                        state.chon_cho_o.set(Some(o));
+                                                        state.show_settings.set(false);
+                                                        spawn(async move { crate::gui::mo_nhom(state).await; });
+                                                    },
+                                                    "Chọn…"
+                                                }
+                                                if o > 0 && co {
+                                                    button {
+                                                        class: "btn btn-sec btn-sm",
+                                                        title: "Bỏ danh sách ở ô này",
+                                                        onclick: move |_| {
+                                                            config::ghi_o_danh_sach(o, None);
+                                                            if (state.o_xem)() == o {
+                                                                spawn(async move { crate::gui::xem_o(state, 0).await; state.ds_nen.set(None); });
+                                                            } else {
+                                                                state.ds_nen.set(None);
+                                                            }
+                                                            state.show_settings.set(false);
+                                                        },
+                                                        "Bỏ"
+                                                    }
+                                                }
+                                            }
+                                            if co {
+                                                div { style: "display:flex;align-items:center;gap:8px;",
+                                                    span { style: "min-width:150px;font-size:12.5px;", "Tên trên nút:" }
+                                                    input {
+                                                        class: "input-ui", style: "width:180px;padding:3px 8px;", value: "{ten_hien}",
+                                                        oninput: move |e| { let mut v = ten_o(); if let Some(x) = v.get_mut(o) { *x = e.value(); } ten_o.set(v); }
+                                                    }
+                                                    label { class: "chk",
+                                                        input { r#type: "checkbox", checked: bat_tb, onchange: move |e| { let mut v = tb_o(); if let Some(x) = v.get_mut(o) { *x = e.checked(); } tb_o.set(v); } }
+                                                        span { "Thông báo" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     } else if (tab)() == 3 {
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
                             strong { "Chuyển tiếp chat OHTA-受注 → OHTA-日本" }
-                            label { class: "chk",
-                                input { r#type: "checkbox", checked: (tu_chuyen)(), onchange: move |e| tu_chuyen.set(e.checked()) }
-                                span { "Máy này tự chuyển tiếp chat" }
+                            for o in co_o.clone() {
+                                {
+                                    let ten = config::o_danh_sach(o).map(|x| x.1).unwrap_or_default();
+                                    let bat = tu_chuyen().get(o).copied().unwrap_or(false);
+                                    let kq = ct_kq().get(o).cloned().unwrap_or_default();
+                                    rsx! {
+                                        label { class: "chk",
+                                            input { r#type: "checkbox", checked: bat, onchange: move |e| { let mut v = tu_chuyen(); if let Some(x) = v.get_mut(o) { *x = e.checked(); } tu_chuyen.set(v); } }
+                                            span { "Máy này tự chuyển tiếp chat cho {ten}" }
+                                        }
+                                        div { style: "color:#52606D;font-size:11.5px;margin:-4px 0 0 24px;", "Lần gần nhất: {kq}" }
+                                    }
+                                }
                             }
                             div { style: "display:flex;align-items:center;gap:8px;",
                                 span { "Chu kỳ:" }
@@ -222,21 +297,37 @@ pub fn SettingsModal() -> Element {
                                         ct_dang.set(true);
                                         spawn(async move {
                                             state.lan_chuyen_cuoi.set(chrono::Local::now());
-                                            if let Err(e) = crate::gui::chay_chuyen_tiep(state, None).await {
-                                                config::set_ket_qua_chuyen(&format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
+                                            // các danh sách đang tích; không tích cái nào thì chuyển cho danh sách đang xem
+                                            let mut ds: Vec<usize> = (0..config::SO_O_DS).filter(|o| tu_chuyen().get(*o).copied().unwrap_or(false) && config::o_danh_sach(*o).is_some()).collect();
+                                            if ds.is_empty() {
+                                                ds.push((state.o_xem)());
                                             }
-                                            ct_kq.set(config::ket_qua_chuyen());
+                                            for o in ds {
+                                                if let Err(e) = crate::gui::chay_chuyen_tiep(state, o, None).await {
+                                                    config::set_ket_qua_chuyen(o, &format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
+                                                }
+                                            }
+                                            ct_kq.set((0..config::SO_O_DS).map(config::ket_qua_chuyen).collect());
                                             ct_dang.set(false);
                                         });
                                     },
                                     if ct_dang() { "Đang chuyển…" } else { "Chuyển ngay" }
                                 }
                             }
-                            div { style: "color:#52606D;font-size:11.5px;", "Lần chuyển gần nhất: {ct_kq}" }
                         }
                         div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
                             strong { "Thống kê tin chưa chuyển tiếp" }
                             div { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;",
+                                if co_o.len() > 1 {
+                                    select {
+                                        class: "select-ui",
+                                        value: "{tk_o}",
+                                        onchange: move |e| { if let Ok(v) = e.value().parse() { tk_o.set(v); tk_kq.set(None); } },
+                                        for o in co_o.clone() {
+                                            option { value: "{o}", "{config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()}" }
+                                        }
+                                    }
+                                }
                                 span { "Trong:" }
                                 select {
                                     class: "select-ui",
@@ -253,7 +344,7 @@ pub fn SettingsModal() -> Element {
                                         ct_dang.set(true);
                                         tk_kq.set(None);
                                         spawn(async move {
-                                            tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, tk_ngay()).await));
+                                            tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, tk_o(), tk_ngay()).await));
                                             ct_dang.set(false);
                                         });
                                     },
@@ -268,11 +359,12 @@ pub fn SettingsModal() -> Element {
                                             ct_dang.set(true);
                                             spawn(async move {
                                                 let tu = (chrono::Local::now() - chrono::Duration::days(tk_ngay())).naive_local();
-                                                if let Err(e) = crate::gui::chay_chuyen_tiep(state, Some(tu)).await {
-                                                    config::set_ket_qua_chuyen(&format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
+                                                let o = tk_o();
+                                                if let Err(e) = crate::gui::chay_chuyen_tiep(state, o, Some(tu)).await {
+                                                    config::set_ket_qua_chuyen(o, &format!("{} — {e}", chrono::Local::now().format("%d/%m %H:%M")));
                                                 }
-                                                ct_kq.set(config::ket_qua_chuyen());
-                                                tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, tk_ngay()).await));
+                                                ct_kq.set((0..config::SO_O_DS).map(config::ket_qua_chuyen).collect());
+                                                tk_kq.set(Some(crate::gui::thong_ke_chua_chuyen(state, o, tk_ngay()).await));
                                                 ct_dang.set(false);
                                             });
                                         },
@@ -302,8 +394,8 @@ pub fn SettingsModal() -> Element {
                                                             title: "Mở đơn",
                                                             onclick: move |_| {
                                                                 state.show_settings.set(false);
-                                                                state.detail_editing_col.set(None);
-                                                                state.screen.set(Screen::Detail(id.clone()));
+                                                                let (o, id) = (tk_o(), id.clone());
+                                                                spawn(async move { crate::gui::mo_don_o(state, o, id).await; });
                                                             },
                                                             span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", "{x.title}" }
                                                             strong { "{x.so_tin} tin" }
@@ -435,7 +527,13 @@ pub fn SettingsModal() -> Element {
                             config::set_thu_muc_goc(&tm);
                             config::set_tu_lam_moi((tu_lm)());
                             config::set_chu_ky_lam_moi_giay((chu_ky)());
-                            config::set_tu_chuyen_tiep((tu_chuyen)());
+                            for o in 0..config::SO_O_DS {
+                                config::set_tu_chuyen_tiep(o, tu_chuyen().get(o).copied().unwrap_or(false));
+                                config::set_thong_bao_o(o, tb_o().get(o).copied().unwrap_or(true));
+                                if config::o_danh_sach(o).is_some() {
+                                    config::ghi_ten_o(o, &ten_o().get(o).cloned().unwrap_or_default());
+                                }
+                            }
                             config::ghi_reg("ct_chu_ky", &ct_chu_ky());
                             let an_set: HashSet<String> = (nv_an)();
                             config::set_nhan_vien_an(&an_set);
@@ -468,7 +566,7 @@ pub fn SettingsModal() -> Element {
                             state.chu_ky_giay.set((chu_ky)());
                             state.thu_muc_goc_label.set(tm);
                             state.gop_danh_ba();
-                            let _ = ghi_dang_lam_tu_don(&(state.don)());
+                            let _ = state.ghi_dang_lam(&(state.don)());
                             state.show_settings.set(false);
                             state.bao("Đã lưu cài đặt.", false);
                         },

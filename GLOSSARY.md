@@ -90,6 +90,18 @@ _Avoid_: test DXF, kiểm CadCraft
 Một yêu cầu gia công của khách, là một dòng trong danh sách đơn trên Teams; có thư mục đơn và một chuỗi trao đổi.
 _Avoid_: order, job
 
+**Danh sách đơn**:
+Danh sách trên Teams (tab ở kênh đơn, vd 注文書2026.1-VN) mà mỗi dòng là một đơn.
+_Avoid_: list, tab đơn
+
+**Báo giá**:
+Một yêu cầu báo giá của khách, là một dòng trong danh sách báo giá. Chưa có quy trình làm (đọc → vẽ → CAP → gửi check) như đơn.
+_Avoid_: đơn (khi nói về báo giá)
+
+**Danh sách báo giá**:
+Danh sách trên Teams (tab BÁO GIÁ ở kênh 見積り của OHTA-日本) mà mỗi dòng là một báo giá.
+_Avoid_: danh sách đơn (khi nói về báo giá)
+
 **Kênh đơn**:
 Kênh Teams có tab danh sách đơn (OHTA-日本); trao đổi về đơn và gửi check diễn ra ở đây.
 _Avoid_: kênh chat, nhóm (khi nói về kênh)

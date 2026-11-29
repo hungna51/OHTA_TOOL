@@ -994,7 +994,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     let moc = since
                         .as_deref()
                         .and_then(|s| ohta_teams_core::parse_graph::doc_ngay(s))
-                        .or_else(config::moc_chuyen)
+                        .or_else(|| config::moc_chuyen(0))
                         .unwrap_or_else(|| {
                             let today = chrono::Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap();
                             chrono::TimeZone::from_local_datetime(&chrono::Local, &today).unwrap()

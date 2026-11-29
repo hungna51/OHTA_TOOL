@@ -11,6 +11,7 @@ use ohta_teams_core::table_rules::{
     nhom_theo_han, tach_nhan, LOC_CAU_HOI, LOC_DANG_CHECK, LOC_DANG_TK, LOC_KHAC, LOC_QUA_HAN,
     LOC_TAT_CA,
 };
+use ohta_teams_core::bo_loc::{self, BoLoc};
 use ohta_teams_core::{CotList, DonTeams};
 use std::collections::{BTreeMap, HashSet};
 
@@ -27,6 +28,9 @@ pub fn OrderListView() -> Element {
     let mut drag_col = use_signal(|| None::<String>);
     let mut bulk_cot = use_signal(String::new);
     let mut bulk_val = use_signal(String::new);
+    // bộ lọc kiểu Teams của danh sách đang xem: (list_id, bộ lọc); đổi danh sách thì nạp bộ lọc đã lưu của nó
+    let mut loc_tc = use_signal(|| (String::new(), BoLoc::default()));
+    let mut hien_loc = use_signal(|| false);
 
     let don_all = (state.don)();
     let cots = state.cot_hien();
@@ -42,13 +46,23 @@ pub fn OrderListView() -> Element {
     let ct_on = (cua_toi)();
     let xong_on = (ca_da_xong)();
 
-    let co_ban: Vec<&DonTeams> = don_all
+    let list_id_loc = (state.tab_cfg)().map(|t| t.list_id).unwrap_or_default();
+    if loc_tc.peek().0 != list_id_loc {
+        loc_tc.set((list_id_loc.clone(), bo_loc::doc(&list_id_loc)));
+    }
+    let bl = loc_tc().1;
+    let so_loc = bl.so_cot();
+
+    let nen: Vec<&DonTeams> = don_all
         .iter()
         .filter(|d| dang_tim || xong_on || !d.da_xong)
         .filter(|d| !ct_on || d.cua_toi(&toi))
         .filter(|d| khop_tim(d, &kw))
         .filter(|d| nv_id.is_empty() || ohta_teams_core::edit_order::co_nguoi(d, &all_cots, &nv_id))
         .collect();
+    // số dòng theo từng giá trị, đếm trên các dòng trước khi áp bảng lọc
+    let dem_cot: Vec<Vec<(String, usize)>> = if hien_loc() { cots.iter().map(|c| bo_loc::dem(&nen, c)).collect() } else { Vec::new() };
+    let co_ban: Vec<&DonTeams> = nen.iter().copied().filter(|d| bl.khop(d, &all_cots, &toi)).collect();
 
     let mut dem_nhom: BTreeMap<&str, usize> = BTreeMap::new();
     for d in &co_ban {
@@ -131,6 +145,15 @@ pub fn OrderListView() -> Element {
                         span { "Tự cập nhật" }
                     }
                     button {
+                        class: if so_loc > 0 { "btn btn-sm" } else { "btn btn-sec btn-sm" },
+                        title: "Lọc theo từng cột như Microsoft Teams",
+                        onclick: move |_| { let v = hien_loc(); hien_loc.set(!v); },
+                        span { "⛛ Bộ lọc" }
+                        if so_loc > 0 {
+                            span { style: "background:#D92D20;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;", "{so_loc}" }
+                        }
+                    }
+                    button {
                         class: "btn btn-sec btn-sm",
                         onclick: move |_| state.show_columns.set(true),
                         KoboyoIcon { d: icons::COLUMNS, size: 13, color: "#102A43" }
@@ -157,6 +180,10 @@ pub fn OrderListView() -> Element {
                 {chip(loc_nhanh, LOC_DANG_TK, "Đang triển khai", *dem_nhom.get(LOC_DANG_TK).unwrap_or(&0), "#E0F2FE", "#0369A1", "#BAE6FD")}
                 {chip(loc_nhanh, LOC_KHAC, "Chưa triển khai / Khác", *dem_nhom.get(LOC_KHAC).unwrap_or(&0), "#F8FAFC", "#475569", "#E2E8F0")}
             }
+        }
+
+        if hien_loc() {
+            BangLoc { cots: cots.clone(), dem_cot: dem_cot.clone(), so_dong: co_ban.len(), loc: loc_tc, hien: hien_loc }
         }
 
         if !(chon_ids)().is_empty() {
@@ -189,6 +216,7 @@ pub fn OrderListView() -> Element {
                     KoboyoIcon { d: icons::CHECK, size: 13, color: "#FFFFFF" }
                     span { "Áp dụng" }
                 }
+                if (state.o_xem)() == 0 {
                 button {
                     class: "btn btn-sec btn-sm",
                     onclick: move |_| {
@@ -228,6 +256,7 @@ pub fn OrderListView() -> Element {
                     },
                     KoboyoIcon { d: icons::ROBOT, size: 13, color: "#3F46B5" }
                     span { "Phòng AI" }
+                }
                 }
                 button {
                     class: "btn btn-sec btn-sm",
@@ -354,6 +383,145 @@ pub fn OrderListView() -> Element {
                     }
                     if loc.is_empty() {
                         tr { td { colspan: "{cots.len() + 1}", style: "padding:18px;color:#52606D;", "Không có đơn nào khớp bộ lọc hiện tại." } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Bảng lọc trượt bên phải: mỗi cột một mục; cột ngày lọc theo khoảng, cột khác tích giá trị.
+#[component]
+fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usize, loc: Signal<(String, BoLoc)>, hien: Signal<bool>) -> Element {
+    let mut hien = hien;
+    let mut mo_rong = use_signal(HashSet::<String>::new);
+    let mut tim_cot = use_signal(BTreeMap::<String, String>::new);
+    let bl = loc().1;
+    // ghi bộ lọc mới vào tín hiệu + tệp (closure chỉ chứa Signal nên Copy, dùng được ở nhiều nút)
+    let mut dat = move |b: BoLoc| {
+        let id = loc.peek().0.clone();
+        let _ = bo_loc::ghi(&id, &b);
+        loc.set((id, b));
+    };
+    rsx! {
+        div {
+            style: "position:fixed;top:52px;right:0;bottom:30px;width:330px;background:#fff;border-left:1px solid #D9E2EC;box-shadow:-6px 0 18px rgba(0,0,0,.10);z-index:800;display:flex;flex-direction:column;",
+            div { style: "display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #E4E7EB;",
+                div {
+                    strong { "Bộ lọc" }
+                    div { style: "font-size:11.5px;color:#7B8794;", "{so_dong} mục" }
+                }
+                div { style: "display:flex;gap:6px;",
+                    button { class: "btn btn-sec btn-sm", disabled: bl.so_cot() == 0, onclick: move |_| dat(BoLoc::default()), "Xoá" }
+                    button { class: "btn btn-sec btn-sm", onclick: move |_| hien.set(false), "×" }
+                }
+            }
+            div { style: "overflow:auto;flex:1;padding:4px 12px 12px;",
+                for (c, ds) in cots.into_iter().zip(dem_cot.into_iter()) {
+                    {
+                        let ten = c.ten.clone();
+                        let la_nguoi = c.loai == "personOrGroup";
+                        if c.loai == "dateTime" {
+                            let (tu, den) = bl.ngay.get(&ten).cloned().unwrap_or_default();
+                            let (t1, t2, t3) = (ten.clone(), ten.clone(), ten.clone());
+                            let dang = !tu.is_empty() || !den.is_empty();
+                            rsx! {
+                                div { style: "padding:8px 0;border-bottom:1px solid #F0F4F8;",
+                                    div { style: "display:flex;justify-content:space-between;align-items:center;",
+                                        strong { style: "font-size:12.5px;", "{c.tieu_de}" }
+                                        if dang {
+                                            span {
+                                                style: "font-size:11.5px;color:#3F46B5;cursor:pointer;",
+                                                onclick: move |_| { let mut b = loc.peek().1.clone(); b.ngay.remove(&t3); dat(b); },
+                                                "Bất cứ lúc nào"
+                                            }
+                                        } else {
+                                            span { style: "font-size:11.5px;color:#7B8794;", "Bất cứ lúc nào" }
+                                        }
+                                    }
+                                    div { style: "display:flex;gap:6px;align-items:center;margin-top:4px;font-size:12px;",
+                                        span { "Từ" }
+                                        input {
+                                            class: "input-ui", r#type: "date", style: "padding:2px 6px;", value: "{tu}",
+                                            onchange: move |e| { let mut b = loc.peek().1.clone(); let cu = b.ngay.get(&t1).cloned().unwrap_or_default(); b.ngay.insert(t1.clone(), (e.value(), cu.1)); dat(b); }
+                                        }
+                                        span { "đến" }
+                                        input {
+                                            class: "input-ui", r#type: "date", style: "padding:2px 6px;", value: "{den}",
+                                            onchange: move |e| { let mut b = loc.peek().1.clone(); let cu = b.ngay.get(&t2).cloned().unwrap_or_default(); b.ngay.insert(t2.clone(), (cu.0, e.value())); dat(b); }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            let chon = bl.chon.get(&ten).cloned().unwrap_or_default();
+                            let mut opts = ds;
+                            if la_nguoi {
+                                opts.insert(0, (bo_loc::TOI.to_string(), 0));
+                            }
+                            let tong = opts.len();
+                            let rong = mo_rong().contains(&ten);
+                            let tu_tim = tim_cot().get(&ten).cloned().unwrap_or_default();
+                            let q = bo_dau(&tu_tim);
+                            let hien_ds: Vec<(String, usize)> = opts
+                                .into_iter()
+                                .filter(|(v, _)| q.is_empty() || bo_dau(v).contains(&q) || bo_dau(&ohta_teams_core::biet_danh::cua(v)).contains(&q))
+                                .take(if rong { 300 } else { 5 })
+                                .collect();
+                            let (t_mo, t_tim) = (ten.clone(), ten.clone());
+                            rsx! {
+                                div { style: "padding:8px 0;border-bottom:1px solid #F0F4F8;",
+                                    div { style: "display:flex;justify-content:space-between;align-items:center;",
+                                        strong { style: "font-size:12.5px;", "{c.tieu_de}" }
+                                        if !chon.is_empty() {
+                                            span { style: "background:#E0E7FF;color:#3F46B5;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700;", "{chon.len()}" }
+                                        }
+                                    }
+                                    if rong && tong > 8 {
+                                        input {
+                                            class: "input-ui", style: "margin-top:4px;padding:3px 8px;", placeholder: "Tìm trong cột…", value: "{tu_tim}",
+                                            oninput: move |e| { let mut m = tim_cot(); m.insert(t_tim.clone(), e.value()); tim_cot.set(m); }
+                                        }
+                                    }
+                                    for (v, n) in hien_ds {
+                                        {
+                                            let da = chon.contains(&v);
+                                            let (tc, vc) = (ten.clone(), v.clone());
+                                            let nhan = if v.is_empty() { "(Trống)".to_string() } else if la_nguoi { ohta_teams_core::biet_danh::hien(&v) } else { v.clone() };
+                                            let (bg, fg) = if c.loai == "choice" && !v.is_empty() { ohta_teams_core::mau_lua_chon::mau(&c.ten, &v) } else { ("transparent".to_string(), "#102A43".to_string()) };
+                                            rsx! {
+                                                label { class: "chk", style: "display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12.5px;",
+                                                    input {
+                                                        r#type: "checkbox", checked: da,
+                                                        onchange: move |e| {
+                                                            let mut b = loc.peek().1.clone();
+                                                            let ds = b.chon.entry(tc.clone()).or_default();
+                                                            ds.retain(|x| x != &vc);
+                                                            if e.checked() { ds.push(vc.clone()); }
+                                                            if ds.is_empty() { b.chon.remove(&tc); }
+                                                            dat(b);
+                                                        }
+                                                    }
+                                                    span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
+                                                        span { class: "pill", style: "background:{bg};color:{fg};", title: "{v}", "{nhan}" }
+                                                    }
+                                                    if n > 0 {
+                                                        span { style: "color:#9AA5B1;font-size:11px;", "{n}" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if tong > 5 {
+                                        span {
+                                            style: "font-size:11.5px;color:#3F46B5;cursor:pointer;",
+                                            onclick: move |_| { let mut s = mo_rong(); if !s.remove(&t_mo) { s.insert(t_mo.clone()); } mo_rong.set(s); },
+                                            if rong { "Thu gọn" } else { "Xem tất cả ({tong})" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

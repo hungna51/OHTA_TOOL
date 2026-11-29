@@ -13,6 +13,10 @@ pub struct ThongBao {
     pub noi_dung: String,
     pub luc: DateTime<Local>,
     pub da_doc: bool,
+    /// ô danh sách của đơn (0 = danh sách đơn, 1 = danh sách báo giá)
+    pub o: usize,
+    /// tên ngắn của danh sách để ghi đằng trước; rỗng khi chỉ có một danh sách
+    pub ds_ten: String,
 }
 
 /// Các trang delta → (mã đơn đã đổi/thêm, mã đơn đã xoá), không trùng.

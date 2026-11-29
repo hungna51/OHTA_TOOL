@@ -5,7 +5,6 @@ use chrono::Local;
 use dioxus::prelude::*;
 use ohta_teams_ai::pipeline::tao_moi_truong_ai;
 use ohta_teams_core::config;
-use ohta_teams_core::dang_lam::ghi_dang_lam_tu_don;
 use ohta_teams_core::edit_order::{body_sua_don, phan_tich_lenh_set, CHUA_CO_MA};
 use ohta_teams_core::parse_graph::{doc_don, khop_cot, url_teams_mo_don};
 use ohta_teams_core::{biet_danh, mau_lua_chon};
@@ -177,7 +176,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                         class: if dang_chon_pin { "btn btn-sec btn-sm" } else { "btn btn-sm" },
                         onclick: move |_| {
                             config::set_don_chon(if dang_chon_pin { "" } else { &d_pin.id });
-                            let _ = ghi_dang_lam_tu_don(&(state.don)());
+                            let _ = state.ghi_dang_lam(&(state.don)());
                             state.detail_tick.set((state.detail_tick)().wrapping_add(1));
                         },
                         KoboyoIcon { d: icons::PIN, size: 13, color: pin_color }
@@ -194,7 +193,8 @@ pub fn OrderDetailView(don_id: String) -> Element {
                             KoboyoIcon { d: icons::FOLDER, size: 13, color: "#102A43" }
                             span { "Thư mục" }
                         }
-                        {
+                        // báo giá chưa có quy trình cho AI → ẩn Môi trường AI / Phòng AI ở danh sách báo giá
+                        if (state.o_xem)() == 0 {{
                             let t_ai = d.title.clone();
                             rsx! {
                                 button {
@@ -213,9 +213,9 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                     span { "Môi trường AI" }
                                 }
                             }
-                        }
+                        }}
                     }
-                    {
+                    if (state.o_xem)() == 0 {{
                         let aid = d.id.clone();
                         let atitle = d.title.clone();
                         rsx! {
@@ -226,7 +226,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                                 span { "Phòng AI" }
                             }
                         }
-                    }
+                    }}
                     button {
                         class: "btn btn-sec btn-sm",
                         onclick: move |_| {
@@ -683,7 +683,7 @@ pub async fn lam_moi_chi_tiet(mut state: GuiState, don_id: String) {
                 if let Some(pos) = ds.iter().position(|x| x.id == don_id) {
                     ds[pos] = sau;
                     state.don.set(ds.clone());
-                    let _ = ghi_dang_lam_tu_don(&ds);
+                    let _ = state.ghi_dang_lam(&ds);
                 }
             }
             state.detail_tick.set((state.detail_tick)().wrapping_add(1));

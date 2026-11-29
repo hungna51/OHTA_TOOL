@@ -101,7 +101,10 @@ pub fn ghi_reg(ten: &str, gia_tri: &str) {
 }
 
 pub fn tab_chon() -> Option<TabDaChon> {
-    let raw = doc_reg("tab_chon", "");
+    doc_tab(&doc_reg("tab_chon", ""))
+}
+
+fn doc_tab(raw: &str) -> Option<TabDaChon> {
     let p: Vec<&str> = raw.split('\n').collect();
     if p.len() != 8 {
         return None;
@@ -119,7 +122,11 @@ pub fn tab_chon() -> Option<TabDaChon> {
 }
 
 pub fn ghi_tab_chon(t: &TabDaChon) {
-    let joined = [
+    ghi_reg("tab_chon", &chuoi_tab(t));
+}
+
+fn chuoi_tab(t: &TabDaChon) -> String {
+    [
         t.nhom_id.as_str(),
         t.nhom_ten.as_str(),
         t.kenh_id.as_str(),
@@ -129,8 +136,54 @@ pub fn ghi_tab_chon(t: &TabDaChon) {
         t.list_id.as_str(),
         t.list_url.as_str(),
     ]
-    .join("\n");
-    ghi_reg("tab_chon", &joined);
+    .join("\n")
+}
+
+/// Số ô danh sách (ô 0 = danh sách đơn, là "tab đã chọn" cũ mà CLI / skill làm đơn dùng; ô 1 = danh sách báo giá).
+pub const SO_O_DS: usize = 2;
+
+/// Khoá registry riêng cho ô `o`: ô 0 giữ tên cũ (tương thích), ô khác thêm hậu tố.
+fn khoa_o(goc: &str, o: usize) -> String {
+    if o == 0 { goc.to_string() } else { format!("{goc}_o{}", o + 1) }
+}
+
+/// Danh sách ở ô `o` và tên ngắn (mặc định tên tab).
+pub fn o_danh_sach(o: usize) -> Option<(TabDaChon, String)> {
+    let t = if o == 0 { tab_chon() } else { doc_tab(&doc_reg(&khoa_o("tab_chon", o), "")) }?;
+    let ten = doc_reg(&khoa_o("ds_ten", o), "");
+    let ten = if ten.trim().is_empty() { t.tab_ten.clone() } else { ten };
+    Some((t, ten))
+}
+
+/// Ghi / bỏ danh sách ở ô `o` (ô 0 không bỏ được: CLI cần nó).
+pub fn ghi_o_danh_sach(o: usize, t: Option<&TabDaChon>) {
+    match (o, t) {
+        (0, Some(t)) => ghi_tab_chon(t),
+        (0, None) => {}
+        (_, t) => ghi_reg(&khoa_o("tab_chon", o), &t.map(chuoi_tab).unwrap_or_default()),
+    }
+}
+
+pub fn ghi_ten_o(o: usize, ten: &str) {
+    ghi_reg(&khoa_o("ds_ten", o), ten.trim());
+}
+
+/// Ô đang xem (nhớ qua lần mở app).
+pub fn o_dang_xem() -> usize {
+    doc_reg("ds_xem", "0").parse::<usize>().unwrap_or(0).min(SO_O_DS - 1)
+}
+
+pub fn set_o_dang_xem(o: usize) {
+    ghi_reg("ds_xem", &o.to_string());
+}
+
+/// Bật thông báo cho danh sách ở ô `o` (mặc định bật).
+pub fn thong_bao_o(o: usize) -> bool {
+    doc_reg(&khoa_o("tb_bat", o), "1") != "0"
+}
+
+pub fn set_thong_bao_o(o: usize, v: bool) {
+    ghi_reg(&khoa_o("tb_bat", o), if v { "1" } else { "0" });
 }
 
 pub fn thu_muc_goc() -> String {
@@ -190,22 +243,22 @@ pub fn set_an_o_trong(v: bool) {
     ghi_reg("an_o_trong", if v { "1" } else { "" });
 }
 
-pub fn tu_chuyen_tiep() -> bool {
-    doc_reg("ct_bat", "0") == "1"
+pub fn tu_chuyen_tiep(o: usize) -> bool {
+    doc_reg(&khoa_o("ct_bat", o), "0") == "1"
 }
 
-pub fn set_tu_chuyen_tiep(v: bool) {
-    ghi_reg("ct_bat", if v { "1" } else { "0" });
-    if v && moc_chuyen().is_none() {
+pub fn set_tu_chuyen_tiep(o: usize, v: bool) {
+    ghi_reg(&khoa_o("ct_bat", o), if v { "1" } else { "0" });
+    if v && moc_chuyen(o).is_none() {
         let today = Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap();
         if let Some(dt) = Local.from_local_datetime(&today).single() {
-            set_moc_chuyen(Some(dt));
+            set_moc_chuyen(o, Some(dt));
         }
     }
 }
 
-pub fn moc_chuyen() -> Option<DateTime<Local>> {
-    let s = doc_reg("ct_moc", "");
+pub fn moc_chuyen(o: usize) -> Option<DateTime<Local>> {
+    let s = doc_reg(&khoa_o("ct_moc", o), "");
     if s.is_empty() {
         return None;
     }
@@ -214,17 +267,17 @@ pub fn moc_chuyen() -> Option<DateTime<Local>> {
         .map(|dt| dt.with_timezone(&Local))
 }
 
-pub fn set_moc_chuyen(v: Option<DateTime<Local>>) {
+pub fn set_moc_chuyen(o: usize, v: Option<DateTime<Local>>) {
     let s = v.map(|d| d.to_rfc3339()).unwrap_or_default();
-    ghi_reg("ct_moc", &s);
+    ghi_reg(&khoa_o("ct_moc", o), &s);
 }
 
-pub fn ket_qua_chuyen() -> String {
-    doc_reg("ct_kq", "")
+pub fn ket_qua_chuyen(o: usize) -> String {
+    doc_reg(&khoa_o("ct_kq", o), "")
 }
 
-pub fn set_ket_qua_chuyen(v: &str) {
-    ghi_reg("ct_kq", v);
+pub fn set_ket_qua_chuyen(o: usize, v: &str) {
+    ghi_reg(&khoa_o("ct_kq", o), v);
 }
 
 pub fn cot_hien_saved(list_id: &str) -> Vec<String> {

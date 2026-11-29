@@ -93,8 +93,25 @@ pub struct GuiState {
     pub moc_delta: Signal<Option<(String, String)>>,
     pub thong_bao: Signal<Vec<ThongBao>>,
     pub show_thong_bao: Signal<bool>,
-    /// (ngày, mã đơn đã nhắc hạn trong ngày đó)
+    /// (ngày, "ô:mã đơn" đã nhắc hạn trong ngày đó)
     pub da_nhac: Signal<(chrono::NaiveDate, Vec<String>)>,
+    /// ô danh sách đang xem (0 = danh sách đơn, 1 = danh sách báo giá)
+    pub o_xem: Signal<usize>,
+    /// danh sách ở ô kia, giữ ở nền: vẫn hỏi phần thay đổi và báo thông báo
+    pub ds_nen: Signal<Option<DsNen>>,
+    /// đang chọn danh sách (nhóm → kênh → tab) cho ô nào
+    pub chon_cho_o: Signal<Option<usize>>,
+}
+
+/// Một danh sách không đang xem nhưng vẫn chạy nền.
+#[derive(Clone, PartialEq)]
+pub struct DsNen {
+    pub o: usize,
+    pub cfg: TabDaChon,
+    pub tab_don: Option<TabTeams>,
+    pub don: Vec<DonTeams>,
+    pub cots: Vec<CotList>,
+    pub moc: Option<String>,
 }
 
 impl GuiState {
@@ -119,6 +136,24 @@ impl GuiState {
         self.danh_ba.set(loc);
     }
 
+    /// Ghi dang_lam.json (CLI / skill làm đơn đọc) — chỉ khi đang xem danh sách đơn; báo giá không ghi vào.
+    pub fn ghi_dang_lam(&self, ds: &[DonTeams]) -> Result<(), String> {
+        if *self.o_xem.peek() != 0 {
+            return Ok(());
+        }
+        ghi_dang_lam_tu_don(ds)
+    }
+
+    /// Đặt danh sách đã có sẵn (đơn đã gắn đường dẫn Teams) làm danh sách đang xem.
+    pub fn dat_don_san(&mut self, cots: Vec<CotList>, ds: Vec<DonTeams>) {
+        let db = danh_ba(&ds, &cots);
+        self.cots.set(cots);
+        self.don.set(ds.clone());
+        self.danh_ba_don.set(db);
+        self.gop_danh_ba();
+        let _ = self.ghi_dang_lam(&ds);
+    }
+
     pub fn dat_don(&mut self, tho: &ThoList, mut ds: Vec<DonTeams>) {
         let td = (self.tab_don)();
         let tc = (self.tab_cfg)();
@@ -138,7 +173,7 @@ impl GuiState {
         self.don.set(ds.clone());
         self.danh_ba_don.set(db);
         self.gop_danh_ba();
-        if let Err(e) = ghi_dang_lam_tu_don(&ds) {
+        if let Err(e) = self.ghi_dang_lam(&ds) {
             self.bao(format!("Đã tải đơn (chưa ghi được dang_lam.json: {e})"), true);
         }
     }
@@ -209,11 +244,13 @@ pub fn launch_gui() {
 fn ohta_teams_app_root() -> Element {
     let gc_init = tao_graph_tu_exe();
     let da_vao = GraphClient::da_co_dang_nhap();
+    // mở lại đúng ô đã xem lần trước (ô trống thì về danh sách đơn)
+    let o_dau = Some(config::o_dang_xem()).filter(|o| config::o_danh_sach(*o).is_some()).unwrap_or(0);
     let mut state = use_context_provider(|| GuiState {
         gc: Signal::new(gc_init),
         screen: Signal::new(if da_vao { Screen::Groups } else { Screen::Login }),
         toi_ten: Signal::new(String::new()),
-        tab_cfg: Signal::new(config::tab_chon()),
+        tab_cfg: Signal::new(config::o_danh_sach(o_dau).map(|x| x.0)),
         tab_don: Signal::new(None),
         don: Signal::new(Vec::new()),
         cots: Signal::new(Vec::new()),
@@ -247,6 +284,9 @@ fn ohta_teams_app_root() -> Element {
         thong_bao: Signal::new(Vec::new()),
         show_thong_bao: Signal::new(false),
         da_nhac: Signal::new((Local::now().date_naive(), Vec::new())),
+        o_xem: Signal::new(o_dau),
+        ds_nen: Signal::new(None),
+        chon_cho_o: Signal::new(None),
     });
 
     // Khởi động sau đăng nhập
@@ -273,14 +313,16 @@ fn ohta_teams_app_root() -> Element {
                 cua_so.set_visible(true);
                 cua_so.set_focus();
                 if !id.is_empty() {
+                    let (o, id) = match id.split_once('/') {
+                        Some((a, b)) => (a.parse().unwrap_or(0), b.to_string()),
+                        None => ((state.o_xem)(), id),
+                    };
                     let mut v = (state.thong_bao)();
-                    for t in v.iter_mut().filter(|t| t.don_id == id) {
+                    for t in v.iter_mut().filter(|t| t.don_id == id && t.o == o) {
                         t.da_doc = true;
                     }
                     state.thong_bao.set(v);
-                    state.detail_editing_col.set(None);
-                    state.screen.set(Screen::Detail(id));
-                    state.detail_tick.set((state.detail_tick)().wrapping_add(1));
+                    mo_don_o(state, o, id).await;
                 }
             }
         }
@@ -298,7 +340,11 @@ fn ohta_teams_app_root() -> Element {
             let Some(tab_cfg) = (state.tab_cfg)() else { continue; };
             if !(state.don)().is_empty() {
                 cap_nhat_delta(state, &gc, &tab_cfg).await;
-                nhac_han(state);
+                nhac_han(state, (state.o_xem)(), &(state.don)());
+            }
+            cap_nhat_delta_nen(state, &gc).await;
+            if let Some(n) = (state.ds_nen)() {
+                nhac_han(state, n.o, &n.don);
             }
             match (state.screen)() {
                 // shortcut: danh sách đơn tải lại toàn bộ chỉ khi delta chưa có mốc (lần đầu / mốc hỏng)
@@ -313,7 +359,7 @@ fn ohta_teams_app_root() -> Element {
                             if moi != cu {
                                 state.dat_don(&tho, ds);
                             } else {
-                                let _ = ghi_dang_lam_tu_don(&(state.don)());
+                                let _ = state.ghi_dang_lam(&(state.don)());
                             }
                             if matches!((state.screen)(), Screen::Orders) {
                                 let tong = (state.don)().len();
@@ -351,7 +397,7 @@ fn ohta_teams_app_root() -> Element {
                                 let changed = dau_van_tay_danh_sach(&[ds[pos].clone()]) != dau_van_tay_danh_sach(&[sau.clone()]);
                                 ds[pos] = sau;
                                 state.don.set(ds.clone());
-                                let _ = ghi_dang_lam_tu_don(&ds);
+                                let _ = state.ghi_dang_lam(&ds);
                                 if changed {
                                     state.bao(
                                         format!("Đã tự cập nhật đơn ({})", Local::now().format("%H:%M:%S")),
@@ -367,11 +413,14 @@ fn ohta_teams_app_root() -> Element {
                 _ => {}
             }
 
-            if config::tu_chuyen_tiep()
+            let bat: Vec<usize> = (0..config::SO_O_DS).filter(|o| config::tu_chuyen_tiep(*o)).collect();
+            if !bat.is_empty()
                 && (Local::now() - (state.lan_chuyen_cuoi)()) >= chrono::Duration::minutes(config::doc_reg("ct_chu_ky", "2").parse::<i64>().unwrap_or(2).clamp(1, 60))
             {
                 state.lan_chuyen_cuoi.set(Local::now());
-                let _ = chay_chuyen_tiep_tu_dong(state).await;
+                for o in bat {
+                    let _ = chay_chuyen_tiep(state, o, None).await;
+                }
             }
         }
     });
@@ -388,19 +437,16 @@ fn ohta_teams_app_root() -> Element {
                 div { class: "hd-left",
                     div { class: "logo", "OT" }
                     span { class: "hd-title", "OHTA Teams" }
-                    if let Some(tc) = tab_cur.clone() {
-                        {
-                            let tc_click = tc.clone();
-                            rsx! {
+                    if tab_cur.is_some() {
+                        for o in 0..config::SO_O_DS {
+                            if let Some((tc, ten)) = config::o_danh_sach(o) {
                                 button {
                                     class: "btn-hd",
-                                    title: "Chuyển sang tab Lists / kênh / nhóm khác",
-                                    onclick: move |_| {
-                                        let t = tc_click.clone();
-                                        spawn(async move { mo_tabs_kenh(state, t.nhom_id, t.nhom_ten, t.kenh_id, t.kenh_ten).await; });
-                                    },
+                                    style: if o == (state.o_xem)() { "background:rgba(255,255,255,.30);font-weight:700;box-shadow:inset 0 -2px 0 #FFFFFF;" } else { "opacity:.85;" },
+                                    title: "{tc.nhom_ten} › {tc.kenh_ten} › {tc.tab_ten} — đổi trong Cài đặt → Danh sách",
+                                    onclick: move |_| { spawn(async move { xem_o(state, o).await; }); },
                                     KoboyoIcon { d: icons::FOLDER, size: 13, color: "#FFFFFF" }
-                                    span { "{tc.nhom_ten} › {tc.kenh_ten} › {tc.tab_ten}" }
+                                    span { "{ten}" }
                                 }
                             }
                         }
@@ -726,44 +772,65 @@ fn render_columns_modal(mut state: GuiState) -> Element {
     }
 }
 
+/// Tên ngắn của ô để ghi đằng trước thông báo; rỗng khi chỉ có một danh sách.
+fn ten_o_tb(o: usize) -> String {
+    if (0..config::SO_O_DS).filter(|x| config::o_danh_sach(*x).is_some()).count() > 1 {
+        config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()
+    } else {
+        String::new()
+    }
+}
+
+/// Kết quả hỏi phần thay đổi một danh sách.
+enum KqDelta {
+    /// mốc mới, danh sách mới nếu có đổi (kèm số dòng đổi), thông báo
+    Xong(String, Option<(Vec<DonTeams>, usize)>, Vec<ThongBao>),
+    /// lỗi giữa chừng: giữ dữ liệu và mốc cũ, lần sau hỏi lại
+    ThuLai,
+    /// mốc hỏng: phải tải lại cả danh sách
+    MocHong,
+}
+
 /// Hỏi Teams phần thay đổi từ mốc trước; đơn đổi thì tải lại riêng đơn đó, so cũ/mới để báo.
-/// Lỗi giữa chừng thì giữ mốc cũ (lần sau hỏi lại); mốc hỏng thì bỏ để vòng nền tải lại cả danh sách.
-async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaChon) {
-    let moc = (state.moc_delta)().filter(|(l, _)| *l == tab_cfg.list_id).map(|x| x.1);
+#[allow(clippy::too_many_arguments)]
+async fn delta_ds(
+    gc: &GraphClient,
+    tab_cfg: &TabDaChon,
+    td: Option<&TabTeams>,
+    moc: Option<String>,
+    ds_cu: &[DonTeams],
+    cots: &[CotList],
+    ten_map: &HashMap<String, String>,
+    toi: &str,
+    o: usize,
+) -> KqDelta {
     let Some(moc) = moc else {
-        if let Ok((_, m)) = gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, None).await {
-            state.moc_delta.set(Some((tab_cfg.list_id.clone(), m)));
-        }
-        return;
+        return match gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, None).await {
+            Ok((_, m)) => KqDelta::Xong(m, None, Vec::new()),
+            Err(_) => KqDelta::ThuLai,
+        };
     };
-    let (trang, moc_moi) = match gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, Some(&moc)).await {
-        Ok(x) => x,
-        Err(_) => {
-            state.moc_delta.set(None);
-            return;
-        }
+    let Ok((trang, moc_moi)) = gc.delta_list(&tab_cfg.site_id, &tab_cfg.list_id, Some(&moc)).await else {
+        return KqDelta::MocHong;
     };
     let (doi, xoa) = thong_bao::doc_delta(&trang);
-    let mut ds = (state.don)();
-    let toi = (state.toi_ten)();
-    let cots = (state.cots)();
-    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
-    let td = (state.tab_don)();
+    let mut ds = ds_cu.to_vec();
+    let ds_ten = ten_o_tb(o);
     let mut moi_tb = Vec::new();
     for id in &doi {
-        let Ok(js) = gc.tai_mot_don(&tab_cfg.site_id, &tab_cfg.list_id, id).await else { return; };
+        let Ok(js) = gc.tai_mot_don(&tab_cfg.site_id, &tab_cfg.list_id, id).await else { return KqDelta::ThuLai; };
         let Some(mut sau) = ohta_teams_core::parse_graph::doc_don(
             &js,
-            &cots,
-            &ohta_teams_core::parse_graph::khop_cot(&cots),
+            cots,
+            &ohta_teams_core::parse_graph::khop_cot(cots),
             &|uid| ten_map.get(uid).cloned().unwrap_or_else(|| format!("#{uid}")),
         )
         .into_iter()
         .next() else { continue; };
-        sau.web_url = ohta_teams_core::parse_graph::url_teams_mo_don(td.as_ref(), Some(&tab_cfg.kenh_id), &sau.id, &sau.web_url, Some(&sau.title));
+        sau.web_url = ohta_teams_core::parse_graph::url_teams_mo_don(td, Some(&tab_cfg.kenh_id), &sau.id, &sau.web_url, Some(&sau.title));
         let vt = ds.iter().position(|x| x.id == *id);
-        for nd in thong_bao::so_sanh(vt.map(|p| &ds[p]), &sau, &toi) {
-            moi_tb.push(ThongBao { don_id: sau.id.clone(), don: sau.title.clone(), noi_dung: nd, luc: Local::now(), da_doc: false });
+        for nd in thong_bao::so_sanh(vt.map(|p| &ds[p]), &sau, toi) {
+            moi_tb.push(ThongBao { don_id: sau.id.clone(), don: sau.title.clone(), noi_dung: nd, luc: Local::now(), da_doc: false, o, ds_ten: ds_ten.clone() });
         }
         match vt {
             Some(p) => ds[p] = sau,
@@ -772,27 +839,159 @@ async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaCh
     }
     let truoc = ds.len();
     ds.retain(|x| !xoa.contains(&x.id));
-    if !doi.is_empty() || ds.len() != truoc {
-        state.don.set(ds.clone());
-        let _ = ghi_dang_lam_tu_don(&ds);
-        state.bao(format!("Đã cập nhật {} đơn thay đổi ({})", doi.len() + truoc - ds.len(), Local::now().format("%H:%M:%S")), false);
+    let so = doi.len() + truoc - ds.len();
+    if !config::thong_bao_o(o) {
+        moi_tb.clear();
     }
-    state.moc_delta.set(Some((tab_cfg.list_id.clone(), moc_moi)));
-    them_thong_bao(state, moi_tb);
+    KqDelta::Xong(moc_moi, (so > 0).then_some((ds, so)), moi_tb)
+}
+
+/// Phần thay đổi của danh sách đang xem.
+async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaChon) {
+    let moc = (state.moc_delta)().filter(|(l, _)| *l == tab_cfg.list_id).map(|x| x.1);
+    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
+    let o = (state.o_xem)();
+    let kq = delta_ds(gc, tab_cfg, (state.tab_don)().as_ref(), moc, &(state.don)(), &(state.cots)(), &ten_map, &(state.toi_ten)(), o).await;
+    // người dùng vừa chuyển danh sách trong lúc hỏi → bỏ kết quả
+    if (state.tab_cfg)().map(|x| x.list_id).as_deref() != Some(&tab_cfg.list_id) {
+        return;
+    }
+    match kq {
+        KqDelta::Xong(moc_moi, doi, tb) => {
+            if let Some((ds, so)) = doi {
+                state.don.set(ds.clone());
+                let _ = state.ghi_dang_lam(&ds);
+                state.bao(format!("Đã cập nhật {so} đơn thay đổi ({})", Local::now().format("%H:%M:%S")), false);
+            }
+            state.moc_delta.set(Some((tab_cfg.list_id.clone(), moc_moi)));
+            them_thong_bao(state, tb);
+        }
+        KqDelta::ThuLai => {}
+        KqDelta::MocHong => state.moc_delta.set(None),
+    }
+}
+
+/// Phần thay đổi của danh sách chạy nền (ô không đang xem).
+async fn cap_nhat_delta_nen(mut state: GuiState, gc: &GraphClient) {
+    let Some(n) = (state.ds_nen)() else { return };
+    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
+    let kq = delta_ds(gc, &n.cfg, n.tab_don.as_ref(), n.moc.clone(), &n.don, &n.cots, &ten_map, &(state.toi_ten)(), n.o).await;
+    // trong lúc hỏi mà người dùng đổi chỗ 2 danh sách thì bỏ kết quả
+    if (state.ds_nen)().map(|x| (x.o, x.cfg.list_id)) != Some((n.o, n.cfg.list_id.clone())) {
+        return;
+    }
+    match kq {
+        KqDelta::Xong(moc_moi, doi, tb) => {
+            let mut m = n;
+            m.moc = Some(moc_moi);
+            if let Some((ds, _)) = doi {
+                if m.o == 0 {
+                    let _ = ghi_dang_lam_tu_don(&ds);
+                }
+                m.don = ds;
+            }
+            state.ds_nen.set(Some(m));
+            them_thong_bao(state, tb);
+        }
+        KqDelta::ThuLai => {}
+        KqDelta::MocHong => tai_ds_nen(state, n.o).await,
+    }
+}
+
+/// Nạp danh sách ô `o` vào nền (mới nhất từ Teams, lỗi thì lấy bản lưu trên máy).
+pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
+    let Some(gc) = (state.gc)() else { return };
+    let Some((cfg, _)) = config::o_danh_sach(o) else {
+        state.ds_nen.set(None);
+        return;
+    };
+    let tab_don = gc.tab_don(&cfg.nhom_id, &cfg.kenh_id, &cfg.tab_ten, Some(&cfg.list_url)).await.ok().flatten();
+    let tho = match gc.tai_list(&cfg.site_id, &cfg.list_id).await {
+        Ok(t) => t,
+        Err(_) => match GraphClient::doc_tam(&cfg.list_id) {
+            Some((t, _)) => t,
+            None => return,
+        },
+    };
+    let (cots, ds) = gc.tao_toan_bo_voi_url(&tho, tab_don.as_ref(), &cfg.kenh_id);
+    let moc = gc.delta_list(&cfg.site_id, &cfg.list_id, None).await.ok().map(|x| x.1);
+    if (state.o_xem)() == o {
+        return; // người dùng đã chuyển sang xem chính nó
+    }
+    if o == 0 {
+        let _ = ghi_dang_lam_tu_don(&ds);
+    }
+    state.ds_nen.set(Some(DsNen { o, cfg, tab_don, don: ds, cots, moc }));
+}
+
+/// Chuyển sang xem ô `o`: danh sách đang xem cất vào nền, lấy ô `o` từ nền ra (có sẵn thì hiện ngay).
+pub async fn xem_o(mut state: GuiState, o: usize) {
+    let cur = (state.o_xem)();
+    let Some((cfg, ten)) = config::o_danh_sach(o) else { return };
+    state.detail_editing_col.set(None);
+    if o == cur {
+        state.screen.set(Screen::Orders);
+        return;
+    }
+    let cat = (state.tab_cfg)().map(|c| DsNen {
+        o: cur,
+        cfg: c,
+        tab_don: (state.tab_don)(),
+        don: (state.don)(),
+        cots: (state.cots)(),
+        moc: (state.moc_delta)().map(|x| x.1),
+    });
+    let lay = (state.ds_nen)().filter(|n| n.o == o && n.cfg.list_id == cfg.list_id);
+    state.o_xem.set(o);
+    config::set_o_dang_xem(o);
+    state.ds_nen.set(cat.filter(|c| !c.don.is_empty()));
+    match lay {
+        Some(n) => {
+            state.tab_cfg.set(Some(n.cfg.clone()));
+            state.tab_don.set(n.tab_don);
+            state.moc_delta.set(n.moc.map(|m| (n.cfg.list_id.clone(), m)));
+            state.dat_don_san(n.cots, n.don);
+            state.screen.set(Screen::Orders);
+            state.bao(format!("{ten}: {} dòng", (state.don)().len()), false);
+        }
+        None => {
+            state.tab_cfg.set(Some(cfg.clone()));
+            state.tab_don.set(None);
+            state.moc_delta.set(None);
+            state.don.set(Vec::new());
+            tai_don_vao_state(state, cfg).await;
+        }
+    }
+}
+
+/// Mở một đơn ở ô `o` (chuyển danh sách trước nếu cần).
+pub async fn mo_don_o(mut state: GuiState, o: usize, id: String) {
+    if o != (state.o_xem)() {
+        xem_o(state, o).await;
+    }
+    state.show_thong_bao.set(false);
+    state.detail_editing_col.set(None);
+    state.screen.set(Screen::Detail(id));
+    state.detail_tick.set((state.detail_tick)().wrapping_add(1));
 }
 
 /// Nhắc đơn của mình đến hạn hôm nay / ngày mai, mỗi đơn một lần mỗi ngày (tính trong lần chạy app này).
-fn nhac_han(mut state: GuiState) {
+fn nhac_han(mut state: GuiState, o: usize, ds: &[DonTeams]) {
+    if !config::thong_bao_o(o) {
+        return;
+    }
     let hom_nay = Local::now().date_naive();
     let (ngay, mut da) = (state.da_nhac)();
     if ngay != hom_nay {
         da.clear();
     }
+    let ds_ten = ten_o_tb(o);
     let mut moi_tb = Vec::new();
-    for (id, ten, loi) in thong_bao::can_nhac_han(&(state.don)(), &(state.toi_ten)(), hom_nay) {
-        if !da.contains(&id) {
-            da.push(id.clone());
-            moi_tb.push(ThongBao { don_id: id, don: ten, noi_dung: loi, luc: Local::now(), da_doc: false });
+    for (id, ten, loi) in thong_bao::can_nhac_han(ds, &(state.toi_ten)(), hom_nay) {
+        let khoa = format!("{o}:{id}");
+        if !da.contains(&khoa) {
+            da.push(khoa);
+            moi_tb.push(ThongBao { don_id: id, don: ten, noi_dung: loi, luc: Local::now(), da_doc: false, o, ds_ten: ds_ten.clone() });
         }
     }
     state.da_nhac.set((hom_nay, da));
@@ -804,13 +1003,14 @@ fn them_thong_bao(mut state: GuiState, moi: Vec<ThongBao>) {
         return;
     }
     if config::doc_reg("thong_bao_windows", "1") != "0" {
+        let ten = |t: &ThongBao| if t.ds_ten.is_empty() { t.don.clone() } else { format!("[{}] {}", t.ds_ten, t.don) };
         let (tieu_de, than) = if moi.len() == 1 {
-            (moi[0].don.clone(), moi[0].noi_dung.clone())
+            (ten(&moi[0]), moi[0].noi_dung.clone())
         } else {
-            let dong: Vec<String> = moi.iter().take(3).map(|t| format!("{}: {}", t.don, t.noi_dung)).collect();
+            let dong: Vec<String> = moi.iter().take(3).map(|t| format!("{}: {}", ten(t), t.noi_dung)).collect();
             (format!("{} thông báo đơn", moi.len()), dong.join("\n"))
         };
-        let mo = if moi.len() == 1 { moi[0].don_id.clone() } else { String::new() };
+        let mo = if moi.len() == 1 { format!("{}/{}", moi[0].o, moi[0].don_id) } else { String::new() };
         crate::thong_bao_win::hien(&tieu_de, &than, &mo);
     }
     let mut ds = (state.thong_bao)();
@@ -851,7 +1051,9 @@ fn BangThongBao() -> Element {
             for (i, t) in ds.into_iter().enumerate() {
                 {
                     let id = t.don_id.clone();
+                    let o = t.o;
                     let luc = t.luc.format("%H:%M %d/%m").to_string();
+                    let ten = if t.ds_ten.is_empty() { t.don.clone() } else { format!("[{}] {}", t.ds_ten, t.don) };
                     rsx! {
                         div {
                             style: if t.da_doc { "padding:8px 12px;border-bottom:1px solid #F0F4F8;cursor:pointer;" } else { "padding:8px 12px;border-bottom:1px solid #F0F4F8;cursor:pointer;background:#EEF4FF;" },
@@ -859,12 +1061,10 @@ fn BangThongBao() -> Element {
                                 let mut v = (state.thong_bao)();
                                 if let Some(x) = v.get_mut(i) { x.da_doc = true; }
                                 state.thong_bao.set(v);
-                                state.show_thong_bao.set(false);
-                                state.detail_editing_col.set(None);
-                                state.screen.set(Screen::Detail(id.clone()));
-                                state.detail_tick.set((state.detail_tick)().wrapping_add(1));
+                                let id = id.clone();
+                                spawn(async move { mo_don_o(state, o, id).await; });
                             },
-                            div { style: "font-weight:600;font-size:12.5px;", "{t.don}" }
+                            div { style: "font-weight:600;font-size:12.5px;", "{ten}" }
                             div { style: "font-size:12px;color:#334E68;", "{t.noi_dung}" }
                             div { style: "font-size:11px;color:#9AA5B1;", "{luc}" }
                         }
@@ -904,9 +1104,11 @@ pub async fn sau_dang_nhap(mut state: GuiState) {
     if let Ok((_, ten)) = gc.toi().await {
         state.toi_ten.set(ten);
     }
-    if let Some(tab_cfg) = config::tab_chon() {
+    if let Some((tab_cfg, _)) = config::o_danh_sach((state.o_xem)()) {
         state.tab_cfg.set(Some(tab_cfg.clone()));
         tai_don_vao_state(state, tab_cfg).await;
+        let kia = 1 - (state.o_xem)();
+        spawn(async move { tai_ds_nen(state, kia).await; });
     } else {
         mo_nhom(state).await;
     }
@@ -975,9 +1177,16 @@ pub async fn chon_tab_va_mo(
                 list_id,
                 list_url,
             };
-            config::ghi_tab_chon(&cfg);
+            let o = state.chon_cho_o.take().unwrap_or((state.o_xem)());
+            config::ghi_o_danh_sach(o, Some(&cfg));
+            if o != (state.o_xem)() {
+                // chọn cho ô kia: chuyển sang xem nó luôn (danh sách đang xem cất vào nền)
+                xem_o(state, o).await;
+                return;
+            }
             state.tab_cfg.set(Some(cfg.clone()));
             state.tab_don.set(None);
+            state.moc_delta.set(None);
             state.cong_ty.set(None);
             state.nguoi_site.set(None);
             tai_don_vao_state(state, cfg).await;
@@ -1049,17 +1258,25 @@ struct NguCanhChuyen {
     nhom_dich: (String, String),
 }
 
-/// Kênh nguồn (OHTA-受注) / kênh đích (kênh của tab đơn) và nhóm của chúng.
-async fn ngu_canh_chuyen(state: GuiState) -> Result<NguCanhChuyen, String> {
+/// Dữ liệu của ô `o`: đang xem thì lấy từ màn hình, không thì từ danh sách nền.
+fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeams>, Vec<DonTeams>, Vec<CotList>)> {
+    if o == (state.o_xem)() {
+        Some(((state.tab_cfg)()?, (state.tab_don)(), (state.don)(), (state.cots)()))
+    } else {
+        (state.ds_nen)().filter(|n| n.o == o).map(|n| (n.cfg, n.tab_don, n.don, n.cots))
+    }
+}
+
+/// Kênh nguồn / kênh đích (kênh của tab danh sách) của ô `o` và nhóm của chúng.
+async fn ngu_canh_chuyen(state: GuiState, o: usize) -> Result<(NguCanhChuyen, Option<TabTeams>, Vec<CotList>), String> {
     let gc = (state.gc)().ok_or("Chưa đăng nhập Teams")?;
-    let cfg = (state.tab_cfg)().ok_or("Chưa chọn tab đơn")?;
-    let don = (state.don)();
+    let (cfg, tab_don, don, cots) = du_lieu_o(state, o).ok_or("Danh sách chưa tải xong")?;
     let kenh = kenh_pho_bien(&don, 2);
     let dich = kenh.iter().find(|k| k.channel_id == cfg.kenh_id).cloned().ok_or("Chưa thấy kênh đích trong các đơn")?;
     let nguon = kenh.iter().find(|k| k.channel_id != cfg.kenh_id).cloned().ok_or("Chưa thấy kênh nguồn trong các đơn")?;
     let nhom_nguon = gc.nhom_cua_internal(&nguon.team_internal_id).await.ok().flatten().ok_or("Tài khoản chưa vào nhóm nguồn")?;
     let nhom_dich = gc.nhom_cua_internal(&dich.team_internal_id).await.ok().flatten().ok_or("Tài khoản chưa vào nhóm đích")?;
-    Ok(NguCanhChuyen { gc, cfg, don, nguon, dich, nhom_nguon, nhom_dich })
+    Ok((NguCanhChuyen { gc, cfg, don, nguon, dich, nhom_nguon, nhom_dich }, tab_don, cots))
 }
 
 /// Chuỗi tin gốc ở kênh nguồn → đơn có chuỗi đó.
@@ -1075,16 +1292,11 @@ fn don_theo_goc<'a>(nc: &'a NguCanhChuyen) -> HashMap<String, &'a DonTeams> {
     m
 }
 
-/// Chuyển tự động theo mốc đã lưu (5 phút/lần cũ → chu kỳ trong tab Auto).
-pub async fn chay_chuyen_tiep_tu_dong(state: GuiState) -> Result<(), String> {
-    chay_chuyen_tiep(state, None).await.map(|_| ())
-}
-
 /// Chuyển các tin người viết ở kênh nguồn từ `tu_luc` (None = mốc đã lưu) sang chuỗi của đơn ở kênh đích.
 /// Tin đã có bên đích thì bỏ qua (không chuyển trùng), nên chạy lại cùng khoảng thời gian là an toàn.
 /// Có đơn chuyển lỗi thì giữ nguyên mốc để lần sau thử lại — trước đây mốc vẫn dời lên nên tin lỗi bị sót hẳn.
 /// Trả (số tin đã chuyển, số đơn lỗi).
-pub async fn chay_chuyen_tiep(state: GuiState, tu_luc: Option<chrono::NaiveDateTime>) -> Result<(usize, usize), String> {
+pub async fn chay_chuyen_tiep(state: GuiState, o: usize, tu_luc: Option<chrono::NaiveDateTime>) -> Result<(usize, usize), String> {
     use std::sync::atomic::{AtomicBool, Ordering};
     static DANG_CHAY: AtomicBool = AtomicBool::new(false);
     // tự động và bấm tay chạy chồng nhau thì cả hai cùng thấy "chưa có bên đích" → chuyển trùng
@@ -1099,14 +1311,14 @@ pub async fn chay_chuyen_tiep(state: GuiState, tu_luc: Option<chrono::NaiveDateT
     }
     let _nha = Nha;
     let bat_dau = Local::now();
-    let nc = match ngu_canh_chuyen(state).await {
+    let (nc, tab_don, cots) = match ngu_canh_chuyen(state, o).await {
         Ok(x) => x,
         Err(e) => {
-            config::set_ket_qua_chuyen(&format!("{} — {e}", bat_dau.format("%d/%m %H:%M")));
+            config::set_ket_qua_chuyen(o, &format!("{} — {e}", bat_dau.format("%d/%m %H:%M")));
             return Err(e);
         }
     };
-    let moc = tu_luc.unwrap_or_else(|| config::moc_chuyen().unwrap_or(bat_dau).naive_local());
+    let moc = tu_luc.unwrap_or_else(|| config::moc_chuyen(o).unwrap_or(bat_dau).naive_local());
     let tin = nc.gc.tin_kenh_tu_moc(&nc.nhom_nguon.0, &nc.nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
     let theo_goc = don_theo_goc(&nc);
     let goc_set: HashSet<String> = theo_goc.keys().cloned().collect();
@@ -1115,14 +1327,13 @@ pub async fn chay_chuyen_tiep(state: GuiState, tu_luc: Option<chrono::NaiveDateT
         by_goc.entry(t.goc_id.clone()).or_default().push(t);
     }
     let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
-    let cots = (state.cots)();
     let tags = (state.nguoi_tag)();
     let (mut so, mut loi) = (0usize, Vec::new());
     for (goc_id, msgs) in by_goc {
         let Some(d) = theo_goc.get(&goc_id) else { continue };
         match nc
             .gc
-            .chuyen_tin_don(&nc.cfg, (state.tab_don)().as_ref(), d, &nc.don, &msgs, &nc.nhom_nguon.1, &nc.dich, &nc.nhom_dich.0, &nc.nhom_dich.1, &cots, &tags, &ten_map)
+            .chuyen_tin_don(&nc.cfg, tab_don.as_ref(), d, &nc.don, &msgs, &nc.nhom_nguon.1, &nc.dich, &nc.nhom_dich.0, &nc.nhom_dich.1, &cots, &tags, &ten_map)
             .await
         {
             Ok(n) => so += n,
@@ -1132,11 +1343,11 @@ pub async fn chay_chuyen_tiep(state: GuiState, tu_luc: Option<chrono::NaiveDateT
     if loi.is_empty() {
         // chỉ dời mốc khi lần này không có đơn lỗi; chuyển bù (tu_luc) không đụng mốc tự động
         if tu_luc.is_none() {
-            config::set_moc_chuyen(Some(bat_dau - chrono::Duration::minutes(2)));
+            config::set_moc_chuyen(o, Some(bat_dau - chrono::Duration::minutes(2)));
         }
-        config::set_ket_qua_chuyen(&format!("{} — {so} tin", bat_dau.format("%d/%m %H:%M")));
+        config::set_ket_qua_chuyen(o, &format!("{} — {so} tin", bat_dau.format("%d/%m %H:%M")));
     } else {
-        config::set_ket_qua_chuyen(&format!(
+        config::set_ket_qua_chuyen(o, &format!(
             "{} — {so} tin, {} đơn lỗi (sẽ thử lại): {}",
             bat_dau.format("%d/%m %H:%M"),
             loi.len(),
@@ -1157,8 +1368,8 @@ pub struct DongChuaChuyen {
 
 /// Đếm tin người viết trong `so_ngay` ngày qua ở kênh nguồn mà chưa có bên kênh đích.
 /// Trả (theo đơn, số tin ở chuỗi chưa gắn đơn nào — loại này app không tự chuyển được).
-pub async fn thong_ke_chua_chuyen(state: GuiState, so_ngay: i64) -> Result<(Vec<DongChuaChuyen>, usize), String> {
-    let nc = ngu_canh_chuyen(state).await?;
+pub async fn thong_ke_chua_chuyen(state: GuiState, o: usize, so_ngay: i64) -> Result<(Vec<DongChuaChuyen>, usize), String> {
+    let (nc, _, _) = ngu_canh_chuyen(state, o).await?;
     let moc = (Local::now() - chrono::Duration::days(so_ngay)).naive_local();
     let tin = nc.gc.tin_kenh_tu_moc(&nc.nhom_nguon.0, &nc.nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
     let theo_goc = don_theo_goc(&nc);
