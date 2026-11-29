@@ -4118,8 +4118,10 @@ dependencies = [
  "cadcraft-fonts",
  "cadcraft-io",
  "cadcraft-render",
+ "regex",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

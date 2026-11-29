@@ -104,7 +104,7 @@ fn do_dai_dim(dim: &cadcraft_doc::Dimension) -> f64 {
 
 /// Hộp bao như GeometricExtents của CAD. Chữ đo bằng font thật (entity_bounds của doc chỉ ước lượng bề rộng);
 /// dim = hợp các đối tượng trong khối *D của nó (entity_bounds của dim cộng thêm lề, làm dim "lọt" ra ngoài khung).
-fn hop(d: &Drawing, e: &cadcraft_doc::Entity) -> cadcraft_doc::geom::Bounds2 {
+pub(crate) fn hop(d: &Drawing, e: &cadcraft_doc::Entity) -> cadcraft_doc::geom::Bounds2 {
     match &e.kind {
         EntityKind::Text(t) => cadcraft_render::place_text_entity(d, t, &t.value).1,
         EntityKind::MText(t) => cadcraft_render::layout_mtext_entity(d, t).bounds,
@@ -289,6 +289,15 @@ pub fn so_dong_n(k: &KhungTho) -> usize {
             }
         })
         .sum()
+}
+
+/// DongFname: mọi dòng F-name của khung (MTEXT tách theo dòng, đã bỏ mã định dạng).
+pub fn dong_fname(k: &KhungTho) -> Vec<String> {
+    k.text
+        .iter()
+        .filter(|t| cung_lop(&t.lop, LOP_FNAME))
+        .flat_map(|t| if t.la_mtext { tach_dong(&t.noi_dung, true) } else { vec![t.noi_dung.clone()] })
+        .collect()
 }
 
 pub fn la_khung_chu_thich(k: &KhungTho) -> bool {

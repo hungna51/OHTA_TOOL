@@ -6,6 +6,7 @@ use std::path::Path;
 
 pub use cadcraft_doc::Drawing;
 
+pub mod csv_hinh;
 pub mod csv_khung;
 
 /// Font Nhật của bản vẽ OHTA (`MS PGothic.ttf`, `MS Mincho`) nằm trong .ttc của Windows: CadCraft chỉ tìm
