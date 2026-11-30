@@ -304,13 +304,40 @@ fn graph() -> Result<GraphClient, String> {
 }
 
 /// Đơn tên đúng mã trong danh sách đang chọn trên app (cần đúng 1). Trả (tab, cột, cả danh sách, đơn).
+/// Mã gõ sai → " Mã gần giống: …" (đơn con `ma-…`, đảo chữ số, sai 1 chữ số) để người chọn lại, không tự đoán
+/// (đơn 131498 bị gõ thành 131489 → AI tự lấy nhầm 131489-A).
+pub(crate) fn goi_y_ma(ds: &[DonTeams], ma: &str) -> String {
+    let ma = ma.trim();
+    let sap = |s: &str| {
+        let mut c: Vec<char> = s.chars().collect();
+        c.sort_unstable();
+        c
+    };
+    let gan = |t: &str| {
+        let t = t.trim();
+        if t.eq_ignore_ascii_case(ma) {
+            return false;
+        }
+        let con = t.get(..ma.len()).is_some_and(|d| d.eq_ignore_ascii_case(ma)) && t.get(ma.len()..).is_some_and(|s| s.starts_with('-'));
+        let cung_dai = t.chars().count() == ma.chars().count();
+        let khac = t.chars().zip(ma.chars()).filter(|(a, b)| a != b).count();
+        con || (cung_dai && (sap(t) == sap(ma) || khac == 1))
+    };
+    let ds: Vec<&str> = ds.iter().map(|d| d.title.trim()).filter(|t| gan(t)).take(8).collect();
+    if ds.is_empty() {
+        String::new()
+    } else {
+        format!(" Mã gần giống: {} — hỏi lại người dùng, đừng tự chọn.", ds.join(", "))
+    }
+}
+
 pub(crate) async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Vec<CotList>, Vec<DonTeams>, DonTeams), String> {
     let tab = config::tab_chon().ok_or("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).")?;
     bao("Đang tải danh sách đơn…");
     let (cots, ds, _, _) = crate::cli::nap_danh_sach(gc, &tab, true).await?;
     let khop: Vec<&DonTeams> = ds.iter().filter(|x| x.title.trim().eq_ignore_ascii_case(ma.trim())).collect();
     if khop.len() != 1 {
-        return Err(format!("Tìm thấy {} đơn tên {ma} trong danh sách {} (cần đúng 1).", khop.len(), tab.tab_ten));
+        return Err(format!("Tìm thấy {} đơn tên {ma} trong danh sách {} (cần đúng 1).{}", khop.len(), tab.tab_ten, goi_y_ma(&ds, ma)));
     }
     let d = khop[0].clone();
     Ok((tab, cots, ds, d))
@@ -517,6 +544,22 @@ mod tests {
         let a = |s: &str| vec![s.to_string()];
         assert!(la_lenh(&a("--thu-nhanh-ds")) && la_lenh(&a("--ve-lai")) && la_lenh(&a("--gui-chuoi-don")) && la_lenh(&a("--nhan-don")));
         assert!(!la_lenh(&a("--thu-nhanh")) && !la_lenh(&a("--check")) && !la_lenh(&[]));
+    }
+
+    #[test]
+    fn goi_y_ma_gan_giong() {
+        let ds: Vec<DonTeams> = ["131498", "131489-A", "131488", "130000", "ベトナム"].iter().map(|t| DonTeams { title: (*t).into(), ..Default::default() }).collect();
+        let g = goi_y_ma(&ds, "131489");
+        assert!(g.contains("131498") && g.contains("131489-A") && g.contains("131488") && !g.contains("130000"), "{g}");
+        assert_eq!(goi_y_ma(&ds, "999999"), "");
+        assert_eq!(goi_y_ma(&ds, "ベ"), ""); // tên không phải ASCII không panic
+    }
+
+    #[test]
+    fn tin_thieu_at_duoc_them() {
+        let t = vec![NguoiTag { id: "1".into(), ten: "ドー・フー・チャック".into() }];
+        assert_eq!(crate::cli::them_at_thieu("Q2 …", &t), "@ドー・フー・チャック\nQ2 …");
+        assert_eq!(crate::cli::them_at_thieu("@ドー・フー・チャック Q2", &t), "@ドー・フー・チャック Q2");
     }
 
     #[test]

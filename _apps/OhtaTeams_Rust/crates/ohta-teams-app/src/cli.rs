@@ -498,7 +498,7 @@ pub fn tim_don<'a>(ds: &'a [DonTeams], id_or_title: &str) -> Result<&'a DonTeams
             matches.iter().map(|d| d.id.as_str()).collect::<Vec<_>>().join(", ")
         ));
     }
-    Err(format!("Không tìm thấy đơn '{id_or_title}'"))
+    Err(format!("Không tìm thấy đơn '{id_or_title}'.{}", crate::cs_cli::goi_y_ma(ds, id_or_title)))
 }
 
 fn don_tom_tat(d: &DonTeams, pinned: &str) -> Value {
@@ -554,6 +554,17 @@ fn chon_tag_theo_ten(danh_ba: &[NguoiTag], names: &[String]) -> Result<Vec<Nguoi
         }
     }
     Ok(out)
+}
+
+/// `--tag` chỉ biến chữ `@<tên>` có sẵn trong tin thành tag → người được tag mà tin thiếu `@<tên>` thì thêm vào đầu tin
+/// (đơn 131498: tin lên mà không ai bị tag).
+pub(crate) fn them_at_thieu(text: &str, tags: &[NguoiTag]) -> String {
+    let thieu: Vec<String> = tags.iter().map(|t| format!("@{}", t.ten)).filter(|a| !text.contains(a.as_str())).collect();
+    if thieu.is_empty() {
+        text.to_string()
+    } else {
+        format!("{}\n{text}", thieu.join(" "))
+    }
 }
 
 /// Lệnh chỉ đọc (không ghi lên Teams / không chạy AI tốn tiền). Mọi lệnh khác coi là lệnh sửa.
@@ -1055,6 +1066,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         let (_, _, all_tags) = gc.nguoi_cong_ty_va_site(&tab_cfg.list_url).await.map_err(|e| e.to_string())?;
                         chon_tag_theo_ten(&all_tags, &tags)?
                     };
+                    let text = them_at_thieu(&text, &nguoi_tags);
                     gc.tra_loi(&nhom_id, &h, &text, &nguoi_tags, &anh, &tep, &d.title)
                         .await
                         .map_err(|e| e.to_string())?;
@@ -1089,6 +1101,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         let (_, _, all_tags) = gc.nguoi_cong_ty_va_site(&tab_cfg.list_url).await.map_err(|e| e.to_string())?;
                         chon_tag_theo_ten(&all_tags, &tags)?
                     };
+                    let text = them_at_thieu(&text, &nguoi_tags);
                     let mut ten_nguoi = HashMap::new();
                     for (id, ten) in danh_ba(&ds, &cots) {
                         ten_nguoi.insert(id, ten);

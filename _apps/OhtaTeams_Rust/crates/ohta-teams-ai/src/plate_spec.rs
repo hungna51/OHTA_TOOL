@@ -2,7 +2,7 @@ use crate::ai_schema::{
     anh_khoi, body_claude, ds_chu, json_str_or_scalar, khoi, kieu, mang, obj,
     parse_claude_envelope, pdf_khoi, TokenUsage,
 };
-use crate::corner_cutout::doi_goc_cu_raw;
+use crate::corner_cutout::{doi_goc_cu_raw, goc_tu_mang};
 use crate::lessons::DeXuatBaiHoc;
 use crate::tin_chuoi_don::HoiDap;
 use crate::qc_rules::{doc_ds_van_de, schema_van_de, ten_tam, VanDe};
@@ -568,6 +568,9 @@ fn doc_tam_from_map(x: &Map<String, Value>) -> TamAi {
     for o in O_CHU.iter().chain(O_TD.iter()) {
         let s = json_str_or_scalar(x.get(*o));
         t.dat(o, &s);
+    }
+    if let Some(a) = x.get("goc").and_then(|v| v.as_array()) {
+        t.goc = goc_tu_mang(a);
     }
     if let Some(tx) = x.get("x").and_then(|v| v.as_object()) {
         t.td_x = chu_td(&doc_td_json(tx));

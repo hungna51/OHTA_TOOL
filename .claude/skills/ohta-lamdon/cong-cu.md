@@ -62,3 +62,4 @@ MCP đăng ký ở `.mcp.json` gốc OHTA_TOOL (exe `_apps\OhtaTeams_Rust\bin\oh
 - **Dấu ケガキ / マーキング / 罫書き của khách luôn giữ**, vẽ đúng hình và vị trí trên `3-KEGAKI`. Chỉ bỏ khi 注意 hoặc khách ghi rõ. Câu trả lời "bỏ qua マーキング" ở đơn 131465-1 là nhầm, không lấy làm tiền lệ (30/11/2026).
 - **`nキリ`** (vd `17キリ`) = lỗ cắt Ø n như lỗ tròn thường (30/11/2026).
 - **Toạ độ / kích thước DWG lệch dưới 0.01 mm** so với số khách ghi → lấy số khách ghi (30/11/2026).
+- **Đơn có báo giá** (`見積No`, giá `@` từng mục): công ty tính giá = tên khách trên báo giá; giá CSV lấy đúng giá đã báo, không tính lại (30/11/2026, đơn 131498).

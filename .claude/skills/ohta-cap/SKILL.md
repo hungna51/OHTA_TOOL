@@ -11,6 +11,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 
 ### 1. Công ty tính giá
 `ai\tiep_nhan.json` đã có `cong_ty_gia` → dùng luôn; công ty có trong [cong-ty.md](../ohta-lamdon/cong-ty.md) → ghi và dùng tên ở đó, không hỏi. Chưa có → hỏi người dùng tên công ty (gợi ý chữ ở `cong_ty_cot` nếu có); người xác nhận → ghi `cong_ty_gia` (giữ các trường khác). Chưa xác nhận vẫn xuất: CSV không có giá, báo lại.
+**Đơn có báo giá** (注意 `見積No…`, tệp khách có giá `@…` theo từng mục): công ty tính giá = tên khách trên báo giá, và **giá trong CSV lấy đúng giá đã báo khách cho từng tấm — không tính lại** (giá đó đã báo khách). Sau khi xuất, sửa cột giá `<mã>.csv` theo báo giá rồi báo lại (người dùng chốt 30/11/2026, đơn 131498).
 Xong khi: có tên công ty người đã xác nhận, hoặc người dùng chọn xuất không giá.
 
 ### 2. Xuất
