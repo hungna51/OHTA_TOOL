@@ -22,6 +22,8 @@ pub struct TroLy {
     pub dang: bool,
     /// AI vừa trả khối ```ke_hoach, chờ người dùng bấm Thực hiện
     pub ke_hoach: bool,
+    /// lệnh Claude Code chặn ở lượt vừa rồi, chờ người dùng cho phép
+    pub bi_chan: Vec<tro_ly::LenhChan>,
 }
 
 /// Nghe sự kiện dán trên ô nhập trợ lý; ảnh trong clipboard gửi về Rust dưới dạng data URL.
@@ -74,7 +76,8 @@ fn he_thong(state: GuiState, che_do: CheDo, cho_sua: bool) -> String {
         "Bạn là trợ lý trong ứng dụng OHTA Teams (quản lý đơn gia công kim loại tấm trên Microsoft Teams). Trả lời tiếng Việt, ngắn gọn.\n\
          Dữ liệu đơn: dùng công cụ Bash chạy `cli-anything-ohta-teams --json …` (đã có trong PATH): gọi đúng tên trần này, không đường dẫn, không cd, mỗi lần MỘT lệnh, không nối lệnh bằng ; | &&. Không cần mở skill cho các lệnh dưới đây.\n\
          - Xem: `orders list [--search X] [--user TÊN] [--all] [--limit N]`, `orders get <mã>`.\n\
-         - Giao đơn: `orders assign <mã> [<mã>…] [--do \"người triển khai\"] [--check \"người check\"]` (tên gọi / biệt danh cũng được; \"làm\", \"triển khai\" = --do). Không nói ai thì bỏ cờ đó.\n\
+         - Giao đơn: `orders assign <mã> [<mã>…] [--do \"người triển khai\"] [--check \"người check\"]` (tên gọi / biệt danh cũng được; \"làm\", \"triển khai\" = --do). Không nói ai thì bỏ cờ đó. Vd \"131507 Khắc Chiến làm Trường check\" → `orders assign 131507 --do \"Khắc Chiến\" --check \"Trường\"`. Chạy NGAY ở mọi chế độ trừ Kế hoạch: không xem đơn trước, không hỏi lại, không ghi khối ke_hoach; lệnh tự tra tên và báo nếu trùng người.\n\
+         - Lệnh bị từ chối quyền: nói ngắn gọn lệnh nào chưa chạy; app tự hiện nút cho phép. Không viết \"chờ phê duyệt\", không thử cách gọi khác.\n\
          - Sửa cột khác: `orders edit <mã> --set \"Cột=giá trị\" [--set …]`. Người: tên thật, nhiều người cách nhau \", \". Ngày: dd/MM/yyyy.\n\
          - CLI làm trên danh sách đơn (không phải danh sách báo giá).\n\
          Người đang dùng app: {}. Hôm nay: {}.\n\
@@ -89,7 +92,12 @@ fn he_thong(state: GuiState, che_do: CheDo, cho_sua: bool) -> String {
 }
 
 /// Gửi một lượt cho trợ lý (chạy cả khi khung chat đóng). `anh`: ảnh đính kèm (đường dẫn tệp).
-pub fn gui(mut state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::PathBuf>) {
+pub fn gui(state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::PathBuf>) {
+    gui_voi(state, chu, cho_sua, anh, Vec::new());
+}
+
+/// `cho_phep`: quy tắc của đúng các lệnh người dùng vừa bấm cho phép.
+fn gui_voi(mut state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::PathBuf>, cho_phep: Vec<String>) {
     let mut tl = (state.tro_ly)();
     if tl.dang {
         return;
@@ -101,6 +109,7 @@ pub fn gui(mut state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::
     tl.dong.push(if cho_sua { DongChat::Nguoi("✅ Thực hiện kế hoạch".into()) } else { DongChat::Nguoi(format!("{chu}{nhan_anh}")) });
     tl.dang = true;
     tl.ke_hoach = false;
+    tl.bi_chan.clear();
     let phien = tl.phien.clone();
     state.tro_ly.set(tl);
     // gửi kèm đơn đang mở để người dùng nói "đơn này"
@@ -126,7 +135,7 @@ pub fn gui(mut state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::
             return;
         };
         let mut cuoi_ai = String::new();
-        let tc = TuyChon { phien: phien.as_deref(), cho_sua, che_do, model: &model, effort: &effort };
+        let tc = TuyChon { phien: phien.as_deref(), cho_sua, che_do, model: &model, effort: &effort, cho_phep: &cho_phep };
         let kq = tro_ly::chay(&goc, &prompt, tc, &he, |s| {
             let mut t = (state.tro_ly)();
             match s {
@@ -135,6 +144,7 @@ pub fn gui(mut state: GuiState, chu: String, cho_sua: bool, anh: Vec<std::path::
                     cuoi_ai = c.clone();
                     t.dong.push(DongChat::Ai(c));
                 }
+                SuKien::BiChan(c) => t.bi_chan = c,
                 SuKien::Buoc(b) => t.dong.push(DongChat::Buoc(b)),
                 SuKien::Xong(c, loi) => {
                     if loi {
@@ -299,6 +309,44 @@ pub fn TroLyPane() -> Element {
                                 class: "btn btn-sec btn-sm",
                                 onclick: move |_| { let mut t = (state.tro_ly)(); t.ke_hoach = false; state.tro_ly.set(t); },
                                 "Bỏ kế hoạch"
+                            }
+                        }
+                    }
+                    if !tl.bi_chan.is_empty() && !tl.dang {
+                        {
+                            let quy_tac: Vec<String> = tl.bi_chan.iter().filter_map(|c| c.quy_tac.clone()).collect();
+                            let co = !quy_tac.is_empty();
+                            let haiku = config::doc_reg("tl_che_do", "hoi") == "auto" && config::doc_reg("tl_model", "opus") == "haiku";
+                            rsx! {
+                                div { style: "background:#FFFAEB;border:1px solid #FEDF89;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#93370D;",
+                                    strong { "Claude Code chưa cho chạy:" }
+                                    for c in tl.bi_chan.clone() {
+                                        div { style: "font-family:Consolas,monospace;font-size:11.5px;white-space:pre-wrap;word-break:break-all;background:#fff;border-radius:5px;padding:4px 6px;",
+                                            "{c.mo_ta}"
+                                            if c.quy_tac.is_none() {
+                                                span { style: "color:#B42318;", " (không duyệt được từ đây)" }
+                                            }
+                                        }
+                                    }
+                                    if haiku {
+                                        span { "Haiku không có chế độ Tự động nên lệnh sửa đều phải duyệt; chọn Sonnet / Opus để bớt phải duyệt." }
+                                    }
+                                    div { style: "display:flex;gap:6px;",
+                                        if co {
+                                            button {
+                                                class: "btn btn-sm",
+                                                style: "background:#027A48;border-color:#027A48;",
+                                                onclick: move |_| gui_voi(state, "Tôi cho phép. Chạy lại đúng lệnh vừa bị chặn, giữ nguyên từng ký tự, rồi báo kết quả.".into(), false, Vec::new(), quy_tac.clone()),
+                                                "✅ Cho phép và chạy"
+                                            }
+                                        }
+                                        button {
+                                            class: "btn btn-sec btn-sm",
+                                            onclick: move |_| { let mut t = (state.tro_ly)(); t.bi_chan.clear(); state.tro_ly.set(t); },
+                                            if co { "Không chạy" } else { "Đóng" }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

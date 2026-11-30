@@ -10,7 +10,7 @@ use ohta_teams_core::{biet_danh, DonTeams, GraphClient};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-/// Đúng một người: cả tên / biệt danh → tên gọi (từ cuối) → một từ bất kỳ trong tên. Nhiều người → lỗi kèm danh sách.
+/// Đúng một người: cả tên / biệt danh → phần cuối tên (tên gọi, "Khắc Chiến") → phần bất kỳ trong tên, theo từ trọn vẹn. Nhiều người → lỗi kèm danh sách.
 pub fn tim_nguoi(ten: &str, cong_ty: &[String], biet_danh: impl Fn(&str) -> String) -> Result<String, String> {
     let q = bo_dau(ten.trim().trim_start_matches('@'));
     if q.is_empty() {
@@ -18,8 +18,8 @@ pub fn tim_nguoi(ten: &str, cong_ty: &[String], biet_danh: impl Fn(&str) -> Stri
     }
     let bac: [&dyn Fn(&str) -> bool; 3] = [
         &|t| bo_dau(t) == q || bo_dau(&biet_danh(t)) == q,
-        &|t| bo_dau(t).split(' ').next_back() == Some(q.as_str()),
-        &|t| bo_dau(t).split(' ').any(|w| w == q),
+        &|t| bo_dau(t).ends_with(&format!(" {q}")),
+        &|t| format!(" {} ", bo_dau(t)).contains(&format!(" {q} ")),
     ];
     for khop in bac {
         let mut ds: Vec<&String> = cong_ty.iter().filter(|t| khop(t)).collect();
@@ -110,6 +110,8 @@ mod tests {
         let bd = |t: &str| if t == "ドウ・テスト" { "Độ".to_string() } else { String::new() };
         assert_eq!(tim_nguoi("bình", &ds, bd).unwrap(), "Trần Văn Bình"); // tên gọi thắng tên đệm
         assert_eq!(tim_nguoi("@Lê Bình An", &ds, bd).unwrap(), "Lê Bình An");
+        assert_eq!(tim_nguoi("văn bình", &ds, bd).unwrap(), "Trần Văn Bình");
+        assert_eq!(tim_nguoi("lê bình", &ds, bd).unwrap(), "Lê Bình An");
         assert_eq!(tim_nguoi("độ", &ds, bd).unwrap(), "ドウ・テスト");
         assert!(tim_nguoi("Cúc", &ds, bd).unwrap_err().contains("2 người"));
         assert!(tim_nguoi("Dũng", &ds, bd).is_err() && tim_nguoi(" ", &ds, bd).is_err());

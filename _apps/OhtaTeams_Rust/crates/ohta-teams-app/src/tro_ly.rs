@@ -12,6 +12,24 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 /// Đặt true để dừng lượt đang chạy.
 pub static DUNG: AtomicBool = AtomicBool::new(false);
 
+#[derive(Clone, PartialEq, Debug)]
+pub struct LenhChan {
+    pub mo_ta: String,
+    /// Quy tắc cho phép đúng lệnh này; None = không duyệt từ app được.
+    pub quy_tac: Option<String>,
+}
+
+/// Quy tắc --allowedTools cho ĐÚNG một lệnh. Lệnh có `*`, ngoặc tròn hay `:` cuối có nghĩa riêng trong quy tắc (có thể
+/// thành cho phép cả họ lệnh) nên không cho duyệt.
+fn lenh_chan(ten: &str, dau_vao: &Value) -> LenhChan {
+    let Some(l) = dau_vao["command"].as_str().filter(|_| matches!(ten, "Bash" | "PowerShell")) else {
+        let tep = dau_vao["file_path"].as_str().or_else(|| dau_vao["skill"].as_str()).unwrap_or("");
+        return LenhChan { mo_ta: format!("{ten} {tep}").trim().to_string(), quy_tac: None };
+    };
+    let quy_tac = (!l.trim().is_empty() && !l.contains(['*', '(', ')', '\n', '\r']) && !l.trim_end().ends_with(':')).then(|| format!("{ten}({l})"));
+    LenhChan { mo_ta: l.to_string(), quy_tac }
+}
+
 pub enum SuKien {
     /// mã phiên Claude Code để nối tiếp cuộc chat
     Phien(String),
@@ -19,6 +37,8 @@ pub enum SuKien {
     Chu(String),
     /// AI đang chạy lệnh / công cụ
     Buoc(String),
+    /// lệnh / công cụ Claude Code không cho chạy trong lượt (app chạy không có hộp duyệt)
+    BiChan(Vec<LenhChan>),
     /// kết thúc lượt; true = lỗi
     Xong(String, bool),
 }
@@ -55,6 +75,16 @@ pub fn doc_dong(dong: &str) -> Vec<SuKien> {
         "result" => {
             if let Some(s) = v["session_id"].as_str() {
                 kq.push(SuKien::Phien(s.to_string()));
+            }
+            let mut chan: Vec<LenhChan> = Vec::new();
+            for x in v["permission_denials"].as_array().into_iter().flatten() {
+                let l = lenh_chan(x["tool_name"].as_str().unwrap_or("?"), &x["tool_input"]);
+                if !chan.contains(&l) {
+                    chan.push(l);
+                }
+            }
+            if !chan.is_empty() {
+                kq.push(SuKien::BiChan(chan));
             }
             let loi = v["is_error"].as_bool().unwrap_or(false) || v["subtype"].as_str().is_some_and(|s| s != "success");
             kq.push(SuKien::Xong(v["result"].as_str().unwrap_or("").to_string(), loi));
@@ -152,11 +182,13 @@ pub struct TuyChon<'a> {
     pub model: &'a str,
     /// low … max
     pub effort: &'a str,
+    /// quy tắc người dùng vừa bấm cho phép (đúng các lệnh bị chặn ở lượt trước)
+    pub cho_phep: &'a [String],
 }
 
 /// Lệnh Trợ lý được chạy ở chế độ Hỏi trước: chỉ CLI của app, gọi tên trần hoặc đường dẫn đầy đủ của exe cạnh app
 /// (skill ghi đường dẫn đầy đủ), qua Bash hoặc PowerShell.
-fn lenh_cho_phep(bin: &Path) -> String {
+fn lenh_cho_phep(bin: &Path) -> Vec<String> {
     let mut v = Vec::new();
     for t in ["cli-anything-ohta-teams", "cli-anything-ohta-teams.exe"] {
         v.extend([format!("Bash({t}:*)"), format!("PowerShell({t}:*)")]);
@@ -168,7 +200,20 @@ fn lenh_cho_phep(bin: &Path) -> String {
         v.extend([format!("Bash(\"{p}\":*)"), format!("Bash(\"{posix}\":*)")]);
     }
     v.extend(["Read", "Grep", "Glob"].map(String::from));
-    v.join(",")
+    v
+}
+
+/// Chế độ Tự động: chỉ giao đơn và lệnh xem được chạy sẵn. Sửa cột, gửi tin, gửi đơn vẫn qua bộ xét của Claude Code.
+fn lenh_tu_dong() -> Vec<String> {
+    let mut v = Vec::new();
+    for t in ["cli-anything-ohta-teams", "cli-anything-ohta-teams.exe"] {
+        for j in ["", " --json"] {
+            for l in ["orders assign", "orders get", "orders list", "chat read", "files list", "status"] {
+                v.push(format!("Bash({t}{j} {l}:*)"));
+            }
+        }
+    }
+    v
 }
 
 /// Chạy một lượt Claude Code ở thư mục OHTA_TOOL.
@@ -193,14 +238,14 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
     }
     match tc.che_do {
         CheDo::HoiTruoc => {
-            cmd.args(["--allowedTools", &lenh_cho_phep(&bin)])
-                .args(["--disallowedTools", "Write,Edit,NotebookEdit,WebFetch,WebSearch"]);
+            cmd.arg("--allowedTools").args(lenh_cho_phep(&bin)).args(tc.cho_phep).args(["--disallowedTools", "Write,Edit,NotebookEdit,WebFetch,WebSearch"]);
         }
         CheDo::KeHoach => {
             cmd.args(["--permission-mode", "plan"]);
         }
         CheDo::TuDong => {
-            cmd.args(["--permission-mode", "auto"]);
+            // Haiku không có chế độ auto: Claude Code lặng lẽ về "default", lệnh nào cũng đòi duyệt → cấp sẵn giao đơn và lệnh xem
+            cmd.args(["--permission-mode", "auto"]).arg("--allowedTools").args(lenh_tu_dong()).args(tc.cho_phep);
         }
     }
     // chỉ chế độ Tự động, hoặc Hỏi trước sau khi bấm Thực hiện, mới được sửa dữ liệu qua CLI
@@ -253,9 +298,22 @@ mod tests {
     #[test]
     fn lenh_cho_phep_goi_ten_tran_va_duong_dan() {
         let s = lenh_cho_phep(Path::new("C:\\A B\\bin"));
+        assert!(!lenh_tu_dong().iter().any(|x| x.contains("edit") || x.contains("send") || x.contains("reply")));
         for can in ["Bash(cli-anything-ohta-teams:*)", "Bash(\"C:/A B/bin/cli-anything-ohta-teams.exe\":*)", "Bash(\"/c/A B/bin/cli-anything-ohta-teams.exe\":*)"] {
-            assert!(s.contains(can), "{can}");
+            assert!(s.iter().any(|x| x == can), "{can}");
         }
+    }
+
+    #[test]
+    fn lenh_bi_chan_hien_ra_va_chi_cho_phep_dung_lenh_do() {
+        let r = r#"{"type":"result","subtype":"success","result":"x","permission_denials":[
+            {"tool_name":"Bash","tool_input":{"command":"a edit 1 --set \"N=x\""}},{"tool_name":"Bash","tool_input":{"command":"a edit 1 --set \"N=x\""}},
+            {"tool_name":"Bash","tool_input":{"command":"rm *"}},{"tool_name":"Write","tool_input":{"file_path":"C:/x.txt"}}]}"#;
+        let ds = doc_dong(&r.replace('\n', ""));
+        let [SuKien::BiChan(c), SuKien::Xong(..)] = &ds[..] else { panic!() };
+        assert_eq!(c.len(), 3); // lệnh thử lại hai lần chỉ hiện một
+        assert_eq!(c[0].quy_tac.as_deref(), Some(r#"Bash(a edit 1 --set "N=x")"#));
+        assert_eq!((c[1].quy_tac.clone(), c[2].quy_tac.clone(), c[2].mo_ta.as_str()), (None, None, "Write C:/x.txt"));
     }
 
     #[test]
