@@ -10,7 +10,7 @@ description: >
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước. Cần `<mã>-s.dxf` (chưa có → làm ohta-ve trước).
 
 ### 1. Công ty tính giá
-`ai\tiep_nhan.json` đã có `cong_ty_gia` → dùng luôn. Chưa có → hỏi người dùng tên công ty (gợi ý chữ ở `cong_ty_cot` nếu có); người xác nhận → ghi `cong_ty_gia` (giữ các trường khác). Chưa xác nhận vẫn xuất: CSV không có giá, báo lại.
+`ai\tiep_nhan.json` đã có `cong_ty_gia` → dùng luôn; công ty có trong [cong-ty.md](../ohta-lamdon/cong-ty.md) → ghi và dùng tên ở đó, không hỏi. Chưa có → hỏi người dùng tên công ty (gợi ý chữ ở `cong_ty_cot` nếu có); người xác nhận → ghi `cong_ty_gia` (giữ các trường khác). Chưa xác nhận vẫn xuất: CSV không có giá, báo lại.
 Xong khi: có tên công ty người đã xác nhận, hoặc người dùng chọn xuất không giá.
 
 ### 2. Xuất

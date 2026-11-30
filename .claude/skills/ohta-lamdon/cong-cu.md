@@ -52,3 +52,10 @@ MCP đăng ký ở `.mcp.json` gốc OHTA_TOOL (exe `_apps\OhtaTeams_Rust\bin\oh
 - Bản vẽ / tệp người đã sửa tay không bao giờ bị ghi đè: công cụ ghi bản `(2)` và báo. Xuất luôn theo `<mã>-s.dxf` (bản sửa tay thắng).
 - `ai\chi_tiet.json` đã có → đọc trước, giữ các ô `da_sua` (người đã sửa), chỉ bổ sung / sửa chỗ sai. Định dạng: `06_Teams\plugin\TeamsTool.Plugin\Core\ChiTietTam.cs` (`LoiDan`, `Schema`).
 - Script ghi tệp viết bằng Write rồi chạy `python -I` (heredoc bash làm hỏng `\\`, chữ Nhật, tiếng Việt).
+- **Rule riêng theo công ty khách**: [cong-ty.md](../ohta-lamdon/cong-ty.md) — biết tên công ty là mở đọc; công ty có mục thì theo mục đó, không hỏi lại.
+
+## Đã chốt với người dùng — không hỏi lại, không ghi vào "nhờ check kỹ"
+
+- **Dấu ケガキ / マーキング / 罫書き của khách luôn giữ**, vẽ đúng hình và vị trí trên `3-KEGAKI`. Chỉ bỏ khi 注意 hoặc khách ghi rõ. Câu trả lời "bỏ qua マーキング" ở đơn 131465-1 là nhầm, không lấy làm tiền lệ (30/11/2026).
+- **`nキリ`** (vd `17キリ`) = lỗ cắt Ø n như lỗ tròn thường (30/11/2026).
+- **Toạ độ / kích thước DWG lệch dưới 0.01 mm** so với số khách ghi → lấy số khách ghi (30/11/2026).
