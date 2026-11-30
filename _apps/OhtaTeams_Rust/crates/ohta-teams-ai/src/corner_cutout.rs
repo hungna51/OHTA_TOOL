@@ -96,6 +96,26 @@ pub fn doc_goc(s: &str) -> Result<Vec<GocVat>, String> {
     Ok(ds)
 }
 
+/// Ô `goc` ghi dạng mảng ([{dinh, kieu, gia_tri}] hoặc ["1 C10"]) → chuỗi `doc_goc` đọc được.
+/// Mục thiếu trường vẫn ghi ra để `doc_goc` báo lỗi, không bỏ im (đơn 131498 mất vát vì mảng bị bỏ).
+pub fn goc_tu_mang(a: &[Value]) -> String {
+    a.iter()
+        .map(|g| match g {
+            Value::Object(o) => {
+                let chu = |k: &str| match o.get(k) {
+                    Some(Value::String(s)) => s.trim().to_string(),
+                    Some(Value::Number(n)) => n.to_string(),
+                    _ => String::new(),
+                };
+                format!("{} {}{}", chu("dinh"), chu("kieu"), chu("gia_tri"))
+            }
+            Value::String(s) => s.trim().to_string(),
+            v => v.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 pub fn doc_khoet(s: &str) -> Result<Vec<Khoet>, String> {
     let mut ds: Vec<Khoet> = Vec::new();
     for muc in s.split(['|', '\n']).map(str::trim).filter(|x| !x.is_empty()) {
@@ -334,6 +354,16 @@ pub fn doi_goc_cu_raw(bien_dang: &str, tham_so: &str, goc: &str) -> Option<(Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn goc_dang_mang_khong_bi_bo() {
+        let a = json!([{"dinh": "500,1300", "kieu": "C", "gia_tri": 20}, "1 R5"]);
+        let s = goc_tu_mang(a.as_array().unwrap());
+        let g = doc_goc(&s).expect("hop le");
+        assert_eq!(g.len(), 2);
+        assert_eq!((g[0].dinh.as_str(), g[0].kieu, g[0].gia_tri), ("500,1300", 'C', 20.0));
+        assert!(doc_goc(&goc_tu_mang(json!([{"dinh": "1"}]).as_array().unwrap())).is_err());
+    }
 
     #[test]
     fn kiem_goc_khoet_va_ke_gaki() {
