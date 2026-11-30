@@ -241,6 +241,7 @@ pub fn OrderListView() -> Element {
                         let ids = (chon_ids)();
                         let ds = (state.don)();
                         let mut first_ai = None;
+                        let mut viec = Vec::new();
                         let mut count = 0usize;
                         for d in ds.iter().filter(|x| ids.contains(&x.id)) {
                             let p = std::path::PathBuf::from(goc.trim()).join(&d.title);
@@ -249,12 +250,14 @@ pub fn OrderListView() -> Element {
                                 if first_ai.is_none() {
                                     first_ai = Some(p.join("ai"));
                                 }
+                                viec.push((d.clone(), p));
                             }
                         }
                         if let Some(p) = first_ai {
                             mo_ngoai(&p.display().to_string());
                         }
                         state.bao(format!("Đã tạo Môi trường AI cho {count} đơn."), false);
+                        crate::gui::tai_tep_thu_muc(state, viec);
                     },
                     KoboyoIcon { d: icons::FOLDER, size: 13, color: "#102A43" }
                     span { "Môi trường AI" }

@@ -1259,12 +1259,18 @@ async fn chay_ai(args: AiArgs) -> Result<(Value, String), String> {
             id_or_title_or_dir,
             dir,
         } => {
-            let (folder, title, _) =
-                giai_quyet_don_ai(&id_or_title_or_dir, dir, false).await?;
-            let tn = tao_moi_truong_ai(&folder)?;
+            let (folder, title, teams) =
+                giai_quyet_don_ai(&id_or_title_or_dir, dir, true).await?;
+            tao_moi_truong_ai(&folder)?;
+            let tai = match &teams {
+                Some((gc, tab, don)) => Some(ws.tao_thu_muc_don(don, &folder, gc, &tab.list_url, &tab.list_id).await?),
+                None => None,
+            };
+            let (n, gop, loi) = tai.unwrap_or_default();
+            let tn = doc_tiep_nhan_don(&folder);
             Ok((
-                json!({ "title": title, "thu_muc": folder, "tiep_nhan": tn }),
-                format!("Đã tạo môi trường AI tại {}", folder.join("ai").display()),
+                json!({ "title": title, "thu_muc": folder, "tiep_nhan": tn, "so_tep": n, "da_gop_bango": gop, "loi": loi }),
+                format!("Đã tạo môi trường AI tại {}: {n} tệp gốc{}{}", folder.join("ai").display(), if gop { ", đã gộp 番号.PDF" } else { "" }, loi.iter().map(|l| format!("\n⚠ {l}")).collect::<String>()),
             ))
         }
         AiAction::Intake {

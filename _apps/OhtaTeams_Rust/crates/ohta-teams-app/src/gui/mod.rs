@@ -1373,6 +1373,50 @@ pub async fn chay_tu_dien(state: GuiState, o: usize) -> Result<usize, String> {
 }
 
 /// Dữ liệu của ô `o`: đang xem thì lấy từ màn hình, không thì từ danh sách nền.
+/// Tải tệp đính kèm về ai\\goc và gộp 番号.PDF cho các thư mục đơn (chạy nền, từng đơn một). Đơn đã có đủ thì bỏ qua.
+pub fn tai_tep_thu_muc(mut state: GuiState, viec: Vec<(DonTeams, std::path::PathBuf)>) {
+    static DANG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let (Some(gc), Some((cfg, ..))) = ((state.gc)(), du_lieu_o(state, 0)) else { return };
+    let can: Vec<_> = {
+        let mut dang = DANG.lock().unwrap_or_else(|e| e.into_inner());
+        let v: Vec<_> = viec
+            .into_iter()
+            .filter(|(d, p)| {
+                let co_tep = std::fs::read_dir(p.join("ai").join("goc")).map(|mut r| r.next().is_some()).unwrap_or(false);
+                let co_bango = p.join(ohta_teams_ai::intake::ten_bango(&ohta_teams_ai::ai_don::ma_don_cua(p))).exists();
+                !(co_tep && co_bango) && !dang.contains(&d.id)
+            })
+            .collect();
+        dang.extend(v.iter().map(|x| x.0.id.clone()));
+        v
+    };
+    if can.is_empty() {
+        return;
+    }
+    spawn_forever(async move {
+        let ws = ohta_teams_ai::pipeline::AiWorkspace::discover(None);
+        let mut dong = Vec::new();
+        let mut co_loi = false;
+        for (d, p) in can {
+            state.bao(format!("{}: đang tải tệp gốc…", d.title), false);
+            match ws.tao_thu_muc_don(&d, &p, &gc, &cfg.list_url, &cfg.list_id).await {
+                Ok((n, gop, loi)) => {
+                    co_loi |= !loi.is_empty();
+                    let gop = if gop { ", đã gộp 番号.PDF" } else { "" };
+                    let loi = if loi.is_empty() { String::new() } else { format!(" — ⚠ {}", loi.join("; ")) };
+                    dong.push(format!("{}: {n} tệp gốc{gop}{loi}", d.title));
+                }
+                Err(e) => {
+                    co_loi = true;
+                    dong.push(format!("{}: ⚠ {e}", d.title));
+                }
+            }
+            DANG.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| *x != d.id);
+        }
+        state.bao(dong.join(" · "), co_loi);
+    });
+}
+
 pub fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeams>, Vec<DonTeams>, Vec<CotList>)> {
     if o == (state.o_xem)() {
         Some(((state.tab_cfg)()?, (state.tab_don)(), (state.don)(), (state.cots)()))

@@ -451,7 +451,7 @@ impl AiWorkspace {
             for t in tep_teams {
                 let dst = goc_dir.join(ten_an_toan(&t.ten));
                 if !dst.exists() {
-                    if let Err(e) = g.tai_tep(list_url, &don.id, t, Some(dst.as_path())).await {
+                    if let Err(e) = g.tai_tep(list_url, &don.id, t, Some(goc_dir.as_path())).await {
                         if let Some(q) = queue {
                             q.ghi_nhat_ky(
                                 PhongAi::Phong1TiepNhan.nhan(),
@@ -507,8 +507,35 @@ impl AiWorkspace {
             chu_y: crate::intake::cot_chu_y(&don.tat_ca),
             tep: tep_list,
         };
+        let tn = giu_phan_nguoi_sua(tn, doc_tiep_nhan_don(thu_muc_don));
         luu_tiep_nhan_don(thu_muc_don, &tn)?;
         Ok(tn)
+    }
+
+    /// Nút "Thư mục" / "Môi trường AI" (C#: TaoMoiTruongAi): tạo thư mục đơn, tải tệp đính kèm về ai\goc,
+    /// gộp `<mã>-番号.PDF` khi chưa có (bản đã có có thể đã ghi bango tay → không ghi đè). Không gọi AI.
+    /// Trả (số tệp trong goc, có vừa gộp bango, các lỗi).
+    pub async fn tao_thu_muc_don(&self, don: &DonTeams, tm: &Path, gc: &GraphClient, list_url: &str, list_id: &str) -> Result<(usize, bool, Vec<String>), String> {
+        tao_moi_truong_ai(tm)?;
+        let tep = gc.tep_cua_don(list_url, list_id, &don.id).await.map_err(|e| format!("không đọc được tệp đính kèm: {e}"))?;
+        let mut tn = self.tiep_nhan_don(don, tm, &tep, Some(gc), list_url, None).await?;
+        let goc = tm.join("ai").join("goc");
+        let mut loi: Vec<String> = tep.iter().filter(|t| !goc.join(ten_an_toan(&t.ten)).is_file()).map(|t| format!("không tải được {}", t.ten)).collect();
+        let ra = tm.join(crate::intake::ten_bango(&ten_thu_muc(tm)));
+        let pdf: Vec<PathBuf> = thu_tu_bango(&tn.tep).iter().map(|t| goc.join(ten_an_toan(&t.ten))).filter(|p| p.is_file()).collect();
+        let mut da_gop = false;
+        // thiếu tệp gốc thì chưa gộp, kẻo bango thiếu trang mà lần sau không gộp lại
+        if !ra.exists() && !pdf.is_empty() && loi.is_empty() {
+            match self.gop_bango(tm, &pdf) {
+                Ok(p) => {
+                    da_gop = true;
+                    tn.ban_nhap_bango = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    luu_tiep_nhan_don(tm, &tn)?;
+                }
+                Err(e) => loi.push(format!("không gộp được 番号.PDF: {e}")),
+            }
+        }
+        Ok((tn.tep.len(), da_gop, loi))
     }
 
     pub fn gop_bango(&self, thu_muc_don: &Path, pdfs: &[PathBuf]) -> Result<PathBuf, String> {
@@ -1094,6 +1121,28 @@ fn ten_thu_muc(thu_muc_don: &Path) -> String {
     crate::ai_don::ma_don_cua(thu_muc_don)
 }
 
+/// Tải lại tệp không xoá phần người đã chọn: công ty, công ty tính giá, loại đơn, loại từng tệp, 番号 đã gộp.
+fn giu_phan_nguoi_sua(mut moi: TiepNhan, cu: Option<TiepNhan>) -> TiepNhan {
+    let Some(cu) = cu else { return moi };
+    if !cu.tep.is_empty() {
+        moi.loai_don = cu.loai_don.clone(); // bản ghi trống do tạo thư mục sinh ra thì chưa ai chọn loại đơn
+    }
+    if !cu.cong_ty.is_empty() {
+        moi.cong_ty = cu.cong_ty.clone();
+    }
+    if moi.cong_ty_cot.is_empty() {
+        moi.cong_ty_cot = cu.cong_ty_cot.clone();
+    }
+    moi.cong_ty_gia = cu.cong_ty_gia.clone();
+    moi.ban_nhap_bango = cu.ban_nhap_bango.clone();
+    for t in &mut moi.tep {
+        if let Some(c) = cu.tep.iter().find(|c| c.ten == t.ten) {
+            t.loai = c.loai.clone();
+        }
+    }
+    moi
+}
+
 pub fn tao_moi_truong_ai(thu_muc_don: &Path) -> Result<TiepNhan, String> {
     crate::ai_don::chuyen_cau_truc_cu(thu_muc_don, &ten_thu_muc(thu_muc_don));
     fs::create_dir_all(thu_muc_don.join("ai").join("goc")).map_err(|e| e.to_string())?;
@@ -1213,5 +1262,26 @@ mod tests {
         let ws = AiWorkspace::discover(Some(Path::new(env!("CARGO_MANIFEST_DIR"))));
         assert!(ws.fname_dir.is_dir(), "Phai thay 01_Fname");
         assert!(ws.ve_dxf_dir.join("ve.py").is_file(), "Phai thay ve.py");
+    }
+}
+
+#[cfg(test)]
+mod test_thu_muc_don {
+    use super::*;
+
+    fn t(ten: &str, loai: &str) -> TepDon {
+        TepDon { ten: ten.into(), nguon: "teams".into(), loai: loai.into(), ma_bam: String::new() }
+    }
+
+    #[test]
+    fn tai_lai_giu_phan_nguoi_chon() {
+        let moi = || TiepNhan { loai_don: "moi".into(), cong_ty: "X".into(), tep: vec![t("a.pdf", "ban_ve")], ..Default::default() };
+        let cu = TiepNhan { loai_don: "repeat".into(), cong_ty: "Y".into(), cong_ty_gia: "OTK".into(), ban_nhap_bango: "1-番号.PDF".into(), tep: vec![t("a.pdf", "khac")], ..Default::default() };
+        let k = giu_phan_nguoi_sua(moi(), Some(cu));
+        assert_eq!((k.loai_don.as_str(), k.cong_ty.as_str(), k.cong_ty_gia.as_str(), k.tep[0].loai.as_str()), ("repeat", "Y", "OTK", "khac"));
+        assert_eq!(k.ban_nhap_bango, "1-番号.PDF");
+        // bản ghi trống lúc tạo thư mục không lấn phần đoán từ đơn
+        let k = giu_phan_nguoi_sua(moi(), Some(TiepNhan { loai_don: "khac".into(), ..Default::default() }));
+        assert_eq!((k.loai_don.as_str(), k.cong_ty.as_str()), ("moi", "X"));
     }
 }

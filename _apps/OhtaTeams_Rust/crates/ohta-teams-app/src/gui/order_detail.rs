@@ -81,6 +81,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
     let d_pin = d.clone();
     let d_web = d.web_url.clone();
     let d_title_tm = d.title.clone();
+    let d_tm = d.clone();
     let d_id_upload = d.id.clone();
 
     rsx! {
@@ -188,13 +189,18 @@ pub fn OrderDetailView(don_id: String) -> Element {
                     if !config::thu_muc_goc().is_empty() {
                         button {
                             class: "btn btn-sec btn-sm",
-                            title: "Mở thư mục đơn (tự tạo kèm môi trường AI: ai/goc, ho_so, ban_ve nếu chưa có)",
+                            title: "Mở thư mục đơn; tự tạo, tải tệp đính kèm về ai/goc và gộp 番号.PDF nếu chưa có",
                             onclick: move |_| {
                                 let p = PathBuf::from(config::thu_muc_goc()).join(&d_title_tm);
                                 // danh sách đơn: tạo luôn môi trường AI (chỉ tạo phần còn thiếu); báo giá chưa có quy trình AI
                                 let kq = if (state.o_xem)() == 0 { tao_moi_truong_ai(&p).map(|_| ()) } else { std::fs::create_dir_all(&p).map_err(|e| e.to_string()) };
                                 match kq {
-                                    Ok(_) => mo_ngoai(&p.display().to_string()),
+                                    Ok(_) => {
+                                        mo_ngoai(&p.display().to_string());
+                                        if (state.o_xem)() == 0 {
+                                            crate::gui::tai_tep_thu_muc(state, vec![(d_tm.clone(), p)]);
+                                        }
+                                    }
                                     Err(e) => state.bao(e, true),
                                 }
                             },
