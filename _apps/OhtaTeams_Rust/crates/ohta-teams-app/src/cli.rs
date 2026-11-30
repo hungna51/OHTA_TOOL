@@ -65,6 +65,8 @@ pub enum Cmd {
     /// Làm đơn (skill ohta-lamdon): start → redraw → cap → send-check, qua OhtaTeams.exe
     #[command(name = "lamdon")]
     LamDon(crate::lam_don::OrderArgs),
+    /// Công cụ tệp CAD bằng CadCraft (không cần ZWCAD / AutoCAD, không cần đăng nhập)
+    Cad(CadArgs),
 }
 
 #[derive(Args, Debug)]
@@ -355,6 +357,25 @@ pub struct ChatArgs {
     pub action: ChatAction,
 }
 
+#[derive(Args, Debug)]
+pub struct CadArgs {
+    #[command(subcommand)]
+    pub action: CadAction,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum CadAction {
+    /// Chuyển DWG → DXF bằng CadCraft; không ghi đè (trùng tên thành "(2)"), không đụng tệp DWG
+    ToDxf {
+        /// Tệp .dwg hoặc thư mục (lấy mọi .dwg ngay trong thư mục)
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// Thư mục ghi DXF (bỏ trống = cạnh tệp DWG)
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+    },
+}
+
 #[derive(Subcommand, Debug)]
 pub enum ChatAction {
     Read { id_or_title: String },
@@ -550,6 +571,50 @@ fn la_lenh_xem(c: &Cmd) -> bool {
     )
 }
 
+#[cfg(not(feature = "cadcraft"))]
+fn chay_cad(_: CadArgs) -> Result<(Value, String), String> {
+    Err("Bản này build không có CadCraft.".into())
+}
+
+#[cfg(feature = "cadcraft")]
+fn chay_cad(c: CadArgs) -> Result<(Value, String), String> {
+    let CadAction::ToDxf { paths, out_dir } = c.action;
+    let la_dwg = |p: &PathBuf| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg"));
+    let mut tep = Vec::new();
+    for p in paths {
+        if p.is_dir() {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(&p).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).filter(la_dwg).collect();
+            v.sort();
+            tep.extend(v);
+        } else {
+            tep.push(p);
+        }
+    }
+    if tep.is_empty() {
+        return Err("Không có tệp .dwg nào.".into());
+    }
+    let (mut kq, mut dong, mut loi) = (Vec::new(), Vec::new(), 0);
+    for p in &tep {
+        match ohta_teams_cad::chuyen_dxf::chuyen(p, out_dir.as_deref()) {
+            Ok(k) => {
+                let bo = k.bo_qua.iter().map(|(l, n)| format!("{l} ×{n}")).collect::<Vec<_>>().join(", ");
+                dong.push(format!("{} ({} thực thể){}", k.dxf.display(), k.so_thuc_the, if bo.is_empty() { String::new() } else { format!(" — ⚠ bỏ qua: {bo}") }));
+                dong.extend(k.ghi_chu.iter().map(|g| format!("  ghi chú: {g}")));
+                kq.push(json!({ "dwg": p, "ok": true, "ket_qua": k }));
+            }
+            Err(e) => {
+                loi += 1;
+                dong.push(format!("LỖI {}: {e}", p.display()));
+                kq.push(json!({ "dwg": p, "ok": false, "loi": e }));
+            }
+        }
+    }
+    if loi > 0 {
+        return Err(dong.join("\n"));
+    }
+    Ok((json!({ "tep": kq }), dong.join("\n")))
+}
+
 pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
     // Trợ lý trong app chạy Claude Code với OHTA_CHI_XEM=1 cho tới khi người dùng bấm "Thực hiện"
     // OHTA_CHI_XEM=giao (chế độ Hỏi trước): riêng giao đơn được chạy ngay; =1 (chế độ Kế hoạch): chỉ xem
@@ -562,6 +627,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
         Cmd::Ai(a) => return chay_ai(a).await,
         Cmd::Lab(l) => return chay_lab(l).await,
         Cmd::Templates(t) => return chay_templates(t),
+        Cmd::Cad(c) => return tokio::task::spawn_blocking(move || chay_cad(c)).await.map_err(|e| e.to_string())?,
         Cmd::LamDon(o) => return tokio::task::spawn_blocking(move || crate::lam_don::chay_order(o)).await.map_err(|e| e.to_string())?,
         _ => {}
     }
@@ -1108,7 +1174,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                 }
             }
         }
-        Cmd::Ai(_) | Cmd::Lab(_) | Cmd::Templates(_) | Cmd::LamDon(_) => unreachable!(),
+        Cmd::Ai(_) | Cmd::Lab(_) | Cmd::Templates(_) | Cmd::LamDon(_) | Cmd::Cad(_) => unreachable!(),
     }
 }
 

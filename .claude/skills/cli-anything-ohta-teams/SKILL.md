@@ -37,6 +37,12 @@ cli-anything-ohta-teams.exe chat download 130819 --latest --json   # hoặc --me
 cli-anything-ohta-teams.exe chat reply 130819 --text "Đã kiểm xong @Nguyễn Văn An" --tag "Nguyễn Văn An" --file C:\Temp\kq.pdf --json
 ```
 
+## Chuyển DWG → DXF (CadCraft, không cần CAD / đăng nhập)
+
+```powershell
+cli-anything-ohta-teams.exe cad to-dxf C:\Temp\a.dwg C:\Temp\thu_muc --out-dir C:\Temp\dxf --json   # không ghi đè, trùng tên thành "(2)"
+```
+
 ## Lệnh Phòng AI, Thử nhanh (`lab`) & Thư viện mẫu (`templates`)
 
 ```powershell

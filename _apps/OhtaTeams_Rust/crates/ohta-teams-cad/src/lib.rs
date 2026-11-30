@@ -7,6 +7,7 @@ use std::path::Path;
 pub use cadcraft_doc::Drawing;
 
 pub mod cap;
+pub mod chuyen_dxf;
 pub mod csv_hinh;
 pub mod csv_khung;
 pub mod csv_xuat;

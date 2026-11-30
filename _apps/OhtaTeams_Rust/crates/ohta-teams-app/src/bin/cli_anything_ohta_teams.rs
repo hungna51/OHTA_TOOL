@@ -3,6 +3,11 @@ use ohta_teams_app::cli::{chay_lenh, ket_qua_json, CliRoot};
 use ohta_teams_app::repl::run_repl;
 
 fn main() {
+    // worker đọc DWG của `cad to-dxf` (trước khi phân tích tham số)
+    #[cfg(feature = "cadcraft")]
+    if let Some(ma) = ohta_teams_cad::chuyen_dxf::lam_worker() {
+        std::process::exit(ma);
+    }
     let cli = CliRoot::parse();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
