@@ -340,7 +340,8 @@ def tach(tm, moi_truong):
 
 XANH = (0.0, 0.55, 0.9)  # xanh da trời
 DO = (1.0, 0.0, 0.0)  # nhãn "<mã> 参考"
-RX_MA = re.compile(r"^(?:参考)?\s*([A-Z]?\d{5,6}(?:-\d+)?)\s*(?:参考)?$")
+# giữa mã và 参考 có thể có gạch: "128462 ー参考", "127877-参考" (mẫu 129231)
+RX_MA = re.compile(r"^(?:参考)?\s*([A-Z]?\d{5,6}(?:-\d+)?)(?:[\s\-‐‑–—―−－ーｰ]*参考)?$")
 
 
 def chu_giai(p):

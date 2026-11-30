@@ -7,6 +7,7 @@ Mỗi hình đạt khi: vẽ không lỗi, không "thiếu dim", viền ngoài l
 (thay dai_lom_loi), tấm chữ nhật có lỗ (4canh).
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -92,6 +93,9 @@ HINH = [
               [100, 119], [75, 119, -6], [75, 131], [100, 131], [100, 150], [0, 150]],
      "duong_tam": [[66, 25, 105, 25], [66, 125, 105, 125]],
      "dim_khach": [{"loai": "r", "gia_tri": 6, "tu": 75, "den": 125}, ng(75, 100, 86), doc(119, 131, 135)]},
+    # đơn 131508 (tấm X1016097): số lẻ phải ra dấu chấm — kiểu dim ISO-26 của môi trường từng ra "84,7"
+    {"bango": "so_le", "bien_dang": "4canh", "x": 804, "y": 84.7, "chu_dim": "84.7",
+     "dim_khach": [ng(0, 804, 130), doc(0, 84.7, 850)]},
 ]
 
 
@@ -141,6 +145,12 @@ def kiem_tam(moi_truong, t, thu_muc):
             gk = [x["gia_tri"] for x in t["dim_khach"] if x["loai"] == "goc"]
             if gk and all(abs(d.get_measurement() * (180 / 3.141592653589793 if d.get_measurement() < 6.3 else 1) - g) > 0.5 for g in gk):
                 loi.append("dim góc ra %.2f, khách ghi %s" % (d.get_measurement(), gk))
+    # chữ dim đã vẽ (khối nét của DIMENSION), không chỉ biến kiểu dim: từng dựng lại dim mà 84.7 thành 85
+    chu = [e.dxf.text if e.dxftype() == "TEXT" else e.text for d in msp.query("DIMENSION")
+           for e in d.doc.blocks.get(d.dxf.geometry) if e.dxftype() in ("TEXT", "MTEXT")]
+    loi += ["chữ dim số lẻ ra dấu phẩy: " + s for s in chu if re.search(r"\d,\d", s)]
+    if "chu_dim" in t and t["chu_dim"] not in chu:
+        loi.append("không có dim %s, đang có %s" % (t["chu_dim"], chu))
     vang = [e for e in msp.query('*[layer=="0-KAKOU"]') if e.dxf.get("color") == 2]
     if len(vang) != t.get("vang", 0) or any(e.dxftype() != "ARC" for e in vang):
         loi.append("tô vàng %d nét (%s), cần %d cung" % (len(vang), ",".join(sorted({e.dxftype() for e in vang})), t.get("vang", 0)))

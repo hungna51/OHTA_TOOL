@@ -89,6 +89,8 @@ class NenVe:
         # F-name theo bậc cỡ tấm (27/11, bản người sửa 131464): ti_le_fname = cao chữ / CAO_FNAME, nhân cả khoảng dòng, chỗ đặt, lề Khung_IN
         self.ti_le_fname = 1.0
         st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
+        if st is not None:  # số lẻ ra dấu chấm (ISO-26 của môi trường: dấu phẩy); ghi vào kiểu dim để CAD dựng lại vẫn đúng
+            st.dxf.dimdsep, st.dxf.dimdec, st.dxf.dimzin = ord("."), 2, 8
         self.dimscale0 = float(st.dxf.get("dimscale", 1.0) or 1.0) if st is not None else 1.0
 
     def dat_ti_le(self, w, h):
