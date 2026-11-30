@@ -532,6 +532,10 @@ pub fn dong_fname(tam: &TamAi, tk: &TamTrienKhai, bg: &str) -> Vec<String> {
     ];
     d.extend(tk.dong_v.iter().cloned());
     d.push(format!("Z={}", tam.z));
+    // Tấm tôn gân cắt theo hình nhìn từ mặt sau (01_Fname/README.md)
+    if tam.m.contains("縞板") || tam.z.trim().to_ascii_uppercase().ends_with("-SIMA") {
+        d.push("裏から見た図".to_string());
+    }
     d
 }
 
@@ -1197,6 +1201,18 @@ pub fn la_csv_ai(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fname_tam_sima_ghi_nhin_tu_mat_sau_ngay_duoi_z() {
+        let fname = |m: &str, z: &str| {
+            let tam = TamAi { m: m.into(), z: z.into(), t: "3.2".into(), q: "1".into(), ..Default::default() };
+            dong_fname(&tam, &TamTrienKhai::default(), "1-1")
+        };
+        for (m, z) in [("ムキ 縞板", "SS400-SIMA"), ("SUS304 縞板", "SUS-N2"), ("SS400", "ss400-sima")] {
+            assert_eq!(fname(m, z)[4..], [format!("Z={z}"), "裏から見た図".to_string()], "{m} / {z}");
+        }
+        assert_eq!(fname("SS400", "SS400")[4..], ["Z=SS400".to_string()]);
+    }
 
     #[test]
     fn td_chu_va_tinh_trai_phang_va_kiem_mau() {

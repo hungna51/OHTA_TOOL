@@ -474,8 +474,10 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
             if not cung:
                 thieu.append("R%g lệch — bản vẽ không có cung R%g (kiểm thông số mẫu)" % (so, so))
                 continue
-            c = cung[0].dxf.center
-            d2 = nen.msp.add_radius_dim(center=(c.x, c.y), radius=so, angle=45, dimstyle=nen.kieu_dim, override=nen.ov(), dxfattribs={"layer": mt.LOP_DIM})
+            c, g0 = cung[0].dxf.center, cung[0].dxf.start_angle
+            quet = (cung[0].dxf.end_angle - g0) % 360
+            goc = next((g for g in (45, 225, 135, 315) if 1 < (g - g0) % 360 < quet - 1), g0 + quet / 2.0)  # mũi tên phải nằm trên cung
+            d2 = nen.msp.add_radius_dim(center=(c.x, c.y), radius=so, angle=goc, dimstyle=nen.kieu_dim, override=nen.ov(), dxfattribs={"layer": mt.LOP_DIM})
             d2.render()
         else:
             thieu.append(("R" if loai == "r" else "Ø" if loai == "phi" else "") + ("%g" % so) + ("°" if loai == "goc" else "") + " (" + loai + ")")

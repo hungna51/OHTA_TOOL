@@ -237,6 +237,8 @@ namespace TeamsTool.Core
             var d = new List<string> { "N=" + n, "M=" + tam.M, "T=" + t, "Q=" + tam.Q };
             d.AddRange(tk.DongV);
             d.Add("Z=" + tam.Z);
+            // Tấm tôn gân cắt theo hình nhìn từ mặt sau (01_Fname/README.md)
+            if ((tam.M ?? "").Contains("縞板") || (tam.Z ?? "").Trim().EndsWith("-SIMA", StringComparison.OrdinalIgnoreCase)) d.Add("裏から見た図");
             return d;
         }
 

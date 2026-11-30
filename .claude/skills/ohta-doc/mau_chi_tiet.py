@@ -23,7 +23,8 @@ def tam(**k):
 
 
 def dim(loai, gia_tri, tu=0, den=0, tai=0):
-    """Dim khách ghi: loai ngang | doc | phi; tu / den = toạ độ hai đầu trên trục đo; tai = vị trí đường dim (trục kia)."""
+    """Dim khách ghi: loai ngang | doc | phi | r; tu / den = toạ độ hai đầu trên trục đo (r: tâm x, y); tai = vị trí đường dim (trục kia).
+    xien / goc (cạnh xiên, góc): thêm "diem" — xem dim_khach trong ChiTietTam.cs."""
     return {"loai": loai, "gia_tri": gia_tri, "tu": tu, "den": den, "tai": tai}
 
 

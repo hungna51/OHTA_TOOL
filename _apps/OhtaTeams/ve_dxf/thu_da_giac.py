@@ -86,6 +86,12 @@ HINH = [
     {"bango": "tron", "bien_dang": "da_giac", "x": 500, "y": 500, "dinh": [[0, 250, 250], [500, 250, 250]],
      "lo": [{"d": 245, "so_luong": 1, "vi_tri": [{"x": 250, "y": 250}]}],
      "dim_khach": [{"loai": "phi", "gia_tri": 500, "tu": 0, "den": 0}]},
+    # đơn 131488: 2 rãnh hở đáy R6 (cung 90° → 270°) — mũi tên dim R phải chạm đúng cung, không chỉ vào miệng rãnh
+    {"bango": "ranh_u_r6", "bien_dang": "da_giac", "x": 100, "y": 150,
+     "dinh": [[0, 0], [100, 0], [100, 19], [75, 19, -6], [75, 31], [100, 31],
+              [100, 119], [75, 119, -6], [75, 131], [100, 131], [100, 150], [0, 150]],
+     "duong_tam": [[66, 25, 105, 25], [66, 125, 105, 125]],
+     "dim_khach": [{"loai": "r", "gia_tri": 6, "tu": 75, "den": 125}, ng(75, 100, 86), doc(119, 131, 135)]},
 ]
 
 
@@ -111,6 +117,11 @@ def kiem_tam(moi_truong, t, thu_muc):
             chan = [d.dxf.defpoint2, d.dxf.defpoint3]
         elif kieu == 5:        # góc 3 điểm: 2 điểm cạnh + đỉnh
             chan = [d.dxf.defpoint2, d.dxf.defpoint3, d.dxf.defpoint4]
+        elif kieu == 4:        # bán kính: mũi tên (defpoint4) phải nằm trên cung
+            p = d.dxf.defpoint4
+            if not chan_dim.tren_hinh(hinh, (p.x, p.y)):
+                loi.append("dim R%.2f: mũi tên tại (%.3f, %.3f) không chạm cung" % (d.get_measurement(), p.x, p.y))
+            continue
         else:
             continue
         so_dim += 1
@@ -134,6 +145,8 @@ def kiem_tam(moi_truong, t, thu_muc):
     if len(vang) != t.get("vang", 0) or any(e.dxftype() != "ARC" for e in vang):
         loi.append("tô vàng %d nét (%s), cần %d cung" % (len(vang), ",".join(sorted({e.dxftype() for e in vang})), t.get("vang", 0)))
     can = len([x for x in t["dim_khach"] if x["loai"] not in ("r", "phi")])   # R / Ø: dim bán kính / đường kính, không có chân gióng
+    if any(x["loai"] == "r" for x in t["dim_khach"]) and not any(d.dimtype & 7 == 4 for d in msp.query("DIMENSION")):
+        loi.append("khách ghi R mà không có dim bán kính")
     if so_dim < can:
         loi.append("chỉ có %d dim thẳng / góc, khách có %d" % (so_dim, can))
     return loi + ["cảnh báo: " + s for s in canh_bao]

@@ -136,6 +136,9 @@ namespace TeamsTool.Tests
             Kiem("fname: N= bango, T=12.0", string.Join(",", PhongTrienKhai.DongFname(tamF, new TamTrienKhai(), "test-1")), "N=test-1,M=SS400,T=12.0,Q=2,Z=SS400");
             tamF.T = "1.6"; tamF.SoBanVe = "A-1";
             Kiem("fname: N= luon ten tam (khong lay so BV), T=1.6 giu", string.Join(",", PhongTrienKhai.DongFname(tamF, new TamTrienKhai(), "x-1").Take(3)), "N=x-1,M=SS400,T=1.6");
+            Kiem("fname: tam SIMA ghi 裏から見た図 ngay duoi Z=", string.Join("|", new[] { ("ムキ 縞板", "SS400-SIMA"), ("SUS304 縞板", "SUS-N2"), ("SS400", "ss400-sima"), ("SS400", "SS400") }
+                .Select(v => string.Join(",", PhongTrienKhai.DongFname(new TamAi { M = v.Item1, T = "3.2", Q = "1", Z = v.Item2 }, new TamTrienKhai(), "x-1").Skip(4)))),
+                "Z=SS400-SIMA,裏から見た図|Z=SUS-N2,裏から見た図|Z=ss400-sima,裏から見た図|Z=SS400");
             tamK.Moi = true;
             tamK.DimKhachJson = "[{\"loai\":\"ngang\",\"gia_tri\":120,\"tu\":0,\"den\":120}]";
             Kiem("dim khach: luu + tom tat + schema", PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { tamK } })).Tam[0].TomTatDimKhach + "|"
