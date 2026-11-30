@@ -35,6 +35,10 @@ fn la_ban_ve(p: &Path) -> bool {
     p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dxf") || e.eq_ignore_ascii_case("dwg"))
 }
 
+fn la_dwg(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dwg"))
+}
+
 /// Lệnh gõ tay có lưu / xuất / in / mở tệp → bị chặn.
 fn lenh_ghi_tep(text: &str) -> Option<String> {
     let rx = regex::Regex::new(r"(?i)(^|[\s_.\-])(q?save|saveas|export\w*|\w*out|wblock|plot|publish|open|recover|new)(\s|$)").unwrap();
@@ -70,6 +74,8 @@ impl Default for Phien {
     fn default() -> Self {
         crate::thiet_lap_font_pub();
         cai_io();
+        // DWG đọc trong tiến trình con (exe gọi chuyen_dxf::lam_worker đầu main), DWG lạ có sập cũng không sập MCP
+        cadcraft_io::dwg_worker::use_own_worker();
         Self { server: cadcraft_mcp::Server::new(Box::new(cadcraft_mcp::Headless::default())), dang_mo: None }
     }
 }
@@ -109,7 +115,8 @@ impl Phien {
             }
             "open" => {
                 let p = PathBuf::from(msg.pointer("/params/arguments/path").and_then(Value::as_str).unwrap_or(""));
-                if la_ban_ve(&p) && !la_ban_sao(&p) {
+                // DWG = bản gốc khách, chỉ đọc (save không bao giờ ghi .dwg) → mở thẳng, không tạo bản sao
+                if la_ban_ve(&p) && !la_dwg(&p) && !la_ban_sao(&p) {
                     match ban_sao_sua(&p) {
                         Ok(sao) => {
                             ghi_chu = Some(format!("OHTA: không sửa trên {}; đang mở bản sao {} (lưu bằng tool `save` không đường dẫn).", p.display(), sao.display()));
@@ -127,7 +134,7 @@ impl Phien {
                     None => false,
                     Some(d) if ext == "png" || ext == "svg" => !la_ban_ve(d),
                     Some(d) if ext == "pdf" => !d.exists() || la_ban_sao(d),
-                    Some(d) => la_ban_ve(d) && la_ban_sao(d),
+                    Some(d) => la_ban_ve(d) && !la_dwg(d) && la_ban_sao(d),
                 };
                 if !duoc {
                     return Some(tu_choi(
@@ -224,6 +231,13 @@ mod tests {
         assert_ne!(r.pointer("/result/isError"), Some(&json!(true)), "{r}");
         assert_eq!(std::fs::read(&goc).unwrap(), truoc, "tệp gốc không được đổi");
         assert_ne!(std::fs::read(d.join("1-s (2).dxf")).unwrap(), truoc, "bản sao đã lưu nét mới");
+        // DWG gốc khách: mở thẳng (không sinh "(2).dwg" kể cả khi đọc lỗi), không bao giờ lưu ra .dwg
+        let dwg = d.join("khach.dwg");
+        std::fs::write(&dwg, b"khong phai dwg").unwrap();
+        goi(&mut p, 6, "open", json!({"path": dwg.to_string_lossy()}));
+        assert!(!d.join("khach (2).dwg").exists());
+        let r = goi(&mut p, 7, "save", json!({"path": d.join("khach (2).dwg").to_string_lossy()}));
+        assert_eq!(r.pointer("/result/isError"), Some(&json!(true)));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

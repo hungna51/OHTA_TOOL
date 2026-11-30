@@ -473,6 +473,16 @@ impl AiWorkspace {
             }
         }
 
+        // DWG khách → DXF cạnh nó ngay khi tải (ADR 0013), để AI đọc toạ độ mà không phải tự chuyển
+        if let Some(chuyen) = CHUYEN_DWG.get() {
+            for c in chuyen(&goc_dir) {
+                match queue {
+                    Some(q) => q.ghi_nhat_ky(PhongAi::Phong1TiepNhan.nhan(), &don.title, &c, true),
+                    None => eprintln!("{}: {c}", don.title),
+                }
+            }
+        }
+
         if let Ok(entries) = fs::read_dir(&goc_dir) {
             for e in entries.flatten() {
                 let p = e.path();
@@ -521,6 +531,9 @@ impl AiWorkspace {
         let mut tn = self.tiep_nhan_don(don, tm, &tep, Some(gc), list_url, None).await?;
         let goc = tm.join("ai").join("goc");
         let mut loi: Vec<String> = tep.iter().filter(|t| !goc.join(ten_an_toan(&t.ten)).is_file()).map(|t| format!("không tải được {}", t.ten)).collect();
+        if CHUYEN_DWG.get().is_some() {
+            loi.extend(dwg_chua_co_dxf(&goc).into_iter().map(|t| format!("không chuyển được {t} sang DXF")));
+        }
         let ra = tm.join(crate::intake::ten_bango(&ten_thu_muc(tm)));
         let pdf: Vec<PathBuf> = thu_tu_bango(&tn.tep).iter().map(|t| goc.join(ten_an_toan(&t.ten))).filter(|p| p.is_file()).collect();
         let mut da_gop = false;
@@ -1087,6 +1100,19 @@ fn nhan_phan_hoi_doc(ct: &mut ChiTiet, kq: crate::plate_spec::PhanHoiDoc, ten_te
 
 pub fn doc_tiep_nhan_don(thu_muc_don: &Path) -> Option<TiepNhan> {
     crate::ai_don::doc_tiep_nhan(thu_muc_don)
+}
+
+/// Hàm chuyển mọi DWG trong `ai\goc` sang DXF (trả các cảnh báo). Exe có CadCraft cắm vào lúc khởi động
+/// (`ohta_teams_cad::chuyen_dxf::tu_chuyen_thu_muc`); crate này không phụ thuộc CadCraft nên không gọi thẳng.
+pub static CHUYEN_DWG: std::sync::OnceLock<fn(&Path) -> Vec<String>> = std::sync::OnceLock::new();
+
+/// Tên các DWG trong `tm` chưa có `.dxf` cùng tên.
+fn dwg_chua_co_dxf(tm: &Path) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(tm)
+        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")) && !p.with_extension("dxf").is_file()).filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
 }
 
 pub fn luu_tiep_nhan_don(thu_muc_don: &Path, tn: &TiepNhan) -> Result<(), String> {

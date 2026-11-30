@@ -109,8 +109,11 @@ pub async fn chay(
         dong.extend(tep.iter().map(|p| p.display().to_string()));
         kq.push(json!({ "id": t.id, "nguoi": t.nguoi, "luc": t.luc, "chu": t.chu, "da_luu": tep }));
     }
+    // DWG khách gửi trong chat → DXF cạnh nó (ADR 0013)
+    let (dxf, canh_bao) = crate::cli::tu_chuyen_dwg(dong.iter().map(PathBuf::from).collect::<Vec<_>>());
+    dong.extend(dxf.iter().map(|p| format!("→ DXF: {}", p.display())).chain(canh_bao.iter().cloned()));
     dong.extend(bo_qua.iter().cloned());
-    Ok((json!({ "id": d.id, "title": d.title, "thu_muc": tm, "da_tai": kq, "bo_qua": bo_qua }), dong.join("\n")))
+    Ok((json!({ "id": d.id, "title": d.title, "thu_muc": tm, "da_tai": kq, "dxf": dxf, "canh_bao": canh_bao, "bo_qua": bo_qua }), dong.join("\n")))
 }
 
 #[cfg(test)]

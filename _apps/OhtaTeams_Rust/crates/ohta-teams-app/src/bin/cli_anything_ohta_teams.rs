@@ -8,6 +8,8 @@ fn main() {
     if let Some(ma) = ohta_teams_cad::chuyen_dxf::lam_worker() {
         std::process::exit(ma);
     }
+    #[cfg(feature = "cadcraft")]
+    let _ = ohta_teams_ai::pipeline::CHUYEN_DWG.set(|tm| ohta_teams_cad::chuyen_dxf::tu_chuyen_thu_muc(tm).1);
     let cli = CliRoot::parse();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

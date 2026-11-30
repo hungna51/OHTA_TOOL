@@ -955,8 +955,13 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         let p = gc.tai_tep(&tab_cfg.list_url, &d.id, t, out_dir.as_deref()).await.map_err(|e| e.to_string())?;
                         saved.push(json!({ "ten": t.ten, "path": p.display().to_string() }));
                     }
-                    let human = saved.iter().map(|x| x["path"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join("\n");
-                    Ok((json!({ "downloaded": saved }), human))
+                    let mut human = saved.iter().map(|x| x["path"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join("\n");
+                    // tải vào thư mục (thường ai\goc) → DWG tự có DXF cạnh nó (ADR 0013); tải tạm để xem thì thôi
+                    let (dxf, canh_bao) = if out_dir.is_some() { tu_chuyen_dwg(saved.iter().filter_map(|x| x["path"].as_str()).map(PathBuf::from)) } else { (Vec::new(), Vec::new()) };
+                    for l in dxf.iter().map(|p| format!("→ DXF: {}", p.display())).chain(canh_bao.iter().cloned()) {
+                        human.push_str(&format!("\n{l}"));
+                    }
+                    Ok((json!({ "downloaded": saved, "dxf": dxf, "canh_bao": canh_bao }), human))
                 }
                 FilesAction::Upload { id_or_title, paths } => {
                     let d = tim_don(&ds, &id_or_title)?;
@@ -1671,5 +1676,16 @@ fn chay_templates(args: TemplatesArgs) -> Result<(Value, String), String> {
                 format!("Vẽ thử mẫu `{mau}` -> dxf_ok={dxf_ok} tại {}", dir.display()),
             ))
         }
+    }
+}
+
+/// DWG vừa tải → DXF cạnh nó (ADR 0013). Bản build không có CadCraft thì không làm gì.
+pub(crate) fn tu_chuyen_dwg(tep: impl IntoIterator<Item = PathBuf>) -> (Vec<PathBuf>, Vec<String>) {
+    #[cfg(feature = "cadcraft")]
+    return ohta_teams_cad::chuyen_dxf::tu_chuyen(tep);
+    #[cfg(not(feature = "cadcraft"))]
+    {
+        drop(tep);
+        (Vec::new(), Vec::new())
     }
 }

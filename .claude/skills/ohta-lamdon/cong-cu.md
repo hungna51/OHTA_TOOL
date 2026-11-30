@@ -17,7 +17,9 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `lamdon ref <thư mục đơn> [--note "<注意>"]` · `ref-decide … --plate <stt> --repeat <tấm gốc> \| --new` · `ref-skip … --reason "…"` · `ref-build …` | (Rust, không gọi exe) đơn tham khảo: đối chiếu, ghi quyết định của người dùng, tạo `-rp.csv` + PDF + `-番号` — xem ohta-thamkhao |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
 | `lamdon send-done <mã> [--tag <tên>]… [--dir <tm>] [--text-file <tệp>] [--answered] [--dry-run] --json` | `--gui-hoan-thanh` (`--tm`/`--chu-tep`/`--da-tra-loi`/`--thu`): đính zip vào đơn, tag người phụ trách, Đã hoàn thành |
-| `chat download <mã> [--message <id>]… [--latest] [--all-channels] [--out-dir <tm>] --json` | (Rust) lưu tin được chỉ định (chữ, ảnh, tệp) về `ai\goc`, không ghi đè; không chỉ định thì liệt kê |
+| `chat download <mã> [--message <id>]… [--latest] [--all-channels] [--out-dir <tm>] --json` | (Rust) lưu tin được chỉ định (chữ, ảnh, tệp) về `ai\goc`, không ghi đè; không chỉ định thì liệt kê. DWG tải về tự có `.dxf` cạnh nó (`dxf` / `canh_bao` trong JSON) |
+| `files download <mã> --out-dir <tm> --json` | Tải tệp đính kèm của đơn; có `--out-dir` thì DWG tự có `.dxf` cạnh nó (`dxf` / `canh_bao`) |
+| `cad to-dxf <tệp.dwg \| thư mục> [--out-dir <tm>] --json` | (CadCraft) chuyển DWG → DXF bằng tay, không ghi đè (trùng tên thành `(2)`) — cho DWG chưa có DXF (đơn tải trước ADR 0013) |
 
 `cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng exe ứng dụng như dưới.
 
@@ -38,7 +40,7 @@ Cột người đã có người khác thì bị ghi đè và báo cũ → mới
 
 MCP đăng ký ở `.mcp.json` gốc OHTA_TOOL (exe `_apps\OhtaTeams_Rust\bin\ohta-cad-mcp.exe`, build bằng `build_rust.ps1`). Đây là MCP của CadCraft chạy headless, bọc thêm rào chắn "không ghi đè DXF đơn":
 
-- `open` một DXF đơn (`<mã>-s.dxf`, file A, `ai\ban_ve\*.dxf`) thực ra mở bản sao `<tên> (n).dxf` (đang sửa dở thì mở lại đúng bản đó).
+- `open` một DXF đơn (`<mã>-s.dxf`, file A, `ai\ban_ve\*.dxf`) thực ra mở bản sao `<tên> (n).dxf` (đang sửa dở thì mở lại đúng bản đó). `open` một DWG gốc của khách thì mở thẳng để đọc (không tạo bản sao; `save` không bao giờ ghi `.dwg`).
 - `save` không đường dẫn ghi vào bản sao đó. Có đường dẫn thì chỉ cho bản `(n)`, PNG / SVG, hoặc PDF chưa có.
 - Lệnh lưu / xuất / in / mở gõ qua `command_line`, `script`, `execute` bị chặn.
 - Dùng để:
@@ -53,6 +55,7 @@ MCP đăng ký ở `.mcp.json` gốc OHTA_TOOL (exe `_apps\OhtaTeams_Rust\bin\oh
 - `ai\chi_tiet.json` đã có → đọc trước, giữ các ô `da_sua` (người đã sửa), chỉ bổ sung / sửa chỗ sai. Định dạng: `06_Teams\plugin\TeamsTool.Plugin\Core\ChiTietTam.cs` (`LoiDan`, `Schema`).
 - Script ghi tệp viết bằng Write rồi chạy `python -I` (heredoc bash làm hỏng `\\`, chữ Nhật, tiếng Việt).
 - **Rule riêng theo công ty khách**: [cong-ty.md](../ohta-lamdon/cong-ty.md) — biết tên công ty là mở đọc; công ty có mục thì theo mục đó, không hỏi lại.
+- **DWG gốc của khách bắt buộc đọc** (đọc / làm / check đơn): lấy toạ độ viền, lỗ, dim từ `<tên>.dxf` cạnh DWG trong `ai\goc` (phần mềm tự chuyển khi tải, ADR 0013). Chưa có DXF → chạy `cad to-dxf`. Vẫn không đọc được → ghi **"chưa đối chiếu DWG: <lý do>"** ngay trong bảng kết quả và trong tin Teams; không kết luận "khớp" / "check OK" khi còn thiếu bước này. Không bỏ cuộc sau một lần lỗi (đơn 131503, 30/11/2026).
 
 ## Đã chốt với người dùng — không hỏi lại, không ghi vào "nhờ check kỹ"
 

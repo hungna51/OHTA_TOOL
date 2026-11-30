@@ -73,6 +73,13 @@ fn kiem_tra_moi_truong() -> KiemTraMoiTruong {
 }
 
 fn main() {
+    // worker đọc DWG (tự chuyển DWG → DXF khi tải tệp đơn, ADR 0013) — phải đứng đầu main
+    #[cfg(feature = "cadcraft")]
+    if let Some(ma) = ohta_teams_cad::chuyen_dxf::lam_worker() {
+        std::process::exit(ma);
+    }
+    #[cfg(feature = "cadcraft")]
+    let _ = ohta_teams_ai::pipeline::CHUYEN_DWG.set(|tm| ohta_teams_cad::chuyen_dxf::tu_chuyen_thu_muc(tm).1);
     let args: Vec<String> = std::env::args().skip(1).collect();
     // cờ của OhtaTeams.exe bản C# (tab CAD 05_AI, xuất đơn, skill ohta-lamdon): chạy ẩn, in giao thức @ / #KQ / #LOI
     if ohta_teams_app::cs_cli::la_lenh(&args) {
