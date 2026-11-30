@@ -347,6 +347,22 @@ pub struct ChatArgs {
 #[derive(Subcommand, Debug)]
 pub enum ChatAction {
     Read { id_or_title: String },
+    /// Tải tin được chỉ định (nội dung, ảnh dán, tệp) về ai\goc của đơn; không chỉ định thì liệt kê tin có ảnh / tệp
+    Download {
+        id_or_title: String,
+        /// Mã tin (chat read), lặp lại được
+        #[arg(long = "message")]
+        messages: Vec<String>,
+        /// Tin mới nhất có ảnh / tệp
+        #[arg(long, conflicts_with = "messages")]
+        latest: bool,
+        /// Đọc cả chuỗi ở kênh khác (vd OHTA-受注); mặc định chỉ kênh đơn
+        #[arg(long)]
+        all_channels: bool,
+        /// Thư mục lưu (bỏ trống = ai\goc của thư mục đơn)
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+    },
     Reply {
         id_or_title: String,
         #[arg(long)]
@@ -517,7 +533,7 @@ fn la_lenh_xem(c: &Cmd) -> bool {
             | Cmd::Nav(NavArgs { action: NavAction::Groups | NavAction::Channels { .. } | NavAction::Tabs { .. } })
             | Cmd::Orders(OrdersArgs { action: OrdersAction::List { .. } | OrdersAction::Get { .. } | OrdersAction::Edit { dry_run: true, .. } })
             | Cmd::Files(FilesArgs { action: FilesAction::List { .. } | FilesAction::Download { .. } })
-            | Cmd::Chat(ChatArgs { action: ChatAction::Read { .. } })
+            | Cmd::Chat(ChatArgs { action: ChatAction::Read { .. } | ChatAction::Download { .. } })
             | Cmd::Ai(AiArgs { action: AiAction::Status })
             | Cmd::Templates(TemplatesArgs { action: TemplatesAction::List })
     )
@@ -917,6 +933,10 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         }
                     }
                     Ok((json!({ "id": d.id, "title": d.title, "threads": kq }), lines.join("\n")))
+                }
+                ChatAction::Download { id_or_title, messages, latest, all_channels, out_dir } => {
+                    let d = tim_don(&ds, &id_or_title)?;
+                    crate::tai_chat::chay(&gc, d, &tab_cfg.kenh_id, &messages, latest, all_channels, out_dir).await
                 }
                 ChatAction::Reply { id_or_title, text, channel, tags, files, images } => {
                     let d = tim_don(&ds, &id_or_title)?;

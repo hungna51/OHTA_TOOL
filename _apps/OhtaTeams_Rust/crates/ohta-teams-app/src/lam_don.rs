@@ -99,6 +99,22 @@ pub enum OrderAction {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Gửi hoàn thành: đính <mã>.zip vào đơn, gửi tin tag người phụ trách, Đã hoàn thành + ngày + số tấm theo CSV
+    SendDone {
+        ma: String,
+        /// Người tag thay cho bảng Người phụ trách
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[arg(long)]
+        text_file: Option<PathBuf>,
+        /// Người dùng xác nhận Câu hỏi - xác nhận của đơn đã được trả lời
+        #[arg(long)]
+        answered: bool,
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 /// Tham số dòng lệnh của OhtaTeams.exe cho từng lệnh.
@@ -129,6 +145,24 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
                 v.push(c.clone());
+            }
+        }
+        OrderAction::SendDone { ma, tags, dir, text_file, answered, dry_run } => {
+            v.extend(["--gui-hoan-thanh".into(), ma.clone()]);
+            for t in tags {
+                v.extend(["--tag".into(), t.clone()]);
+            }
+            if let Some(d) = dir {
+                v.extend(["--tm".into(), s(d)]);
+            }
+            if let Some(f) = text_file {
+                v.extend(["--chu-tep".into(), s(f)]);
+            }
+            if *answered {
+                v.push("--da-tra-loi".into());
+            }
+            if *dry_run {
+                v.push("--thu".into());
             }
         }
         OrderAction::SendCheck { ma, ai, tags, dir, files, text_file, dry_run } => {

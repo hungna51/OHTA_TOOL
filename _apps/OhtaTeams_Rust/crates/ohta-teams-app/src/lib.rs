@@ -4,6 +4,8 @@ pub mod gui;
 pub mod thong_bao_win;
 pub mod tro_ly;
 pub mod cai_skill;
+pub mod gui_don;
+pub mod tai_chat;
 pub mod icons;
 pub mod don_tham_khao;
 pub mod lam_don;

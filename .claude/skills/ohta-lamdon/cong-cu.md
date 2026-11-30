@@ -16,6 +16,8 @@ Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới t
 | `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
 | `lamdon ref <thư mục đơn> [--note "<注意>"]` · `ref-decide … --plate <stt> --repeat <tấm gốc> \| --new` · `ref-skip … --reason "…"` · `ref-build …` | (Rust, không gọi exe) đơn tham khảo: đối chiếu, ghi quyết định của người dùng, tạo `-rp.csv` + PDF + `-番号` — xem ohta-thamkhao |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
+| `lamdon send-done <mã> [--tag <tên>]… [--dir <tm>] [--text-file <tệp>] [--answered] [--dry-run] --json` | `--gui-hoan-thanh` (`--tm`/`--chu-tep`/`--da-tra-loi`/`--thu`): đính zip vào đơn, tag người phụ trách, Đã hoàn thành |
+| `chat download <mã> [--message <id>]… [--latest] [--all-channels] [--out-dir <tm>] --json` | (Rust) lưu tin được chỉ định (chữ, ảnh, tệp) về `ai\goc`, không ghi đè; không chỉ định thì liệt kê |
 
 `cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng exe ứng dụng như dưới.
 

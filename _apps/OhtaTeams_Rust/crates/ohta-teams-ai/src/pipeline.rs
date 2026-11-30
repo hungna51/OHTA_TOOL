@@ -910,7 +910,7 @@ impl AiWorkspace {
         let (res, _) = doc_phan_hoi_tinh_chinh(&resp);
         let kq = res?;
         kiem_ma_tam(&kq.ma_moi)?;
-        fs::write(&py_path, &kq.ma_moi).map_err(|e| e.to_string())?;
+        fs::write(&py_path, crate::ai_don::giu_dau_so_lieu(&ma_hien_tai, &kq.ma_moi)).map_err(|e| e.to_string())?;
         Ok(kq)
     }
 

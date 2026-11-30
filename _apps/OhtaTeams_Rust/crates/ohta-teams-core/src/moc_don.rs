@@ -146,6 +146,7 @@ pub fn tinh_moc_don(
 }
 
 /// Cập nhật cột đơn theo mốc lên SharePoint Lists, có tự thử lại 1 lần nếu xung đột `ETag`.
+/// `chi`: chỉ đổi các cột (tên trong) người dùng để tích; None = mọi cột.
 /// `ten_nguoi = None`: dùng người đang đăng nhập; `Some("")`: không đổi cột người.
 pub async fn cap_nhat_moc_don(
     gc: &GraphClient,
@@ -154,6 +155,7 @@ pub async fn cap_nhat_moc_don(
     moc: &str,
     ten_nguoi: Option<&str>,
     thu: bool,
+    chi: Option<&[String]>,
 ) -> Result<Vec<String>, String> {
     let (cong_ty, site, _) = gc
         .nguoi_cong_ty_va_site(&tab.list_url)
@@ -205,6 +207,19 @@ pub async fn cap_nhat_moc_don(
         ten = Some(found_name);
     }
 
+    sua_cot_don(gc, tab, item_id, thu, chi, &ten_theo_ma, |cots, d| Ok(tinh_moc_don(cots, d, moc, ma.as_deref(), ten.as_deref()))).await
+}
+
+/// Tải đơn mới nhất, tính cột đổi bằng `tinh`, ghi lên Lists (thử lại 1 lần nếu xung đột `ETag`). Trả các dòng cũ → mới.
+pub async fn sua_cot_don(
+    gc: &GraphClient,
+    tab: &TabDaChon,
+    item_id: &str,
+    thu: bool,
+    chi: Option<&[String]>,
+    ten_theo_ma: &HashMap<String, String>,
+    tinh: impl Fn(&[CotList], &DonTeams) -> Result<(Vec<(CotList, GiaTriSua)>, Vec<String>), String>,
+) -> Result<Vec<String>, String> {
     let cot_json = match GraphClient::doc_tam(&tab.list_id) {
         Some((tho, _)) if !tho.cot.is_empty() => tho.cot,
         _ => gc
@@ -231,7 +246,11 @@ pub async fn cap_nhat_moc_don(
         .next()
         .ok_or_else(|| format!("Không tải được đơn {item_id}."))?;
 
-        let (doi, bao) = tinh_moc_don(&cots, &d, moc, ma.as_deref(), ten.as_deref());
+        let (mut doi, mut bao) = tinh(&cots, &d)?;
+        if let Some(chi) = chi {
+            doi.retain(|(c, _)| chi.contains(&c.ten));
+            bao.retain(|b| doi.iter().any(|(c, _)| b.starts_with(&format!("{}:", c.tieu_de))));
+        }
         if thu || doi.is_empty() {
             return Ok(bao);
         }

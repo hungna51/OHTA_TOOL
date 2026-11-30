@@ -59,8 +59,20 @@ pub fn SettingsModal() -> Element {
         s.dedup();
         s
     };
+    let danh_ba_chon = danh_ba_all.clone();
     let mut nv_an = use_signal(config::nhan_vien_an);
     let mut bd = use_signal(ohta_teams_core::biet_danh::tat_ca);
+    let mut pt_loc = use_signal(String::new);
+    let tm_pt = thu_muc_teams.clone();
+    let pt_dau = use_signal(move || tm_pt.as_deref().map(ohta_teams_core::gui_don::doc_phu_trach).unwrap_or_else(|| Ok(Default::default())));
+    let tm_luu_pt = thu_muc_teams.clone();
+    let mut pt = use_signal(move || pt_dau.peek().clone().unwrap_or_default());
+    let pt_khoa: Vec<String> = {
+        let cots = crate::gui::du_lieu_o(state, 0).map(|x| x.3).unwrap_or_default();
+        let mut v = ohta_teams_core::gui_don::cot_phu_trach(&cots).map(|c| c.lua_chon.clone()).unwrap_or_default();
+        v.push(ohta_teams_core::gui_don::KHOA_GURO.to_string());
+        v
+    };
     let mut tb_win = use_signal(|| config::doc_reg("thong_bao_windows", "1") != "0");
 
     let ai_cfg0 = doc_cau_hinh_ai();
@@ -229,6 +241,67 @@ pub fn SettingsModal() -> Element {
                                                         bd.set(m);
                                                     }
                                                 }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div { class: "card", style: "display:flex;flex-direction:column;gap:8px;",
+                            strong { "Người phụ trách" }
+                            div { style: "color:#52606D;font-size:11.5px;", "Người được tag khi Gửi hoàn thành, theo lựa chọn cột 担当者. Dùng chung mọi máy." }
+                            if let Err(e) = &*pt_dau.read() {
+                                div { style: "color:#B42318;", "{e} — không lưu đè bảng này." }
+                            }
+                            input { class: "input-ui", placeholder: "Lọc tên để thêm…", value: "{pt_loc}", oninput: move |e| pt_loc.set(e.value()) }
+                            for khoa in pt_khoa {
+                                {
+                                    let nhan = if khoa == ohta_teams_core::gui_don::KHOA_GURO { "Công ty GURO (cộng thêm)".to_string() } else { khoa.clone() };
+                                    let co = pt().get(&khoa).cloned().unwrap_or_default();
+                                    let loc = bo_dau(&pt_loc());
+                                    let them: Vec<String> = danh_ba_chon.iter().filter(|t| !co.contains(t) && (loc.is_empty() || bo_dau(t).contains(&loc))).cloned().collect();
+                                    let khoa_them = khoa.clone();
+                                    rsx! {
+                                        div { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;",
+                                            span { style: "width:170px;flex-shrink:0;", "{nhan}" }
+                                            for n in co {
+                                                {
+                                                    let (k_bo, n_bo) = (khoa.clone(), n.clone());
+                                                    rsx! {
+                                                        span { class: "pill pill-person",
+                                                            "{n}"
+                                                            span {
+                                                                style: "cursor:pointer;color:#B42318;",
+                                                                title: "Bỏ",
+                                                                onclick: move |_| {
+                                                                    let mut m = pt();
+                                                                    if let Some(v) = m.get_mut(&k_bo) {
+                                                                        v.retain(|x| *x != n_bo);
+                                                                    }
+                                                                    pt.set(m);
+                                                                },
+                                                                "×"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            select {
+                                                class: "input-ui",
+                                                style: "width:150px;padding:3px 6px;",
+                                                value: "",
+                                                onchange: move |e| {
+                                                    let v = e.value();
+                                                    if !v.is_empty() {
+                                                        let mut m = pt();
+                                                        m.entry(khoa_them.clone()).or_default().push(v);
+                                                        pt.set(m);
+                                                    }
+                                                },
+                                                option { value: "", selected: true, "+ Thêm người" }
+                                                for t in them {
+                                                    option { value: "{t}", "{t}" }
                                                 }
                                             }
                                         }
@@ -732,6 +805,13 @@ pub fn SettingsModal() -> Element {
                             let an_set: HashSet<String> = (nv_an)();
                             config::set_nhan_vien_an(&an_set);
                             config::ghi_reg("thong_bao_windows", if tb_win() { "1" } else { "0" });
+                            // tệp hỏng thì không ghi đè; không sửa gì thì không ghi (máy khác có thể vừa sửa)
+                            if let (Some(tm_teams), true) = (tm_luu_pt.as_deref(), pt_dau.peek().as_ref().is_ok_and(|cu| *cu != pt())) {
+                                if let Err(e) = ohta_teams_core::gui_don::ghi_phu_trach(tm_teams, &pt()) {
+                                    err_msg.set(format!("Không lưu được bảng Người phụ trách: {e}"));
+                                    return;
+                                }
+                            }
                             if let Err(e) = ohta_teams_core::biet_danh::ghi(&bd()) {
                                 err_msg.set(format!("Không lưu được biệt danh: {e}"));
                                 return;

@@ -11,6 +11,7 @@
 | `ohta-teams-core` | `edit_order::tests` | Payload JSON `PATCH /fields` kèm `<Cot>LookupId` và lựa chọn `choice` |
 | `ohta-teams-core` | `chat::tests` | Khử trùng tên tệp, tạo URL SharePoint REST, dựng `body_tin_kem_tep` đủ `@tag` + ảnh + tệp |
 | `ohta-teams-core` | `dang_lam::tests` & `moc_don::tests` | Đọc `dang_lam.json` đúng chuẩn C#, tính & cập nhật mốc đơn |
+| `ohta-teams-core` / `-app` | `gui_don::tests`, `tai_chat::tests` | Người tag theo 担当者 + GURO, đếm tấm hai loại CSV, cột gửi hoàn thành, chốt chặn tệp trước khi gửi, tải tin không ghi đè |
 | `ohta-teams-ai` | 17 bài test thuần Rust | `fname_store`, `trav` (trên dữ liệu thật `01_Fname/data`), `intake`, `pdf_merge` (lopdf), `dxf_text`, `corner_cutout`, `plate_spec`, `qc_rules`, `unfold`, `lessons`, `qa_update`, `ai_refine`, `dossier`, `order_reply` (zip), `llm_client` (SSE & Ling), `pipeline`, `queue` |
 
 ## 2. Kiểm thử E2E bằng `cli-anything-ohta-teams.exe`

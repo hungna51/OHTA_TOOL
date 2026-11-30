@@ -28,6 +28,7 @@ pub mod quick_lab;
 pub mod settings_modal;
 pub mod template_gallery;
 pub mod tro_ly_pane;
+pub mod gui_don_modal;
 pub mod khung_phai;
 
 pub fn anh_data_uri(path: &std::path::Path) -> Option<String> {
@@ -113,6 +114,10 @@ pub struct GuiState {
     /// khung 📁 Đơn (cây thư mục đơn) và bề rộng riêng
     pub show_cay: Signal<bool>,
     pub cay_rong: Signal<u32>,
+    /// menu chuột phải trên thư mục đơn / zip của khung 📁 Đơn
+    pub menu_don: Signal<Option<gui_don_modal::MenuDon>>,
+    /// hộp gửi đơn đang mở (thư mục đơn, loại gửi)
+    pub gui_don: Signal<Option<(std::path::PathBuf, crate::gui_don::Loai)>>,
 }
 
 /// Một danh sách không đang xem nhưng vẫn chạy nền.
@@ -305,6 +310,8 @@ fn ohta_teams_app_root() -> Element {
         tro_ly_chen: Signal::new(None),
         show_cay: Signal::new(config::doc_reg("cay_mo", "0") == "1"),
         cay_rong: Signal::new(config::doc_reg("cay_rong", "320").parse().unwrap_or(320)),
+        menu_don: Signal::new(None),
+        gui_don: Signal::new(None),
     });
 
     // Khởi động sau đăng nhập
@@ -619,6 +626,10 @@ fn ohta_teams_app_root() -> Element {
 
             if (state.show_settings)() {
                 settings_modal::SettingsModal {}
+            }
+            gui_don_modal::MenuDonCay {}
+            if let Some((tm, loai)) = (state.gui_don)() {
+                gui_don_modal::GuiDonModal { tm, loai_dau: loai }
             }
             if (state.show_columns)() {
                 {render_columns_modal(state)}

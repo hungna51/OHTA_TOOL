@@ -4,7 +4,8 @@
 //! Lệnh: --thu-nhanh-moi TEP [--ghi-chu-tep F] [--tu-kiem] · --thu-nhanh-doc-lai TM [--ghi-chu-tep F] · --thu-nhanh-ve TM ·
 //!       --thu-nhanh-dung-lai TM · --thu-nhanh-viet-mau TM · --thu-nhanh-tinh-chinh TM [--ghi-chu-tep F] · --thu-nhanh-hoan-tac TM ·
 //!       --thu-nhanh-ds · --ve-lai TM · --xuat-don TM [công ty] · --nhan-don MÃ [--nguoi TÊN] [--thu] ·
-//!       --gui-chuoi-don MÃ [--chu-tep F | --ai "<model>(<mức>)" [--tm TM]] [--tag TÊN]… [--tep TỆP]… [--thu]
+//!       --gui-chuoi-don MÃ [--chu-tep F | --ai "<model>(<mức>)" [--tm TM]] [--tag TÊN]… [--tep TỆP]… [--thu] ·
+//!       --gui-hoan-thanh MÃ [--tm TM] [--tag TÊN]… [--chu-tep F] [--da-tra-loi] [--thu]
 
 use ohta_teams_ai::ai_don::{self, KetQuaVe, TEN_THU_NHANH};
 use ohta_teams_ai::ai_don_ai;
@@ -13,19 +14,18 @@ use ohta_teams_ai::tin_chuoi_don;
 use ohta_teams_ai::unfold::{bango, TamTrienKhai, CHUA_CO_MAU};
 use ohta_teams_core::chat::doc_hoi_thoai;
 use ohta_teams_core::config::{self, TabDaChon};
-use ohta_teams_core::edit_order::danh_ba;
+use ohta_teams_core::gui_don::{dang_stop, la_guro, trang_thai};
 use ohta_teams_core::moc_don::{cap_nhat_moc_don, BAT_DAU, GUI_CHECK};
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::{tim_thu_muc_teams, CotList, DonTeams, GraphClient, HoiThoai, NguoiTag};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Cờ của bản C# mà exe này nhận thay (`--thu-nhanh` không có hậu tố là mở cửa sổ, không thuộc đây).
 pub fn la_lenh(args: &[String]) -> bool {
     args.first().is_some_and(|a| {
-        a.starts_with("--thu-nhanh-") || matches!(a.as_str(), "--xuat-don" | "--ve-lai" | "--gui-chuoi-don" | "--nhan-don")
+        a.starts_with("--thu-nhanh-") || matches!(a.as_str(), "--xuat-don" | "--ve-lai" | "--gui-chuoi-don" | "--gui-hoan-thanh" | "--nhan-don")
     })
 }
 
@@ -130,6 +130,7 @@ fn chay_lenh(args: &[String]) -> Result<i32, String> {
         "--xuat-don" => xuat_don(&g, Path::new(can_ts(ts)?), args.get(2).map(String::as_str).unwrap_or("")),
         "--nhan-don" => runtime()?.block_on(nhan_don(args)),
         "--gui-chuoi-don" => runtime()?.block_on(gui_chuoi_don(&g, args)),
+        "--gui-hoan-thanh" => runtime()?.block_on(gui_hoan_thanh(&g, args)),
         _ => {
             in_dong(&format!("#LOI Lệnh không hiểu: {lenh}"));
             Ok(1)
@@ -303,7 +304,7 @@ fn graph() -> Result<GraphClient, String> {
 }
 
 /// Đơn tên đúng mã trong danh sách đang chọn trên app (cần đúng 1). Trả (tab, cột, cả danh sách, đơn).
-async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Vec<CotList>, Vec<DonTeams>, DonTeams), String> {
+pub(crate) async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Vec<CotList>, Vec<DonTeams>, DonTeams), String> {
     let tab = config::tab_chon().ok_or("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).")?;
     bao("Đang tải danh sách đơn…");
     let (cots, ds, _, _) = crate::cli::nap_danh_sach(gc, &tab, true).await?;
@@ -317,7 +318,7 @@ async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Vec<CotList>,
 
 /// Cập nhật cột đơn theo mốc, in từng dòng cũ → mới. Lỗi chỉ báo (tin đã gửi thì không tính là hỏng).
 async fn cot_don(gc: &GraphClient, tab: &TabDaChon, d: &DonTeams, moc: &str, ten_nguoi: Option<&str>, thu: bool) -> bool {
-    match cap_nhat_moc_don(gc, tab, &d.id, moc, ten_nguoi, thu).await {
+    match cap_nhat_moc_don(gc, tab, &d.id, moc, ten_nguoi, thu, None).await {
         Ok(ds) => {
             for b in &ds {
                 bao(&format!("{}Cột đơn — {b}", if thu { "[THỬ] " } else { "" }));
@@ -345,7 +346,7 @@ async fn nhan_don(args: &[String]) -> Result<i32, String> {
 }
 
 /// Tag theo tên: khớp bỏ dấu (cả tên hoặc một từ của tên), phải ra đúng 1 người.
-fn chon_tag(danh_ba: &[NguoiTag], ten: &[String]) -> Result<Vec<NguoiTag>, String> {
+pub(crate) fn chon_tag(danh_ba: &[NguoiTag], ten: &[String]) -> Result<Vec<NguoiTag>, String> {
     let mut ra = Vec::new();
     for t in ten {
         let q = bo_dau(t);
@@ -375,6 +376,7 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
             return Err(format!("Không thấy tệp nội dung {f}"));
         }
     }
+    let mut kiem_tm: Option<PathBuf> = None; // thư mục đơn cần kiểm đủ tệp (khi gửi gói tự đóng)
     let mut tep: Vec<PathBuf> = Vec::new();
     let mut ten_tag: Vec<String> = Vec::new();
     for i in 2..args.len().saturating_sub(1) {
@@ -400,30 +402,30 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
             .filter(|t| t.is_dir())
             .ok_or_else(|| format!("Không thấy thư mục đơn {ma} (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>."))?;
         let tm = std::path::absolute(&tm).map_err(|e| e.to_string())?;
-        if let Some(l) = crate::don_tham_khao::chan_gui(&tm, &ma) {
-            return Err(l);
-        }
-        let mau = std::fs::read_to_string(g.join("_apps").join("OhtaTeams").join("data").join("mau_tin_don.txt"))
-            .unwrap_or_else(|_| tin_chuoi_don::MAU_MAC_DINH.to_string());
-        let sua_tay = tin_chuoi_don::s_da_sua_tay(&ai_don::file_s(&tm, &ma), &tm.join("ai").join("gom_s.moc"));
-        // đơn repeat hoàn toàn không vẽ gì: bỏ dòng nói về -s.dxf
-        let mau = if ohta_teams_ai::tham_khao::repeat_het(&tm) { mau.lines().filter(|l| !l.contains("-s.dxf")).collect::<Vec<_>>().join("\n") } else { mau };
-        let chu = tin_chuoi_don::ghep(&mau, &ma, tham_so(args, "--ai").unwrap_or(""), sua_tay, ai_don::doc_chi_tiet(&tm).as_ref());
-        let chu = format!("{chu}\n{}", ohta_teams_ai::tham_khao::tin(&tm)).trim().to_string();
+        let chu = crate::gui_don::tin_check(g, &tm, &ma, tham_so(args, "--ai").unwrap_or(""));
         if tep.is_empty() {
-            let zip = tin_chuoi_don::dong_goi(&tm, &ma)?;
-            let kb = std::fs::metadata(&zip).map(|m| m.len() / 1024).unwrap_or(0);
-            bao(&format!(
-                "Đã đóng gói {} ({} tệp, {kb} KB).",
-                zip.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-                tin_chuoi_don::tep_dong_goi(&tm).len()
-            ));
-            tep.push(zip);
+            kiem_tm = Some(tm.clone());
         }
         chu
     };
     let gc = graph()?;
     let (tab, cots, ds, d) = tim_don(&gc, &ma).await?;
+    if dang_stop(&trang_thai(&cots, &d)) {
+        return Err("Đơn đang STOP, không gửi được.".into());
+    }
+    if let Some(tm) = kiem_tm {
+        if let Some(l) = crate::gui_don::kiem_tep(&tm, &ma, la_guro(&cots, &d)) {
+            return Err(l);
+        }
+        let zip = tin_chuoi_don::dong_goi(&tm, &ma)?;
+        let kb = std::fs::metadata(&zip).map(|m| m.len() / 1024).unwrap_or(0);
+        bao(&format!(
+            "Đã đóng gói {} ({} tệp, {kb} KB).",
+            zip.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            tin_chuoi_don::tep_dong_goi(&tm).len()
+        ));
+        tep.push(zip);
+    }
     // chỉ chuỗi ở kênh đơn (kênh có tab danh sách) — không lấy chuỗi ở kênh nhận đơn
     let chuoi: Option<HoiThoai> = doc_hoi_thoai(&d.hoi_thoai_meta).into_iter().find(|h| h.channel_id == tab.kenh_id);
     let mut nhom: (String, String) = (tab.nhom_id.clone(), tab.nhom_ten.clone());
@@ -454,20 +456,53 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), true).await;
         return Ok(0);
     }
-    if let Some(c) = &chuoi {
-        gc.tra_loi(&nhom.0, c, &noi_dung, &tags, &[], &tep, &d.title).await.map_err(|e| e.to_string())?;
-        bao(&format!("Đã gửi lên chuỗi đơn {}.", d.title));
-    } else {
-        let kenh = HoiThoai { conv_id: String::new(), channel_id: tab.kenh_id.clone(), team_internal_id: String::new() };
-        let tab_don = gc.tab_don(&tab.nhom_id, &tab.kenh_id, &tab.tab_ten, Some(&tab.list_url)).await.ok().flatten();
-        let ten_nguoi: HashMap<String, String> = danh_ba(&ds, &cots).into_iter().collect();
-        let (_, tb, _) = gc
-            .tao_chuoi_cho_don(&tab, tab_don.as_ref(), &d, &ds, &kenh, &nhom.0, &nhom.1, &noi_dung, &tags, &[], &tep, &cots, &ten_nguoi)
-            .await
-            .map_err(|e| e.to_string())?;
-        bao(&tb);
-    }
+    bao(&crate::gui_don::gui_chuoi(&gc, &tab, &cots, &ds, &d, &noi_dung, &tags, &tep).await?);
     cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), false).await; // Người check = người tag đầu, Trạng thái → Đang check
+    Ok(0)
+}
+
+/// --gui-hoan-thanh: đính <mã>.zip vào đơn rồi gửi tin tag người phụ trách; xong thì Đã hoàn thành, ngày, số tấm.
+async fn gui_hoan_thanh(g: &Path, args: &[String]) -> Result<i32, String> {
+    let ma = can_ts(args.get(1).map(String::as_str))?;
+    let tm = tham_so(args, "--tm")
+        .map(PathBuf::from)
+        .or_else(|| ohta_teams_ai::intake::thu_muc_don(&config::thu_muc_goc(), ma))
+        .filter(|t| t.is_dir())
+        .ok_or_else(|| format!("Không thấy thư mục đơn {ma} (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>."))?;
+    let tm = std::path::absolute(&tm).map_err(|e| e.to_string())?;
+    let gc = graph()?;
+    let k = crate::gui_don::chuan_bi(&gc, g, ma, crate::gui_don::Loai::HoanThanh, &tm).await?;
+    let tag: Vec<String> = args.windows(2).filter(|w| w[0] == "--tag").map(|w| w[1].clone()).collect();
+    let tag = if tag.is_empty() { k.tag.clone() } else { tag };
+    let chu = match tham_so(args, "--chu-tep") {
+        Some(f) => std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?.replace('\r', "").trim().to_string(),
+        None => k.noi_dung.clone(),
+    };
+    let da_tra_loi = args.iter().any(|a| a == "--da-tra-loi");
+    bao(&format!("Đơn {} · đính {} vào đơn · tag {}", k.don.title, k.goi, if tag.is_empty() { "(chưa có — ⚙ Nhân viên, Người phụ trách hoặc --tag)".into() } else { tag.join(", ") }));
+    if args.iter().any(|a| a == "--thu") {
+        in_dong(&format!("@ [THỬ — chưa gửi]\n{chu}"));
+        for (_, b) in &k.cot {
+            bao(&format!("[THỬ] Cột đơn — {b}"));
+        }
+        for f in tin_chuoi_don::tep_dong_goi(&tm) {
+            bao(&format!("[THỬ] Trong gói — {}", f.strip_prefix(&tm).unwrap_or(&f).display()));
+        }
+        if let Some(l) = &k.chan {
+            bao(&format!("[THỬ] Chưa gửi được: {l}"));
+        }
+        if k.can_xac_nhan && !da_tra_loi {
+            bao("[THỬ] Đơn còn Câu hỏi - xác nhận: cần --da-tra-loi.");
+        }
+        return Ok(0);
+    }
+    if let Some(l) = k.chan.clone() {
+        return Err(l);
+    }
+    let chi: Vec<String> = k.cot.iter().map(|c| c.0.clone()).collect();
+    for b in crate::gui_don::gui(&gc, &k, &tag, &chu, &chi, da_tra_loi, &mut None).await? {
+        bao(&b);
+    }
     Ok(0)
 }
 

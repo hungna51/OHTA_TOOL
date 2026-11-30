@@ -10,6 +10,7 @@ pub mod bo_loc;
 pub mod lich;
 pub mod forward;
 pub mod graph_client;
+pub mod gui_don;
 pub mod moc_don;
 pub mod models;
 pub mod parse_graph;

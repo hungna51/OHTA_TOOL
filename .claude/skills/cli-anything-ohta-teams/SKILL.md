@@ -31,6 +31,8 @@ cli-anything-ohta-teams.exe files list 130819 --json
 cli-anything-ohta-teams.exe files download 130819 --out-dir C:\Temp\Don --json
 cli-anything-ohta-teams.exe files upload 130819 C:\Temp\ban_ve.pdf --json
 cli-anything-ohta-teams.exe chat read 130819 --json
+cli-anything-ohta-teams.exe chat download 130819 --json            # liệt kê tin có ảnh / tệp
+cli-anything-ohta-teams.exe chat download 130819 --latest --json   # hoặc --message <id>: lưu chữ, ảnh, tệp về ai\goc
 cli-anything-ohta-teams.exe chat reply 130819 --text "Đã kiểm xong @Nguyễn Văn An" --tag "Nguyễn Văn An" --file C:\Temp\kq.pdf --json
 ```
 
@@ -76,9 +78,10 @@ cli-anything-ohta-teams.exe lamdon open "C:\...\DTK\130819" --json     # mở b�
 cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" --json  # CAP đủ CSV + giá + file A + PDF bằng CadCraft, không cần ZWCAD; còn lỗi tấm thì ok=false kèm danh sách loi
 cli-anything-ohta-teams.exe lamdon cap "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon send-check 130819 --ai "Opus 5.5(high)" --tag "An" --dry-run --json
+cli-anything-ohta-teams.exe lamdon send-done 130819 --dry-run --json   # gửi hoàn thành: đính zip vào đơn + tag người phụ trách
 ```
 
-`send-check` không `--dry-run` là gửi thật lên Teams — chỉ chạy sau khi người dùng duyệt bản chạy thử.
+`send-done`, `send-check` không `--dry-run` là gửi thật lên Teams — chỉ chạy sau khi người dùng duyệt bản chạy thử.
 
 ## Chế độ REPL tương tác
 

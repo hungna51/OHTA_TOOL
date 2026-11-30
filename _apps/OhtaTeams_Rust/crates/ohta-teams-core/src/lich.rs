@@ -121,7 +121,7 @@ fn doc_json<T: for<'de> Deserialize<'de> + Default>(f: PathBuf) -> T {
     std::fs::read_to_string(f).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-fn ghi_json<T: Serialize>(f: PathBuf, v: &T) -> Result<(), String> {
+pub(crate) fn ghi_json<T: Serialize>(f: PathBuf, v: &T) -> Result<(), String> {
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }

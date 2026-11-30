@@ -138,6 +138,14 @@ _Avoid_: người duyệt, reviewer
 Trả lời vào chuỗi trao đổi của đơn ở kênh đơn (chưa có thì mở trao đổi mới), kèm tệp đơn, tag người check để nhờ kiểm.
 _Avoid_: gửi duyệt, nộp
 
+**Gửi hoàn thành**:
+Giao dữ liệu đã xong của đơn: đính kèm gói đơn vào chính đơn trong danh sách đơn và tag người phụ trách. Cùng với gửi check là hai loại gửi đơn.
+_Avoid_: gửi đơn (khi chỉ nói một trong hai loại)
+
+**Người phụ trách**:
+Người phía Nhật phụ trách đơn, theo lựa chọn ở cột 担当者 của đơn. Là người được tag khi gửi hoàn thành.
+_Avoid_: người triển khai, người check
+
 **Trạng thái đơn**:
 Đơn đang ở bước nào; một đơn có thể mang nhiều giá trị cùng lúc. Các giá trị chính: Chưa triển khai (chưa ai làm), Đang triển khai (từ lúc bắt đầu làm, thay cho Chưa triển khai), Câu hỏi - xác nhận (đang chờ khách trả lời), Đang check (từ lúc gửi check, thay cho Đang triển khai), Đã hoàn thành, STOP (đơn dừng). Đơn đã hoàn thành hoặc STOP thì không tự đổi nữa.
 _Avoid_: status, ステータス (cột trạng thái tiếng Nhật là cột khác)

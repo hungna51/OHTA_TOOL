@@ -166,10 +166,11 @@ fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
 }
 
 /// Dòng thư mục đơn (cấp 1): nổi bật, chấm màu trạng thái, người triển khai, hạn.
-fn dong_don(state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Option<DonTeams>) -> Element {
+fn dong_don(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Option<DonTeams>) -> Element {
     let dang_mo = mo().contains(&p);
     let ten = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let p_mo = p.clone();
+    let p_menu = p.clone();
     let (cham, phu, id) = match &d {
         Some(d) => {
             let tk = ohta_teams_core::biet_danh::hien_ds(&d.trien_khai);
@@ -185,6 +186,11 @@ fn dong_don(state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Op
             class: "cay-dong",
             style: "display:flex;align-items:center;gap:6px;padding:4px 8px;cursor:pointer;border-left:3px solid {cham};margin:1px 0;background:#FFFFFF;",
             title: "{ten} {tt}",
+            oncontextmenu: move |e| {
+                e.prevent_default();
+                let c = e.client_coordinates();
+                state.menu_don.set(Some((c.x, c.y, p_menu.clone())));
+            },
             onclick: move |_| {
                 let mut s = mo();
                 if !s.remove(&p_mo) { s.insert(p_mo.clone()); }
@@ -213,7 +219,7 @@ fn dong_don(state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Op
 }
 
 /// Các con của thư mục `p` ở độ sâu `sau` (đọc lúc mở).
-fn cay_con(state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sau: usize) -> Element {
+fn cay_con(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sau: usize) -> Element {
     let ds = con_cua(&p);
     let le = 10 + sau * 14;
     rsx! {
@@ -227,11 +233,20 @@ fn cay_con(state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sau: u
                 let ten = c.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 let c_bam = c.clone();
                 let c_con = c.clone();
+                // chuột phải: chỉ gói <mã>.zip ngay trong thư mục đơn
+                let zip_don = (sau == 1 && bieu_tuong(&c) == "🗜" && c.file_stem() == p.file_name()).then(|| p.clone());
                 rsx! {
                     div {
                         class: "cay-dong",
                         style: "display:flex;align-items:center;gap:5px;padding:2px 8px 2px {le}px;cursor:pointer;",
                         title: "{c.display()}",
+                        oncontextmenu: move |e| {
+                            e.prevent_default();
+                            if let Some(d) = zip_don.clone() {
+                                let c = e.client_coordinates();
+                                state.menu_don.set(Some((c.x, c.y, d)));
+                            }
+                        },
                         onclick: move |_| {
                             if la_tm {
                                 let mut s = mo();

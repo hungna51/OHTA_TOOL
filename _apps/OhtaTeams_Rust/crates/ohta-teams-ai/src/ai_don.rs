@@ -17,7 +17,8 @@ use crate::unfold::{
     tinh_trien_khai, tu_tam, viec_ve, KetQuaTrienKhai, TamTrienKhai, UngVienV, HUONG_DAN_TD, TIEU_DE_CSV,
 };
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -68,6 +69,29 @@ pub fn tep_ma_tam(tm: &Path, bango: &str) -> PathBuf {
 pub fn tep_ma_tam_backup(tm: &Path, bango: &str) -> PathBuf {
     tep_ho_so(tm, bango, ".bak.py")
 }
+/// Dòng đầu `<bango>.py`: dấu số liệu của tấm lúc sinh ra code. Đi theo tệp nên bản .bak.py khôi phục vẫn mang dấu cũ.
+pub const DAU_SO_LIEU: &str = "# so_lieu: ";
+
+/// Giữ dấu của code cũ khi AI viết lại code; code cũ chưa có dấu → "?" (nhận code này, không dựng lại).
+pub fn giu_dau_so_lieu(cu: &str, moi: &str) -> String {
+    let dau = cu.lines().next().and_then(|l| l.strip_prefix(DAU_SO_LIEU)).unwrap_or("?").trim().to_string();
+    let than = if moi.starts_with(DAU_SO_LIEU) { moi.split_once('\n').map(|x| x.1).unwrap_or("") } else { moi };
+    format!("{DAU_SO_LIEU}{dau}\n{than}")
+}
+
+/// Code `.py` không còn khớp số liệu tấm (số đổi, hoặc code cũ chưa có dấu) → phải dựng lại.
+fn ma_tam_cu(ma_py: &str, dau: &str) -> bool {
+    match ma_py.lines().next().and_then(|l| l.strip_prefix(DAU_SO_LIEU)) {
+        Some(d) => d.trim() != "?" && d.trim() != dau,
+        None => true,
+    }
+}
+
+fn ghi_dau_so_lieu(f: &Path, dau: &str) -> Result<(), String> {
+    let s = fs::read_to_string(f).map_err(|e| e.to_string())?;
+    fs::write(f, giu_dau_so_lieu(&format!("{DAU_SO_LIEU}{dau}"), &s)).map_err(|e| e.to_string())
+}
+
 /// Bảng AI `ai\<đơn>-ai.csv` (27/11: `<đơn>.csv` ở thư mục đơn là CSV có tính tiền của tab CSV).
 pub fn file_csv(tm: &Path, title: &str) -> PathBuf {
     thu_muc_ai(tm).join(format!("{}-ai.csv", ten_an_toan(title)))
@@ -801,18 +825,35 @@ pub fn ve_ban_ve(
     if chi_hinh {
         o["chi_hinh"] = json!(true);
     }
+    let mut dau_tam: HashMap<String, String> = HashMap::new();
     if let Some(tam) = o.get_mut("tam").and_then(|v| v.as_array_mut()) {
         for item in tam {
+            let dau = format!("{:x}", Sha256::digest(item.to_string().as_bytes()));
             let Some(bg) = item.get("bango").and_then(|v| v.as_str()).map(String::from).filter(|s| !s.is_empty()) else { continue };
             let ma = tep_ma_tam(tm, &bg);
             item["tep_ma"] = json!(ma.to_string_lossy());
+            // Thử nhanh (chi_hinh) có nút Dựng lại riêng; đơn thì tự dựng lại khi số liệu tấm đổi
+            let ma_py = fs::read_to_string(&ma).unwrap_or_default();
+            let mut cu = !chi_hinh && ma.is_file() && ma_tam_cu(&ma_py, &dau);
+            let bd = item.get("bien_dang").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let co_mau = tep_mau_chung(goc, &bd).is_some() || thu_vien_thu(tm).join(format!("{bd}.py")).is_file();
+            if cu && !co_mau && !ma_py.starts_with(DAU_SO_LIEU) {
+                // tấm cũ chỉ có code, không có mẫu để dựng lại: giữ code nhưng báo để người đối chiếu
+                bao(&format!("⚠ {bg}: không có mẫu '{bd}' để dựng lại, giữ {bg}.py cũ — đối chiếu kích thước với chi_tiet.json."));
+                cu = false;
+            }
+            if cu && !dung_lai_ma {
+                bao(&format!("{bg}: số liệu tấm đã đổi (hoặc code cũ chưa có dấu số liệu), dựng lại {bg}.py (bản cũ ở {bg}.bak.py)."));
+            }
+            let dung_lai_ma = dung_lai_ma || cu;
+            dau_tam.insert(bg.clone(), dau);
             item["dung_lai_ma"] = json!(dung_lai_ma);
             if dung_lai_ma && ma.is_file() {
                 let bak = tep_ma_tam_backup(tm, &bg);
                 if let Some(d) = bak.parent() {
                     let _ = fs::create_dir_all(d);
                 }
-                let _ = fs::copy(&ma, &bak);
+                fs::copy(&ma, &bak).map_err(|e| format!("Không sao lưu được {}: {e}", ma.display()))?;
             }
         }
     }
@@ -824,6 +865,13 @@ pub fn ve_ban_ve(
     let r = chay_lenh(&py, &ve_dxf, &[&ve_dxf.join("ve.py").to_string_lossy(), &viec.to_string_lossy()], 180)?;
     let kq = json_cuoi(&r).filter(|v| v.is_object() && r.ma == 0).ok_or_else(|| format!("ve.py lỗi: {}", dong_cuoi(&r.ra)))?;
     let chu = |x: &Value, k: &str| x.get(k).and_then(|v| v.as_str()).map(String::from);
+    for x in kq.get("ket_qua").and_then(|v| v.as_array()).into_iter().flatten().filter(|x| chu(x, "loi").is_none()) {
+        let bg = chu(x, "bango").unwrap_or_default();
+        let f = tep_ma_tam(tm, &bg);
+        if let Some(dau) = dau_tam.get(&bg).filter(|_| !chi_hinh && f.is_file()) {
+            ghi_dau_so_lieu(&f, dau)?;
+        }
+    }
     Ok(kq
         .get("ket_qua")
         .and_then(|v| v.as_array())
@@ -1160,6 +1208,20 @@ mod tests {
 
     fn tam(ten: &str, tep: &str, moi: bool) -> TamAi {
         TamAi { ten: ten.into(), tep: tep.into(), moi, ..Default::default() }
+    }
+
+    #[test]
+    fn dau_so_lieu_cua_ma_tam() {
+        let a = format!("{DAU_SO_LIEU}aa\nx = 1\n");
+        assert!(!ma_tam_cu(&a, "aa"));
+        assert!(ma_tam_cu(&a, "bb")); // số liệu đổi
+        assert!(ma_tam_cu("x = 1\n", "aa")); // code cũ chưa có dấu
+        // AI viết lại code: giữ dấu cũ; code cũ chưa có dấu thì nhận bản AI vừa viết
+        assert_eq!(giu_dau_so_lieu(&a, "x = 2\n"), format!("{DAU_SO_LIEU}aa\nx = 2\n"));
+        assert_eq!(giu_dau_so_lieu(&a, &a), a);
+        assert!(!ma_tam_cu(&giu_dau_so_lieu("x = 1\n", "x = 2\n"), "bb"));
+        // bản .bak.py khôi phục (hoàn tác) vẫn mang dấu cũ nên lần vẽ sau dựng lại
+        assert!(ma_tam_cu(&a, "cc"));
     }
 
     #[test]

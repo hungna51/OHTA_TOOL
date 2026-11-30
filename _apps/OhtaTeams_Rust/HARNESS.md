@@ -34,7 +34,7 @@ Tài liệu SOP theo kiến trúc 7 giai đoạn của `HKUDS/CLI-Anything` bi�
 | Điều hướng | `nav groups \| channels \| tabs \| select-tab` | Duyệt Nhóm → Kênh → Tab Microsoft Lists và lưu Registry |
 | Đơn hàng | `orders list \| get \| edit \| pin` | Lọc/tìm đơn, xem chi tiết, sửa có `If-Match` / `--dry-run`, ghim 📌 |
 | Tệp | `files list \| download \| upload` | Xem, tải xuống và đính kèm tệp trực tiếp lên dòng Lists |
-| Hội thoại | `chat read \| reply \| create \| forward` | Đọc, trả lời / tạo chuỗi mới kèm `@tag`, ảnh, tệp & chuyển tiếp |
+| Hội thoại | `chat read \| download \| reply \| create \| forward` | Đọc, tải tin được chỉ định về `ai\goc`, trả lời / tạo chuỗi mới kèm `@tag`, ảnh, tệp & chuyển tiếp |
 | Phòng AI | `ai status \| config-set \| init \| intake \| read \| rules \| unfold \| draw \| refine \| undo \| dossier \| pack` | Tiếp nhận, đọc bản vẽ, kiểm QC, triển khai TraV, vẽ DXF, tinh chỉnh & đóng gói |
 | Thử nhanh | `lab list \| new \| read \| draw \| refine \| undo` | Thử nhanh 1 bản vẽ rời trong `05_AI/thu_nhanh/` |
 | Thư viện mẫu | `templates list \| check-python \| install-ezdxf \| test` | Kiểm tra Python/ezdxf, duyệt và vẽ thử mẫu biên dạng `ve_dxf` |
