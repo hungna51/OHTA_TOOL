@@ -4,6 +4,7 @@ pub mod gui;
 pub mod thong_bao_win;
 pub mod tro_ly;
 pub mod cai_skill;
+pub mod duyet_gui;
 pub mod giao_don;
 pub mod gui_don;
 pub mod tai_chat;

@@ -40,7 +40,7 @@ pub fn AiRoomModal(don_id: String, title: String) -> Element {
 }
 
 #[component]
-pub fn AiRoomPane(don_id: String, title: String) -> Element {
+pub fn AiRoomPane(don_id: String, title: String, #[props(default)] phong: Option<usize>) -> Element {
     let state = use_context::<GuiState>();
     let goc_tm = config::thu_muc_goc();
     let folder = if !goc_tm.trim().is_empty() {
@@ -50,7 +50,9 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
     };
     let ws = AiWorkspace::discover(None);
 
-    let mut room = use_signal(|| 1usize);
+    let mut room = use_signal(move || phong.unwrap_or(1));
+    // Phòng AI ba cột chọn bước bằng tab của nó
+    use_effect(use_reactive!(|phong| if let Some(p) = phong { room.set(p) }));
     let mut tick = use_signal(|| 0u64);
     let mut working = use_signal(|| false);
     let mut banner = use_signal(String::new);
@@ -148,20 +150,22 @@ pub fn AiRoomPane(don_id: String, title: String) -> Element {
     rsx! {
         div { style: "display:flex;flex-direction:column;gap:10px;",
             div { class: "room-tabs",
-                button {
-                    class: if (room)() == 1 { "tab-btn active" } else { "tab-btn" },
-                    onclick: move |_| room.set(1),
-                    "1. Tiếp nhận"
-                }
-                button {
-                    class: if (room)() == 2 { "tab-btn active" } else { "tab-btn" },
-                    onclick: move |_| room.set(2),
-                    "2. Đọc & Kiểm tra QC"
-                }
-                button {
-                    class: if (room)() == 3 { "tab-btn active" } else { "tab-btn" },
-                    onclick: move |_| room.set(3),
-                    "3. Triển khai & Bản vẽ"
+                if phong.is_none() {
+                    button {
+                        class: if (room)() == 1 { "tab-btn active" } else { "tab-btn" },
+                        onclick: move |_| room.set(1),
+                        "1. Tiếp nhận"
+                    }
+                    button {
+                        class: if (room)() == 2 { "tab-btn active" } else { "tab-btn" },
+                        onclick: move |_| room.set(2),
+                        "2. Đọc & Kiểm tra QC"
+                    }
+                    button {
+                        class: if (room)() == 3 { "tab-btn active" } else { "tab-btn" },
+                        onclick: move |_| room.set(3),
+                        "3. Triển khai & Bản vẽ"
+                    }
                 }
                 div { style: "flex:1;" }
                 span { class: "badge-ai", "{folder.display()}" }

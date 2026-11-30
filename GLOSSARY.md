@@ -146,6 +146,18 @@ _Avoid_: gửi đơn (khi chỉ nói một trong hai loại)
 Người phía Nhật phụ trách đơn, theo lựa chọn ở cột 担当者 của đơn. Là người được tag khi gửi hoàn thành.
 _Avoid_: người triển khai, người check
 
+**Phòng AI**:
+Nơi làm một đơn cùng AI: thư mục đơn, thông tin đơn và hội thoại đơn đặt cạnh nhau. Ba bước tiếp nhận, đọc và kiểm, triển khai nằm trong đó.
+_Avoid_: trợ lý, phòng 1 / 2 / 3 (khi nói cả Phòng AI)
+
+**Hội thoại đơn**:
+Cuộc trao đổi giữa người và AI về đúng một đơn; mỗi đơn một cuộc. Khác chuỗi trao đổi của đơn là nơi đồng nghiệp nói chuyện trên Teams.
+_Avoid_: chat đơn, đoạn chat trao đổi đơn
+
+**Trợ lý**:
+Cuộc trao đổi với AI không gắn với đơn nào: giao đơn, tra cứu, sửa nhiều đơn.
+_Avoid_: phòng AI, hội thoại đơn
+
 **Trạng thái đơn**:
 Đơn đang ở bước nào; một đơn có thể mang nhiều giá trị cùng lúc. Các giá trị chính: Chưa triển khai (chưa ai làm), Đang triển khai (từ lúc bắt đầu làm, thay cho Chưa triển khai), Câu hỏi - xác nhận (đang chờ khách trả lời), Đang check (từ lúc gửi check, thay cho Đang triển khai), Đã hoàn thành, STOP (đơn dừng). Đơn đã hoàn thành hoặc STOP thì không tự đổi nữa.
 _Avoid_: status, ステータス (cột trạng thái tiếng Nhật là cột khác)

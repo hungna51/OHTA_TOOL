@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 #[component]
-pub fn OrderDetailView(don_id: String) -> Element {
+pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element {
     let mut state = use_context::<GuiState>();
     let mut tep_list = use_signal(Vec::<TepDinhKem>::new);
     let mut tep_status = use_signal(|| String::from("Đang tải danh sách tệp…"));
@@ -88,6 +88,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
         div { class: "detail-root",
             div { class: "detail-top",
                 div { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;",
+                    if !nhung {
                     button {
                         class: "btn btn-sec btn-sm",
                         onclick: move |_| {
@@ -114,6 +115,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                         },
                         KoboyoIcon { d: icons::BACK, size: 13, color: "#102A43" }
                         span { "Danh sách" }
+                    }
                     }
                     span { style: "font-size:17px;font-weight:700;", "{d.title}" }
                     if !tt_chu.is_empty() {
@@ -208,13 +210,15 @@ pub fn OrderDetailView(don_id: String) -> Element {
                             span { "Thư mục" }
                         }
                     }
-                    if (state.o_xem)() == 0 {{
+                    if (state.o_xem)() == 0 && !nhung {{
                         let aid = d.id.clone();
-                        let atitle = d.title.clone();
                         rsx! {
                             button {
                                 class: "btn btn-sm",
-                                onclick: move |_| state.ai_order_modal.set(Some((aid.clone(), atitle.clone()))),
+                                onclick: move |_| {
+                                    let id = aid.clone();
+                                    spawn_forever(async move { crate::gui::mo_phong_ai(state, Some(id)).await; });
+                                },
                                 KoboyoIcon { d: icons::ROBOT, size: 13, color: "#FFFFFF" }
                                 span { "Phòng AI" }
                             }
@@ -245,7 +249,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
             }
 
             div { class: "detail-split",
-                div { class: "detail-left", style: "width:{trai_rong}px;flex-shrink:0;",
+                div { class: "detail-left", style: if nhung { "flex:1;min-width:0;".to_string() } else { format!("width:{}px;flex-shrink:0;", trai_rong()) },
                     div { class: "card",
                         div { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;",
                             div { style: "display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px;",
@@ -441,6 +445,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                     BanVeGom { title: d.title.clone() }
                 }
 
+                if !nhung {
                 div {
                     class: "tach-doc",
                     title: "Kéo để đổi bề rộng thông tin đơn / chat",
@@ -459,6 +464,7 @@ pub fn OrderDetailView(don_id: String) -> Element {
                 }
                 div { class: "detail-right", style: "flex:1;min-width:260px;",
                     ChatPane { don_id: d.id.clone() }
+                }
                 }
             }
         }

@@ -369,6 +369,7 @@ pub(crate) fn chon_tag(danh_ba: &[NguoiTag], ten: &[String]) -> Result<Vec<Nguoi
 /// --gui-chuoi-don: tin theo mau_tin_don.txt + <mã>.zip vào chuỗi đơn ở kênh đơn (chưa có chuỗi thì mở trao đổi mới
 /// và gắn vào đơn — không bao giờ lấy chuỗi ở kênh nhận đơn); gửi thật xong: Người check = người tag đầu, Đang check.
 async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
+    crate::duyet_gui::chan_goi_thang(args.iter().any(|a| a == "--thu"))?;
     let ma = can_ts(args.get(1).map(String::as_str))?.to_string();
     let f_chu = tham_so(args, "--chu-tep");
     if let Some(f) = f_chu {
@@ -463,6 +464,7 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
 
 /// --gui-hoan-thanh: đính <mã>.zip vào đơn rồi gửi tin tag người phụ trách; xong thì Đã hoàn thành, ngày, số tấm.
 async fn gui_hoan_thanh(g: &Path, args: &[String]) -> Result<i32, String> {
+    crate::duyet_gui::chan_goi_thang(args.iter().any(|a| a == "--thu"))?;
     let ma = can_ts(args.get(1).map(String::as_str))?;
     let tm = tham_so(args, "--tm")
         .map(PathBuf::from)

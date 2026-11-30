@@ -285,6 +285,11 @@ pub fn thu_muc_don(goc: &str, title: &str) -> Option<PathBuf> {
     Some(root.join(ten_an_toan(title)))
 }
 
+/// SHA-256 (hex) của một chuỗi chữ.
+pub fn ma_bam_chu(s: &str) -> String {
+    Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub fn ma_bam_file(file: &Path) -> Result<String, String> {
     let mut f = std::fs::File::open(file)
         .map_err(|e| format!("Không mở được {} để băm SHA-256: {e}", file.display()))?;

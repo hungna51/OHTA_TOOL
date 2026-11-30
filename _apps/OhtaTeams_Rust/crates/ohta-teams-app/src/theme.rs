@@ -52,6 +52,10 @@ table.don-tbl td { padding: 6px 8px; vertical-align: middle; font-size: 11.5px; 
 .field-label { font-size: 11px; font-weight: 600; color: #52606D; margin-bottom: 4px; }
 .field-val { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 5px; padding: 5px 8px; font-size: 12px; min-height: 28px; cursor: pointer; }
 .field-val:hover { background: #EEF2FF; border-color: #A5B4FC; }
+.cot-nut { width: 72px; flex-shrink: 0; background: #3F46B5; display: flex; flex-direction: column; padding: 6px 0; }
+.nut-doc { display: flex; flex-direction: column; align-items: center; gap: 3px; background: transparent; border: none; border-left: 3px solid transparent; color: #FFF; padding: 9px 2px; font-size: 11px; cursor: pointer; }
+.nut-doc:hover { background: rgba(255,255,255,0.14); }
+.nut-doc.active { background: rgba(255,255,255,0.22); border-left-color: #FFF; }
 .cay-dong:hover { background: #EEF2FF !important; }
 .cay-nut { display: none; gap: 6px; font-size: 12px; flex-shrink: 0; }
 .cay-dong:hover .cay-nut { display: inline-flex; }

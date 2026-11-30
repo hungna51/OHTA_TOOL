@@ -30,6 +30,7 @@ pub mod template_gallery;
 pub mod tro_ly_pane;
 pub mod gui_don_modal;
 pub mod khung_phai;
+pub mod phong_ai;
 
 pub fn anh_data_uri(path: &std::path::Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -55,6 +56,8 @@ pub enum Screen {
     Tabs(String, String, String, String),
     Orders,
     Detail(String),
+    /// Phòng AI (mã đơn đang mở)
+    PhongAi(Option<String>),
 }
 
 #[derive(Clone, Copy)]
@@ -106,6 +109,8 @@ pub struct GuiState {
     pub chon_cho_o: Signal<Option<usize>>,
     /// khung chat trợ lý (Claude Code)
     pub tro_ly: Signal<tro_ly_pane::TroLy>,
+    /// hội thoại đơn theo mã đơn
+    pub hoi_thoai: Signal<std::collections::BTreeMap<String, tro_ly_pane::TroLy>>,
     pub show_tro_ly: Signal<bool>,
     /// bề rộng khung trợ lý (px), kéo giãn được
     pub tro_ly_rong: Signal<u32>,
@@ -305,6 +310,7 @@ fn ohta_teams_app_root() -> Element {
         ds_nen: Signal::new(None),
         chon_cho_o: Signal::new(None),
         tro_ly: Signal::new(Default::default()),
+        hoi_thoai: Signal::new(Default::default()),
         show_tro_ly: Signal::new(false),
         tro_ly_rong: Signal::new(config::doc_reg("tl_rong", "440").parse().unwrap_or(440)),
         tro_ly_chen: Signal::new(None),
@@ -393,7 +399,7 @@ fn ohta_teams_app_root() -> Element {
                         }
                     }
                 }
-                Screen::Detail(ref id) if (state.detail_editing_col)().is_none() => {
+                Screen::Detail(ref id) | Screen::PhongAi(Some(ref id)) if (state.detail_editing_col)().is_none() => {
                     let id = id.clone();
                     if let Ok(js) = gc.tai_mot_don(&tab_cfg.site_id, &tab_cfg.list_id, &id).await {
                         let cots = (state.cots)();
@@ -530,34 +536,6 @@ fn ohta_teams_app_root() -> Element {
                             span { "{toi}" }
                         }
                     }
-                    button {
-                        class: "btn-hd",
-                        title: "Phòng AI (Tổng quan 3 phòng & Hàng đợi)",
-                        onclick: move |_| state.show_ai_overview.set(true),
-                        KoboyoIcon { d: icons::ROBOT, size: 14, color: "#FFFFFF" }
-                        span { "Phòng AI" }
-                    }
-                    button {
-                        class: "btn-hd",
-                        title: "Thử nhanh 1 bản vẽ",
-                        onclick: move |_| state.show_quick_lab.set(true),
-                        KoboyoIcon { d: icons::FLASK, size: 14, color: "#FFFFFF" }
-                        span { "Thử nhanh" }
-                    }
-                    button {
-                        class: "btn-hd",
-                        title: "Thư viện mẫu vẽ ve_dxf",
-                        onclick: move |_| state.show_templates.set(true),
-                        KoboyoIcon { d: icons::TEMPLATE, size: 14, color: "#FFFFFF" }
-                        span { "Mẫu vẽ" }
-                    }
-                    button {
-                        class: "btn-hd",
-                        title: "Cài đặt Teams & AI",
-                        onclick: move |_| state.show_settings.set(true),
-                        KoboyoIcon { d: icons::SETTINGS, size: 14, color: "#FFFFFF" }
-                        span { "Cài đặt" }
-                    }
                 }
             }
 
@@ -566,11 +544,41 @@ fn ohta_teams_app_root() -> Element {
             }
             // nội dung + khung trợ lý nằm cạnh nhau (không đè lên nhau)
             div { style: "flex:1;display:flex;min-height:0;",
+            nav { class: "cot-nut",
+                button {
+                    class: if matches!(cur_screen, Screen::PhongAi(_)) { "nut-doc active" } else { "nut-doc" },
+                    title: "Phòng AI: thư mục đơn, thông tin đơn, hội thoại đơn",
+                    onclick: move |_| {
+                        if matches!((state.screen)(), Screen::PhongAi(_)) {
+                            state.screen.set(Screen::Orders);
+                        } else {
+                            // đang xem chi tiết đơn nào thì mở đúng đơn đó
+                            let id = match (state.screen)() { Screen::Detail(id) if (state.o_xem)() == 0 => Some(id), _ => None };
+                            spawn(async move { mo_phong_ai(state, id).await; });
+                        }
+                    },
+                    KoboyoIcon { d: icons::ROBOT, size: 20, color: "#FFFFFF" }
+                    span { "Phòng AI" }
+                }
+                button { class: "nut-doc", title: "Thử nhanh 1 bản vẽ", onclick: move |_| state.show_quick_lab.set(true),
+                    KoboyoIcon { d: icons::FLASK, size: 20, color: "#FFFFFF" }
+                    span { "Thử nhanh" }
+                }
+                button { class: "nut-doc", title: "Thư viện mẫu vẽ ve_dxf", onclick: move |_| state.show_templates.set(true),
+                    KoboyoIcon { d: icons::TEMPLATE, size: 20, color: "#FFFFFF" }
+                    span { "Mẫu vẽ" }
+                }
+                div { style: "flex:1;" }
+                button { class: "nut-doc", title: "Cài đặt Teams & AI", onclick: move |_| state.show_settings.set(true),
+                    KoboyoIcon { d: icons::SETTINGS, size: 20, color: "#FFFFFF" }
+                    span { "Cài đặt" }
+                }
+            }
             div { class: "content", style: "min-width:0;",
                 if (state.gc)().is_none() {
                     div { class: "banner-err", "Không tìm thấy thư mục 06_Teams. Hãy đặt exe trong OHTA_TOOL\\_apps\\OhtaTeams_Rust\\bin." }
                 }
-                match cur_screen {
+                match cur_screen.clone() {
                     Screen::Login => rsx! { {render_login(state)} },
                     Screen::Groups => rsx! { {render_nav(state, "Chọn nhóm Teams", None::<(&'static str, fn())>)} },
                     Screen::Channels(ref _gid, ref gname) => {
@@ -588,13 +596,19 @@ fn ohta_teams_app_root() -> Element {
                         let id = id.clone();
                         rsx! { order_detail::OrderDetailView { don_id: id } }
                     }
+                    Screen::PhongAi(id) => {
+                        rsx! { phong_ai::PhongAiView { don_id: id } }
+                    }
                 }
             }
-            if (state.show_cay)() {
+            // Phòng AI đã có cột thư mục và hội thoại riêng: tạm ẩn hai khung này, ra khỏi thì hiện lại
+            if (state.show_cay)() && !matches!(cur_screen, Screen::PhongAi(_)) {
                 khung_phai::KhungKeo { rong: state.cay_rong, khoa: "cay_rong", khung_phai::CayDon {} }
             }
-            if (state.show_tro_ly)() {
-                khung_phai::KhungKeo { rong: state.tro_ly_rong, khoa: "tl_rong", tro_ly_pane::TroLyPane {} }
+            if (state.show_tro_ly)() && !matches!(cur_screen, Screen::PhongAi(_)) {
+                khung_phai::KhungKeo { rong: state.tro_ly_rong, khoa: "tl_rong",
+                    tro_ly_pane::TroLyPane { don: None, on_an: move |_| state.show_tro_ly.set(false) }
+                }
             }
             }
 
@@ -1044,6 +1058,15 @@ pub async fn mo_don_o(mut state: GuiState, o: usize, id: String) {
     state.detail_editing_col.set(None);
     state.screen.set(Screen::Detail(id));
     state.detail_tick.set((state.detail_tick)().wrapping_add(1));
+}
+
+/// Mở Phòng AI (danh sách đơn), đứng ở đơn `id` nếu có.
+pub async fn mo_phong_ai(mut state: GuiState, id: Option<String>) {
+    if (state.o_xem)() != 0 {
+        xem_o(state, 0).await;
+    }
+    state.detail_editing_col.set(None);
+    state.screen.set(Screen::PhongAi(id));
 }
 
 /// Nhắc đơn của mình đến hạn hôm nay / ngày mai, mỗi đơn một lần mỗi ngày (tính trong lần chạy app này).

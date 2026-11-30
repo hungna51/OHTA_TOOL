@@ -55,7 +55,7 @@ fn bieu_tuong(p: &Path) -> &'static str {
     }
 }
 
-fn mau_cham(d: &DonTeams) -> &'static str {
+pub fn mau_cham(d: &DonTeams) -> &'static str {
     match ohta_teams_core::table_rules::mau_dong(d, chrono::Local::now().date_naive()) {
         Some("hong") => "#E11D48",
         Some("do") => "#DC2626",

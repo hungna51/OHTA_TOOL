@@ -4,13 +4,26 @@
 
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-/// Đặt true để dừng lượt đang chạy.
-pub static DUNG: AtomicBool = AtomicBool::new(false);
+/// Các cuộc đang được yêu cầu dừng (khoá: "" = Trợ lý, còn lại = mã đơn).
+static DUNG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Dừng lượt đang chạy của một cuộc.
+pub fn dung(khoa: &str) {
+    DUNG.lock().unwrap_or_else(|e| e.into_inner()).push(khoa.to_string());
+}
+
+/// Lấy (và xoá) yêu cầu dừng của một cuộc.
+fn lay_dung(khoa: &str) -> bool {
+    let mut d = DUNG.lock().unwrap_or_else(|e| e.into_inner());
+    let co = d.iter().any(|x| x == khoa);
+    d.retain(|x| x != khoa);
+    co
+}
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct LenhChan {
@@ -39,6 +52,10 @@ pub enum SuKien {
     Buoc(String),
     /// lệnh / công cụ Claude Code không cho chạy trong lượt (app chạy không có hộp duyệt)
     BiChan(Vec<LenhChan>),
+    /// lệnh gửi lên Teams chờ người dùng duyệt: (mã, mô tả)
+    ChoGui(String, String),
+    /// số token cuộc chat đang mang
+    Token(u64),
     /// kết thúc lượt; true = lỗi
     Xong(String, bool),
 }
@@ -53,7 +70,24 @@ pub fn doc_dong(dong: &str) -> Vec<SuKien> {
                 kq.push(SuKien::Phien(s.to_string()));
             }
         }
+        // kết quả công cụ: chỉ tìm dấu xin duyệt gửi của CLI
+        "user" => {
+            for c in v["message"]["content"].as_array().into_iter().flatten().filter(|c| c["type"] == "tool_result") {
+                let chu = match &c["content"] {
+                    Value::String(s) => s.clone(),
+                    x => x.as_array().into_iter().flatten().filter_map(|y| y["text"].as_str()).collect::<Vec<_>>().join("\n"),
+                };
+                if let Some((ma, mt)) = crate::duyet_gui::doc_dau(&chu) {
+                    kq.push(SuKien::ChoGui(ma, mt));
+                }
+            }
+        }
         "assistant" => {
+            let u = &v["message"]["usage"];
+            let token: u64 = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"].iter().filter_map(|k| u[*k].as_u64()).sum();
+            if token > 0 {
+                kq.push(SuKien::Token(token));
+            }
             for c in v["message"]["content"].as_array().into_iter().flatten() {
                 match c["type"].as_str().unwrap_or("") {
                     "text" => {
@@ -174,6 +208,12 @@ impl CheDo {
 
 /// Tuỳ chọn của một lượt.
 pub struct TuyChon<'a> {
+    /// cuộc nào ("" = Trợ lý, còn lại = mã đơn)
+    pub khoa: &'a str,
+    /// thư mục đơn của hội thoại đơn
+    pub thu_muc: Option<&'a Path>,
+    /// "<mã>:<số>" của lệnh gửi người dùng vừa duyệt
+    pub cho_gui: Option<&'a str>,
     pub phien: Option<&'a str>,
     /// người dùng đã bấm Thực hiện (chế độ Hỏi trước)
     pub cho_sua: bool,
@@ -233,6 +273,14 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    if let Some(t) = tc.thu_muc {
+        cmd.arg("--add-dir").arg(t);
+    }
+    // gửi lên Teams luôn phải bấm duyệt, ở mọi chế độ
+    cmd.env(crate::duyet_gui::CHAN, "1").env_remove(crate::duyet_gui::CHO);
+    if let Some(c) = tc.cho_gui {
+        cmd.env(crate::duyet_gui::CHO, c);
+    }
     if let Some(p) = tc.phien {
         cmd.args(["--resume", p]);
     }
@@ -257,7 +305,7 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
     }
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
-    DUNG.store(false, Ordering::SeqCst);
+    lay_dung(tc.khoa);
     let mut child = cmd.spawn().map_err(|e| format!("Không chạy được Claude Code: {e}"))?;
     let mut dong = BufReader::new(child.stdout.take().ok_or("Không đọc được Claude Code")?).lines();
     let mut da_xong = false;
@@ -275,7 +323,7 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
                 _ => break,
             },
             _ = tokio::time::sleep(std::time::Duration::from_millis(300)) => {
-                if DUNG.swap(false, Ordering::SeqCst) {
+                if lay_dung(tc.khoa) {
                     let _ = child.kill().await;
                     bao(SuKien::Xong("Đã dừng.".into(), true));
                     return Ok(());
@@ -318,6 +366,9 @@ mod tests {
 
     #[test]
     fn doc_luong_stream_json() {
+        assert!(!lay_dung("a"));
+        dung("a");
+        assert!(!lay_dung("b") && lay_dung("a") && !lay_dung("a")); // dừng đúng cuộc, một lần
         let ds = doc_dong(r#"{"type":"system","subtype":"init","session_id":"abc"}"#);
         assert!(matches!(&ds[..], [SuKien::Phien(s)] if s == "abc"));
         let ds = doc_dong(r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Xem đơn"},{"type":"tool_use","name":"Bash","input":{"command":"cli-anything-ohta-teams --json orders list"}}]}}"#);

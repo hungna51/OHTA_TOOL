@@ -620,7 +620,9 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
     // OHTA_CHI_XEM=giao (chế độ Hỏi trước): riêng giao đơn được chạy ngay; =1 (chế độ Kế hoạch): chỉ xem
     let chi_xem = std::env::var("OHTA_CHI_XEM").ok();
     let duoc_giao = chi_xem.as_deref() == Some("giao") && matches!(&cmd, Cmd::Orders(OrdersArgs { action: OrdersAction::Assign { .. } }));
-    if chi_xem.is_some() && !duoc_giao && !la_lenh_xem(&cmd) {
+    // chế độ Kế hoạch không xin duyệt gửi; còn lại: lệnh gửi lên Teams phải được người dùng duyệt đúng lệnh đó
+    let da_duyet = chi_xem.as_deref() != Some("1") && crate::duyet_gui::kiem(&cmd)?;
+    if chi_xem.is_some() && !duoc_giao && !da_duyet && !la_lenh_xem(&cmd) {
         return Err("Chế độ chỉ xem: lệnh này sửa dữ liệu nên chưa được chạy. Hãy ghi nó vào khối ke_hoach để người dùng bấm Thực hiện.".into());
     }
     match cmd {
