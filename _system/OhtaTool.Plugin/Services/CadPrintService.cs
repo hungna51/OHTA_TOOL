@@ -38,12 +38,24 @@ namespace OhtaTool.Plugin.Services
         public IList<string> Devices { get; }
         public IList<string> StyleSheets { get; }
 
+        /// <summary>
+        /// PlotSettings(true) không thuộc bản vẽ nào nên validator của ZWCAD lấy WorkingDatabase: NULL (tab Start, hoặc bản vẽ
+        /// đang mở dở trong lúc ZWCAD hiện hộp thoại) là access violation làm sập CAD, try/catch không bắt được (crash 30/11/2026).
+        /// </summary>
+        private static bool SanSang
+        {
+            get
+            {
+                try { return CadCompat.ActiveDocument != null && HostApplicationServices.WorkingDatabase != null; }
+                catch { return false; }
+            }
+        }
+
         public CadPlotCatalog()
         {
             Devices = new List<string>();
             StyleSheets = new List<string>();
-            // Chỉ có tab Start (không bản vẽ): RefreshLists gây access violation làm sập CAD, try/catch không bắt được.
-            if (CadCompat.ActiveDocument == null)
+            if (!SanSang)
                 return;
             try
             {
@@ -68,7 +80,7 @@ namespace OhtaTool.Plugin.Services
 
         public IList<string> MediaFor(string device)
         {
-            if (string.IsNullOrWhiteSpace(device) || CadCompat.ActiveDocument == null)
+            if (string.IsNullOrWhiteSpace(device) || !SanSang)
                 return new List<string>();
             if (_mediaCache.TryGetValue(device, out var cached))
                 return cached;

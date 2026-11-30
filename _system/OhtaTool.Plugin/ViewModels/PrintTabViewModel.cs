@@ -295,16 +295,28 @@ namespace OhtaTool.Plugin.ViewModels
             {
                 CadApp.DocumentManager.DocumentActivated += (s, e) =>
                 {
-                    PrintTabViewModel vm = _active;
-                    // Đang in thì không đọc lại bản vẽ (tránh đụng lệnh OIIN đang chạy)
-                    if (vm == null || PrintRunner.IsBusy)
+                    if (_choRanh)
                         return;
-                    vm._dispatcher.BeginInvoke(new Action(vm.Refresh));
+                    _choRanh = true;
+                    CadApp.Idle += DocLaiKhiRanh;
                 };
             }
             catch (Exception)
             {
             }
+        }
+
+        private static bool _choRanh;
+
+        // Đợi CAD rảnh: Dispatcher chạy cả trong hộp thoại ZWCAD hiện giữa lúc mở bản vẽ, khi đó database chưa có.
+        private static void DocLaiKhiRanh(object sender, EventArgs e)
+        {
+            CadApp.Idle -= DocLaiKhiRanh;
+            _choRanh = false;
+            PrintTabViewModel vm = _active;
+            // Đang in thì không đọc lại bản vẽ (tránh đụng lệnh OIIN đang chạy)
+            if (vm != null && !PrintRunner.IsBusy)
+                vm.Refresh();
         }
 
         private static void OnUi(Action<PrintTabViewModel> act)
