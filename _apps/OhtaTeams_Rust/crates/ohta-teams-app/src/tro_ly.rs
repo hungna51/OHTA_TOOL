@@ -154,6 +154,23 @@ pub struct TuyChon<'a> {
     pub effort: &'a str,
 }
 
+/// Lệnh Trợ lý được chạy ở chế độ Hỏi trước: chỉ CLI của app, gọi tên trần hoặc đường dẫn đầy đủ của exe cạnh app
+/// (skill ghi đường dẫn đầy đủ), qua Bash hoặc PowerShell.
+fn lenh_cho_phep(bin: &Path) -> String {
+    let mut v = Vec::new();
+    for t in ["cli-anything-ohta-teams", "cli-anything-ohta-teams.exe"] {
+        v.extend([format!("Bash({t}:*)"), format!("PowerShell({t}:*)")]);
+        let p = bin.join(t).to_string_lossy().replace('\\', "/");
+        let posix = match p.split_once(":/") {
+            Some((o, r)) => format!("/{}/{r}", o.to_lowercase()),
+            None => p.clone(),
+        };
+        v.extend([format!("Bash(\"{p}\":*)"), format!("Bash(\"{posix}\":*)")]);
+    }
+    v.extend(["Read", "Grep", "Glob"].map(String::from));
+    v.join(",")
+}
+
 /// Chạy một lượt Claude Code ở thư mục OHTA_TOOL.
 pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str, mut bao: impl FnMut(SuKien)) -> Result<(), String> {
     let claude = ohta_teams_ai::llm_client::tim_cli("claude").ok_or("Không tìm thấy Claude Code (lệnh claude) trên máy này.")?;
@@ -176,8 +193,7 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
     }
     match tc.che_do {
         CheDo::HoiTruoc => {
-            // Claude Code trên Windows có thể chạy lệnh qua Bash hoặc PowerShell → cho phép cả hai, chỉ với CLI của app
-            cmd.args(["--allowedTools", "Bash(cli-anything-ohta-teams:*),Bash(cli-anything-ohta-teams.exe:*),PowerShell(cli-anything-ohta-teams:*),PowerShell(cli-anything-ohta-teams.exe:*),Read,Grep,Glob"])
+            cmd.args(["--allowedTools", &lenh_cho_phep(&bin)])
                 .args(["--disallowedTools", "Write,Edit,NotebookEdit,WebFetch,WebSearch"]);
         }
         CheDo::KeHoach => {
@@ -191,7 +207,8 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
     if tc.che_do == CheDo::TuDong || (tc.che_do == CheDo::HoiTruoc && tc.cho_sua) {
         cmd.env_remove("OHTA_CHI_XEM");
     } else {
-        cmd.env("OHTA_CHI_XEM", "1");
+        // "giao": chỉ xem nhưng giao đơn (orders assign) được chạy ngay
+        cmd.env("OHTA_CHI_XEM", if tc.che_do == CheDo::HoiTruoc { "giao" } else { "1" });
     }
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
@@ -232,6 +249,14 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lenh_cho_phep_goi_ten_tran_va_duong_dan() {
+        let s = lenh_cho_phep(Path::new("C:\\A B\\bin"));
+        for can in ["Bash(cli-anything-ohta-teams:*)", "Bash(\"C:/A B/bin/cli-anything-ohta-teams.exe\":*)", "Bash(\"/c/A B/bin/cli-anything-ohta-teams.exe\":*)"] {
+            assert!(s.contains(can), "{can}");
+        }
+    }
 
     #[test]
     fn doc_luong_stream_json() {

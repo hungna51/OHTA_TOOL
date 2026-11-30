@@ -308,6 +308,17 @@ pub enum OrdersAction {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Giao đơn: chỉ đổi Người triển khai (--do) và / hoặc Người check (--check); tên gọi, biệt danh hay tên đầy đủ đều được
+    Assign {
+        #[arg(required = true)]
+        ids: Vec<String>,
+        #[arg(long = "do")]
+        trien_khai: Option<String>,
+        #[arg(long)]
+        check: Option<String>,
+        #[arg(long)]
+        dry_run: bool,
+    },
     Pin {
         id_or_title: Option<String>,
         #[arg(long)]
@@ -531,7 +542,7 @@ fn la_lenh_xem(c: &Cmd) -> bool {
         Cmd::Status
             | Cmd::Auth(AuthArgs { action: AuthAction::Whoami })
             | Cmd::Nav(NavArgs { action: NavAction::Groups | NavAction::Channels { .. } | NavAction::Tabs { .. } })
-            | Cmd::Orders(OrdersArgs { action: OrdersAction::List { .. } | OrdersAction::Get { .. } | OrdersAction::Edit { dry_run: true, .. } })
+            | Cmd::Orders(OrdersArgs { action: OrdersAction::List { .. } | OrdersAction::Get { .. } | OrdersAction::Edit { dry_run: true, .. } | OrdersAction::Assign { dry_run: true, .. } })
             | Cmd::Files(FilesArgs { action: FilesAction::List { .. } | FilesAction::Download { .. } })
             | Cmd::Chat(ChatArgs { action: ChatAction::Read { .. } | ChatAction::Download { .. } })
             | Cmd::Ai(AiArgs { action: AiAction::Status })
@@ -541,7 +552,10 @@ fn la_lenh_xem(c: &Cmd) -> bool {
 
 pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
     // Trợ lý trong app chạy Claude Code với OHTA_CHI_XEM=1 cho tới khi người dùng bấm "Thực hiện"
-    if std::env::var_os("OHTA_CHI_XEM").is_some() && !la_lenh_xem(&cmd) {
+    // OHTA_CHI_XEM=giao (chế độ Hỏi trước): riêng giao đơn được chạy ngay; =1 (chế độ Kế hoạch): chỉ xem
+    let chi_xem = std::env::var("OHTA_CHI_XEM").ok();
+    let duoc_giao = chi_xem.as_deref() == Some("giao") && matches!(&cmd, Cmd::Orders(OrdersArgs { action: OrdersAction::Assign { .. } }));
+    if chi_xem.is_some() && !duoc_giao && !la_lenh_xem(&cmd) {
         return Err("Chế độ chỉ xem: lệnh này sửa dữ liệu nên chưa được chạy. Hãy ghi nó vào khối ke_hoach để người dùng bấm Thực hiện.".into());
     }
     match cmd {
@@ -758,6 +772,11 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         d.tat_ca.iter().map(|(k, v)| format!("  - {k}: {v}")).collect::<Vec<_>>().join("\n")
                     );
                     Ok((data, human))
+                }
+                OrdersAction::Assign { ids, trien_khai, check, dry_run } => {
+                    let (_, ds, _, _) = nap_danh_sach(&gc, &tab_cfg, true).await?;
+                    let don = ids.iter().map(|i| tim_don(&ds, i).cloned()).collect::<Result<Vec<_>, _>>()?;
+                    crate::giao_don::chay(&gc, &tab_cfg, &don, trien_khai.as_deref(), check.as_deref(), dry_run).await
                 }
                 OrdersAction::Edit { id_or_title, sets, etag, dry_run } => {
                     let (cots, mut ds, tab_don, _) = nap_danh_sach(&gc, &tab_cfg, false).await?;

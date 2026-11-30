@@ -66,15 +66,16 @@ fn he_thong(state: GuiState, che_do: CheDo, cho_sua: bool) -> String {
     let them = tep_huong_dan(state).and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
     let quy_tac = match (che_do, cho_sua) {
         (CheDo::HoiTruoc, true) => "Người dùng ĐÃ BẤM THỰC HIỆN cho khối ke_hoach gần nhất. Chạy đúng các lệnh `orders edit` cho từng dòng của kế hoạch đó (không thêm thay đổi nào khác), rồi báo kết quả từng đơn (thành công / lỗi).",
-        (CheDo::HoiTruoc, false) => "LƯỢT NÀY CHỈ XEM: mọi lệnh sửa sẽ bị CLI từ chối. Khi cần thay đổi, KHÔNG chạy lệnh sửa (được dùng `orders edit … --dry-run` để kiểm). BẮT BUỘC kết thúc câu trả lời bằng một khối (app dựa vào khối này để hiện nút Thực hiện)\n```ke_hoach\n<mã đơn>: <cột> → <giá trị mới>\n```\n(mỗi thay đổi một dòng) rồi nhắc người dùng bấm ✅ Thực hiện. Không có thay đổi thì không ghi khối này.",
+        (CheDo::HoiTruoc, false) => "GIAO ĐƠN (đổi người triển khai / người check) thì chạy NGAY `orders assign`, KHÔNG hỏi lại, KHÔNG ghi khối ke_hoach, KHÔNG nhắc bấm Thực hiện; xong báo dòng cũ → mới. Chỉ hỏi khi lệnh báo tên khớp nhiều người. Mọi thay đổi KHÁC: lượt này chỉ xem, lệnh sửa sẽ bị CLI từ chối. Khi cần thay đổi khác, KHÔNG chạy lệnh sửa (được dùng `orders edit … --dry-run` để kiểm). BẮT BUỘC kết thúc câu trả lời bằng một khối (app dựa vào khối này để hiện nút Thực hiện)\n```ke_hoach\n<mã đơn>: <cột> → <giá trị mới>\n```\n(mỗi thay đổi một dòng) rồi nhắc người dùng bấm ✅ Thực hiện. Không có thay đổi thì không ghi khối này.",
         (CheDo::KeHoach, _) => "CHẾ ĐỘ KẾ HOẠCH: chỉ trả lời / lên kế hoạch, không sửa dữ liệu.",
         (CheDo::TuDong, _) => "CHẾ ĐỘ TỰ ĐỘNG: được sửa trực tiếp và dùng các skill ohta-* khi người dùng yêu cầu. Sau mỗi thay đổi báo rõ đã đổi gì ở đơn nào.",
     };
     format!(
         "Bạn là trợ lý trong ứng dụng OHTA Teams (quản lý đơn gia công kim loại tấm trên Microsoft Teams). Trả lời tiếng Việt, ngắn gọn.\n\
-         Dữ liệu đơn: dùng lệnh `cli-anything-ohta-teams --json …` (đã có trong PATH; xem skill cli-anything-ohta-teams), mỗi lần MỘT lệnh, không nối lệnh bằng ; | &&.\n\
+         Dữ liệu đơn: dùng công cụ Bash chạy `cli-anything-ohta-teams --json …` (đã có trong PATH): gọi đúng tên trần này, không đường dẫn, không cd, mỗi lần MỘT lệnh, không nối lệnh bằng ; | &&. Không cần mở skill cho các lệnh dưới đây.\n\
          - Xem: `orders list [--search X] [--user TÊN] [--all] [--limit N]`, `orders get <mã>`.\n\
-         - Sửa: `orders edit <mã> --set \"Cột=giá trị\" [--set …]`. Người: tên thật, nhiều người cách nhau \", \". Ngày: dd/MM/yyyy.\n\
+         - Giao đơn: `orders assign <mã> [<mã>…] [--do \"người triển khai\"] [--check \"người check\"]` (tên gọi / biệt danh cũng được; \"làm\", \"triển khai\" = --do). Không nói ai thì bỏ cờ đó.\n\
+         - Sửa cột khác: `orders edit <mã> --set \"Cột=giá trị\" [--set …]`. Người: tên thật, nhiều người cách nhau \", \". Ngày: dd/MM/yyyy.\n\
          - CLI làm trên danh sách đơn (không phải danh sách báo giá).\n\
          Người đang dùng app: {}. Hôm nay: {}.\n\
          Biệt danh → tên thật (người dùng hay gọi bằng biệt danh):\n{}\n\

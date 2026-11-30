@@ -26,6 +26,7 @@ cli-anything-ohta-teams.exe status --json
 cli-anything-ohta-teams.exe orders list --quick cau_hoi --limit 20 --json
 cli-anything-ohta-teams.exe orders get 130819 --json
 cli-anything-ohta-teams.exe orders edit 130819 --set "Trạng thái=Đang check" --dry-run --json
+cli-anything-ohta-teams.exe orders assign 130819 130820 --do "Bình" --check "Cúc" --dry-run --json   # giao đơn: chỉ đổi người triển khai / check
 cli-anything-ohta-teams.exe orders pin 130819 --json
 cli-anything-ohta-teams.exe files list 130819 --json
 cli-anything-ohta-teams.exe files download 130819 --out-dir C:\Temp\Don --json
