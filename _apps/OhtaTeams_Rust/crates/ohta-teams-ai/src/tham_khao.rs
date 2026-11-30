@@ -135,6 +135,32 @@ fn don_cua_tam(ten: &str) -> &str {
     ten.rsplit_once('-').map(|x| x.0).unwrap_or(ten)
 }
 
+/// Thư mục có thể là đơn gốc của tấm `ten`: theo mã đơn trong tên (121703-1 → 121703). Mã đời cũ không có "-"
+/// (X1016097) mà không có thư mục cùng tên → mọi đơn trong kho có `<mã>-S.dxf` và `<mã>.csv` ghi tấm đó.
+pub fn tim_don_goc(kho: &[PathBuf], ten: &str) -> Vec<PathBuf> {
+    if let Some(p) = tim_thu_muc(kho, don_cua_tam(ten)) {
+        return vec![p];
+    }
+    if ten.contains('-') {
+        return Vec::new();
+    }
+    let ghi_tam = |d: &Path| {
+        let Some(ma) = d.file_name().map(|n| n.to_string_lossy().into_owned()) else { return false };
+        d.join(format!("{ma}-S.dxf")).is_file()
+            && std::fs::read(d.join(format!("{ma}.csv")))
+                .is_ok_and(|b| String::from_utf8_lossy(&b).lines().any(|l| l.trim_start_matches('\u{feff}').split(',').next() == Some(ten)))
+    };
+    let mut muc: Vec<PathBuf> = kho.to_vec();
+    let mut ra = Vec::new();
+    for _ in 0..3 {
+        let con: Vec<PathBuf> = muc.iter().flat_map(|m| std::fs::read_dir(m).into_iter().flatten().flatten().map(|e| e.path())).filter(|p| p.is_dir()).collect();
+        ra.extend(con.iter().filter(|d| ghi_tam(d)).cloned());
+        muc = con;
+    }
+    ra.sort();
+    ra
+}
+
 pub fn file_tham_khao(tm: &Path) -> PathBuf {
     tm.join("ai").join("tham_khao.json")
 }
@@ -341,10 +367,16 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
                 continue;
             }
             let don = don_cua_tam(&ten);
-            let Some(tmg) = tim_thu_muc(kho, don) else {
-                kq.can_xem.push(format!("Không thấy đơn gốc {don} (tấm {ten}, nêu ở đơn {m})"));
+            let goc_co = tim_don_goc(kho, &ten);
+            let [tmg] = goc_co.as_slice() else {
+                kq.can_xem.push(if goc_co.is_empty() {
+                    format!("Không thấy đơn gốc {don} (tấm {ten}, nêu ở đơn {m})")
+                } else {
+                    format!("Tấm {ten} (nêu ở đơn {m}) có ở nhiều đơn gốc: {}", goc_co.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy()).collect::<Vec<_>>().join(", "))
+                });
                 continue;
             };
+            let tmg = tmg.clone();
             match py(goc, &["--doc", &tmg.to_string_lossy()]) {
                 Ok(jg) => {
                     nghi_cong_ty(&jg, &mut kq.can_xem);
@@ -674,6 +706,32 @@ mod tests {
         assert!(chan(&dir).unwrap().contains("注意 đã đổi"));
         let _ = k;
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn don_goc_cua_ma_tam_doi_cu() {
+        let kho = std::env::temp_dir().join(format!("ohta_cu_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&kho);
+        let don = |ten: &str, dong: &str, co_s: bool| {
+            let d = kho.join(ten);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join(format!("{ten}.csv")), format!("\u{feff}h,Q\r\n{dong},69,\r\n")).unwrap();
+            if co_s {
+                std::fs::write(d.join(format!("{ten}-S.dxf")), "").unwrap();
+            }
+            d
+        };
+        let goc = don("90770-2", "X1016097", true);
+        don("131000", "X1016097", false); // không có bản vẽ S: không phải đơn gốc
+        don("131001", "X10160970", true);
+        let k = [kho.clone()];
+        assert_eq!(tim_don_goc(&k, "X1016097"), vec![goc.clone()]);
+        assert!(tim_don_goc(&k, "49636").is_empty());
+        assert!(tim_don_goc(&k, "99999-1").is_empty()); // tên có mã đơn: chỉ tìm đúng thư mục đó
+        assert_eq!(tim_don_goc(&k, "90770-2-1"), vec![goc.clone()]);
+        don("131002", "X1016097", true);
+        assert_eq!(tim_don_goc(&k, "X1016097").len(), 2); // hai đơn cùng nhận → người xem, không đoán
+        std::fs::remove_dir_all(&kho).unwrap();
     }
 
     #[test]

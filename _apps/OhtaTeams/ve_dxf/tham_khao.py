@@ -22,6 +22,8 @@ from ve import _fitz, in_json
 sys.dont_write_bytecode = True  # không để __pycache__ trong kho đơn
 
 LOP_KHUNG, LOP_FNAME, LOP_CAT, LOP_XY = "Khung_IN", "2-F-NAME", "0-KAKOU", "1-XY"
+RX_TAM = re.compile(r"-\d|^[A-Z]?\d{5,}$")  # dòng tấm trong <mã>.csv (bỏ dòng tiêu đề): 121703-1, hoặc mã đời cũ X1016097
+assert [bool(RX_TAM.search(s)) for s in ("121703-1", "X1016097", "49636", "エクスポート用", "noと客名")] == [True, True, True, False, False]
 
 
 class LoiDon(Exception):
@@ -47,7 +49,7 @@ def ma_trong_csv(tm):
     f = tep_cua(tm, ".csv")
     if not f:
         raise LoiDon("Không thấy %s.csv" % ma_cua(tm))
-    return [r[0].strip() for r in doc_csv(f) if re.search(r"-\d", r[0])]
+    return [r[0].strip() for r in doc_csv(f) if RX_TAM.search(r[0].strip())]
 
 
 def dong_chu(e):
@@ -189,7 +191,7 @@ def bang_nhau(a, b):
 
 def bang_ten(tm):
     f = tep_cua(tm, ".csv")
-    return {r[0].strip(): {"M": r[2].strip(), "T": r[3].strip()} for r in doc_csv(f) if len(r) > 3 and re.search(r"-\d", r[0])} if f else {}
+    return {r[0].strip(): {"M": r[2].strip(), "T": r[3].strip()} for r in doc_csv(f) if len(r) > 3 and RX_TAM.search(r[0].strip())} if f else {}
 
 
 def dat_q(msp, q):
