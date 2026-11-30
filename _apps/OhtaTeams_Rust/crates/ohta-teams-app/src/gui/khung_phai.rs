@@ -135,6 +135,12 @@ pub fn CayDon() -> Element {
     }
 }
 
+/// Tham số chọn tệp của Explorer. Ngoặc kép chỉ bọc đường dẫn: để Command tự bọc cả `/select,…` (đường dẫn có
+/// khoảng trắng) thì Explorer không hiểu và mở thư mục Tài liệu.
+fn tham_so_chon(p: &Path) -> String {
+    format!("/select,\"{}\"", p.display().to_string().replace('/', "\\"))
+}
+
 /// Nút nhỏ hiện khi rê chuột: 📂 mở trong Explorer, 💬 gửi đường dẫn sang Trợ lý.
 fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
     let (p1, p2) = (p.clone(), p.clone());
@@ -147,7 +153,8 @@ fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
                     if p1.is_dir() {
                         mo_ngoai(&p1.display().to_string());
                     } else {
-                        let _ = std::process::Command::new("explorer").arg(format!("/select,{}", p1.display())).spawn();
+                        use std::os::windows::process::CommandExt;
+                        let _ = std::process::Command::new("explorer").raw_arg(tham_so_chon(&p1)).spawn();
                     }
                 },
                 "📂"
@@ -270,5 +277,15 @@ fn cay_con(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sa
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chon_tep_duong_dan_co_khoang_trang() {
+        assert_eq!(tham_so_chon(Path::new("C:/A - B/c d, e.dxf")), r#"/select,"C:\A - B\c d, e.dxf""#);
     }
 }
