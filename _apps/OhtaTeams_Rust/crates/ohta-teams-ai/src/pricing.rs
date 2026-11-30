@@ -224,3 +224,31 @@ pub fn goi_y_cong_ty_gia(tim: &str) -> Vec<MucCongTy> {
         loc_cong_ty(&ds, tim)
     }
 }
+
+/// Tên gốc trong bảng giá ứng với tên đã gõ / dán (tên Nhật, có 株式会社…). `ten_nhat`: tên gốc → tên Nhật. Không chắc → None.
+pub fn ten_goc_cong_ty<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Option<String> {
+    let ds: Vec<MucCongTy> = ten
+        .map(|t| MucCongTy { ten: t.clone(), tieng_nhat: ten_nhat.get(t).map(|x| x.trim().to_string()).unwrap_or_default(), ..Default::default() })
+        .collect();
+    tim_dung_cong_ty(&ds, tim).map(|m| m.ten)
+}
+
+#[cfg(test)]
+mod tests_ten_goc {
+    use super::*;
+
+    #[test]
+    fn ten_nhat_ra_ten_goc_bang_gia() {
+        let ten: Vec<String> = ["Sankyo Machinery Industry", "HANWA", "HANWA 2"].map(String::from).to_vec();
+        let nhat = [("Sankyo Machinery Industry", "株式会社三共機械工業"), ("HANWA", "阪和興業")].map(|(a, b)| (a.to_string(), b.to_string())).into();
+        let goc = |q: &str| ten_goc_cong_ty(ten.iter(), &nhat, q);
+        for q in ["三共機械工業", "㈱三共機械工業 御中", "sankyo machinery industry"] {
+            assert_eq!(goc(q).as_deref(), Some("Sankyo Machinery Industry"), "{q}");
+        }
+        assert_eq!(goc("阪和興業株式会社 大阪支店").as_deref(), Some("HANWA"));
+        assert_eq!(goc("hanwa").as_deref(), Some("HANWA"));
+        assert_eq!(goc("han"), None); // nhiều kết quả: không tự chọn
+        assert_eq!(goc("XYZ"), None);
+        assert_eq!(goc(""), None);
+    }
+}

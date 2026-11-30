@@ -385,7 +385,16 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     let bang = if tinh_gia { nguon_gia::doc_bang_gia()? } else { None };
     let mut kq = match &bang {
         Some((b, _)) => {
-            let f = tg::ham_tinh_gia(b, cong_ty, &gia_vl, khong_toi_thieu_kg);
+            let f = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], don: &ohta_teams_cad::csv_xuat::GiaDon| {
+                // bảng giá tra theo tên gốc: tên Nhật phải đổi trước (như CsvTabViewModel.XuatDonTuDong), không thì mất hệ số của công ty
+                let nhap = if cong_ty.is_empty() { don.cong_ty.clone().unwrap_or_default() } else { cong_ty.to_string() };
+                let goc = ohta_teams_ai::pricing::ten_goc_cong_ty(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap);
+                let mut cb = tg::ham_tinh_gia(b, goc.as_deref().unwrap_or(&nhap), &gia_vl, khong_toi_thieu_kg)(ds, don);
+                if goc.is_none() && !nhap.is_empty() {
+                    cb.push(format!("Công ty \"{nhap}\" không xác định được trong bảng giá: giá tính theo hệ số thường, kiểm lại tên."));
+                }
+                cb
+            };
             cap::xuat_csv(&s, &cd, &khong_can_z, Some(&f))?
         }
         None => cap::xuat_csv(&s, &cd, &khong_can_z, None)?,
