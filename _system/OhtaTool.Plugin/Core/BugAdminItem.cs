@@ -3,10 +3,8 @@ using System.Collections.Generic;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Action nào của Apps Script bị khoá khi máy chạy bản thấp hơn phien_ban_toi_thieu.</summary>
     public static class SheetActions
     {
-        // Đọc dữ liệu và báo lỗi luôn được: máy bản cũ càng cần báo lỗi được.
         private static readonly HashSet<string> NoGate = new HashSet<string>(StringComparer.Ordinal)
         {
             "list_requests", "my_requests", "submit_bug", "list_bugs", "resolve_bug",
@@ -15,7 +13,6 @@ namespace OhtaTool.Plugin.Core
         public static bool RequiresVersionGate(string action) => !NoGate.Contains(action ?? "");
     }
 
-    /// <summary>1 dòng tab bug_report trên Sheet, cho cửa sổ admin.</summary>
     public sealed class BugAdminItem
     {
         public string Id { get; set; }
@@ -31,7 +28,6 @@ namespace OhtaTool.Plugin.Core
         public string ChiTiet { get; set; }
         public string DinhKem { get; set; }
 
-        /// <summary>Đọc mảng "bugs" trong JSON trả về của list_bugs; JSON hỏng thì trả danh sách rỗng.</summary>
         public static List<BugAdminItem> ParseList(string json)
         {
             var list = new List<BugAdminItem>();

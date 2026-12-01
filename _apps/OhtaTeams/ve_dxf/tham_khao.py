@@ -19,10 +19,10 @@ from ezdxf import bbox
 
 from ve import _fitz, in_json
 
-sys.dont_write_bytecode = True  # không để __pycache__ trong kho đơn
+sys.dont_write_bytecode = True
 
 LOP_KHUNG, LOP_FNAME, LOP_CAT, LOP_XY = "Khung_IN", "2-F-NAME", "0-KAKOU", "1-XY"
-RX_TAM = re.compile(r"-\d|^[A-Z]?\d{5,}$")  # dòng tấm trong <mã>.csv (bỏ dòng tiêu đề): 121703-1, hoặc mã đời cũ X1016097
+RX_TAM = re.compile(r"-\d|^[A-Z]?\d{5,}$")
 assert [bool(RX_TAM.search(s)) for s in ("121703-1", "X1016097", "49636", "エクスポート用", "noと客名")] == [True, True, True, False, False]
 
 
@@ -119,7 +119,7 @@ def thong_tin(ten, trong):
     cat = [e for e in trong if e.dxf.layer == LOP_CAT and e.dxftype() in ("LINE", "ARC", "CIRCLE", "LWPOLYLINE", "POLYLINE", "SPLINE", "ELLIPSE", "INSERT")]
     b = bbox.extents(cat, fast=False)
     x, y = (b.size.x, b.size.y) if b.has_data else (0.0, 0.0)
-    for e in trong:  # dim tổng thắng hộp bao
+    for e in trong:
         if e.dxftype() == "DIMENSION" and e.dxf.layer == LOP_XY:
             try:
                 v = float(e.get_measurement())
@@ -173,7 +173,7 @@ def doc(tm):
         bt = bang_ten(tm)
         for t in tam:
             t["kich_csv"] = bt.get(t["ten"])
-            for o in ("M", "T"):  # F-name khác CSV của chính đơn gốc → không tin, báo
+            for o in ("M", "T"):
                 c = (bt.get(t["ten"]) or {}).get(o, "")
                 if c and t[o] and not bang_nhau(c, t[o]):
                     loi.append("%s: %s ở F-name (%s) khác CSV (%s)" % (t["ten"], o, t[o], c))
@@ -205,8 +205,6 @@ def dat_q(msp, q):
                 e.dxf.text = "Q=" + q
                 n += 1
         else:
-            # mã định dạng MTEXT (\P xuống dòng, {…}) giữ nguyên, chỉ thay phần sau Q= tới hết dòng
-            # ^J = xuống dòng kiểu cũ (file GRO đời cũ ghi MTEXT thô)
             moi, k = re.subn(r"(^|\\P|\^J|[{};\n])(Q=)(?:(?!\^J)[^\\{}\n])*", lambda m: m.group(1) + m.group(2) + q, e.text)
             if k:
                 e.text = moi
@@ -225,7 +223,6 @@ def tach_mot(tm, ten):
     for e in list(msp):
         if e.dxf.handle not in giu:
             msp.delete_entity(e)
-    # leader của chữ vừa xoá…: dọn tham chiếu treo để CAD không báo lỗi khi mở
     d.audit()
     return d
 
@@ -260,7 +257,7 @@ def sinh_py(d, ten, moi_truong, ra):
     for e in list(d.modelspace()):
         if e.dxf.layer not in nen.doc.layers:
             nen.doc.layers.add(e.dxf.layer)
-        if e.dxftype() == "MTEXT":  # ma_tam ghi mỗi chữ một dòng → tách dòng MTEXT (attachment trên-trái…: lấy hộp bao)
+        if e.dxftype() == "MTEXT":
             cao = float(e.dxf.char_height)
             b = hop(e)
             x, y = (b[0], b[3] - cao) if b else (e.dxf.insert.x, e.dxf.insert.y - cao)
@@ -277,12 +274,12 @@ def sinh_py(d, ten, moi_truong, ra):
                 else:
                     c.dxf.set(thuoc, nen.kieu_chu if thuoc == "style" else nen.kieu_dim)
         if c.dxftype() == "DIMENSION":
-            c.dxf.discard("geometry")  # khối nét dim nằm ở bản vẽ cũ; xuat_ma_tam chỉ cần điểm đo
+            c.dxf.discard("geometry")
             t = c.dxf.get("text", "") or ""
             c.dxf.text = re.sub(r"\{\\H[^;]*;([^{}]*)\}", r"\1", t)
         c.translate(-b0.extmin.x, -b0.extmin.y, 0)
         nen.msp.add_entity(c)
-    tam = os.path.splitext(ra)[0] + "_tam.py"  # nạp như mô-đun nên phải đuôi .py
+    tam = os.path.splitext(ra)[0] + "_tam.py"
     ma_tam.xuat_ma_tam(nen, {"bango": ten, "x": b0.size.x, "y": b0.size.y}, tam)
     thu = mt.NenVe(moi_truong)
     try:
@@ -337,11 +334,9 @@ def tach(tm, moi_truong):
     return {"ghi": ghi, "loi": loi}
 
 
-# ---------- -番号 ----------
 
-XANH = (0.0, 0.55, 0.9)  # xanh da trời
-DO = (1.0, 0.0, 0.0)  # nhãn "<mã> 参考"
-# giữa mã và 参考 có thể có gạch: "128462 ー参考", "127877-参考" (mẫu 129231)
+XANH = (0.0, 0.55, 0.9)
+DO = (1.0, 0.0, 0.0)
 RX_MA = re.compile(r"^(?:参考)?\s*([A-Z]?\d{5,6}(?:-\d+)?)(?:[\s\-‐‑–—―−－ーｰ]*参考)?$")
 
 
@@ -361,7 +356,6 @@ def so_trang_rieng(d, ma):
             r = r * p.rotation_matrix if p.rotation else r
             if i and m and m.group(1) != ma and r.y0 < p.rect.height * 0.15:
                 return i
-        # nhãn do nhan_trang ghi là chữ của trang, không phải chú thích
         for b in p.get_text("blocks") if i else []:
             m = RX_MA.match(b[4].strip())
             if m and "参考" in b[4] and m.group(1) != ma and (fitz_rect(p, b) * p.rotation_matrix).y0 < p.rect.height * 0.15:
@@ -373,9 +367,9 @@ def nhan_trang(fitz, p, s, co):
     """Nhãn "<mã> 参考" giữa đầu trang, chữ của trang với font nhúng: FreeText font Nhật không nhúng thì tuỳ phần mềm xem mới hiện chữ."""
     font = fitz.Font("japan")
     w, h = font.text_length(s, co), co * 1.5
-    y = p.rect.height * 0.035  # dưới dòng đầu fax (ngày, tên khách) — nền trắng không được che
+    y = p.rect.height * 0.035
     r = fitz.Rect(p.rect.width / 2 - w / 2 - co / 2, y, p.rect.width / 2 + w / 2 + co / 2, y + h)
-    p.wrap_contents()  # nội dung trang khách có thể để lại ma trận / màu lạ
+    p.wrap_contents()
     p.draw_rect((r * p.derotation_matrix).normalize(), color=DO, fill=(1, 1, 1), width=1.2)
     p.insert_font(fontname="OHTAJP", fontbuffer=font.buffer)
     p.insert_text(fitz.Point(r.x0 + co / 2, r.y1 - co * 0.35) * p.derotation_matrix, s, fontname="OHTAJP", fontsize=co, color=DO, rotate=p.rotation)
@@ -410,7 +404,6 @@ def bango(tep_viec):
         return goc, min((goc or 0) + (int(so.group()) if so else 1) - 1, so_chinh - 1)
 
     for n in v["nhan"]:
-        # tờ đặt hàng (注文書): ô mã vừa trong ô trống của dòng tấm (vung_phieu), không mũi tên
         ph = n.get("phieu") or {}
         goc, i = trang(ph.get("tep"), ph.get("trang"))
         if goc is not None and all(k in ph for k in ("x0", "y0", "x1", "y1")):
@@ -455,7 +448,7 @@ def bango(tep_viec):
             co = max(12.0, min(p.rect.width, p.rect.height) / 30)
             s = t["ma"] + " 参考"
             nhan_trang(fitz, p, s, co)
-    ra.subset_fonts()  # chỉ nhúng chữ đã dùng (font Nhật đủ ~5 MB)
+    ra.subset_fonts()
     ra.save(v["ra"], garbage=3, deflate=True)
     return {"ra": v["ra"], "trang": ra.page_count, "trang_chinh": so_chinh, "canh_bao": bao}
 

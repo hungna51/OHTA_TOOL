@@ -54,7 +54,6 @@ impl HoiDap {
     }
 }
 
-/// Ghép chuỗi tin nhắn của đơn thành văn bản để đưa vào AI đọc / kiểm tra bổ sung.
 pub fn ghep_tin_chuoi_don(tin_list: &[TinNhan], da_doc_ids: Option<&HashSet<String>>) -> String {
     let mut parts = Vec::new();
     for tin in tin_list {
@@ -85,7 +84,6 @@ pub fn ghep_tin_chuoi_don(tin_list: &[TinNhan], da_doc_ids: Option<&HashSet<Stri
     parts.join("\n")
 }
 
-/// Kiểm tra xem chuỗi tin mới từ Teams có tin mới nào chưa đọc trong `hoi_dap` hay không.
 pub fn can_check_tin(tin_list: &[TinNhan], hoi_dap_cu: &[HoiDap]) -> bool {
     let seen: HashSet<&str> = hoi_dap_cu
         .iter()
@@ -111,7 +109,6 @@ pub fn khoi_hoi_dap(tin_list: &[TinNhan]) -> Vec<HoiDap> {
         .collect()
 }
 
-/// Liệt kê các tệp trong `<thu_muc_don>/ai/ban_ve` để đóng gói gửi lên Teams.
 pub fn tep_dong_goi(thu_muc_don: &Path) -> Vec<PathBuf> {
     let bv = thu_muc_don.join("ai").join("ban_ve");
     if !bv.is_dir() {
@@ -141,7 +138,6 @@ pub fn tep_dong_goi(thu_muc_don: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Đóng gói danh sách tệp vào file `.zip` (thuần Rust qua crate `zip`).
 pub fn dong_goi_zip(tep_list: &[PathBuf], dich_zip: &Path) -> Result<PathBuf, String> {
     if tep_list.is_empty() {
         return Err("Không có tệp nào trong ai/ban_ve để đóng gói".into());
@@ -176,7 +172,6 @@ pub fn dong_goi_zip(tep_list: &[PathBuf], dich_zip: &Path) -> Result<PathBuf, St
     Ok(dich_zip.to_path_buf())
 }
 
-/// Đánh dấu một bango trong triển khai là đã sửa tay `s` để tránh AI tự ghi đè.
 pub fn s_da_sua_tay(ket_qua_json: &mut Value, bango: &str) {
     if let Some(arr) = ket_qua_json.get_mut("tam").and_then(|v| v.as_array_mut()) {
         for item in arr {

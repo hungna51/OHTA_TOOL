@@ -4,7 +4,6 @@ using System.Linq;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Bộ thông số in. null = "không có / không đặt" (để quy tắc ưu tiên bỏ qua).</summary>
     public sealed class PrintParams
     {
         public string Device, Media, StyleSheet;
@@ -13,26 +12,20 @@ namespace OhtaTool.Plugin.Core
         public PrintParams Clone() => (PrintParams)MemberwiseClone();
     }
 
-    /// <summary>Cấu hình in có tên do người dùng đặt (vd "Đen trắng").</summary>
     public sealed class PrintProfile
     {
         public string Name;
         public PrintParams Params = new PrintParams();
     }
 
-    /// <summary>Toàn bộ cài đặt tab PRINT (lưu registry HKCU\Software\OFT_Lisp\IN).</summary>
     public sealed class PrintSettingsData
     {
         public PrintParams Defaults = new PrintParams();
         public List<string> FrameLayers = new List<string>();
         public List<PrintProfile> Profiles = new List<PrintProfile>();
-        /// <summary>Tên cấu hình chọn lần trước; null = "Theo bản vẽ".</summary>
         public string LastProfile;
-        /// <summary>Trùng tên file PDF thì tự lưu "&lt;tên&gt; (n).pdf", không hỏi ghi đè. Mặc định tắt (hỏi).</summary>
         public bool SkipOverwritePrompt;
-        /// <summary>Tự động thêm ô 材料寸法チェック lên trang PDF khi in chế độ Theo khung. Mặc định bật.</summary>
         public bool AddCheckBox = true;
-        /// <summary>Kích thước chuẩn ô (mm CAD) trước khi nhân tỷ lệ fit của từng khung Khung_IN.</summary>
         public double CheckBoxWidthCad = PrintCheckBoxLayout.DefaultBoxWidthCad;
         public double CheckBoxHeightCad = PrintCheckBoxLayout.DefaultBoxHeightCad;
 
@@ -56,7 +49,6 @@ namespace OhtaTool.Plugin.Core
         };
     }
 
-    /// <summary>Những gì máy đang có: máy in, khổ giấy theo máy in, bảng kiểu in.</summary>
     public interface IPlotCatalog
     {
         IList<string> Devices { get; }
@@ -64,17 +56,12 @@ namespace OhtaTool.Plugin.Core
         IList<string> StyleSheets { get; }
     }
 
-    /// <summary>Kết quả giải quyết: mọi trường của Values khác null.</summary>
     public sealed class ResolvedPrint
     {
         public PrintParams Values = new PrintParams();
         public List<string> Warnings = new List<string>();
     }
 
-    /// <summary>
-    /// Quy tắc "ưu tiên bản vẽ": nguồn theo thứ tự cấu hình (nếu chọn) → bản vẽ → mặc định ⚙ → mục đầu
-    /// tiên máy có. Nguồn có giá trị mà máy không có thì bỏ qua và cảnh báo.
-    /// </summary>
     public static class PrintSettingsResolver
     {
         public const string FromDrawingName = "Theo bản vẽ";
@@ -97,7 +84,6 @@ namespace OhtaTool.Plugin.Core
             res.Values.StyleSheet = Pick(prof?.StyleSheet, drawing.StyleSheet, defaults.StyleSheet,
                 catalog?.StyleSheets, "bảng ctb", res.Warnings);
 
-            // Nét in không có ô cài đặt: chỉ theo page setup của bản vẽ, không đặt thì bật
             res.Values.Lineweights = drawing.Lineweights ?? true;
             res.Values.Merge = prof?.Merge ?? defaults.Merge ?? true;
             res.Values.OpenAfter = prof?.OpenAfter ?? defaults.OpenAfter ?? true;
@@ -144,7 +130,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>Mã hoá cài đặt thành chuỗi JSON (giá trị registry). JSON hỏng → giá trị rỗng, không ném lỗi.</summary>
     public static class PrintSettingsCodec
     {
         public static string ParamsToJson(PrintParams p) => JsonLite.Serialize(ParamsToObject(p ?? new PrintParams()));

@@ -8,7 +8,6 @@ using System.Text.RegularExpressions;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Những gì phòng 2 cần từ một DXF: lỗ tròn, chữ, kích thước bao (đơn vị bản vẽ).</summary>
     public sealed class KetQuaDxf
     {
         public List<(double X, double Y, double D)> Lo = new List<(double, double, double)>();
@@ -24,15 +23,11 @@ namespace TeamsTool.Core
         }
     }
 
-    /// <summary>
-    /// Đọc DXF ASCII (không cần CAD): mục ENTITIES — CIRCLE → lỗ, TEXT / MTEXT → chữ, LINE / ARC / LWPOLYLINE / CIRCLE → khung bao.
     /// shortcut: không đọc BLOCK / INSERT (hình nằm trong block thì không thấy) — khi gặp đơn như vậy thì nổ block trước hoặc thêm đọc INSERT.
-    /// </summary>
     public static class DocDxf
     {
         public static KetQuaDxf DocFile(string file) => Doc(DocChu(File.ReadAllBytes(file)));
 
-        /// <summary>DXF 2007+ là UTF-8; cũ hơn là ANSI theo $DWGCODEPAGE (bản vẽ Nhật = CP932).</summary>
         public static string DocChu(byte[] b)
         {
             if (b.Length > 22 && Encoding.ASCII.GetString(b, 0, 22).StartsWith("AutoCAD Binary DXF", StringComparison.Ordinal))
@@ -40,7 +35,7 @@ namespace TeamsTool.Core
             try { return new UTF8Encoding(false, true).GetString(b); }
             catch (DecoderFallbackException) { }
             try { return Encoding.GetEncoding(932).GetString(b); }
-            catch (Exception) { return Encoding.UTF8.GetString(b); } // .NET mới không có CP932 nếu chưa đăng ký provider
+            catch (Exception) { return Encoding.UTF8.GetString(b); }
         }
 
         public static KetQuaDxf Doc(string text)
@@ -49,7 +44,6 @@ namespace TeamsTool.Core
             string[] d = (text ?? "").Replace("\r\n", "\n").Split('\n');
             int i = 0;
             bool trongEntities = false;
-            // Mỗi cặp (mã nhóm, giá trị). Thực thể bắt đầu ở mã 0.
             while (i + 1 < d.Length)
             {
                 string ma = d[i].Trim(), gt = d[i + 1].Trim();
@@ -116,7 +110,6 @@ namespace TeamsTool.Core
                 case "TEXT":
                 case "MTEXT":
                 {
-                    // MTEXT dài tách ở mã 3 (các đoạn đầu) + mã 1 (đoạn cuối)
                     string s = string.Concat(n.Where(kv => kv.Key == 3).Select(kv => kv.Value)) + string.Concat(n.Where(kv => kv.Key == 1).Select(kv => kv.Value));
                     s = loai == "MTEXT" ? BoMaMtext(s) : GiaiMaUnicode(s);
                     if (s.Trim().Length > 0) kq.Chu.Add(s.Trim());
@@ -130,11 +123,9 @@ namespace TeamsTool.Core
             if (!double.IsNaN(x) && !double.IsNaN(y)) kq.Bao(x, y);
         }
 
-        /// <summary>\U+30BF → タ (chữ Nhật trong DXF ANSI).</summary>
         public static string GiaiMaUnicode(string s) =>
             Regex.Replace(s ?? "", @"\\U\+([0-9A-Fa-f]{4})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
 
-        /// <summary>Bỏ mã định dạng MTEXT: \P xuống dòng, {\fArial|b0;…}, \H2.5x; … giữ chữ.</summary>
         public static string BoMaMtext(string s)
         {
             s = GiaiMaUnicode(s);
@@ -145,7 +136,6 @@ namespace TeamsTool.Core
             return s.Replace("{", "").Replace("}", "").Replace("\\\\", "\\");
         }
 
-        /// <summary>Tóm tắt gửi AI (phòng 2): kích thước bao, lỗ gom theo Ø, toàn bộ chữ.</summary>
         public static string TomTat(string ten, KetQuaDxf kq)
         {
             var sb = new StringBuilder();

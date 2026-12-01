@@ -10,12 +10,9 @@ struct MauItem {
     ten: String,
     mo_ta: String,
     nguon: String,
-    /// tên + mô tả viết thường, để lọc khi gõ không phải tính lại
     khoa_tim: String,
 }
 
-/// Kiểm Python + danh sách mẫu. Mỗi bước chạy Python (~0.4 s / lần), nên chỉ gọi ở luồng nền, một lần khi mở
-/// cửa sổ và sau khi cài ezdxf — không gọi trong thân component (thân component chạy lại ở từng phím gõ).
 fn nap_thu_vien() -> (Result<(String, bool), String>, Vec<MauItem>) {
     let ws = AiWorkspace::discover(None);
     let py = ws.kiem_python();
@@ -60,7 +57,6 @@ pub fn TemplateGalleryModal() -> Element {
     let mut dang_cai = use_signal(|| false);
     let mut lan_nap = use_signal(|| 0u64);
 
-    // nạp ở luồng nền: chỉ chạy lại khi lan_nap đổi (mở cửa sổ, cài xong ezdxf)
     let thu_vien = use_resource(move || async move {
         let _ = lan_nap();
         tokio::task::spawn_blocking(nap_thu_vien).await.unwrap_or_else(|e| (Err(e.to_string()), Vec::new()))
@@ -182,7 +178,6 @@ pub fn TemplateGalleryModal() -> Element {
                                         dang_ve.set(true);
                                         err.set(String::new());
                                         spawn(async move {
-                                            // Python vẽ DXF + PNG (vài giây): luồng nền, ảnh đọc + mã hoá một lần ở đây
                                             let d2 = dir.clone();
                                             let r = tokio::task::spawn_blocking(move || {
                                                 AiWorkspace::discover(None)

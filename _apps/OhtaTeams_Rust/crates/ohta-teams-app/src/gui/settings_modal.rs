@@ -24,14 +24,12 @@ pub fn SettingsModal() -> Element {
     let mut thu_muc_ht = use_signal(config::thu_muc_hoan_thanh);
     let mut tu_lm = use_signal(config::tu_lam_moi);
     let mut chu_ky = use_signal(config::chu_ky_lam_moi_giay);
-    // theo từng ô danh sách
     let mut tu_chuyen = use_signal(|| (0..config::SO_O_DS).map(config::tu_chuyen_tiep).collect::<Vec<bool>>());
     let mut tb_o = use_signal(|| (0..config::SO_O_DS).map(config::thong_bao_o).collect::<Vec<bool>>());
     let mut ten_o = use_signal(|| (0..config::SO_O_DS).map(|o| config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()).collect::<Vec<String>>());
     let mut tk_o = use_signal(|| (state.o_xem)());
     let co_o: Vec<usize> = (0..config::SO_O_DS).filter(|o| config::o_danh_sach(*o).is_some()).collect();
     let mut ct_chu_ky = use_signal(|| config::doc_reg("ct_chu_ky", "2"));
-    // tự điền ngày: bật theo từng ô (máy này), quy tắc + lịch dùng chung (06_Teams\data)
     let thu_muc_teams = gc.as_ref().map(|g| g.thu_muc_teams().to_path_buf());
     let mut td_bat = use_signal(|| (0..config::SO_O_DS).map(|o| config::doc_reg(&format!("td_bat_{o}"), "0") == "1").collect::<Vec<bool>>());
     let mut td_kq = use_signal(|| (0..config::SO_O_DS).map(|o| config::doc_reg(&format!("td_kq_{o}"), "")).collect::<Vec<String>>());
@@ -48,7 +46,6 @@ pub fn SettingsModal() -> Element {
     let mut ct_kq = use_signal(|| (0..config::SO_O_DS).map(config::ket_qua_chuyen).collect::<Vec<String>>());
     let mut ct_dang = use_signal(|| false);
     let mut tk_ngay = use_signal(|| 3i64);
-    // None = chưa thống kê; Some(Ok((dòng theo đơn, số tin ở chuỗi chưa gắn đơn)))
     let mut tk_kq = use_signal(|| None::<Result<(Vec<crate::gui::DongChuaChuyen>, usize), String>>);
     let mut nv_loc = use_signal(String::new);
     let mut err_msg = use_signal(String::new);
@@ -77,7 +74,6 @@ pub fn SettingsModal() -> Element {
 
     let ai_cfg0 = doc_cau_hinh_ai();
     let ws0 = AiWorkspace::discover(None);
-    // chế độ: NGUON_CLAUDE = gọi API theo nhà cung cấp; còn lại là CLI trên máy
     let mut ai_nguon = use_signal(|| match ai_cfg0.nguon.as_str() {
         NGUON_CLI_CLAUDE | "cli_claude" => NGUON_CLI_CLAUDE.to_string(),
         NGUON_CLI_AGY | "cli_agy" => NGUON_CLI_AGY.to_string(),
@@ -330,7 +326,7 @@ pub fn SettingsModal() -> Element {
                                                     onclick: move |_| {
                                                         state.chon_cho_o.set(Some(o));
                                                         state.show_settings.set(false);
-                                                        spawn_forever(async move { crate::gui::mo_nhom(state).await; }); // cửa sổ cài đặt đóng ngay → spawn thường bị huỷ theo
+                                                        spawn_forever(async move { crate::gui::mo_nhom(state).await; });
                                                     },
                                                     "Chọn…"
                                                 }
@@ -406,7 +402,6 @@ pub fn SettingsModal() -> Element {
                                         ct_dang.set(true);
                                         spawn(async move {
                                             state.lan_chuyen_cuoi.set(chrono::Local::now());
-                                            // các danh sách đang tích; không tích cái nào thì chuyển cho danh sách đang xem
                                             let mut ds: Vec<usize> = (0..config::SO_O_DS).filter(|o| tu_chuyen().get(*o).copied().unwrap_or(false) && config::o_danh_sach(*o).is_some()).collect();
                                             if ds.is_empty() {
                                                 ds.push((state.o_xem)());
@@ -805,7 +800,6 @@ pub fn SettingsModal() -> Element {
                             let an_set: HashSet<String> = (nv_an)();
                             config::set_nhan_vien_an(&an_set);
                             config::ghi_reg("thong_bao_windows", if tb_win() { "1" } else { "0" });
-                            // tệp hỏng thì không ghi đè; không sửa gì thì không ghi (máy khác có thể vừa sửa)
                             if let (Some(tm_teams), true) = (tm_luu_pt.as_deref(), pt_dau.peek().as_ref().is_ok_and(|cu| *cu != pt())) {
                                 if let Err(e) = ohta_teams_core::gui_don::ghi_phu_trach(tm_teams, &pt()) {
                                     err_msg.set(format!("Không lưu được bảng Người phụ trách: {e}"));
@@ -861,7 +855,6 @@ pub fn SettingsModal() -> Element {
     }
 }
 
-/// Lịch làm việc: quy tắc tuần + bấm từng ngày để đổi làm ↔ nghỉ. Ghi ngay vào 06_Teams\data\lich_lam_viec.json.
 #[component]
 fn BangLich(thu_muc: std::path::PathBuf, hien: Signal<bool>) -> Element {
     use chrono::{Datelike, Duration, NaiveDate};
@@ -873,7 +866,6 @@ fn BangLich(thu_muc: std::path::PathBuf, hien: Signal<bool>) -> Element {
         NaiveDate::from_ymd_opt(h.year(), h.month(), 1).unwrap()
     });
     let mut loi = use_signal(String::new);
-    // chỉ giữ Signal trong closure để nó Copy, dùng được ở nhiều nút
     let tm_ghi = use_signal(|| thu_muc.clone());
     let mut ghi = move |moi: Lich| {
         match lich::ghi_lich(&tm_ghi.peek(), &moi) {

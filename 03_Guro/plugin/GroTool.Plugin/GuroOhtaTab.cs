@@ -15,12 +15,6 @@ using ZwCadPlugin.Views;
 
 namespace ZwCadPlugin
 {
-    /// <summary>
-    /// Cửa vào của tab Guro trên bảng OHTA (mục 192, ADR 0003). OHTATOOL.dll KHÔNG tham
-    /// chiếu GROTOOL.dll: nó nạp DLL này rồi gọi TaoGiaoDien bằng phản chiếu, nên chữ
-    /// ký (tên lớp, tên hàm, 4 tham số chuỗi) là hợp đồng giữa hai DLL — đổi thì sửa cả
-    /// ModuleViewRegistry bên OHTA.
-    /// </summary>
     public class GuroOhtaTab
     {
         public static System.Windows.FrameworkElement TaoGiaoDien(string tieuDe, string moTa, string mauNhan, string thuMucModule)
@@ -28,11 +22,6 @@ namespace ZwCadPlugin
             return new GuroTabControl(new GuroTabViewModel(tieuDe, moTa, mauNhan, thuMucModule));
         }
 
-        /// <summary>
-        /// Mục 194: (gro_net_layer_ban_ve 0) -> ("khung" "vung" "goc") — layer người dùng chọn
-        /// trên tab Guro cho BẢN VẼ ĐANG MỞ; "" = chưa chọn, lisp dùng mặc định. Tham số bỏ qua.
-        /// Mục 201: trả chuỗi rỗng chứ KHÔNG trả nil trong danh sách — ZWCAD báo "consp nil".
-        /// </summary>
         [LispFunction("GRO_NET_LAYER_BAN_VE")]
         public static ResultBuffer LayerBanVe(ResultBuffer rb)
         {
@@ -43,13 +32,6 @@ namespace ZwCadPlugin
             return kq;
         }
 
-        /// <summary>
-        /// Mục 203: (gro_net_cp932 b1 b2) -> (mã-Unicode) của 1 ký tự CP932, nil nếu không giải được.
-        /// Lisp kiểu byte (ZWCAD) gọi cho chữ Nhật không có trong bảng bg--uni-tbl.
-        /// Mục 208: trả DANH SÁCH 1 phần tử (ResultBuffer Int32) như mọi hàm khác — bản đầu trả số
-        /// nguyên trần (boxed int) và từ lần gọi đó ZWCAD báo "undefined function - nil" cho MỌI
-        /// hàm gro_net_* trong phiên.
-        /// </summary>
         [LispFunction("GRO_NET_CP932")]
         public static object Cp932(ResultBuffer rb)
         {
@@ -71,10 +53,6 @@ namespace ZwCadPlugin
         }
     }
 
-    /// <summary>
-    /// Layer chọn riêng từng bản vẽ (mục 194): giữ trong Document.UserData nên chỉ sống
-    /// khi bản vẽ đang mở, không ghi vào file .dwg, không làm bản vẽ thành "đã sửa".
-    /// </summary>
     public static class LayerTheoBanVe
     {
         public const int Khung = 0, Vung = 1, Goc = 2;

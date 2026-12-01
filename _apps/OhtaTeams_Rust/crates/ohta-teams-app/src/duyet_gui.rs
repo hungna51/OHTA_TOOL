@@ -1,6 +1,3 @@
-//! Chốt "gửi lên Teams phải bấm duyệt" cho AI chạy trong app (Trợ lý, hội thoại đơn), ở mọi chế độ. App đặt
-//! OHTA_CHAN_GUI=1: lệnh gửi không chạy mà trả dấu [[CAN_DUYET_GUI:…]] mang nguyên lệnh; người dùng bấm duyệt thì lượt
-//! sau có OHTA_CHO_GUI=<mã>:<số> và chỉ ĐÚNG lệnh đó (cả nội dung tệp kèm) chạy được một lần.
 
 use crate::cli::{ChatAction, ChatArgs, Cmd, FilesAction, FilesArgs};
 use crate::lam_don::OrderAction;
@@ -21,7 +18,6 @@ fn la_gui(c: &Cmd) -> bool {
     }
 }
 
-/// Băm lệnh kèm nội dung mọi tệp nêu trong lệnh: sửa tệp sau khi duyệt thì mã không còn khớp.
 fn ma_lenh(args: &[String]) -> String {
     let mut s = String::new();
     for a in args {
@@ -33,7 +29,6 @@ fn ma_lenh(args: &[String]) -> String {
     ohta_teams_ai::intake::ma_bam_chu(&s)
 }
 
-/// Lệnh cho người đọc; tệp nội dung tin (--text-file) hiện luôn nội dung.
 fn mo_ta(args: &[String]) -> String {
     let mut s = args.iter().map(|a| if a.contains(' ') { format!("\"{a}\"") } else { a.clone() }).collect::<Vec<_>>().join(" ");
     for w in args.windows(2).filter(|w| w[0] == "--text-file") {
@@ -42,7 +37,6 @@ fn mo_ta(args: &[String]) -> String {
     s
 }
 
-/// Duyệt dùng một lần: lần thứ hai cùng số thì không tạo được tệp.
 fn dung_mot_lan(so: &str) -> bool {
     if so.is_empty() || !so.chars().all(|c| c.is_ascii_alphanumeric()) {
         return false;
@@ -62,22 +56,19 @@ fn xet(args: &[String], cho: Option<&str>) -> Result<(), String> {
     Err(format!("{DAU}{goi}]] Chưa gửi: gửi lên Teams phải được người dùng bấm duyệt trong app. Dừng ở đây, không thử cách khác."))
 }
 
-/// Ok(true) = lệnh gửi đã được duyệt (bỏ qua chế độ chỉ xem); Ok(false) = không phải lệnh gửi / không bị chốt.
 pub fn kiem(c: &Cmd) -> Result<bool, String> {
     if std::env::var_os(CHAN).is_none() || !la_gui(c) {
         return Ok(false);
     }
-    // REPL: mọi lệnh cùng một dòng tham số nên không duyệt riêng được → mã luôn khác, không chạy
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         return Err("Chưa gửi: gửi lên Teams phải chạy bằng một lệnh riêng để người dùng duyệt.".into());
     }
     xet(&args, std::env::var(CHO).ok().as_deref())?;
-    std::env::remove_var(CHAN); // tiến trình con của lamdon chạy tiếp được
+    std::env::remove_var(CHAN);
     Ok(true)
 }
 
-/// Cờ gửi gọi thẳng OhtaTeams_Rust.exe (không qua CLI) khi đang bị chốt.
 pub fn chan_goi_thang(thu: bool) -> Result<(), String> {
     if std::env::var_os(CHAN).is_some() && !thu {
         return Err("Chưa gửi: gọi qua cli-anything-ohta-teams lamdon send-check / send-done để người dùng duyệt.".into());
@@ -85,7 +76,6 @@ pub fn chan_goi_thang(thu: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Tìm dấu xin duyệt trong kết quả lệnh → (mã, mô tả).
 pub fn doc_dau(chu: &str) -> Option<(String, String)> {
     let (_, r) = chu.split_once(DAU)?;
     let (goi, _) = r.split_once("]]")?;
@@ -113,7 +103,7 @@ mod tests {
         let cho = format!("{ma}:{so}");
         assert!(xet(&a(&["chat", "reply", "1", "--text", "khác"]), Some(&cho)).is_err());
         assert!(xet(&l, Some(&cho)).is_ok());
-        assert!(xet(&l, Some(&cho)).is_err()); // gửi lần hai phải duyệt lại
+        assert!(xet(&l, Some(&cho)).is_err());
         assert!(xet(&l, Some(&format!("{ma}:../x"))).is_err());
         std::fs::remove_file(&tep).unwrap();
     }

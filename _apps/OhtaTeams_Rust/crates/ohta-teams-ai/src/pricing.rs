@@ -184,7 +184,6 @@ struct CacheGia {
     ds: Vec<MucCongTy>,
 }
 
-/// Đọc `%LOCALAPPDATA%\OHTA_TOOL\csv_bang_gia.bin` (DPAPI kèm entropy `OHTA-CSV-BANGGIA`).
 pub fn ds_cong_ty_gia() -> Vec<MucCongTy> {
     static CACHE: OnceLock<Mutex<CacheGia>> = OnceLock::new();
     let Some(path) = file_dem_bang_gia() else {
@@ -229,12 +228,10 @@ fn cau_cong_ty_moi(ten: &str) -> String {
     format!("Công ty \"{}\" chưa có (hoặc trùng nhiều tên) trong database giá — thêm vào database rồi mới xuất được CSV.", ten.trim())
 }
 
-/// Công ty có tên mà danh sách giá trên máy không có → câu báo (danh sách rỗng thì không kết luận).
 pub fn canh_bao_cong_ty_moi(ds: &[MucCongTy], tim: &str) -> Option<String> {
     (!tim.trim().is_empty() && !ds.is_empty() && tim_dung_cong_ty(ds, tim).is_none()).then(|| cau_cong_ty_moi(tim))
 }
 
-/// Chặn xuất CSV khi công ty có tên mà bảng giá (`ten`: tên gốc) không có.
 pub fn chan_cong_ty_moi<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Result<(), String> {
     let mut ten = ten.peekable();
     if tim.trim().is_empty() || ten.peek().is_none() || ten_goc_cong_ty(ten, ten_nhat, tim).is_some() {
@@ -243,7 +240,6 @@ pub fn chan_cong_ty_moi<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &st
     Err(cau_cong_ty_moi(tim))
 }
 
-/// Tên gốc trong bảng giá ứng với tên đã gõ / dán (tên Nhật, có 株式会社…). `ten_nhat`: tên gốc → tên Nhật. Không chắc → None.
 pub fn ten_goc_cong_ty<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Option<String> {
     let ds: Vec<MucCongTy> = ten
         .map(|t| MucCongTy { ten: t.clone(), tieng_nhat: ten_nhat.get(t).map(|x| x.trim().to_string()).unwrap_or_default(), ..Default::default() })
@@ -261,7 +257,7 @@ mod tests_ten_goc {
         assert!(canh_bao_cong_ty_moi(&ds, "阪和興業株式会社").is_none());
         assert!(canh_bao_cong_ty_moi(&ds, "XYZ").unwrap().contains("XYZ"));
         assert!(canh_bao_cong_ty_moi(&ds, "  ").is_none());
-        assert!(canh_bao_cong_ty_moi(&[], "XYZ").is_none()); // máy chưa có bảng giá: không kết luận
+        assert!(canh_bao_cong_ty_moi(&[], "XYZ").is_none());
 
         let ten = vec!["HANWA".to_string()];
         let nhat = std::collections::BTreeMap::new();
@@ -281,7 +277,7 @@ mod tests_ten_goc {
         }
         assert_eq!(goc("阪和興業株式会社 大阪支店").as_deref(), Some("HANWA"));
         assert_eq!(goc("hanwa").as_deref(), Some("HANWA"));
-        assert_eq!(goc("han"), None); // nhiều kết quả: không tự chọn
+        assert_eq!(goc("han"), None);
         assert_eq!(goc("XYZ"), None);
         assert_eq!(goc(""), None);
     }

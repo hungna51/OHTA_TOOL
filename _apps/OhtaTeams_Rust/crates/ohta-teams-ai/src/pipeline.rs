@@ -67,7 +67,6 @@ pub struct ThuNhanhInfo {
     pub ho_so_json: Option<PathBuf>,
 }
 
-/// Môi trường thực thi Phòng AI (`OHTA_TOOL`, `01_Fname`, `05_AI/data`, `ve_dxf`, Python).
 #[derive(Debug, Clone)]
 pub struct AiWorkspace {
     pub goc_ohta: PathBuf,
@@ -145,7 +144,6 @@ impl AiWorkspace {
     }
 
     pub fn python_exe(&self) -> Option<String> {
-        // tìm một lần mỗi phiên: mỗi lần dò là 1–2 tiến trình Python
         static PY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
         PY.get_or_init(Self::tim_python).clone()
     }
@@ -230,7 +228,6 @@ impl AiWorkspace {
         let py = self
             .python_exe()
             .ok_or_else(|| "Không tìm thấy Python trên máy".to_string())?;
-        // ezdxf đã có thì nhớ cả phiên (import ezdxf ~0.4 s); chưa có thì kiểm lại mỗi lần (vừa cài xong)
         static CO_EZDXF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if CO_EZDXF.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok((py, true));
@@ -473,7 +470,6 @@ impl AiWorkspace {
             }
         }
 
-        // DWG khách → DXF cạnh nó ngay khi tải (ADR 0013), để AI đọc toạ độ mà không phải tự chuyển
         if let Some(chuyen) = CHUYEN_DWG.get() {
             for c in chuyen(&goc_dir) {
                 match queue {
@@ -518,7 +514,6 @@ impl AiWorkspace {
             tep: tep_list,
         };
         let mut tn = giu_phan_nguoi_sua(tn, doc_tiep_nhan_don(thu_muc_don));
-        // đơn đã ghi Công ty (cấp 1) thì đó là công ty tính giá
         let cap1 = crate::intake::cot_cong_ty_cap1(&don.tat_ca);
         if !cap1.is_empty() {
             tn.cong_ty_gia = cap1;
@@ -527,9 +522,6 @@ impl AiWorkspace {
         Ok(tn)
     }
 
-    /// Nút "Thư mục" / "Môi trường AI" (C#: TaoMoiTruongAi): tạo thư mục đơn, tải tệp đính kèm về ai\goc,
-    /// gộp `<mã>-番号.PDF` khi chưa có (bản đã có có thể đã ghi bango tay → không ghi đè). Không gọi AI.
-    /// Trả (số tệp trong goc, có vừa gộp bango, các lỗi).
     pub async fn tao_thu_muc_don(&self, don: &DonTeams, tm: &Path, gc: &GraphClient, list_url: &str, list_id: &str) -> Result<(usize, bool, Vec<String>), String> {
         tao_moi_truong_ai(tm)?;
         let tep = gc.tep_cua_don(list_url, list_id, &don.id).await.map_err(|e| format!("không đọc được tệp đính kèm: {e}"))?;
@@ -542,7 +534,6 @@ impl AiWorkspace {
         let ra = tm.join(crate::intake::ten_bango(&ten_thu_muc(tm)));
         let pdf: Vec<PathBuf> = thu_tu_bango(&tn.tep).iter().map(|t| goc.join(ten_an_toan(&t.ten))).filter(|p| p.is_file()).collect();
         let mut da_gop = false;
-        // thiếu tệp gốc thì chưa gộp, kẻo bango thiếu trang mà lần sau không gộp lại
         if !ra.exists() && !pdf.is_empty() && loi.is_empty() {
             match self.gop_bango(tm, &pdf) {
                 Ok(p) => {
@@ -553,7 +544,6 @@ impl AiWorkspace {
                 Err(e) => loi.push(format!("không gộp được 番号.PDF: {e}")),
             }
         }
-        // lúc lấy đơn: công ty mới thì báo để thêm vào database (so bằng code, không AI)
         loi.extend(crate::pricing::canh_bao_cong_ty_moi(&self.dong_cong_ty(), &crate::intake::cot_cong_ty_cap1(&don.tat_ca)));
         Ok((tn.tep.len(), da_gop, loi))
     }
@@ -625,7 +615,6 @@ impl AiWorkspace {
                 let bytes = fs::read(&path).map_err(|e| e.to_string())?;
                 pdf_b64_owned = B64.encode(bytes);
             } else {
-                // Ảnh rời: gửi qua phong-to / text + base64 PNG ở user block
                 let img_b64 = image_to_png_b64(&path)?;
                 let mut body_val: Value = serde_json::from_str(&body_doc(
                     &cfg.model,
@@ -696,7 +685,6 @@ impl AiWorkspace {
         Ok(ct)
     }
 
-    /// Luật + hồ sơ md đúng bản C# (`ai_don::kiem_luat`). Trả vấn đề sau khi gộp.
     pub fn kiem_luat(&self, thu_muc_don: &Path, ct: &mut ChiTiet) -> Vec<VanDe> {
         crate::ai_don::kiem_luat(&self.goc_ohta, ct, thu_muc_don, &ten_thu_muc(thu_muc_don))
             .map(|kt| kt.van_de)
@@ -853,7 +841,6 @@ impl AiWorkspace {
         Ok(path)
     }
 
-    /// Triển khai + trải phẳng đúng bản C# (`ai_don::tao_trien_khai` rồi `tinh_lai`); ghi trien_khai.json, `ai\<đơn>-ai.csv`.
     pub fn tao_trien_khai(&self, thu_muc_don: &Path, title: &str, ct: &ChiTiet) -> KetQuaTrienKhai {
         let mut ct = ct.clone();
         let mut kq = crate::ai_don::tao_trien_khai(&mut ct, thu_muc_don).unwrap_or_default();
@@ -861,12 +848,10 @@ impl AiWorkspace {
         kq
     }
 
-    /// Tính lại trải phẳng (giữ V / biên dạng người đã chọn trong `tk`).
     pub fn tinh_lai(&self, ct: &ChiTiet, tk: &mut KetQuaTrienKhai, _title: &str) {
         crate::ai_don::tinh_lai_khong_ghi(&self.goc_ohta, ct, tk);
     }
 
-    /// Vẽ DXF (`ve.py`) rồi gom `<đơn>-s.dxf` (`gom_s.py`) như phòng 3 bản C#.
     pub fn ve_ban_ve(
         &self,
         thu_muc_don: &Path,
@@ -910,7 +895,6 @@ impl AiWorkspace {
         })
     }
 
-    /// Gom ai\ban_ve\*.dxf → `<đơn>-s.dxf` (bản sửa tay → "(2)").
     pub fn gom_s(
         &self,
         thu_muc_don: &Path,
@@ -1000,12 +984,10 @@ impl AiWorkspace {
         Ok(dst)
     }
 
-    /// Đóng gói `<mã>.zip` ở thư mục đơn (trừ ai\, bản "(2)", zip cũ) như lệnh gửi check.
     pub fn dong_goi_ban_ve(&self, thu_muc_don: &Path, title: &str) -> Result<PathBuf, String> {
         crate::tin_chuoi_don::dong_goi(thu_muc_don, &ten_an_toan(title))
     }
 
-    // ==================== Thử nhanh (Quick Lab) — chung thư mục với bản C# / tab CAD 05_AI ====================
 
     pub fn thu_muc_thu_nhanh_goc(&self) -> PathBuf {
         crate::ai_don::thu_muc_thu_nhanh()
@@ -1041,7 +1023,6 @@ impl AiWorkspace {
             .collect()
     }
 
-    /// Lần thử mới từ một tệp PNG / PDF / DXF (tên lần thử = giờ tạo như bản C#; `_ten` bỏ qua).
     pub fn tao_thu_nhanh(
         &self,
         _ten: Option<&str>,
@@ -1075,12 +1056,10 @@ impl AiWorkspace {
     }
 }
 
-/// Đoạn 注意 của đơn để ghép vào đầu vào AI (chưa tiếp nhận / thử nhanh → "").
 fn chu_y_don(thu_muc_don: &Path) -> String {
     khoi_chu_y(&doc_tiep_nhan_don(thu_muc_don).unwrap_or_default().chu_y)
 }
 
-/// Cột 注意 có thể sửa trên Teams sau khi tiếp nhận: lấy bản mới nhất trước khi gọi AI. Đơn chưa nạp (không có cột) thì giữ bản cũ.
 pub fn cap_nhat_chu_y(thu_muc_don: &Path, don: &DonTeams) -> Result<(), String> {
     let moi = crate::intake::cot_chu_y(&don.tat_ca);
     match doc_tiep_nhan_don(thu_muc_don) {
@@ -1092,7 +1071,6 @@ pub fn cap_nhat_chu_y(thu_muc_don: &Path, don: &DonTeams) -> Result<(), String> 
     }
 }
 
-/// Nghi vấn + ghi chú chung của tệp vừa đọc thay bản cũ của tệp đó (mã nghi vấn = "ai|<tệp>|…"); trả các tấm đã gắn tên tệp.
 fn nhan_phan_hoi_doc(ct: &mut ChiTiet, kq: crate::plate_spec::PhanHoiDoc, ten_tep: &str) -> Vec<TamAi> {
     let dau = format!("ai|{}|", ten_tep.to_lowercase());
     ct.nghi_van.retain(|v| !v.ma.starts_with(&dau));
@@ -1109,11 +1087,8 @@ pub fn doc_tiep_nhan_don(thu_muc_don: &Path) -> Option<TiepNhan> {
     crate::ai_don::doc_tiep_nhan(thu_muc_don)
 }
 
-/// Hàm chuyển mọi DWG trong `ai\goc` sang DXF (trả các cảnh báo). Exe có CadCraft cắm vào lúc khởi động
-/// (`ohta_teams_cad::chuyen_dxf::tu_chuyen_thu_muc`); crate này không phụ thuộc CadCraft nên không gọi thẳng.
 pub static CHUYEN_DWG: std::sync::OnceLock<fn(&Path) -> Vec<String>> = std::sync::OnceLock::new();
 
-/// Tên các DWG trong `tm` chưa có `.dxf` cùng tên.
 fn dwg_chua_co_dxf(tm: &Path) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(tm)
         .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")) && !p.with_extension("dxf").is_file()).filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect())
@@ -1154,11 +1129,10 @@ fn ten_thu_muc(thu_muc_don: &Path) -> String {
     crate::ai_don::ma_don_cua(thu_muc_don)
 }
 
-/// Tải lại tệp không xoá phần người đã chọn: công ty, công ty tính giá, loại đơn, loại từng tệp, 番号 đã gộp.
 fn giu_phan_nguoi_sua(mut moi: TiepNhan, cu: Option<TiepNhan>) -> TiepNhan {
     let Some(cu) = cu else { return moi };
     if !cu.tep.is_empty() {
-        moi.loai_don = cu.loai_don.clone(); // bản ghi trống do tạo thư mục sinh ra thì chưa ai chọn loại đơn
+        moi.loai_don = cu.loai_don.clone();
     }
     if !cu.cong_ty.is_empty() {
         moi.cong_ty = cu.cong_ty.clone();
@@ -1189,7 +1163,6 @@ pub fn tao_moi_truong_ai(thu_muc_don: &Path) -> Result<TiepNhan, String> {
     Ok(tn)
 }
 
-/// Chuyển ảnh (PNG/JPG/BMP/TIFF) sang base64 PNG; giúp ảnh lớn tự thu nhỏ <= 1600px để tối ưu token AI.
 pub fn image_to_png_b64(path: &Path) -> Result<String, String> {
     let img = ImageReader::open(path)
         .map_err(|e| format!("Không mở được ảnh {}: {e}", path.display()))?
@@ -1283,9 +1256,9 @@ mod tests {
         let don = |cot: &[(&str, &str)]| DonTeams { tat_ca: cot.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
         tao_moi_truong_ai(&dir).unwrap();
         cap_nhat_chu_y(&dir, &don(&[("注意 (Chú Ý)", "参考130852-1")])).unwrap();
-        cap_nhat_chu_y(&dir, &don(&[])).unwrap(); // đơn chưa nạp: giữ
+        cap_nhat_chu_y(&dir, &don(&[])).unwrap();
         assert!(chu_y_don(&dir).contains("参考130852-1"));
-        cap_nhat_chu_y(&dir, &don(&[("Title", "1")])).unwrap(); // người xoá chú ý
+        cap_nhat_chu_y(&dir, &don(&[("Title", "1")])).unwrap();
         assert_eq!(chu_y_don(&dir), "");
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -1313,7 +1286,6 @@ mod test_thu_muc_don {
         let k = giu_phan_nguoi_sua(moi(), Some(cu));
         assert_eq!((k.loai_don.as_str(), k.cong_ty.as_str(), k.cong_ty_gia.as_str(), k.tep[0].loai.as_str()), ("repeat", "Y", "OTK", "khac"));
         assert_eq!(k.ban_nhap_bango, "1-番号.PDF");
-        // bản ghi trống lúc tạo thư mục không lấn phần đoán từ đơn
         let k = giu_phan_nguoi_sua(moi(), Some(TiepNhan { loai_don: "khac".into(), ..Default::default() }));
         assert_eq!((k.loai_don.as_str(), k.cong_ty.as_str()), ("moi", "X"));
     }

@@ -15,7 +15,6 @@ using Polyline = Autodesk.AutoCAD.DatabaseServices.Polyline;
 
 namespace CsvTool.CadServices
 {
-    /// <summary>Cloud đỏ quanh đối tượng lỗi — chỉ vẽ tạm (transient), không nằm trong bản vẽ, không lưu, không in.</summary>
     public static class CloudLoiTam
     {
         private static readonly List<Polyline> _dangHien = new List<Polyline>();

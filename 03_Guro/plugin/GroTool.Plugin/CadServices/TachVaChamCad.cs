@@ -16,11 +16,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 180 (GĐ 6f): phần CAD của tách va chạm khung in. Lisp gửi các khung ((tid (x1 y1 x2 y2) (ename...)) ...)
-    /// đúng thứ tự kq-tk, các tid bỏ qua (cột xếp phải), gap, max-iter. C# tính chuỗi lần dời; "cs" dời entity
-    /// (mỗi entity một TransformBy với tổng độ dời). Trả (((vi-tri tid dx dy) ...) con-chong).
-    /// </summary>
     public static class TachVaChamCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -58,7 +53,7 @@ namespace ZwCadPlugin.CadServices
             {
                 var doDoi = new Dictionary<string, double[]>(System.StringComparer.Ordinal);
                 foreach (TachVaCham.LanDoi l in kq.Doi)
-                    foreach (string h in l.Ents.Distinct())   // lisp: gro--remove-duplicates truoc khi doi
+                    foreach (string h in l.Ents.Distinct())
                     {
                         if (!doDoi.TryGetValue(h, out double[] v)) doDoi[h] = v = new double[2];
                         v[0] += l.Dx; v[1] += l.Dy;

@@ -258,7 +258,6 @@ namespace OhtaTool.Plugin.Views
                     }
                     if (dep is Button)
                     {
-                        // Nếu đang focus trên Button thì không can thiệp để phím Enter kích hoạt nút
                         return;
                     }
                     dep = VisualTreeHelper.GetParent(dep);

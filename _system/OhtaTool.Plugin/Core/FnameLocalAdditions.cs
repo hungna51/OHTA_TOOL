@@ -7,11 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Vật liệu người dùng đã gửi yêu cầu bổ sung nhưng admin chưa duyệt: lưu riêng trong cache máy
-    /// (catalog_local.csv) và luôn được cộng lên catalog tải từ Google Sheet, để máy gửi dùng được ngay.
-    /// Mỗi lần đồng bộ Sheet, dòng nào Sheet đã có đủ (admin đã duyệt) thì tự xoá.
-    /// </summary>
     public static class FnameLocalAdditions
     {
         public const string FileName = "catalog_local.csv";
@@ -69,7 +64,6 @@ namespace OhtaTool.Plugin.Core
             File.WriteAllText(PathIn(dir), string.Join("\n", lines) + "\n", new UTF8Encoding(true));
         }
 
-        /// <summary>Thêm 1 bổ sung (trùng M thì gộp độ dày, cập nhật Loai / Z nếu có nhập).</summary>
         public static void Add(string cacheDirectory, string m, string loai, string z, IList<string> thicknesses, DateTime? today = null)
         {
             List<Entry> list = Load(cacheDirectory);
@@ -88,7 +82,6 @@ namespace OhtaTool.Plugin.Core
             Save(cacheDirectory, list);
         }
 
-        /// <summary>Cộng các bổ sung lên dòng CSV catalog (dùng FnameCatalogData.Upsert).</summary>
         public static string[] ApplyTo(string[] catalogLines, IEnumerable<Entry> entries)
         {
             string[] lines = catalogLines ?? new string[0];
@@ -97,13 +90,6 @@ namespace OhtaTool.Plugin.Core
             return lines;
         }
 
-        /// <summary>
-        /// Dọn bổ sung cục bộ khi đồng bộ Sheet hằng ngày (Sheet là dữ liệu gốc):
-        /// - catalog Sheet đã có đủ (cùng M, cùng Loai, đủ độ dày) -> admin đã duyệt -> bỏ;
-        /// - stillPendingM khác null (đọc được hàng chờ của máy này) mà M không còn trong đó -> đã bị từ chối
-        ///   (hoặc đã xử lý) -> bỏ, máy quay về đúng dữ liệu Sheet. stillPendingM = null (mất mạng...) thì giữ.
-        /// Trả về số dòng đã bỏ.
-        /// </summary>
         public static int Prune(string cacheDirectory, FnameCatalogData sheetCatalog, ICollection<string> stillPendingM = null)
         {
             List<Entry> list = Load(cacheDirectory);

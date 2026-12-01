@@ -59,7 +59,6 @@ pub struct CotList {
 }
 
 impl CotList {
-    /// Cột OhtaTeams sửa được. Tra cứu / chữ richText chỉ xem.
     pub fn sua_duoc(&self) -> bool {
         matches!(
             self.loai.as_str(),

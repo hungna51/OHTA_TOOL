@@ -7,7 +7,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Tests
 {
-    /// <summary>Phân tích hình học (thay lisp B1): trường hợp dựng tay + đối chiếu CSV lisp của đơn thật.</summary>
     internal static partial class Program
     {
         private static NetCat Duong(double x1, double y1, double x2, double y2) => new NetCat
@@ -139,7 +138,6 @@ namespace CsvTool.Tests
             string goc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive - OFT", "xxxxx");
             foreach (string don in new[] { "125953", "127143" })
                 DoiChieuHinh(don, Path.Combine(goc, don, don + "-s.dxf"), Path.Combine(goc, don, don + ".csv"));
-            // đơn ngoài bộ mẫu: CSV_VANG_THEM="tên|dxf|csv;tên|dxf|csv"
             foreach (string muc in (Environment.GetEnvironmentVariable("CSV_VANG_THEM") ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] o = muc.Split('|');

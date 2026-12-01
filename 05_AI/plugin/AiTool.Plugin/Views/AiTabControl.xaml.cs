@@ -11,7 +11,6 @@ namespace AiTool.Views
             DataContext = vm;
         }
 
-        /// <summary>CuonHo của OHTATOOL gọi bằng phản chiếu để lăn chuột trên PaletteSet.</summary>
         public void ScrollByMouseWheel(int wheelDelta)
         {
             if (KhungCuon == null || wheelDelta == 0) return;

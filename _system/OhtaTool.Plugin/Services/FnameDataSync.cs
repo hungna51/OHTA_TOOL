@@ -9,10 +9,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Tải các bảng dữ liệu Fname từ Google Sheet (xuất CSV công khai theo link) về cache của máy.
-    /// Cấu hình: 01_Fname/data/google_sheet.ini (spreadsheet_id + gid của từng tab).
-    /// </summary>
     public static class FnameDataSync
     {
         private const string RegSubKey = @"Software\OFT_Lisp\OhtaTool\Fname";
@@ -21,7 +17,6 @@ namespace OhtaTool.Plugin.Services
         public static string ConfigPath(string moduleDirectory) =>
             Path.Combine(moduleDirectory ?? string.Empty, "data", "google_sheet.ini");
 
-        /// <summary>Ngày tải Google Sheet thành công gần nhất (yyyy-MM-dd), rỗng nếu chưa từng tải.</summary>
         public static string LastSyncDate()
         {
             try
@@ -35,9 +30,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Lần mở tool đầu tiên trong ngày (mỗi phiên CAD chỉ thử 1 lần, lỗi mạng thì để hôm sau / bấm tay).
-        /// </summary>
         public static bool ShouldAutoSync(string moduleDirectory)
         {
             if (_autoTriedThisSession || string.IsNullOrEmpty(ReadConfig(moduleDirectory).Get("spreadsheet_id")))
@@ -48,9 +40,6 @@ namespace OhtaTool.Plugin.Services
                 return (key?.GetValue("LastDataSync") as string) != DateTime.Today.ToString("yyyy-MM-dd");
         }
 
-        /// <summary>
-        /// Tải đủ các bảng (bảng tùy chọn chưa khai gid thì bỏ qua), kiểm tra hợp lệ hết rồi mới ghi cache (tất cả hoặc không gì cả). Chạy ở luồng nền.
-        /// </summary>
         public static (bool ok, string message) Run(string moduleDirectory)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -99,7 +88,6 @@ namespace OhtaTool.Plugin.Services
 
             try
             {
-                // Ghi .tmp đủ các bảng trước rồi mới thay, để không bao giờ còn cache nửa cũ nửa mới.
                 string dir = FnameDataStore.DefaultCacheDirectory;
                 Directory.CreateDirectory(dir);
                 foreach (var kv in downloaded)
@@ -114,7 +102,6 @@ namespace OhtaTool.Plugin.Services
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegSubKey))
                     key?.SetValue("LastDataSync", DateTime.Today.ToString("yyyy-MM-dd"));
 
-                // Bổ sung cục bộ: Sheet đã có (admin duyệt) hoặc không còn trong hàng chờ (bị từ chối) thì bỏ
                 List<FnameUpdateRequest> mine = FnameSheetWriter.ListMyPendingRequests(moduleDirectory);
                 FnameLocalAdditions.Prune(dir, FnameCatalogData.Parse(FnameDataStore.SplitLines(downloaded["catalog"])),
                     mine?.Where(r => r.IsLoai(FnameUpdateRequest.LoaiCatalog)).Select(r => r.Get("M")).ToList());
@@ -133,11 +120,9 @@ namespace OhtaTool.Plugin.Services
             return (true, $"Đã cập nhật dữ liệu Fname từ Google Sheet ({DateTime.Now:HH:mm dd/MM}).");
         }
 
-        /// <summary>Khoá write_key để riêng (git bỏ qua) — cùng thư mục với google_sheet.ini.</summary>
         public static string KeyPath(string moduleDirectory) =>
             Path.Combine(moduleDirectory ?? string.Empty, "data", "google_sheet.key");
 
-        /// <summary>Đọc google_sheet.ini rồi cộng google_sheet.key (nếu có) — key file ghi đè cùng khoá.</summary>
         internal static Dictionary<string, string> ReadConfig(string moduleDirectory)
         {
             var cfg = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

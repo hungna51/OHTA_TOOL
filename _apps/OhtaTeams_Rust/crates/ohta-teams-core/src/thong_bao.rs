@@ -1,5 +1,3 @@
-//! Thông báo đơn: đọc phần thay đổi (delta) của danh sách, so đơn cũ/mới để biết cần báo gì,
-//! và tìm đơn của mình sắp đến hạn. Chỉ là logic thuần — giao diện tự hiện chuông / thông báo Windows.
 
 use chrono::{DateTime, Duration, Local, NaiveDate};
 use serde_json::Value;
@@ -13,13 +11,10 @@ pub struct ThongBao {
     pub noi_dung: String,
     pub luc: DateTime<Local>,
     pub da_doc: bool,
-    /// ô danh sách của đơn (0 = danh sách đơn, 1 = danh sách báo giá)
     pub o: usize,
-    /// tên ngắn của danh sách để ghi đằng trước; rỗng khi chỉ có một danh sách
     pub ds_ten: String,
 }
 
-/// Các trang delta → (mã đơn đã đổi/thêm, mã đơn đã xoá), không trùng.
 pub fn doc_delta(trang: &[String]) -> (Vec<String>, Vec<String>) {
     let (mut doi, mut xoa) = (Vec::<String>::new(), Vec::<String>::new());
     for t in trang {
@@ -36,7 +31,6 @@ pub fn doc_delta(trang: &[String]) -> (Vec<String>, Vec<String>) {
     (doi, xoa)
 }
 
-/// Những điều cần báo khi đơn đổi từ `cu` (None = đơn mới) sang `moi`, nhìn từ người dùng `toi`.
 pub fn so_sanh(cu: Option<&DonTeams>, moi: &DonTeams, toi: &str) -> Vec<String> {
     let cua_toi = moi.cua_toi(toi);
     let Some(cu) = cu else {
@@ -65,7 +59,6 @@ fn or_trong(s: &str) -> &str {
     if s.trim().is_empty() { "(trống)" } else { s }
 }
 
-/// Đơn của `toi` chưa xong, đến hạn hôm nay hoặc ngày mai → (mã đơn, tên đơn, lời nhắc).
 pub fn can_nhac_han(ds: &[DonTeams], toi: &str, hom_nay: NaiveDate) -> Vec<(String, String, String)> {
     let mai = hom_nay + Duration::days(1);
     ds.iter()
@@ -103,7 +96,6 @@ mod tests {
     fn so_sanh_cac_truong_hop() {
         assert_eq!(so_sanh(None, &don("1", "", "An"), "An"), vec!["Đơn mới — giao cho bạn"]);
         assert_eq!(so_sanh(None, &don("1", "", "Binh"), "An"), vec!["Đơn mới"]);
-        // đơn của người khác đổi: không báo
         assert!(so_sanh(Some(&don("1", "A", "Binh")), &don("1", "B", "Binh"), "An").is_empty());
         assert_eq!(so_sanh(Some(&don("1", "A", "Binh")), &don("1", "A", "Binh, An"), "An"), vec!["Bạn vừa được giao đơn này"]);
         assert_eq!(so_sanh(Some(&don("1", "A", "An")), &don("1", "B", "An"), "An"), vec!["Trạng thái: A → B"]);

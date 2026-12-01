@@ -83,7 +83,6 @@ fn dong_tam(t: &TamAi) -> Vec<(&'static str, String)> {
     cols
 }
 
-/// So sánh `ChiTiet` trước và sau khi người dùng sửa để tìm các điểm khác biệt.
 pub fn cac_cho_sua(truoc: &ChiTiet, sau: &ChiTiet) -> Vec<ChoSua> {
     let mut kq = Vec::new();
     let map_truoc: HashMap<String, &TamAi> = truoc
@@ -140,7 +139,6 @@ pub fn cac_cho_sua(truoc: &ChiTiet, sau: &ChiTiet) -> Vec<ChoSua> {
     kq
 }
 
-/// Trích danh sách dòng bài học (`- ...`) từ file Markdown; nếu truyền `muc` thì lọc theo mục `## <muc>`.
 pub fn cac_bai_hoc(noi_dung_md: &str, muc: Option<&str>) -> Vec<String> {
     let target = muc.map(|s| s.trim().to_ascii_lowercase());
     let mut in_target = target.is_none();
@@ -168,7 +166,6 @@ pub fn cac_bai_hoc(noi_dung_md: &str, muc: Option<&str>) -> Vec<String> {
     out
 }
 
-/// Chèn một bài học mới vào mục `## <muc>` của tài liệu Markdown (tránh trùng lặp).
 pub fn ap_dung_bai_hoc(md_hien_tai: &str, muc: &str, noi_dung: &str) -> String {
     let muc_clean = if muc.trim().is_empty() {
         "Lưu ý rút từ đơn".to_string()

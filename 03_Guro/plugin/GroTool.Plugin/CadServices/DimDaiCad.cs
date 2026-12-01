@@ -14,20 +14,10 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 174 (GĐ 5c-a): phần CAD của khớp Dim dài khi thu thập Dim. Lisp gửi texts-lin dạng
-    /// list số thực thật ((ename v pt rot h bb) ...) + lines-cont (ename) đúng thứ tự; C# đọc đầu
-    /// mút LINE, gọi <see cref="DimDai.KhopHet"/>, trả danh sách SONG SONG texts-lin: mỗi phần tử
-    /// nil hoặc ((mem...) (ticks...) (pmx pmy) (rdx rdy)).
-    /// </summary>
     public static class DimDaiCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        /// <summary>
-        /// Đọc tham số chung của mục 174 / 175: texts ((ename v pt rot h bb) ...) + lines (ename LINE ...).
-        /// Trả chuỗi lý do lỗi, hoặc null nếu đọc được hết.
-        /// </summary>
         public static string DocVao(Document doc, List<object> texts, List<object> lineIds,
                                     out List<TextDim> ds, out List<DoanThang> lines, out Dictionary<DoanThang, ObjectId> idCua)
         {
@@ -107,7 +97,6 @@ namespace ZwCadPlugin.CadServices
             return null;
         }
 
-        /// <summary>Bản ghi so A/B: khoá = vị trí + handle chữ số; mem / ticks theo đúng thứ tự.</summary>
         public static List<SoSanh.BanGhi> BanGhi(List<TextDim> ds, List<KqDimDai> kq)
         {
             var r = new List<SoSanh.BanGhi>();

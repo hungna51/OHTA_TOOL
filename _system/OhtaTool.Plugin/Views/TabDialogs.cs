@@ -11,8 +11,6 @@ using OhtaTool.Plugin.ViewModels;
 
 namespace OhtaTool.Plugin.Views
 {
-    // Các cửa sổ của tab chung (ADR 0002): thêm lisp, sửa nút, cài đặt tab, hỏi tên.
-    // Dựng bằng code (không XAML) cho gọn và chạy giống nhau trên ZWCAD/AutoCAD.
 
     internal static class DialogKit
     {
@@ -104,7 +102,6 @@ namespace OhtaTool.Plugin.Views
         }
     }
 
-    /// <summary>Bộ ô nhập thông tin một nút lệnh (dùng chung cho cửa sổ thêm và sửa).</summary>
     internal sealed class ToolFieldsEditor
     {
         private readonly TextBox _name;
@@ -213,7 +210,6 @@ namespace OhtaTool.Plugin.Views
         public List<ToolItem> Tools { get; set; }
     }
 
-    /// <summary>Cửa sổ nút ＋: chọn file .lsp, tích các lệnh c:XXX muốn thành nút, điền thông tin.</summary>
     public sealed class AddLispWindow : Window
     {
         private readonly List<string> _groups;
@@ -267,7 +263,6 @@ namespace OhtaTool.Plugin.Views
             Loaded += (s, e) => PickLisp();
         }
 
-        /// <summary>Kiểm tra trùng lệnh; trả về danh sách lỗi (rỗng = hợp lệ).</summary>
         public Func<IList<string>, List<string>> ValidateCommands { get; set; }
 
         public AddLispResult Result { get; private set; }
@@ -364,7 +359,6 @@ namespace OhtaTool.Plugin.Views
         }
     }
 
-    /// <summary>Cửa sổ sửa một nút lệnh (menu chuột phải → Sửa).</summary>
     public sealed class ToolEditWindow : Window
     {
         private readonly ToolFieldsEditor _editor;
@@ -416,7 +410,6 @@ namespace OhtaTool.Plugin.Views
         public List<string> GroupOrder { get; } = new List<string>();
     }
 
-    /// <summary>Cửa sổ ⚙ cài đặt tab: màu, tiêu đề, mô tả, nhóm, mở thư mục.</summary>
     public sealed class TabSettingsWindow : Window
     {
         private static readonly string[] Swatches =
@@ -450,7 +443,6 @@ namespace OhtaTool.Plugin.Views
 
             var root = new StackPanel { Margin = new Thickness(14) };
 
-            // Xem trước header
             _previewTitle = new TextBlock { Foreground = Brushes.White, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
             _previewDesc = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xF4, 0xFD)), FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
             var previewStack = new StackPanel();
@@ -497,7 +489,6 @@ namespace OhtaTool.Plugin.Views
             colorRow.Children.Add(swatchPanel);
             root.Children.Add(colorRow);
 
-            // Nhóm
             root.Children.Add(DialogKit.Label("Nhóm lệnh (thứ tự hiển thị trên tab)", 12));
             var groupRow = new DockPanel();
             var groupButtons = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
@@ -644,7 +635,6 @@ namespace OhtaTool.Plugin.Views
         }
     }
 
-    /// <summary>Hộp hỏi một dòng chữ.</summary>
     public static class InputDialog
     {
         public static string Ask(string title, string prompt, string defaultValue, Brush accent, Window owner = null)

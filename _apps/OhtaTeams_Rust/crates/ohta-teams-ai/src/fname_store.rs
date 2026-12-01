@@ -49,7 +49,6 @@ pub fn read_lines(module_dir: &Path, table: &str, cache_dir: Option<&Path>) -> V
     Vec::new()
 }
 
-/// Tách 1 dòng CSV có hỗ trợ ô bọc ngoặc kép (`"a, b"`, `""`).
 pub fn split_csv_line(line: &str) -> Vec<String> {
     let mut cells = Vec::new();
     let mut cur = String::new();
@@ -88,7 +87,6 @@ fn is_non_spacing_mark(c: char) -> bool {
         || ('\u{FE20}'..='\u{FE2F}').contains(&c)
 }
 
-/// Viết hoa + bỏ dấu tiếng Việt (`đ → D`) đúng như `TraVThuData.Fold`.
 pub fn fold_text(s: &str) -> String {
     let replaced = s.trim().replace('đ', "d").replace('Đ', "D");
     let mut out = String::with_capacity(replaced.len());
@@ -241,7 +239,6 @@ impl FnameCatalogData {
         Self::parse(&lines)
     }
 
-    /// Trả các dòng CSV đầy đủ (bao gồm `catalog_local.csv`) để tái sử dụng cho `doc_catalog`.
     pub fn merged_catalog_csv(module_dir: &Path, cache_dir: Option<&Path>) -> String {
         let mut lines = read_lines(module_dir, "catalog", cache_dir);
         let local = load_catalog_local(cache_dir);

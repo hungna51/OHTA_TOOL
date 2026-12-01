@@ -5,15 +5,10 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Ghi vào nhật ký báo lỗi (BugLog) mọi lệnh người dùng chạy — lệnh CAD, lệnh của tool, lệnh lisp như GRO —
-    /// kèm khi lệnh bị huỷ / lỗi, để admin xem được người dùng đã làm gì trước khi gặp lỗi.
-    /// </summary>
     public static class CommandLog
     {
         private static readonly HashSet<CadDocument> Hooked = new HashSet<CadDocument>();
 
-        /// <summary>Gọi 1 lần trong Initialize (luồng CAD).</summary>
         public static void Hook()
         {
             try
@@ -44,7 +39,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>"ten=gia_tri; ..." của 1 khoá HKCU — cài đặt GRO lúc chạy (cùng bản vẽ, cài đặt khác là ra kết quả khác).</summary>
         private static string RegistryDump(string subKey)
         {
             try
@@ -76,7 +70,6 @@ namespace OhtaTool.Plugin.Services
                 doc.CommandWillStart += (s, e) => BugLog.Write("CAD", "lenh " + e.GlobalCommandName + "  [" + ten + "]");
                 doc.CommandCancelled += (s, e) => BugLog.Write("CAD", "lenh " + e.GlobalCommandName + " bi huy");
                 doc.CommandFailed += (s, e) => BugLog.Write("CAD", "lenh " + e.GlobalCommandName + " LOI");
-                // Lệnh lisp (c:gro, c:xln...) không phát CommandWillStart
                 doc.LispWillStart += (s, e) =>
                 {
                     BugLog.Write("CAD", "lisp " + e.FirstLine + "  [" + ten + "]");

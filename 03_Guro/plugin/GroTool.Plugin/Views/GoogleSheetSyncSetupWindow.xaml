@@ -98,14 +98,10 @@
     <Grid Margin="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <!-- 0: Banner -->
             <RowDefinition Height="*"/>
-            <!-- 1: Body (Scrollable) -->
             <RowDefinition Height="Auto"/>
-            <!-- 2: Footer -->
         </Grid.RowDefinitions>
 
-        <!-- ==================== HEADER ==================== -->
         <Border Grid.Row="0" Background="#1E3A8A" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
             <StackPanel>
                 <TextBlock Text="ĐỒNG BỘ NGƯỢC LÊN GOOGLE SHEET" Foreground="#FFFFFF" FontWeight="Bold" FontSize="14"/>
@@ -114,10 +110,8 @@
             </StackPanel>
         </Border>
 
-        <!-- ==================== BODY ==================== -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10">
             <StackPanel>
-                <!-- CÁCH 1: APPS SCRIPT WEB APP -->
                 <Border Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,6">
@@ -162,7 +156,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- CÁCH 2: SAO CHÉP NHANH VÀO CLIPBOARD -->
                 <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="12">
                     <StackPanel>
                         <TextBlock Text="Cách 2: Sao chép nhanh vào bảng tính (Không cần cài Script)"
@@ -177,7 +170,6 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- ==================== FOOTER ==================== -->
         <Grid Grid.Row="2">
             <TextBlock x:Name="LblStatus" VerticalAlignment="Center" Foreground="#4B5563" FontWeight="SemiBold"/>
             <Button Content="Đóng" Style="{StaticResource ModernBtn}" HorizontalAlignment="Right" IsCancel="True" Click="Dong_Click"/>

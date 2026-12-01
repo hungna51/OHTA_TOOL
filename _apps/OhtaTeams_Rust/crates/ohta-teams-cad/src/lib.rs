@@ -1,5 +1,3 @@
-//! Cửa duy nhất của OhtaTeams sang CadCraft (ADR 0012): đọc DXF, thống kê thực thể, render PNG.
-//! CadCraft đổi API thì chỉ sửa ở đây.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -17,9 +15,6 @@ pub mod nguon_gia;
 pub mod pdf_cap;
 pub mod tinh_gia;
 
-/// Font Nhật của bản vẽ OHTA (`MS PGothic.ttf`, `MS Mincho`) nằm trong .ttc của Windows: CadCraft chỉ tìm
-/// được theo tên họ trong thư mục font người dùng (tối đa 200 tệp), nên chép các .ttc đó vào một thư mục riêng.
-/// Thiếu font thì CadCraft đo chữ bằng font nét (rộng hơn) → chữ F-name "lọt" ra ngoài khung.
 fn thiet_lap_font() {
     static MOT_LAN: std::sync::Once = std::sync::Once::new();
     MOT_LAN.call_once(|| {
@@ -33,12 +28,10 @@ fn thiet_lap_font() {
             }
         }
         cadcraft_fonts::ttf::set_font_dirs(&[dir.to_string_lossy()]);
-        // SHX (txt.shx, romans.shx…) lấy từ thư mục Fonts của CAD trên máy, như ZWCAD vẽ / TXTEXP
         cadcraft_fonts::shx::set_font_dirs(thu_muc_font_cad());
     });
 }
 
-/// Thư mục Fonts của ZWCAD / AutoCAD (theo đăng ký COM, như headless_cad tìm CAD); OHTA_SHX_DIR ghi đè.
 pub fn thu_muc_font_cad() -> Vec<std::path::PathBuf> {
     use winreg::{enums::HKEY_CLASSES_ROOT, RegKey};
     if let Some(d) = std::env::var_os("OHTA_SHX_DIR") {
@@ -57,19 +50,16 @@ pub fn thu_muc_font_cad() -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-/// Thiết lập font (TTF Nhật + SHX của CAD) một lần cho mọi phiên CadCraft trong tiến trình.
 pub fn thiet_lap_font_pub() {
     thiet_lap_font();
 }
 
-/// Đọc một DXF/DWG bằng CadCraft.
 pub fn doc(path: &Path) -> Result<Drawing, String> {
     thiet_lap_font();
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     cadcraft_io::read(&bytes, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Số thực thể model space theo "layer|LOẠI DXF", cộng những gì CadCraft báo là bỏ qua khi đọc.
 #[derive(Debug, Default, serde::Serialize)]
 pub struct ThongKe {
     pub the: BTreeMap<String, usize>,
@@ -85,18 +75,14 @@ pub fn thong_ke(d: &Drawing) -> ThongKe {
     ThongKe { the, bo_qua: d.skipped_records.clone(), ghi_chu_doc: d.read_notes.clone() }
 }
 
-/// Layer so không phân biệt hoa thường như CAD.
 pub fn khoa(layer: &str, loai: &str) -> String {
     format!("{}|{}", layer.to_uppercase(), loai.to_uppercase())
 }
 
-/// Render model space (vừa khung) ra PNG.
 pub fn png(d: &Drawing) -> Result<Vec<u8>, String> {
     cadcraft_io::write(d, "x.png").map_err(|e| e.to_string())
 }
 
-/// Thực thể ezdxf thấy mà CadCraft thiếu, gộp theo layer (tên loại có thể khác nhau giữa hai bên,
-/// ví dụ POLYLINE 2D ↔ LWPOLYLINE, nên cổng tính theo tổng mỗi layer).
 pub fn thieu_theo_layer(ezdxf: &BTreeMap<String, usize>, cc: &BTreeMap<String, usize>) -> BTreeMap<String, usize> {
     let tong = |m: &BTreeMap<String, usize>| {
         let mut t: BTreeMap<String, usize> = BTreeMap::new();
@@ -141,8 +127,6 @@ mod tests {
     }
 }
 
-/// Đếm thực thể model space theo "LAYER|LOẠI" bằng ezdxf (Python đầu tiên có ezdxf), mỗi tệp một bảng; tệp hỏng → {"!loi": …}.
-/// Script tạm ghi vào `tam`.
 const EZDXF: &str = r#"
 import json, sys
 import ezdxf
@@ -167,7 +151,6 @@ pub fn dem_ezdxf(tep: &[std::path::PathBuf], tam: &Path) -> Result<BTreeMap<Stri
     std::fs::write(&ds, tep.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n")).map_err(|e| e.to_string())?;
     std::fs::write(&sc, EZDXF).map_err(|e| e.to_string())?;
     let mut loi = "không tìm thấy Python (py -3 / python)".to_string();
-    // Python đầu tiên có ezdxf thắng (máy có thể có nhiều bản Python).
     for (exe, dau) in [("py", vec!["-3"]), ("python", vec![])] {
         let Ok(o) = std::process::Command::new(exe).args(&dau).arg(&sc).arg(&ds).env("PYTHONWARNINGS", "ignore").output() else {
             continue;

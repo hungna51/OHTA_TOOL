@@ -4,20 +4,13 @@ using System.Linq;
 
 namespace CsvTool.Core
 {
-    /// <summary>Vị trí đặt cụm F-name trong file A: góc dưới-trái (X, Y) và chiều cao cả cụm.</summary>
     public sealed class ChoFname { public double X, Y, Cao, TiLe; }
 
-    /// <summary>
-    /// Tìm chỗ đặt cụm F-name (hộp chữ nhật nằm ngang) nằm trọn trong phần thịt tấm: trong biên ngoài, không chạm lỗ.
-    /// Được đè nét ケガキ / スリット vì không phải nét cắt. Chiều cao cụm bắt đầu = Y / 10, không vừa thì giảm 1/2, tối đa 5 lần.
-    /// Trượt từ trên xuống, mỗi hàng trái sang phải (như GRO đặt mã khắc).
-    /// </summary>
     public static class FnameTrongTam
     {
         public const int SoLanThu = 5;
-        private const int ToiDaViTri = 40000;   // giới hạn số vị trí thử mỗi cỡ chữ, để tấm lớn chữ nhỏ không treo CAD
+        private const int ToiDaViTri = 40000;
 
-        /// <summary>rong0 × cao0: hộp cụm F-name hiện tại; y: cạnh ngắn của tấm (Y trong CSV). Không có chỗ sau 5 lần → null.</summary>
         public static ChoFname TimCho(IList<(double X, double Y)> ngoai, IList<List<(double X, double Y)>> lo, double rong0, double cao0, double y)
         {
             if (ngoai == null || ngoai.Count < 3 || rong0 <= 0 || cao0 <= 0 || y <= 0) return null;
@@ -31,7 +24,6 @@ namespace CsvTool.Core
                 double buoc = cao / 4;
                 double soViTri = Math.Max(1, (maxX - minX) / buoc) * Math.Max(1, (maxY - minY) / buoc);
                 if (soViTri > ToiDaViTri) buoc *= Math.Sqrt(soViTri / ToiDaViTri);
-                // hộp thử nới thêm le mỗi phía, bắt đầu cách mép 1.5 le để hộp nới không chạm biên
                 for (double yb = maxY - 1.5 * le - cao; yb >= minY + 1.5 * le - 1e-9; yb -= buoc)
                     for (double x = minX + 1.5 * le; x + rong <= maxX - 1.5 * le + 1e-9; x += buoc)
                         if (TrongThit(x - le, yb - le, x + rong + le, yb + cao + le, ngoai, canh, canhLo))
@@ -62,8 +54,8 @@ namespace CsvTool.Core
             {
                 if (l.Canh.Any(c => CatHop(c, x1, y1, x2, y2))) return false;
                 var p0 = l.Diem[0];
-                if (p0.X > x1 && p0.X < x2 && p0.Y > y1 && p0.Y < y2) return false;   // lỗ nằm gọn trong hộp
-                if (TrongDaGiac(goc[0], l.Diem)) return false;                          // hộp nằm gọn trong lỗ
+                if (p0.X > x1 && p0.X < x2 && p0.Y > y1 && p0.Y < y2) return false;
+                if (TrongDaGiac(goc[0], l.Diem)) return false;
             }
             return true;
         }
@@ -77,7 +69,6 @@ namespace CsvTool.Core
             return trong;
         }
 
-        /// <summary>Đoạn thẳng cắt hoặc nằm trong hộp (Liang-Barsky).</summary>
         private static bool CatHop((double X1, double Y1, double X2, double Y2) c, double x1, double y1, double x2, double y2)
         {
             if (Math.Max(c.X1, c.X2) < x1 || Math.Min(c.X1, c.X2) > x2 || Math.Max(c.Y1, c.Y2) < y1 || Math.Min(c.Y1, c.Y2) > y2) return false;

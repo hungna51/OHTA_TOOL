@@ -341,7 +341,6 @@ pub fn body_sua_don(thay_doi: &[(&CotList, &GiaTriSua)]) -> String {
     Value::Object(o).to_string()
 }
 
-/// Phân tích chuỗi CLI `--set "Tên cột=Giá trị"` theo danh sách cột và danh bạ.
 pub fn phan_tich_lenh_set<'a>(
     cots: &'a [CotList],
     danh_ba_du: &[(String, String)],
@@ -410,7 +409,6 @@ pub fn phan_tich_lenh_set<'a>(
                 .ok()
                 .and_then(|n| Local.from_local_datetime(&n).single())
             {
-                // cột có giờ: dạng hiển thị "dd/MM/yyyy HH:mm" và dạng của ô chọn ngày-giờ
                 GiaTriSua::Ngay(Some(dt))
             } else if let Some(dt) = doc_ngay(val_trim) {
                 GiaTriSua::Ngay(Some(dt))

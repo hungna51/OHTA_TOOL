@@ -6,11 +6,6 @@ using System.Text;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 171 (GĐ 0): so kết quả một bước giữa LISP và C# (chế độ "ab"). Mỗi bên là danh sách
-    /// BẢN GHI có khoá (thường là handle) và các trường tên = giá trị. Trường số so với dung sai
-    /// (toạ độ qua lisp đã làm tròn — mục 170), trường chữ so nguyên văn.
-    /// </summary>
     public static class SoSanh
     {
         public sealed class BanGhi
@@ -32,7 +27,6 @@ namespace ZwCadPlugin.Core
             public List<string> Lech = new List<string>();
             public bool KhopHet => Lech.Count == 0;
 
-            /// <summary>Dòng ASCII in ra dòng lệnh: "[AB buoc] khop N muc" hoặc "[AB buoc] LECH k: ..." (tối đa n dòng).</summary>
             public string InRa(int toiDa = 20)
             {
                 if (KhopHet) return "[AB " + Buoc + "] khop " + Khop + " muc";
@@ -44,10 +38,6 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>
-        /// So hai danh sách. dungSai = sai số tuyệt đối cho trường số (cả hai bên đọc được là số).
-        /// Khoá trùng trong một bên -> báo lệch (dữ liệu hỏng).
-        /// </summary>
         public static KetQua So(string buoc, IEnumerable<BanGhi> lisp, IEnumerable<BanGhi> cs, double dungSai)
         {
             var kq = new KetQua { Buoc = buoc };
@@ -92,9 +82,6 @@ namespace ZwCadPlugin.Core
             return d;
         }
 
-        /// <summary>
-        /// Đọc bản ghi lisp gửi sang dạng chuỗi "khoa|ten=gia tri|ten=gia tri". Dòng hỏng bỏ qua.
-        /// </summary>
         public static List<BanGhi> DocChuoi(IEnumerable<string> dong)
         {
             var ds = new List<BanGhi>();

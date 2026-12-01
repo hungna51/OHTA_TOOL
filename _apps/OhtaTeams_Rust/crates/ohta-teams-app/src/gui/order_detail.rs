@@ -21,11 +21,8 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
     let mut tep_status = use_signal(|| String::from("Đang tải danh sách tệp…"));
     let mut an_trong = use_signal(config::an_o_trong);
     let mut inline_val = use_signal(String::new);
-    // Bản nháp: sửa ô chỉ ghi vào đây (tên cột → giá trị mới), bấm 💾 Lưu trên đầu đơn mới đẩy lên Teams một lần.
-    // Gắn với mã đơn: sang đơn khác thì bản nháp cũ không áp vào.
     let mut nhap = use_signal(|| (String::new(), BTreeMap::<String, String>::new()));
     let mut dang_luu = use_signal(|| false);
-    // bề rộng cột thông tin đơn (px); kéo thanh giữa để đổi, phần chat chiếm phần còn lại
     let mut trai_rong = use_signal(|| config::doc_reg("ct_trai_rong", "620").parse::<f64>().unwrap_or(620.0));
     let mut keo_ct = use_signal(|| None::<(f64, f64)>);
 
@@ -194,7 +191,6 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
                             title: "Mở thư mục đơn; tự tạo, tải tệp đính kèm về ai/goc và gộp 番号.PDF nếu chưa có",
                             onclick: move |_| {
                                 let p = PathBuf::from(config::thu_muc_goc()).join(&d_title_tm);
-                                // danh sách đơn: tạo luôn môi trường AI (chỉ tạo phần còn thiếu); báo giá chưa có quy trình AI
                                 let kq = if (state.o_xem)() == 0 { tao_moi_truong_ai(&p).map(|_| ()) } else { std::fs::create_dir_all(&p).map_err(|e| e.to_string()) };
                                 match kq {
                                     Ok(_) => {
@@ -363,7 +359,6 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
                                                                                 class: "input-ui",
                                                                                 r#type: if co_gio { "datetime-local" } else { "date" },
                                                                                 value: "{iso}",
-                                                                                // bấm vào đâu trong ô cũng mở bảng chọn ngày, không phải bấm đúng biểu tượng lịch
                                                                                 onclick: move |_| { let _ = dioxus::document::eval("document.activeElement?.showPicker?.()"); },
                                                                                 oninput: move |e| inline_val.set(iso_sang_ngay(&e.value(), co_gio)),
                                                                             }
@@ -386,7 +381,6 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
                                                                             if n.0 != d_id_save {
                                                                                 n = (d_id_save.clone(), BTreeMap::new());
                                                                             }
-                                                                            // sửa về đúng giá trị gốc = bỏ thay đổi ô này
                                                                             if val.trim() == goc_s.trim() {
                                                                                 n.1.remove(&c_ten_xong);
                                                                             } else {
@@ -471,13 +465,11 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
     }
 }
 
-/// Ảnh `<mã>-s.png` do CadCraft render từ `<mã>-s.dxf` (ADR 0012). Chỉ hiện khi thư mục đơn đã có -s.dxf.
 #[component]
 fn BanVeGom(title: String) -> Element {
     let mut state = use_context::<GuiState>();
     let mut lan = use_signal(|| 0u32);
     let mut dang = use_signal(|| false);
-    // (đường dẫn PNG, data URI, PNG cũ hơn DXF) — None khi chưa có -s.dxf
     let anh = use_memo(use_reactive((&title, &lan()), |(t, _)| {
         let goc = config::thu_muc_goc();
         if goc.is_empty() {
@@ -555,13 +547,10 @@ fn BanVeGom(title: String) -> Element {
     }
 }
 
-/// Ô chọn của cột lựa chọn khi sửa: mỗi lựa chọn là một nút màu, bấm để chọn / bỏ. Cột chọn nhiều (Trạng thái…)
-/// giữ thứ tự như danh sách lựa chọn, lưu dạng "a, b". Nút 🎨 mở bảng chỉnh màu từng lựa chọn (lưu trên máy).
 #[component]
 fn ChonMau(cot: String, lua_chon: Vec<String>, nhieu: bool, gia_tri: Signal<String>) -> Element {
     let mut gia_tri = gia_tri;
     let mut sua_mau = use_signal(|| false);
-    // vẽ lại sau khi đổi màu (màu nằm trong bộ nhớ của mau_lua_chon, không phải signal)
     let mut lan = use_signal(|| 0u32);
     let _ = lan();
     let hien_tai = gia_tri();
@@ -570,7 +559,6 @@ fn ChonMau(cot: String, lua_chon: Vec<String>, nhieu: bool, gia_tri: Signal<Stri
     } else {
         Some(hien_tai.trim().to_string()).filter(|x| !x.is_empty()).into_iter().collect()
     };
-    // giá trị đang có nhưng không còn trong danh sách lựa chọn của cột: vẫn hiện để bỏ được
     let mut ds: Vec<String> = lua_chon.clone();
     for x in &chon {
         if !ds.contains(x) {
@@ -640,7 +628,6 @@ fn ChonMau(cot: String, lua_chon: Vec<String>, nhieu: bool, gia_tri: Signal<Stri
                                 r#type: "color",
                                 value: "{hex}",
                                 title: "Chọn màu nền",
-                                // onchange (đóng bảng màu) chứ không oninput: kéo trong bảng màu không ghi tệp liên tục
                                 onchange: move |e| {
                                     let _ = mau_lua_chon::dat_mau(&cot_a, &lc_a, Some(&e.value()));
                                     lan += 1;
@@ -648,7 +635,6 @@ fn ChonMau(cot: String, lua_chon: Vec<String>, nhieu: bool, gia_tri: Signal<Stri
                             }
                             button {
                                 r#type: "button",
-                                // cùng cỡ ô màu; chưa chỉnh thì mờ nhưng vẫn thấy rõ biểu tượng
                                 style: if da_chinh {
                                     "width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border:1px solid #3F46B5;border-radius:6px;background:#EEF0FF;color:#3F46B5;cursor:pointer;"
                                 } else {
@@ -733,8 +719,6 @@ async fn tai_len_tep_don(mut state: GuiState, don_id: String, paths: Vec<PathBuf
     state.bao(format!("Đã đính kèm {cnt} tệp lên đơn."), false);
 }
 
-/// Ô chọn người khi sửa: người đã chọn hiện thành thẻ (× để bỏ), gõ để lọc theo tên thật hoặc biệt danh rồi bấm
-/// một dòng để chọn. Cột 1 người thì chọn người mới sẽ thay người cũ. Giá trị vẫn là tên thật "a, b".
 #[component]
 fn ChonNguoi(ds: Vec<String>, nhieu: bool, gia_tri: Signal<String>) -> Element {
     let mut gia_tri = gia_tri;
@@ -815,7 +799,6 @@ fn ChonNguoi(ds: Vec<String>, nhieu: bool, gia_tri: Signal<String>) -> Element {
     }
 }
 
-/// "dd/MM/yyyy[ HH:mm]" (dạng hiển thị) → giá trị của ô <input type=date / datetime-local>.
 fn ngay_sang_iso(s: &str, co_gio: bool) -> String {
     use chrono::{NaiveDate, NaiveDateTime};
     let s = s.trim();
@@ -832,7 +815,6 @@ fn ngay_sang_iso(s: &str, co_gio: bool) -> String {
     }
 }
 
-/// Ngược lại: giá trị ô chọn ngày → dạng hiển thị (xoá ngày → "").
 fn iso_sang_ngay(s: &str, co_gio: bool) -> String {
     use chrono::{NaiveDate, NaiveDateTime};
     if co_gio {
@@ -859,7 +841,6 @@ mod tests {
     }
 }
 
-/// Đẩy mọi ô trong bản nháp lên Teams trong một lần sửa. Lỗi ở ô nào thì không gửi gì (giữ nguyên bản nháp).
 async fn luu_chi_tiet(mut state: GuiState, don_id: String, thay: BTreeMap<String, String>) -> bool {
     let Some(gc) = (state.gc)() else { return false; };
     let Some(cfg) = (state.tab_cfg)() else { return false; };

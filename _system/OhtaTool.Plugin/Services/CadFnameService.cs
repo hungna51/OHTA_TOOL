@@ -26,9 +26,6 @@ using OhtaTool.Plugin.ViewModels;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Lưu tham chiếu tới cụm đối tượng F-NAME vừa được Hút trên bản vẽ để Cập nhật tại chỗ 1 chạm.
-    /// </summary>
     public sealed class PickedFnameTarget
     {
         public CadDocument Document { get; set; }
@@ -46,10 +43,6 @@ namespace OhtaTool.Plugin.Services
         }
     }
 
-    /// <summary>
-    /// DrawJig cho phép người dùng kéo thả chuột trực tiếp trên bản vẽ để phóng to / thu nhỏ chiều cao chữ F-NAME.
-    /// Click 1 = Điểm góc trên-trái; Di chuột = Xem trước cả khối N=, M=, T=, Q=, Z= co giãn; Click 2 = Chốt chiều cao.
-    /// </summary>
     internal sealed class FnameScaleJig : DrawJig, IDisposable
     {
         private readonly Point3d _baseWcs;
@@ -142,7 +135,6 @@ namespace OhtaTool.Plugin.Services
             double dx = cursorUcs.X - _baseUcs.X;
             double dy = cursorUcs.Y - _baseUcs.Y;
 
-            // Khi con trỏ rời điểm gốc đủ rõ (> 0.5 đơn vị bản vẽ), tính chiều cao theo khung kéo
             if (Math.Abs(dx) > 0.5 || Math.Abs(dy) > 0.5)
             {
                 double nextH = FnameParser.ComputeDraggedTextHeight(dx, dy, _lines.Count, _maxLineChars, minHeight: 0.5);
@@ -187,7 +179,6 @@ namespace OhtaTool.Plugin.Services
 
             double h = _currentHeight;
             double lineStep = h * 5.0 / 3.0;
-            // Đặt baseline dòng 0 tại (baseY - h) để mép trên của chữ N= cố định đúng tại điểm Click 1
             double firstBaselineY = _baseWcs.Y - h;
 
             for (int i = 0; i < _previewTexts.Count; i++)
@@ -212,9 +203,6 @@ namespace OhtaTool.Plugin.Services
         }
     }
 
-    /// <summary>
-    /// Các lệnh CAD thực thi tương tác chuột từ Tab Fname.
-    /// </summary>
     public static class FnameCadCommands
     {
         public static FnameTabViewModel ActiveViewModel { get; set; }
@@ -270,10 +258,6 @@ namespace OhtaTool.Plugin.Services
             });
         }
 
-        /// <summary>
-        /// Tab CSV (CSVTOOL.dll) gặp vật liệu / độ dày chưa có trong dữ liệu Fname: mở cửa sổ Bổ sung vật liệu.
-        /// M, T truyền qua AppDomain "OHTA_FN_BOSUNG" dạng "M\nT" vì 2 DLL không tham chiếu nhau.
-        /// </summary>
         [CommandMethod("OHTA_FN_BOSUNG")]
         public static void CmdBoSungVatLieu()
         {
@@ -362,10 +346,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Bước 1: Chọn điểm góc trên-trái.
-        /// Bước 2: Kéo thả trực tiếp (DrawJig) để chỉnh chiều cao F-NAME theo kích thước tấm rồi bấm chốt.
-        /// </summary>
         public static void PlaceNewFnameInteractive(FnameTabViewModel vm)
         {
             CadDocument doc = CadCompat.ActiveDocument;
@@ -408,7 +388,6 @@ namespace OhtaTool.Plugin.Services
                     trPrep.Commit();
                 }
 
-                // Thực thi kéo thả trực tiếp trên bản vẽ để người dùng định cỡ chiều cao F-NAME
                 using (var jig = new FnameScaleJig(db, styleId, wcsPoint, basePointUcs, wcsToUcs, lines, useMText, textHeight))
                 {
                     PromptResult dragRes = ed.Drag(jig);
@@ -418,7 +397,6 @@ namespace OhtaTool.Plugin.Services
                         return;
                     }
 
-                    // OK (bấm điểm thứ 2) hoặc None (nhấn Enter dùng ngay cỡ đang hiện)
                     textHeight = jig.SelectedHeight;
                 }
 
@@ -487,9 +465,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Cho người dùng bấm chọn một dòng TEXT hoặc khối MTEXT trên CAD -> Hút toàn bộ cụm F-NAME lên bảng.
-        /// </summary>
         public static void PickExistingFnameInteractive(FnameTabViewModel vm)
         {
             CadDocument doc = CadCompat.ActiveDocument;
@@ -537,9 +512,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Chọn một F-NAME trên bản vẽ và ghi đè ngay lập tức bằng 5 giá trị hiện tại trên Tab Fname.
-        /// </summary>
         public static void PickAndOverwriteFnameInteractive(FnameTabViewModel vm)
         {
             CadDocument doc = CadCompat.ActiveDocument;
@@ -585,9 +557,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Ghi đè trực tiếp xuống cụm F-NAME đã liên kết (có thể gọi thẳng từ nút WPF nhờ LockDocument).
-        /// </summary>
         public static bool UpdateTargetInPlace(FnameTabViewModel vm, PickedFnameTarget target, bool lockDoc)
         {
             CadDocument doc = CadCompat.ActiveDocument;

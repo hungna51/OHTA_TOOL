@@ -6,7 +6,7 @@ phần cung bo R của mục đó chưa chắc. Chọn nét theo hình học (kh
 """
 import math
 
-VANG = 2            # ACI vàng
+VANG = 2
 SAI_SO = 0.05
 
 
@@ -65,7 +65,7 @@ def vung_muc(t, o, so, diem_goc=()):
             return lambda p: True
         if not 1 <= so <= len(dinh):
             return None
-        a, b, c = dinh[so - 2], dinh[so - 1], dinh[so % len(dinh)]   # hai cạnh kề đỉnh so
+        a, b, c = dinh[so - 2], dinh[so - 1], dinh[so % len(dinh)]
         return lambda p: _tren_doan(p, a, b) or _tren_doan(p, b, c) or _gan_cung(p, a, b) or _gan_cung(p, b, c)
     if o == "ke_gaki":
         import moi_truong as mt
@@ -122,12 +122,11 @@ def to_vang(nen, t, diem_goc=()):
     return da
 
 
-# ---------- tự kiểm (hàm thuần) ----------
 _t = {"khoet": [{"kieu": "chu_nhat", "rong": 240, "cao": 240, "goc_xoay": 0, "r": 10, "vi_tri": [[240, 185]]}],
       "lo": [{"d": 50, "vi_tri": [{"x": 50, "y": 185}]}], "dinh": [[0, 0], [10, 0], [110, 150], [110, 160], [0, 160]]}
-assert vung_muc(_t, "khoet", 1)((125, 70)) and not vung_muc(_t, "khoet", 1)((10, 185))       # mép khoét / mép tấm
+assert vung_muc(_t, "khoet", 1)((125, 70)) and not vung_muc(_t, "khoet", 1)((10, 185))
 assert vung_muc(_t, "lo", 1)((75, 185)) and not vung_muc(_t, "lo", 1)((120, 185))
 assert vung_muc(_t, "dinh", 3)((60, 75)) and vung_muc(_t, "dinh", 3)((110, 155)) and not vung_muc(_t, "dinh", 3)((5, 0))
 assert vung_muc({"slit": [[0, 0, 0, 40]]}, "slit", 1)((0, 20)) and not vung_muc({"slit": [[0, 0, 0, 40]]}, "slit", 1)((1, 20))
 assert vung_muc({"ke_gaki": [[0, 0, 30, 90]]}, "ke_gaki", 0)((0, 17.3)) and not vung_muc({"ke_gaki": [[0, 0]]}, "ke_gaki", 0)((0, 17.3))
-assert vung_muc(_t, "kich_thuoc", 0) is None                                                    # ô khác: chỉ ghi chú
+assert vung_muc(_t, "kich_thuoc", 0) is None

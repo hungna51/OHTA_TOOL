@@ -63,7 +63,6 @@ struct CachePhien {
     tab_don: HashMap<String, TabTeams>,
 }
 
-/// Máy khách Microsoft Graph + SharePoint REST + OAuth2 Device Code dùng chung giữa GUI Dioxus và CLI-Anything.
 #[derive(Clone)]
 pub struct GraphClient {
     http: Client,
@@ -633,8 +632,6 @@ impl GraphClient {
         }
     }
 
-    /// Hỏi phần thay đổi của danh sách. `moc` = None: lấy mốc hiện tại (không tải đơn nào);
-    /// có mốc (deltaLink lần trước): trả các trang đơn đã đổi/xoá từ mốc đó + mốc mới.
     pub async fn delta_list(&self, site_id: &str, list_id: &str, moc: Option<&str>) -> Result<(Vec<String>, String), LoiTeams> {
         let mut url = Some(
             moc.map(str::to_string)
@@ -1100,7 +1097,6 @@ impl GraphClient {
         self.dang_tra_loi(nhom_id, h, &body).await
     }
 
-    /// Tạo chuỗi trao đổi mới cho đơn và ghi metadata vào cột ẩn của dòng Lists.
     pub async fn tao_chuoi_cho_don(
         &self,
         tab_cfg: &config::TabDaChon,

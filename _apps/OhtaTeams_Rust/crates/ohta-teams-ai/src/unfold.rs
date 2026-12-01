@@ -532,7 +532,6 @@ pub fn dong_fname(tam: &TamAi, tk: &TamTrienKhai, bg: &str) -> Vec<String> {
     ];
     d.extend(tk.dong_v.iter().cloned());
     d.push(format!("Z={}", tam.z));
-    // Tấm tôn gân cắt theo hình nhìn từ mặt sau (01_Fname/README.md)
     if tam.m.contains("縞板") || tam.z.trim().to_ascii_uppercase().ends_with("-SIMA") {
         d.push("裏から見た図".to_string());
     }
@@ -839,7 +838,6 @@ pub fn doc_trien_khai(json_str: &str) -> Option<KetQuaTrienKhai> {
     })
 }
 
-// ---------- Đề xuất mẫu biên dạng mới & Kiểm tra an toàn Python ----------
 
 pub const LOI_DAN_MAU_MOI: &str = r#"Bạn viết MẪU BIÊN DẠNG mới cho thư viện vẽ trải phẳng của OHTA (Python 3, ezdxf). Một mẫu = một tệp Python:
 - MO_TA = "...", NHOM = "tam_don|tam_be|tam_cuon|...", THAM_SO = [("tên", "ý nghĩa", mặc định), ...], VI_DU = {"x": …, "y": …, "tham_so": {…}}, def ve(nen, t):
@@ -1038,7 +1036,6 @@ pub fn kiem_mau(ten: &str, ma: &str, ten_da_co: &[String]) -> Result<(), String>
     kiem_import_va_tu_cam_python(ma, "trong mẫu vẽ")
 }
 
-// ---------- AI đọc bù tiết diện đơn cũ ----------
 
 pub const LOI_DAN_TD_CU: &str = r#"Bạn là kỹ sư triển khai kim loại tấm của OHTA (phòng Triển khai). Đầu vào: bản vẽ khách (PDF hoặc tóm tắt DXF), bảng tấm đã kiểm và câu trả lời.
 Với MỖI tấm, đọc TIẾT DIỆN (kieu: phang / be / lam_tay, x, y, ghi_chu, bien_dang, mo_ta_bien_dang)."#;
@@ -1249,7 +1246,6 @@ mod tests {
             3.2,
             &|_| Some(10.0),
         );
-        // 50 + 100 - 2*2.4 = 145.2
         assert_eq!(tk.x_phang, Some(145.2));
         assert_eq!(tk.y_phang, Some(200.0));
         assert_eq!(tk.be_x, vec![47.6]);

@@ -1,6 +1,3 @@
-//! File A trên CadCraft — port `TaoFileACad` + `FnameTrongTam` + `ChuFileA` (07_CSV): bản vẽ DXF mới chỉ gồm 0-KAKOU,
-//! 3-KEGAKI, 4-SHT, 2-F-NAME của các tấm, giữ nguyên toạ độ bản vẽ S. Cụm F-name thu nhỏ và dời vào phần thịt tấm,
-//! chữ ケガキ / スリット thành nét (TXTEXP), mọi thứ ở dạng đơn LINE / ARC / CIRCLE / ELLIPSE / SPLINE / TEXT / POINT.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,7 +18,6 @@ fn trong_ds(lop: &str, ds: &[&str]) -> bool {
     ds.iter().any(|l| l.eq_ignore_ascii_case(lop))
 }
 
-/// Một tấm đưa vào file A: hộp khung + phép biến đổi cụm F-name (thu nhỏ quanh gốc rồi dời).
 #[derive(Debug, Clone)]
 pub struct TamFileA {
     pub handle_khung: u64,
@@ -30,7 +26,6 @@ pub struct TamFileA {
     pub goc: P,
     pub ti_le: f64,
     pub den: P,
-    /// Các dòng F-name đọc từ bản vẽ S: file A phải có đúng các dòng này
     pub dong_fname: Vec<String>,
 }
 
@@ -40,12 +35,10 @@ impl TamFileA {
     }
 }
 
-// ---------- FnameTrongTam ----------
 
 pub const SO_LAN_THU: usize = 5;
 const TOI_DA_VI_TRI: f64 = 40000.0;
 
-/// Chỗ đặt cụm F-name: góc dưới-trái (x, y), chiều cao cụm, tỉ lệ thu nhỏ.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoFname {
     pub x: f64,
@@ -58,7 +51,6 @@ fn canh(v: &[P]) -> Vec<(P, P)> {
     (0..v.len()).map(|i| (v[i], v[(i + 1) % v.len()])).filter(|(a, b)| a != b).collect()
 }
 
-/// Đoạn thẳng cắt hoặc nằm trong hộp (Liang-Barsky).
 fn cat_hop(c: &(P, P), x1: f64, y1: f64, x2: f64, y2: f64) -> bool {
     let ((cx1, cy1), (cx2, cy2)) = *c;
     if cx1.max(cx2) < x1 || cx1.min(cx2) > x2 || cy1.max(cy2) < y1 || cy1.min(cy2) > y2 {
@@ -104,16 +96,15 @@ fn trong_thit(x1: f64, y1: f64, x2: f64, y2: f64, ngoai: &[P], canh_ngoai: &[(P,
         }
         let p0 = diem[0];
         if p0.0 > x1 && p0.0 < x2 && p0.1 > y1 && p0.1 < y2 {
-            return false; // lỗ nằm gọn trong hộp
+            return false;
         }
         if crate::csv_hinh::trong_da_giac(goc[0], diem) {
-            return false; // hộp nằm gọn trong lỗ
+            return false;
         }
     }
     true
 }
 
-/// TimCho: chiều cao cụm bắt đầu = Y / 10, không vừa thì giảm 1/2, tối đa 5 lần; trượt từ trên xuống, trái sang phải.
 pub fn tim_cho(ngoai: &[P], lo: &[Vec<P>], rong0: f64, cao0: f64, y: f64) -> Option<ChoFname> {
     if ngoai.len() < 3 || rong0 <= 0.0 || cao0 <= 0.0 || y <= 0.0 {
         return None;
@@ -146,9 +137,7 @@ pub fn tim_cho(ngoai: &[P], lo: &[Vec<P>], rong0: f64, cao0: f64, y: f64) -> Opt
     None
 }
 
-// ---------- So F-name ----------
 
-/// ThongTinTamParser.ChuanHoa: giải \U+XXXX, bỏ dấu tiếng Việt, viết hoa.
 pub fn chuan_hoa(s: &str) -> String {
     use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
     let rx = regex::Regex::new(r"\\U\+([0-9A-Fa-f]{4})").unwrap();
@@ -157,7 +146,6 @@ pub fn chuan_hoa(s: &str) -> String {
     bo.nfc().collect::<String>().to_uppercase()
 }
 
-/// PhanTichKhung.SoDongFname: so các dòng F-name (không kể thứ tự, %%d = °). Khớp → None.
 pub fn so_dong_fname(mong_doi: &[String], thuc_te: &[String]) -> Option<String> {
     let chuan = |x: &String| chuan_hoa(&x.replace("%%d", "°").replace("%%D", "°")).trim().to_string();
     let can: Vec<String> = mong_doi.iter().map(chuan).filter(|x| !x.is_empty()).collect();
@@ -184,9 +172,7 @@ pub fn so_dong_fname(mong_doi: &[String], thuc_te: &[String]) -> Option<String> 
     Some(p.join(", ") + ".")
 }
 
-// ---------- Dựng file A ----------
 
-/// ChuFileA.DoiSangTxt: chữ kiểu mặc định (Standard / Text hoặc font Gothic) chỉ có ASCII → TXTEXP bằng txt.shx.
 pub fn doi_sang_txt(ten_kieu: &str, file_font: &str, noi_dung: &str) -> bool {
     if noi_dung.is_empty() || noi_dung.chars().any(|c| c as u32 > 0x7E) || noi_dung.to_lowercase().contains("\\f") {
         return false;
@@ -217,7 +203,6 @@ fn ten_loai(e: &Entity) -> String {
     }
 }
 
-/// TXTEXP: nét của chữ (SHX = nét, TrueType = viền glyph) thành dãy LINE.
 pub fn net_chu(d: &Drawing, e: &Entity) -> Vec<(Vec2, Vec2)> {
     let ts = d.text_style(match &e.kind {
         EntityKind::Text(t) => &t.style,
@@ -273,9 +258,7 @@ pub fn net_chu(d: &Drawing, e: &Entity) -> Vec<(Vec2, Vec2)> {
     duong.iter().flat_map(|s| s.windows(2).map(|w| (w[0], w[1]))).filter(|(a, b)| (a.x - b.x).abs() + (a.y - b.y).abs() > 1e-9).collect()
 }
 
-/// MTEXT → TEXT mỗi dòng (Explode của CAD). F-name: làm phẳng trước để mỗi dòng đúng 1 TEXT, không tự xuống dòng.
 /// shortcut: vị trí dòng tính theo khoảng cách dòng mặc định (5/3 × cao chữ × hệ số) và điểm chèn trái-trên;
-/// MTEXT căn giữa / phải hoặc xoay lệch vị trí vài mm — chỉ ảnh hưởng chỗ chữ, không ảnh hưởng nội dung.
 fn tach_mtext(t: &cadcraft_doc::MText, la_fname: bool) -> Vec<Text> {
     let noi = if la_fname { crate::csv_khung::mtext_phang(&t.contents) } else { t.contents.clone() };
     let dong = crate::csv_khung::tach_dong(&noi, true);
@@ -302,7 +285,6 @@ fn tach_mtext(t: &cadcraft_doc::MText, la_fname: bool) -> Vec<Text> {
         .collect()
 }
 
-/// LWPOLYLINE → LINE + ARC (Explode).
 fn tach_polyline(p: &cadcraft_doc::LwPolyline) -> Vec<EntityKind> {
     let n = p.vertices.len();
     let so = if p.closed { n } else { n.saturating_sub(1) };
@@ -325,7 +307,6 @@ fn tach_polyline(p: &cadcraft_doc::LwPolyline) -> Vec<EntityKind> {
         let (cx, cy) = ((a.p.x + b.p.x) / 2.0 - dy / dd * h, (a.p.y + b.p.y) / 2.0 + dx / dd * h);
         let r = ((a.p.x - cx).powi(2) + (a.p.y - cy).powi(2)).sqrt();
         let (ga, gb) = ((a.p.y - cy).atan2(a.p.x - cx), (b.p.y - cy).atan2(b.p.x - cx));
-        // bulge âm = cung đi theo chiều kim đồng hồ: ARC luôn ngược chiều, đổi đầu
         let (start, end) = if a.bulge > 0.0 { (ga, gb) } else { (gb, ga) };
         ra.push(EntityKind::Arc(Arc { center: Vec3::new(cx, cy, p.elevation), radius: r, start, end }));
     }
@@ -336,11 +317,9 @@ fn chung(lop: &str, linetype: &str) -> Common {
     Common { layer: lop.to_string(), color: Color::ByLayer, linetype: linetype.to_string(), lineweight: Lineweight::ByLayer, ..Default::default() }
 }
 
-/// Dựng file A. Lỗi theo tấm (đối tượng không hợp lệ, F-name sai) → Err, không có bản vẽ.
 pub fn tao(d: &Drawing, ds: &[TamFileA]) -> Result<Drawing, Vec<String>> {
     let mut loi = Vec::new();
     let mut a = Drawing::new_metric();
-    // layer, kiểu nét, kiểu chữ của bản vẽ S (F-name giữ kiểu chữ; đường bẻ giữ kiểu nét)
     for l in d.layers.iter().filter(|l| trong_ds(&l.name, &LOP_GIU)) {
         match a.layers.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&l.name)) {
             Some(x) => *x = l.clone(),
@@ -358,7 +337,7 @@ pub fn tao(d: &Drawing, ds: &[TamFileA]) -> Result<Drawing, Vec<String>> {
         }
     }
     if let Some(v) = d.header.get("LTSCALE") {
-        a.header.set("LTSCALE", v.clone()); // nét đứt (đường bẻ) hiện giống bản vẽ S
+        a.header.set("LTSCALE", v.clone());
     }
 
     let mut da: HashSet<u64> = HashSet::new();
@@ -381,14 +360,12 @@ pub fn tao(d: &Drawing, ds: &[TamFileA]) -> Result<Drawing, Vec<String>> {
             da.insert(e.handle.0);
             let lop = e.common.layer.as_str();
             let la_fname = lop.eq_ignore_ascii_case(LOP_FNAME);
-            // mọi đối tượng về ByLayer; đường bẻ (LINE 0-KAKOU nét DASHED*) giữ nguyên kiểu nét
             let lt = if matches!(e.kind, EntityKind::Line(_)) && lop.eq_ignore_ascii_case("0-KAKOU") && e.common.linetype.to_uppercase().starts_with("DASHED") {
                 e.common.linetype.clone()
             } else {
                 "ByLayer".to_string()
             };
             match &e.kind {
-                // chữ khắc / chữ slit phải thành nét mới cắt được
                 EntityKind::Text(_) | EntityKind::MText(_) if trong_ds(lop, &LOP_TACH_CHU) => {
                     let n = net_chu(d, e);
                     if n.is_empty() {
@@ -449,7 +426,6 @@ pub fn tao(d: &Drawing, ds: &[TamFileA]) -> Result<Drawing, Vec<String>> {
     Ok(a)
 }
 
-/// Ghi file A ra DXF (ASCII, phiên bản mặc định của CadCraft: 2018).
 pub fn ghi(a: &Drawing, f: &std::path::Path) -> Result<(), String> {
     let b = cadcraft_io::write(a, f).map_err(|e| e.to_string())?;
     let tam = f.with_extension("dxf.tmp");
@@ -462,14 +438,12 @@ mod tests {
 
     #[test]
     fn tim_cho_trong_thit() {
-        // tấm 200×100, lỗ vuông ở góc trên-trái: cụm F-name 40×20 (Y=100 → cao 10) phải tránh lỗ
         let ngoai = vec![(0.0, 0.0), (200.0, 0.0), (200.0, 100.0), (0.0, 100.0)];
         let lo = vec![vec![(5.0, 70.0), (60.0, 70.0), (60.0, 95.0), (5.0, 95.0)]];
         let c = tim_cho(&ngoai, &lo, 40.0, 20.0, 100.0).unwrap();
         assert_eq!(c.cao, 10.0);
         assert_eq!(c.ti_le, 0.5);
         assert!(c.x > 60.0 || c.y + c.cao < 70.0, "{c:?}");
-        // 5 lần thu nhỏ còn cao 0.625 → rộng 1250 > tấm 200: không có chỗ
         assert!(tim_cho(&ngoai, &[], 40000.0, 20.0, 100.0).is_none());
     }
 

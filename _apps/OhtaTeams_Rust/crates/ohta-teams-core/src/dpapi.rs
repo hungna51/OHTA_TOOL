@@ -38,7 +38,6 @@ extern "system" {
     fn LocalFree(hmem: *mut c_void) -> *mut c_void;
 }
 
-/// Mã hoá dữ liệu theo tài khoản Windows hiện tại (tương thích 1:1 với ProtectedData của .NET, hỗ trợ entropy tuỳ chọn).
 #[cfg(windows)]
 pub fn protect_current_user_with_entropy(plain: &[u8], entropy: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let mut input = CryptoapiBlob {
@@ -67,13 +66,11 @@ pub fn protect_current_user_with_entropy(plain: &[u8], entropy: Option<&[u8]>) -
     Ok(res)
 }
 
-/// Mã hoá dữ liệu theo tài khoản Windows hiện tại (tương thích 1:1 với ProtectedData của .NET, không entropy).
 #[cfg(windows)]
 pub fn protect_current_user(plain: &[u8]) -> Result<Vec<u8>, String> {
     protect_current_user_with_entropy(plain, None)
 }
 
-/// Giải mã dữ liệu DPAPI do bản C# (.NET ProtectedData) hoặc Rust ghi theo tài khoản Windows hiện tại (hỗ trợ entropy tuỳ chọn).
 #[cfg(windows)]
 pub fn unprotect_current_user_with_entropy(cipher: &[u8], entropy: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let mut input = CryptoapiBlob {
@@ -102,7 +99,6 @@ pub fn unprotect_current_user_with_entropy(cipher: &[u8], entropy: Option<&[u8]>
     Ok(res)
 }
 
-/// Giải mã dữ liệu DPAPI do bản C# (.NET ProtectedData) hoặc Rust ghi theo tài khoản Windows hiện tại.
 #[cfg(windows)]
 pub fn unprotect_current_user(cipher: &[u8]) -> Result<Vec<u8>, String> {
     unprotect_current_user_with_entropy(cipher, None)

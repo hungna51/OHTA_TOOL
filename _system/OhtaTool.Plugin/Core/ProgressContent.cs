@@ -8,9 +8,6 @@ using System.Threading.Tasks;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Nội dung request gửi từng đoạn 64 KB, báo số byte đã gửi (thanh tiến trình gửi báo lỗi) và dừng được giữa chừng.
-    /// </summary>
     public sealed class ProgressContent : HttpContent
     {
         private const int Chunk = 64 * 1024;

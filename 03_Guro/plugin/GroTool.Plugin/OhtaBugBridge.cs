@@ -9,19 +9,12 @@ using Autodesk.AutoCAD.ApplicationServices;
 
 namespace ZwCadPlugin
 {
-    /// <summary>
-    /// Mục 209 (ADR 0007): lệnh C# của GROTOOL gặp lỗi -> chuyển sang báo lỗi của OHTATOOL.dll.
-    /// GROTOOL KHÔNG tham chiếu OHTATOOL (ADR 0001) nên gọi bằng phản chiếu. HỢP ĐỒNG: kiểu
-    /// "OhtaTool.Plugin.Core.BugGuard", hàm tĩnh ReportException(string, Exception). OHTATOOL chưa nạp
-    /// thì in lỗi ra dòng lệnh như trước.
-    /// </summary>
     internal static class OhtaBugBridge
     {
         private static MethodInfo _report;
         private static MethodInfo _log;
         private static MethodInfo _moTab;
 
-        /// <summary>Mở bảng OHTA TOOL và chuyển sang tab Guro qua phản chiếu. Trả false nếu OHTATOOL chưa nạp.</summary>
         public static bool MoTabGuro()
         {
             try
@@ -42,10 +35,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Ghi exception vào nhật ký báo lỗi của OHTATOOL (OhtaTool.Plugin.Core.BugLog.Write(string, Exception)).
-        /// Các catch của GROTOOL gọi hàm này; OHTATOOL chưa nạp thì bỏ qua. Không bao giờ ném.
-        /// </summary>
         public static void Log(string nguon, System.Exception ex)
         {
             try
@@ -66,7 +55,6 @@ namespace ZwCadPlugin
 
         private static MethodInfo _info;
 
-        /// <summary>Mục 220: ghi một dòng thông tin vào ohta.log (BugLog.Write(string, string)). Không bao giờ ném.</summary>
         public static void Info(string nguon, string dong)
         {
             try

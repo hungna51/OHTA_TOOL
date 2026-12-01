@@ -40,16 +40,13 @@ namespace OhtaTool.Tests
             Check("IsWarningLayer", PrintCore.IsWarningLayer("canh_bao_lech") && PrintCore.IsWarningLayer("GRO_XEP_NHOM") &&
                 !PrintCore.IsWarningLayer("0-KAKOU"));
 
-            // Review: in từ tab Layout (TILEMODE=0) cho vùng in sai -> chặn; bản vẽ chưa lưu -> chặn
             Check("Preflight_LayoutTab_Blocked", PrintCore.PreflightError(tileMode: 0, dwgTitled: 1) != null);
             Check("Preflight_Untitled_Blocked", PrintCore.PreflightError(tileMode: 1, dwgTitled: 0) == "Hãy lưu bản vẽ trước khi in.");
             Check("Preflight_ModelSaved_Ok", PrintCore.PreflightError(tileMode: 1, dwgTitled: 1) == null);
-            // Lỗi thật 04/11: in nhiều trang một lần PlotEngine ra file DWF đội tên .pdf -> phải nhận ra
             Check("IsPdfHeader", PrintCore.IsPdfHeader(System.Text.Encoding.ASCII.GetBytes("%PDF-1.7\n")) &&
                 !PrintCore.IsPdfHeader(System.Text.Encoding.ASCII.GetBytes("(DWF V06.00)PK")) &&
                 !PrintCore.IsPdfHeader(new byte[0]) && !PrintCore.IsPdfHeader(null));
 
-            // Chọn tên file đích: có / không hỏi ghi đè
             var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\d\A.pdf" };
             int asked = 0;
             Func<string, int, OverwriteDecision> askOverwrite = (f, n) => { asked++; return OverwriteDecision.Overwrite; };
@@ -68,13 +65,11 @@ namespace OhtaTool.Tests
             Check("PlanTargets_PerFrame_SharedNumber", string.Join("|", t6.Targets) == @"C:\d\A (2)-1.pdf|C:\d\A (2)-2.pdf",
                 string.Join("|", t6.Targets));
 
-            // Thanh tiến độ
             Check("ProgressText_Page", PrintCore.ProgressText(2, 8) == "Đang in trang 3/8");
             Check("ProgressText_Merge", PrintCore.ProgressText(8, 8) == "Đang gộp PDF…");
             Check("ProgressText_Single", PrintCore.ProgressText(0, 1) == "Đang in trang 1/1" && PrintCore.ProgressText(1, 1) == "Đang lưu PDF…");
             Check("CancelledText", PrintCore.CancelledText(3, 8) == "Đã huỷ in (đã in 3/8 trang).");
 
-            // Review: bản vẽ STB (named plot styles) không nhận .ctb và ngược lại
             Check("StyleSheetMatchesMode", PrintCore.StyleSheetMatchesMode("monochrome.ctb", colorDependent: true) &&
                 !PrintCore.StyleSheetMatchesMode("monochrome.ctb", colorDependent: false) &&
                 PrintCore.StyleSheetMatchesMode("acad.STB", colorDependent: false));
@@ -120,7 +115,6 @@ namespace OhtaTool.Tests
                 r5.Values.Media == "A3" && r5.Values.StyleSheet == "monochrome.ctb" && r5.Warnings.Count == 3 &&
                 r5.Values.Lineweights == true && r5.Values.OpenAfter == true, string.Join(" | ", r5.Warnings));
 
-            // Bỏ cài đặt nét in: lineweight chỉ theo page setup của bản vẽ, bản vẽ không đặt -> bật
             var lwOff = new PrintParams { Lineweights = false };
             var rLw1 = PrintSettingsResolver.Resolve(new PrintProfile { Name = "lw", Params = lwOff }, new PrintParams(), lwOff, cat);
             var rLw2 = PrintSettingsResolver.Resolve(null, new PrintParams { Lineweights = false }, new PrintParams { Lineweights = true }, cat);
@@ -156,7 +150,6 @@ namespace OhtaTool.Tests
             double a3W = 420.0 * PrintCheckBoxLayout.MmToPt;
             double a3H = 297.0 * PrintCheckBoxLayout.MmToPt;
 
-            // 1. Khung 1:2 (2100x1485 CAD -> o mac dinh 150x50 thanh 30x10 mm) o goc tren-trai, khong de hinh goc
             var l1 = PrintCheckBoxLayout.Compute(a3W, a3H, 2100, 1485, 150, 50);
             Check("CheckBoxLayout_Scale1to5",
                 Math.Abs(l1.BoxWidthPt - 30.0 * PrintCheckBoxLayout.MmToPt) < 0.01 &&
@@ -168,26 +161,22 @@ namespace OhtaTool.Tests
                 l1.ContentLeftPt + l1.ContentWidthPt <= a3W + 1e-6,
                 $"w={l1.BoxWidthPt / PrintCheckBoxLayout.MmToPt:0.00}mm, left={l1.BoxLeftPt / PrintCheckBoxLayout.MmToPt:0.00}mm, contentTop={l1.ContentTopPt:0.0}");
 
-            // 2. Khung nho hon (1050x742.5 CAD -> scale 0.4 -> o to gap doi: 60x20 mm)
             var l2 = PrintCheckBoxLayout.Compute(a3W, a3H, 1050, 742.5, 150, 50);
             Check("CheckBoxLayout_SmallerFrame_LargerBox",
                 Math.Abs(l2.BoxWidthPt - 60.0 * PrintCheckBoxLayout.MmToPt) < 0.01 &&
                 Math.Abs(l2.BoxHeightPt - 20.0 * PrintCheckBoxLayout.MmToPt) < 0.01);
 
-            // 3. Khung cuc lon -> kep toi thieu 30x10 mm (giu ty le 150:50)
             var lMin = PrintCheckBoxLayout.Compute(a3W, a3H, 30000, 20000, 150, 50);
             Check("CheckBoxLayout_MinClamp",
                 Math.Abs(lMin.BoxWidthPt - 30.0 * PrintCheckBoxLayout.MmToPt) < 0.01 &&
                 Math.Abs(lMin.BoxHeightPt - 10.0 * PrintCheckBoxLayout.MmToPt) < 0.01);
 
-            // 4. Khung cuc nho -> kep toi da <= 45% rong va <= 18% cao trang
             var lMax = PrintCheckBoxLayout.Compute(a3W, a3H, 200, 140, 150, 50);
             Check("CheckBoxLayout_MaxClamp",
                 lMax.BoxWidthPt <= a3W * 0.45 + 1e-6 &&
                 lMax.BoxHeightPt <= a3H * 0.18 + 1e-6 &&
                 lMax.ContentTopPt > lMax.BoxTopPt + lMax.BoxHeightPt);
 
-            // 5. Trang doc (Portrait)
             var lPort = PrintCheckBoxLayout.Compute(a3H, a3W, 1050, 1485, 150, 50);
             Check("CheckBoxLayout_Portrait_NoOverlap",
                 lPort.ContentTopPt > lPort.BoxTopPt + lPort.BoxHeightPt &&
@@ -233,7 +222,6 @@ namespace OhtaTool.Tests
                 Check("PdfMerge_JapaneseFontResolved", !string.IsNullOrEmpty(jpFont) && jpFont != "Arial",
                     "font=" + (jpFont ?? "null"));
 
-                // Trang co /Rotate = 90 (297x420 xoay 90 -> hien thi ngang 420x297) va /Rotate = 270
                 string rot90Raw = System.IO.Path.Combine(dir, "rot90_raw.pdf");
                 string rot90Out = System.IO.Path.Combine(dir, "rot90_out.pdf");
                 using (var doc = new PdfSharp.Pdf.PdfDocument())

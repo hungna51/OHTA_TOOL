@@ -8,11 +8,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// 1 yêu cầu cập nhật dữ liệu nằm chờ duyệt trong tab "update" của Google Sheet.
-    /// Cột: Loai_du_lieu | Thong_so | May_gui | Thoi_gian | ID — Thong_so là các cặp "key=value" cách nhau " | ".
-    /// Thêm loại dữ liệu mới: thêm hằng Loai, hàm Build...Params và nhánh trong Describe (cùng HANDLERS trong Apps Script).
-    /// </summary>
     [DataContract]
     public sealed class FnameUpdateRequest
     {
@@ -33,7 +28,6 @@ namespace OhtaTool.Plugin.Core
 
         public bool IsLoai(string loai) => string.Equals(Loai, loai, StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Chuỗi hiển thị trong tab Chờ phê duyệt.</summary>
         public string Describe()
         {
             if (IsLoai(LoaiCatalog))
@@ -68,13 +62,10 @@ namespace OhtaTool.Plugin.Core
             : IsLoai(LoaiTam) ? "Thông số tấm — T thực (tam)"
             : Loai;
 
-        /// <summary>Link ảnh bằng chứng (Apps Script lưu ảnh lên Drive rồi ghi vào khoá Anh).</summary>
         public List<string> ImageLinks => TamData.SplitLinks(Get("Anh"));
 
-        /// <summary>Có ảnh để xem (hiện nút Xem ảnh trong tab Chờ phê duyệt).</summary>
         public bool HasImages => ImageLinks.Count > 0;
 
-        // ---------- Thong_so ----------
 
         public static Dictionary<string, string> ParseParams(string text)
         {
@@ -104,11 +95,6 @@ namespace OhtaTool.Plugin.Core
             });
         }
 
-        /// <summary>Thong_so 1 dòng góc bẻ thử / nội suy (khoá trùng tên cột tab trav_thu, Ghi_chu chỉ để admin đọc).</summary>
-        /// <summary>
-        /// Thong_so bổ sung T thực của tấm (tab tam). Ảnh không nằm ở đây: gửi kèm dạng anh_1..anh_3 (base64 JPEG),
-        /// Apps Script lưu lên Drive rồi tự thêm khoá Anh = các link.
-        /// </summary>
         public static string BuildTamParams(TamRecord r)
         {
             return FormatParams(new[]
@@ -138,17 +124,14 @@ namespace OhtaTool.Plugin.Core
                 new KeyValuePair<string, string>("Rend", r.Rend),
                 new KeyValuePair<string, string>("Nguoi_xac_nhan", r.NguoiXacNhan),
                 new KeyValuePair<string, string>("Anh", r.Anh),
-                // Ghi chú bằng chứng của người dùng + ghi chú tool tự thêm (nội suy từ đâu, thay số cũ...)
                 new KeyValuePair<string, string>("Ghi_chu", string.Join(" — ", new[] { r.GhiChu, ghiChu }.Where(x => !string.IsNullOrWhiteSpace(x))))
             });
         }
 
-        // Dấu | và xuống dòng là ký tự phân cách -> thay bằng dấu cách
         private static string Clean(string v) =>
             (v ?? string.Empty).Replace('|', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
     }
 
-    /// <summary>Kết quả JSON của Apps Script (ok/message, kèm isAdmin + requests khi list_requests).</summary>
     [DataContract]
     public sealed class FnameSheetReply
     {
@@ -156,12 +139,9 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "message")] public string Message { get; set; }
         [DataMember(Name = "isAdmin")] public bool IsAdmin { get; set; }
         [DataMember(Name = "requests")] public List<FnameUpdateRequest> Requests { get; set; }
-        /// <summary>submit_request loại tam: link ảnh bằng chứng Apps Script vừa lưu lên Drive (cách nhau dấu cách).</summary>
         [DataMember(Name = "anh")] public string Anh { get; set; }
-        /// <summary>Lỗi tạm phía Apps Script (exception trong doPost): gửi lại sau được.</summary>
         [DataMember(Name = "retry")] public bool Retry { get; set; }
 
-        /// <summary>Đọc JSON trả về; không phải JSON hợp lệ (trang HTML lỗi, rỗng...) thì trả null.</summary>
         public static FnameSheetReply Parse(string body)
         {
             if (string.IsNullOrWhiteSpace(body) || !body.TrimStart().StartsWith("{", StringComparison.Ordinal))

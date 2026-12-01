@@ -9,11 +9,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Hàng chờ phê duyệt trên Google Sheet qua Apps Script Web App (01_Fname/data/google_sheet_apps_script.gs):
-    /// mọi máy gửi yêu cầu vào tab "update"; máy admin (tên máy có trong tab "admin") liệt kê, duyệt hoặc từ chối.
-    /// Cấu hình: write_url + write_key trong 01_Fname/data/google_sheet.ini. Mọi hàm có gọi mạng -> chạy ở luồng nền.
-    /// </summary>
     public static class FnameSheetWriter
     {
         private const string RegSubKey = @"Software\OFT_Lisp\OhtaTool\Fname";
@@ -34,8 +29,6 @@ namespace OhtaTool.Plugin.Services
             return r == null ? (false, error) : (r.Ok, r.Message ?? string.Empty);
         }
 
-        /// <summary>Gửi 1 dòng góc bẻ thử / nội suy vào hàng chờ (tab "update"), admin duyệt thì ghi vào tab trav_thu.</summary>
-        /// <param name="jpegs">Ảnh bằng chứng khi người dùng tự nhập thông số dao (null = không có); Apps Script lưu Drive, ghi link vào record.Anh.</param>
         public static (bool ok, string message) SubmitTrialRequest(string moduleDirectory, TraVThuRecord record, string ghiChu, IList<byte[]> jpegs = null)
         {
             var fields = new Dictionary<string, string>
@@ -50,15 +43,13 @@ namespace OhtaTool.Plugin.Services
             if (r == null)
                 return (false, error);
             string msg = r.Message ?? string.Empty;
-            // Apps Script trên Google còn bản cũ (chưa có bộ xử lý trav_thu)
             if (!r.Ok && msg.IndexOf("không hỗ trợ", StringComparison.OrdinalIgnoreCase) >= 0)
                 msg += " — Apps Script trên Google chưa cập nhật: dán lại google_sheet_apps_script.gs rồi Triển khai > Quản lý các tùy chọn triển khai > Sửa > Phiên bản mới.";
             if (r.Ok && !string.IsNullOrEmpty(r.Anh))
-                record.Anh = r.Anh;   // link ảnh trên Drive -> lưu cùng bản chờ duyệt trên máy
+                record.Anh = r.Anh;
             return (r.Ok, msg);
         }
 
-        /// <summary>Lấy danh sách yêu cầu chờ duyệt; lưu IsAdmin + số yêu cầu vào registry để hiện số đỏ khi mở lại CAD.</summary>
         public static (bool ok, bool isAdmin, List<FnameUpdateRequest> requests, string message) ListRequests(string moduleDirectory)
         {
             FnameSheetReply r = Post(moduleDirectory, "list_requests", new Dictionary<string, string>(), out string error);
@@ -73,10 +64,6 @@ namespace OhtaTool.Plugin.Services
                 : $"Máy {Environment.MachineName} không có trong danh sách admin.");
         }
 
-        /// <summary>
-        /// Các yêu cầu còn chờ duyệt do chính máy này gửi (mọi loại dữ liệu).
-        /// null = không đọc được (chưa cấu hình / mất mạng / script cũ) -> không được bỏ bổ sung cục bộ.
-        /// </summary>
         public static List<FnameUpdateRequest> ListMyPendingRequests(string moduleDirectory)
         {
             if (!IsConfigured(moduleDirectory))
@@ -87,7 +74,6 @@ namespace OhtaTool.Plugin.Services
             return r.Requests;
         }
 
-        /// <summary>Duyệt (approve=true) hoặc từ chối 1 yêu cầu. Duyệt catalog thành công thì cập nhật luôn cache trên máy.</summary>
         public static (bool ok, string message) Resolve(string moduleDirectory, FnameUpdateRequest request, bool approve)
         {
             FnameSheetReply r = Post(moduleDirectory, approve ? "approve_request" : "reject_request",
@@ -140,11 +126,6 @@ namespace OhtaTool.Plugin.Services
             return (true, (r.Message ?? string.Empty) + note);
         }
 
-        /// <summary>
-        /// Gửi bổ sung T thực của tấm kèm 1–3 ảnh JPEG bằng chứng. Apps Script lưu ảnh vào thư mục Drive
-        /// (ai có link được xem), ghi link vào khoá Anh của yêu cầu; admin duyệt thì ghi dòng vào tab tam.
-        /// Trả về Thong_so đã có link ảnh (để máy gửi lưu tam_local.csv) qua message khi thành công.
-        /// </summary>
         public static (bool ok, string message, string anh) SubmitTamRequest(string moduleDirectory, TamRecord record, IList<byte[]> jpegs)
         {
             var fields = new Dictionary<string, string>
@@ -164,7 +145,6 @@ namespace OhtaTool.Plugin.Services
             return (r.Ok, msg, r.Anh ?? string.Empty);
         }
 
-        /// <summary>Thêm / thay dòng thông số tấm trong tam.csv của cache máy (cùng khoá với Apps Script).</summary>
         public static void ApplyTamToLocalCache(string moduleDirectory, TamRecord record, string cacheDirectory = null)
         {
             string dir = cacheDirectory ?? FnameDataStore.DefaultCacheDirectory;
@@ -177,7 +157,6 @@ namespace OhtaTool.Plugin.Services
             File.Delete(target + ".tmp");
         }
 
-        /// <summary>Gộp vật liệu vào catalog.csv trong cache máy (cùng quy tắc với Apps Script).</summary>
         public static void ApplyToLocalCache(string moduleDirectory, string m, string loai, string z, IList<string> thicknesses, string cacheDirectory = null)
         {
             string dir = cacheDirectory ?? FnameDataStore.DefaultCacheDirectory;
@@ -190,7 +169,6 @@ namespace OhtaTool.Plugin.Services
             File.Delete(target + ".tmp");
         }
 
-        /// <summary>Thêm / thay dòng góc bẻ thử trong trav_thu.csv của cache máy (cùng khoá với Apps Script).</summary>
         public static void ApplyTrialToLocalCache(string moduleDirectory, TraVThuRecord record, string cacheDirectory = null)
         {
             string dir = cacheDirectory ?? FnameDataStore.DefaultCacheDirectory;
@@ -203,14 +181,9 @@ namespace OhtaTool.Plugin.Services
             File.Delete(target + ".tmp");
         }
 
-        // ---------- Trạng thái nhớ trong registry (hiện số đỏ không cần gọi mạng) ----------
 
         public static bool LoadIsAdmin() => ReadInt("ApprovalIsAdmin") == 1;
 
-        /// <summary>
-        /// Kiểm tra máy hiện tại có quyền Admin không (dựa theo tab "admin" trên Google Sheet đã lưu trong registry,
-        /// hoặc máy chủ cài sẵn môi trường Kev-0.8B local).
-        /// </summary>
         public static bool IsAdminMachine()
         {
             if (LoadIsAdmin())
@@ -272,7 +245,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>Máy đang chạy bản thấp hơn phien_ban_toi_thieu trên tab cau_hinh của Sheet.</summary>
         public static bool IsUpdateRequired() =>
             FnameVersionGate.IsOutdated(OhtaUpdateCommands.LoadedVersion, TraVCalculator.GetSheetConfig());
 
@@ -283,11 +255,9 @@ namespace OhtaTool.Plugin.Services
                 + "(gõ OHTAUPDATE). Trong lúc chờ vẫn đặt / sửa Fname được, chỉ khoá gửi dữ liệu lên Google Sheet.";
         }
 
-        // ---------- Gọi Apps Script ----------
 
         private static FnameSheetReply Post(string moduleDirectory, string action, Dictionary<string, string> fields, out string error)
         {
-            // Có ảnh bằng chứng (base64 vài trăm KB) -> cho thêm thời gian
             return SheetWebApp.Post(moduleDirectory, action, fields, fields.ContainsKey("anh_1") ? 120 : 30, out _, out error);
         }
     }

@@ -1,7 +1,6 @@
 <UserControl x:Class="OhtaTool.Plugin.Views.EvidencePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Bằng chứng (người xác nhận + ghi chú + 1–3 ảnh) dùng chung: T thực (Bổ sung vật liệu) và thông số dao (Góc bẻ thử) -->
     <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="6" Padding="10,8">
         <Grid>
             <Grid.ColumnDefinitions>

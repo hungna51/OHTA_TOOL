@@ -3,10 +3,6 @@ using System.Collections.Generic;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 225: phần trăm thanh tiến độ GRO trên tab Guro theo tên mốc (gro--moc). Trọng số = thời gian
-    /// từng bước trên 130837-1 (giây, đo 11/11/2026); mốc không có trong bảng giữ nguyên phần trăm cũ.
-    /// </summary>
     public static class TienDoGro
     {
         private static readonly KeyValuePair<string, double>[] Buoc =
@@ -31,7 +27,6 @@ namespace ZwCadPlugin.Core
 
         private static KeyValuePair<string, double> P(string ten, double s) => new KeyValuePair<string, double>(ten, s);
 
-        /// <summary>Bỏ phần đuôi động: "tao entity - bango 12" -> "tao entity", "khac chu (156)" -> "khac chu".</summary>
         public static string Chuan(string ten)
         {
             ten = ten ?? "";
@@ -45,7 +40,6 @@ namespace ZwCadPlugin.Core
             return ten.Trim();
         }
 
-        /// <summary>Phần trăm đã xong KHI BẮT ĐẦU mốc này (0..100); "ket thuc" = 100; mốc lạ -> null.</summary>
         public static int? PhanTram(string ten)
         {
             string c = Chuan(ten);

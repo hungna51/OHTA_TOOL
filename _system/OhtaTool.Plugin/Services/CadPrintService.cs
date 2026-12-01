@@ -19,7 +19,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>Một trang in: cửa sổ (WCS) của Model hoặc Extents.</summary>
     public sealed class PlotPage
     {
         public Point2d LowerLeft, UpperRight;
@@ -29,7 +28,6 @@ namespace OhtaTool.Plugin.Services
         public double FrameHeightCad;
     }
 
-    /// <summary>Máy in / khổ giấy / bảng ctb đang có trên máy (PlotSettingsValidator).</summary>
     public sealed class CadPlotCatalog : IPlotCatalog
     {
         private readonly Dictionary<string, IList<string>> _mediaCache =
@@ -38,10 +36,6 @@ namespace OhtaTool.Plugin.Services
         public IList<string> Devices { get; }
         public IList<string> StyleSheets { get; }
 
-        /// <summary>
-        /// PlotSettings(true) không thuộc bản vẽ nào nên validator của ZWCAD lấy WorkingDatabase: NULL (tab Start, hoặc bản vẽ
-        /// đang mở dở trong lúc ZWCAD hiện hộp thoại) là access violation làm sập CAD, try/catch không bắt được (crash 30/11/2026).
-        /// </summary>
         private static bool SanSang
         {
             get
@@ -100,17 +94,14 @@ namespace OhtaTool.Plugin.Services
             }
             catch (Exception)
             {
-                // Máy in lỗi / không mở được -> không có khổ nào
             }
             _mediaCache[device] = list;
             return list;
         }
     }
 
-    /// <summary>Các thao tác CAD của tab PRINT: đọc page setup, gom khung, in PlotEngine ra PDF.</summary>
     public static class CadPrintService
     {
-        /// <summary>Page setup của layout Model. Thông số trống / máy in "None" -> null.</summary>
         public static PrintParams ReadDrawingParams(CadDocument doc)
         {
             var p = new PrintParams();
@@ -163,10 +154,6 @@ namespace OhtaTool.Plugin.Services
             return names;
         }
 
-        /// <summary>
-        /// Khung in: LWPOLYLINE kín, 4 đỉnh, trên layer khung, trong Model. pickByUser = người dùng quét chọn,
-        /// ngược lại lấy hết. Trả null nếu người dùng huỷ chọn.
-        /// </summary>
         public static List<FrameRect> CollectFrames(CadDocument doc, string layer, bool pickByUser)
         {
             Editor ed = doc.Editor;
@@ -217,7 +204,6 @@ namespace OhtaTool.Plugin.Services
             return frames;
         }
 
-        /// <summary>Tắt plottable các layer CANH_BAO_* và GRO_XEP_NHOM (giống GRO, không bật lại).</summary>
         public static void DisablePlotOnWarningLayers(CadDocument doc)
         {
             Database db = doc.Database;
@@ -237,12 +223,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// In mỗi trang ra một file PDF (pdfPaths[i]). Thông số chung + driver máy in dựng MỘT lần, mỗi trang
-        /// chỉ đổi cửa sổ / hướng giấy. Không in nhiều trang trong một document: PlotEngine khi đó xuất DWF
-        /// nhiều trang dù máy in là PDF (lỗi thật 04/11/2026). File ra không phải PDF -> ném lỗi.
-        /// afterPage(số trang đã xong) trả false -> dừng, ném OperationCanceledException.
-        /// </summary>
         public static void PlotPagesToPdfFiles(CadDocument doc, PrintParams p, IList<PlotPage> pages, IList<string> pdfPaths,
             Func<int, bool> afterPage = null)
         {
@@ -266,7 +246,6 @@ namespace OhtaTool.Plugin.Services
                     var lo = (Layout)tr.GetObject(ms.LayoutId, OpenMode.ForRead);
                     PlotSettingsValidator psv = PlotSettingsValidator.Current;
 
-                    // Bộ thông số chung dựng một lần (nạp driver máy in một lần)
                     var template = new PlotSettings(lo.ModelType);
                     settings.Add(template);
                     template.CopyFrom(lo);
@@ -274,7 +253,6 @@ namespace OhtaTool.Plugin.Services
                     psv.SetUseStandardScale(template, true);
                     psv.SetStdScaleType(template, StdScaleType.ScaleToFit);
                     psv.SetPlotCentered(template, true);
-                    // Bản vẽ kiểu đặt tên (.stb) không nhận .ctb (và ngược lại): giữ bảng của page setup, báo
                     if (!string.IsNullOrWhiteSpace(p.StyleSheet))
                     {
                         if (PrintCore.StyleSheetMatchesMode(p.StyleSheet, db.PlotStyleMode))
@@ -282,11 +260,9 @@ namespace OhtaTool.Plugin.Services
                         else
                             CadCompat.WriteMessage($"\n[OI] Bản vẽ dùng kiểu in {(db.PlotStyleMode ? ".ctb" : ".stb")}, không áp được {p.StyleSheet} → giữ bảng của bản vẽ.\n");
                     }
-                    // PlotPlotStyles = áp bảng kiểu in khi in; không bật ShowPlotStyles để tránh dư chi phí hiển thị
                     template.PlotPlotStyles = true;
                     template.ShowPlotStyles = false;
                     template.PrintLineweights = p.Lineweights ?? true;
-                    // PlotPaperSize là kích thước khổ chưa xoay: khổ ngang mà cần dọc (hoặc ngược lại) thì xoay 90°
                     bool paperIsLandscape = template.PlotPaperSize.X > template.PlotPaperSize.Y;
 
                     var piv = new PlotInfoValidator { MediaMatchingPolicy = MatchingPolicy.MatchEnabled };
@@ -315,7 +291,6 @@ namespace OhtaTool.Plugin.Services
                     tr.Commit();
                 }
 
-                // Nếu AutoCAD bật Plot Stamp Log với đường dẫn tương đối ("plot.log"), CWD ở Program Files sẽ lỗi không ghi được -> chuyển tạm sang thư mục tạm.
                 try
                 {
                     string tempOutDir = System.IO.Path.GetDirectoryName(pdfPaths[0]);
@@ -342,7 +317,6 @@ namespace OhtaTool.Plugin.Services
                         pe.EndPlot(null);
                     }
                     EnsurePdf(pdfPaths[i], i + 1);
-                    // Báo tiến độ (số trang đã xong); false = người dùng bấm Huỷ
                     if (afterPage != null && !afterPage(i + 1))
                         throw new OperationCanceledException();
                 }
@@ -368,7 +342,6 @@ namespace OhtaTool.Plugin.Services
                 throw new System.IO.IOException($"Trang {pageNo} in ra không phải PDF — kiểm tra máy in đã chọn có phải máy in PDF.");
         }
 
-        /// <summary>Ma trận WCS -> DCS của khung nhìn hiện hành (SetPlotWindowArea nhận toạ độ DCS).</summary>
         private static Matrix3d WcsToDcs(CadDocument doc)
         {
             using (ViewTableRecord vtr = doc.Editor.GetCurrentView())
@@ -381,7 +354,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>Tên layer trong SelectionFilter là mẫu wildcard: thoát các ký tự đặc biệt bằng `.</summary>
         private static string EscapeWildcards(string layer)
         {
             const string special = "#@.*?~[]-,`";

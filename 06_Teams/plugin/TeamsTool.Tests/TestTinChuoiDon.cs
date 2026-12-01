@@ -7,10 +7,6 @@ using TeamsTool.Core;
 
 namespace TeamsTool.Tests
 {
-    /// <summary>
-    /// Test tin chuỗi đơn (TinChuoiDon). Chạy trước Main bằng ModuleInitializer để khỏi sửa Program.cs;
-    /// có ca hỏng thì thoát mã 1 như Program.
-    /// </summary>
     internal static class TestTinChuoiDon
     {
         private static int _hong;

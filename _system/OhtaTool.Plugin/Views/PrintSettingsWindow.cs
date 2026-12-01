@@ -9,10 +9,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Bộ ô nhập một PrintParams. allowUnset = cấu hình có tên: mỗi ô có lựa chọn "(không đặt)" = null,
-    /// ô tick 3 trạng thái (ô vuông đặc = không đặt).
-    /// </summary>
     internal sealed class PrintParamsEditor
     {
         public const string Unset = "(không đặt)";
@@ -79,7 +75,6 @@ namespace OhtaTool.Plugin.Views
             if (_allowUnset)
                 list.Add(Unset);
             list.AddRange(items ?? new List<string>());
-            // Giá trị đã lưu mà máy này không có vẫn giữ lại để không mất cấu hình
             if (!string.IsNullOrWhiteSpace(current) && !list.Any(i => string.Equals(i, current, StringComparison.OrdinalIgnoreCase)))
                 list.Add(current);
             cb.ItemsSource = list;
@@ -102,7 +97,6 @@ namespace OhtaTool.Plugin.Views
         }
     }
 
-    /// <summary>Cửa sổ ⚙ của tab PRINT: mặc định, layer khung ưu tiên, cấu hình in có tên.</summary>
     internal static class PrintSettingsWindow
     {
         public static bool Show(PrintSettingsData data, IPlotCatalog catalog, Brush accent, out PrintSettingsData saved)
@@ -241,7 +235,6 @@ namespace OhtaTool.Plugin.Views
             return true;
         }
 
-        /// <summary>Thêm (existing = null) hoặc sửa một cấu hình. Trả null nếu huỷ.</summary>
         private static PrintProfile EditProfile(PrintProfile existing, IList<PrintProfile> all, IPlotCatalog catalog, Brush accent)
         {
             Window w = DialogKit.NewWindow(existing == null ? "Thêm cấu hình in" : "Sửa cấu hình in", 420);

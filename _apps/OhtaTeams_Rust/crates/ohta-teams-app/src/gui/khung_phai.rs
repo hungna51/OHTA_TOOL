@@ -1,5 +1,3 @@
-//! Các khung gắn bên phải nội dung (📁 Đơn, 💬 Trợ lý): mỗi khung bật / tắt và kéo giãn riêng.
-//! CayDon: cây thư mục đơn kiểu Explorer của VS Code, thư mục đơn nổi bật theo trạng thái trên Teams.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -10,7 +8,6 @@ use ohta_teams_core::config;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::DonTeams;
 
-/// Khung có tay kéo ở mép trái; bề rộng lưu registry theo `khoa`.
 #[component]
 pub fn KhungKeo(rong: Signal<u32>, khoa: &'static str, children: Element) -> Element {
     let mut rong = rong;
@@ -24,7 +21,6 @@ pub fn KhungKeo(rong: Signal<u32>, khoa: &'static str, children: Element) -> Ele
                 onmousedown: move |e| keo.set(Some((e.client_coordinates().x, rong()))),
             }
             if keo().is_some() {
-                // lớp phủ bắt chuột khi đang kéo
                 div {
                     style: "position:fixed;inset:0;z-index:2000;cursor:col-resize;",
                     onmousemove: move |e| {
@@ -65,7 +61,6 @@ pub fn mau_cham(d: &DonTeams) -> &'static str {
     }
 }
 
-/// Con của một thư mục: thư mục trước, rồi tệp; theo tên.
 fn con_cua(p: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).collect();
     v.sort_by_key(|x| (!x.is_dir(), x.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()));
@@ -81,7 +76,6 @@ pub fn CayDon() -> Element {
     let mut tick = use_signal(|| 0u32);
     let _ = tick();
     let goc = PathBuf::from(config::thu_muc_goc().trim());
-    // đơn của danh sách đơn (ô 0), dù đang xem danh sách nào
     let don: Vec<DonTeams> = crate::gui::du_lieu_o(state, 0).map(|x| x.2).unwrap_or_default();
     let theo_ten: HashMap<String, DonTeams> = don.iter().map(|d| (d.title.clone(), d.clone())).collect();
     let q = bo_dau(&loc());
@@ -135,13 +129,10 @@ pub fn CayDon() -> Element {
     }
 }
 
-/// Tham số chọn tệp của Explorer. Ngoặc kép chỉ bọc đường dẫn: để Command tự bọc cả `/select,…` (đường dẫn có
-/// khoảng trắng) thì Explorer không hiểu và mở thư mục Tài liệu.
 fn tham_so_chon(p: &Path) -> String {
     format!("/select,\"{}\"", p.display().to_string().replace('/', "\\"))
 }
 
-/// Nút nhỏ hiện khi rê chuột: 📂 mở trong Explorer, 💬 gửi đường dẫn sang Trợ lý.
 fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
     let (p1, p2) = (p.clone(), p.clone());
     rsx! {
@@ -172,7 +163,6 @@ fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
     }
 }
 
-/// Dòng thư mục đơn (cấp 1): nổi bật, chấm màu trạng thái, người triển khai, hạn.
 fn dong_don(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Option<DonTeams>) -> Element {
     let dang_mo = mo().contains(&p);
     let ten = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -225,7 +215,6 @@ fn dong_don(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d
     }
 }
 
-/// Các con của thư mục `p` ở độ sâu `sau` (đọc lúc mở).
 fn cay_con(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sau: usize) -> Element {
     let ds = con_cua(&p);
     let le = 10 + sau * 14;
@@ -240,7 +229,6 @@ fn cay_con(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, sa
                 let ten = c.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 let c_bam = c.clone();
                 let c_con = c.clone();
-                // chuột phải: chỉ gói <mã>.zip ngay trong thư mục đơn
                 let zip_don = (sau == 1 && bieu_tuong(&c) == "🗜" && c.file_stem() == p.file_name()).then(|| p.clone());
                 rsx! {
                     div {

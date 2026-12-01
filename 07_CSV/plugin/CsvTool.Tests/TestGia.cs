@@ -7,10 +7,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Tests
 {
-    /// <summary>
-    /// Tính giá. Bảng giá dưới đây là SỐ GIẢ (repo public, không để giá thật). Các ca mẫu lấy từ việc chạy
-    /// đúng mã nguồn web price-calc (lib/calculate.ts + form) trên chính bảng giá giả này.
-    /// </summary>
     internal static partial class Program
     {
         private static DongBangGia DongGia(string v, double d, double dg, double u, double c, double l, double t, double vat, double ty) =>
@@ -25,7 +21,6 @@ namespace CsvTool.Tests
             b.PitchiTrongLuong.AddRange(new[] { 0.8, 1, 1.5, 2 });
             b.PitchiChieuDai.AddRange(new[] { 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5 });
             b.HeSoCuon.AddRange(new[] { 0.4, 0.5, 0.75, 1, 1.5, 2 });
-            // tên như bảng HeSoGiaCong trên database; code lưu Non / NonLech / KakumaruLech
             b.HeSoGiaCong["Pitchi"] = 1; b.HeSoGiaCong["Nón"] = 1.5; b.HeSoGiaCong["Nón lệch"] = 2; b.HeSoGiaCong["Kakumaru"] = 1.2; b.HeSoGiaCong["Kakumaru lệch"] = 1.8;
             b.CongTyUuDai["UD"] = true; b.CongTyUuDai["TH"] = false; b.CongTyUuDai["DB1"] = false; b.CongTyUuDai["DB2"] = false;
             b.DacBiet["DB1"] = new CongTyDacBiet { DonGiaTamDon = 260, DonGiaTamGiaCong = 330, SoSanhGiaThuong = false };
@@ -33,16 +28,15 @@ namespace CsvTool.Tests
             return b;
         }
 
-        // vật liệu|dày|x|y|q|lỗ nhỏ|lỗ lớn|tapu|sara|bẻ|pitchi lần|pitchi dài|loại|cuộn|vát|đặt ngoài|chế độ|giá tối thiểu 250/5000|công ty|giá 1 tấm|all-in
         private static readonly string[] CaWeb =
         {
             "SUS304|3|1219|1072|106|0|0|0|1|2*4500;1*6000;4*3000|0|4200|Kakumaru|0|0|0|0|0|UD|113340|12014040",
             "SS400|12|301.1|1219|2|0|0|0|0|1*3999|0|829|Kakumaru|0|0|180|0|0|DB1|11690|23380",
-            "SUS304|3|575|193|1|0|0|0|0||3|100|Pitchi|6000|0|0|1|1|UD|4660|4660",   // che do 1 co chu y khac web (4380 + 15% VL)
+            "SUS304|3|575|193|1|0|0|0|0||3|100|Pitchi|6000|0|0|1|1|UD|4660|4660",
             "SS400|3.2|86.8|200|1|10|0|0|0|1*1950;2*999|0|5000|Kakumaru|0|0|0|0|0|DB2|160|160",
             "SS400|6|30|1166|5|0|0|0|0||0|5900|KakumaruLech|0|0|0|0|0|DB1|520|2600",
             "SUS304|9|86.8|1076|3|10|0|2|0|3*2999;1*718|0|830|KakumaruLech|0|0|0|0|0|TH|26390|79170",
-            "SS400|6|30|65|36|0|0|0|0||0|4200|KakumaruLech|0|0|0|0|1|TH|170|6120",   // gia that 40: 40 + 5000/36 -> 170, thu them 4 680 <= 5 000
+            "SS400|6|30|65|36|0|0|0|0||0|4200|KakumaruLech|0|0|0|0|1|TH|170|6120",
             "SS400|6|575|1219|3|2|0|0|3||0|829|Non|6000|0|0|2|0|UD|4510|13530",
         };
 
@@ -62,7 +56,7 @@ namespace CsvTool.Tests
                     CheDoTinh = int.Parse(o[16]), CongTy = o[18],
                 };
                 foreach (string x in o[9].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) { var p = x.Split('*'); v.Be.Add((SoCa(p[0]), SoCa(p[1]))); }
-                b.GiaToiThieu = o[17] == "1" ? 250 : 0; b.BuToiDa = o[17] == "1" ? 5000 : 0;   // các ca web gốc chưa có giá tối thiểu
+                b.GiaToiThieu = o[17] == "1" ? 250 : 0; b.BuToiDa = o[17] == "1" ? 5000 : 0;
                 var r = TinhGia.Tinh(v, b);
                 Kiem("Web: " + o[0] + " " + o[1] + " " + o[18] + " che do " + o[16], r.Kq == null ? r.Loi : r.Kq.Gia1Tam + "/" + r.Kq.AllIn, o[19] + "/" + o[20]);
             }
@@ -99,7 +93,6 @@ namespace CsvTool.Tests
             var tong = TinhGia.TongTien(new[] { tay, TamGia("B", "100"), TamGia("C") });
             Kiem("TongTien: don gia x Q, bo tam chua co gia", tong.Tong + "|" + tong.CoGia, "36300|2");
 
-            // SS400 6 x 575 x 1219, Q=3: thuong (585*1229*6*7.85/1e6)*3 = 101.59; dac biet (581*1225)*... *3 = 100.57; SUS 3 = 51.31
             TamXuat TamKg(string n) => new TamXuat { N = n, M = "SS400", T = "6.0", Q = "3", X = "575", Y = "1219", Tt = new ThongTinTam { CheDoTinh = "0" } };
             var kDon = TamKg("K1"); var kGc = TamKg("K2"); kGc.Tt.Tappu = 2;
             var kSus = TamKg("K3"); kSus.M = "SUS304"; kSus.T = "3"; var kThieu = TamKg("K4"); kThieu.M = "SPCC";
@@ -120,7 +113,6 @@ namespace CsvTool.Tests
             Kiem("ChuanDoDay: giu so le co san", PhanTichKhung.ChuanDoDay("1.25"), "1.25");
             Kiem("ChuanDoDay: sai -> null", PhanTichKhung.ChuanDoDay("abc") ?? PhanTichKhung.ChuanDoDay("0") ?? PhanTichKhung.ChuanDoDay("-1") ?? PhanTichKhung.ChuanDoDay(""), null);
 
-            // de xuat gia toi thieu: gia that|SL|gia 1 tam (bang vi du trong de xuat + 2 ca bien)
             foreach (string ca in new[] { "120|10|250", "120|38|250", "120|39|240", "120|50|220", "120|100|170", "120|500|130", "200|50|250", "200|150|230", "50|30|210", "50|100|100", "120|1000|120", "300|5|300" })
             {
                 double[] c = ca.Split('|').Select(SoCa).ToArray();
@@ -135,7 +127,6 @@ namespace CsvTool.Tests
             b.GiaToiThieu = 250; b.BuToiDa = 5000;
             TinhGia.ApDung(new[] { tamNho }, dNho, b);
             Kiem("ApDung: luon ap gia toi thieu, Q=1 -> 250", giaNho != "250" && tamNho.Tt.GiaBaoGia == "250", true);
-            // tam tinh theo kg (DB1, SS400 3.2 x 30 x 30, Q=2): mac dinh van ap, tick khong ap thi giu gia theo kg
             var vKg = new DauVaoGia { VatLieu = "SS400", DoDay = 3.2, X = 30, Y = 30, SoLuong = 2, CongTy = "DB1" };
             var kqKg = TinhGia.Tinh(vKg, b).Kq;
             vKg.KhongToiThieuKg = true;
@@ -246,7 +237,6 @@ namespace CsvTool.Tests
             Kiem("Cuon: khong dong tam", PhanTichHinh.LoaiCuonTuHinh(lechTam, 1141.97, 265, 3.2), null);
             var lechGoc = MatCat(365, 3.2, 180); lechGoc[1].Goc = 90;
             Kiem("Cuon: khac goc", PhanTichHinh.LoaiCuonTuHinh(lechGoc, 1141.97, 265, 3.2), null);
-            // cung 90° tâm (0,0), đuôi thẳng 50 tiếp tuyến tại đầu (R,0): dài giữa = 90°·R + 50
             var cungDuoi = new List<CungHinh> {
                 new CungHinh { R = 100, Goc = 90, X1 = 100, Y1 = 0, X2 = 0, Y2 = 100 },
                 new CungHinh { R = 96.8, Goc = 90, X1 = 96.8, Y1 = 0, X2 = 0, Y2 = 96.8 } };
@@ -257,8 +247,6 @@ namespace CsvTool.Tests
             Kiem("Cuon: chi 1 net thang khong tinh", PhanTichHinh.LoaiCuonTuHinh(cungDuoi, daiDuoi, 20, 3.2, duoi.Take(1).ToList()), null);
             var napCuoi = new List<NetBe> { new NetBe { X1 = 100, Y1 = 0, X2 = 50, Y2 = 0 }, new NetBe { X1 = 96.8, Y1 = 0, X2 = 46.8, Y2 = 0 } };
             Kiem("Cuon: doan theo ban kinh khong phai phan thang", PhanTichHinh.LoaiCuonTuHinh(cungDuoi, daiDuoi, 20, 3.2, napCuoi), null);
-            // cuộn + chân bẻ 90° (giống 131190-5): cung trong R96.8 0–90°, cung ngoài R100 dừng ở x = 3.2,
-            // chân theo hướng bán kính: mặt ngoài 50 từ đầu cung trong, mặt trong từ đầu cung ngoài; đầu kia có nắp dày t
             double gocNgoai = Math.Acos(3.2 / 100) * 180 / Math.PI, yNgoai = Math.Sqrt(100 * 100 - 3.2 * 3.2);
             var cungChan = new List<CungHinh> {
                 new CungHinh { R = 100, Goc = gocNgoai, X1 = 100, Y1 = 0, X2 = 3.2, Y2 = yNgoai },
@@ -270,7 +258,6 @@ namespace CsvTool.Tests
             Kiem("Cuon + chan be: tru 2 x denta", PhanTichHinh.LoaiCuonTuHinh(cungChan, daiChan, 20, 3.2, chan, v90), "r1");
             Kiem("Cuon + chan be: khong co V= cung goc thi khong nhan", PhanTichHinh.LoaiCuonTuHinh(cungChan, daiChan, 20, 3.2, chan, new List<(double, double)> { (120.0, 2.6) }), null);
             Kiem("Cuon + chan be: chi cung van nhan khi X bang cung", PhanTichHinh.LoaiCuonTuHinh(cungChan, Math.PI / 2 * 98.4, 20, 3.2, chan, v90), "r1");
-            // 2 chân: chân 1 đi lên, góc 90° rồi chân 2 sang trái; mặt ngoài góc 2 là phía x = 3.2 nên chân 1 dài 53.2
             var chan2 = new List<NetBe> {
                 new NetBe { X1 = 0, Y1 = 96.8, X2 = 0, Y2 = 146.8 }, new NetBe { X1 = 3.2, Y1 = yNgoai, X2 = 3.2, Y2 = 150 },
                 new NetBe { X1 = 0, Y1 = 146.8, X2 = -40, Y2 = 146.8 }, new NetBe { X1 = 3.2, Y1 = 150, X2 = -40, Y2 = 150 },
@@ -312,7 +299,7 @@ namespace CsvTool.Tests
             var hinhSara = new DuLieuHinh { HandleKhung = 1 };
             hinhSara.Net.Add(new NetCat { Handle = 1, Loai = "LWPOLYLINE", Kin = true, DoDai = 400, Diem = new List<(double X, double Y)> { (0, 0), (100, 0), (100, 100), (0, 100), (0, 0) } });
             hinhSara.ChuTrongKhung.Add(new ChuHinh { Lop = "1-SUNPOU", NoiDung = "2x2-∅8孔皿モミ" });
-            hinhSara.ChuDanTrong.Add("2x2-∅8孔皿モミ");   // leader của chính ghi chú trên
+            hinhSara.ChuDanTrong.Add("2x2-∅8孔皿モミ");
             hinhSara.ChuDanTrong.Add("2-∅6皿もみ");
             var kqSara = PhanTichHinh.Chay(hinhSara, 0.05, 0, (a, c) => null);
             Kiem("Sara: quet ra so lo + loai s, leader khong dem trung", kqSara.Tam == null ? "loi" : kqSara.Tam.Sara + "|" + kqSara.Tam.LoaiGiaCong, "6|s");

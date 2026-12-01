@@ -12,10 +12,6 @@ using AiTool.Views;
 
 namespace AiTool.Services
 {
-    /// <summary>
-    /// Quản lý cửa sổ nổi Photo to DXF (modeless giống KtWindow): icon P2D riêng trên Taskbar,
-    /// Ghim nổi trên CAD, nhớ vị trí/kích thước, bấm X chỉ ẩn cửa sổ để hàng chờ tiếp tục chạy ngầm.
-    /// </summary>
     public static class PhotoToDxfHost
     {
         private const string AppUserModelIdP2D = "OhtaTool.AiTool.PhotoToDxfWindow";

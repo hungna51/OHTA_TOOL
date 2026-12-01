@@ -34,9 +34,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin
 {
-    /// <summary>
-    /// Lớp cầu nối đồng nhất các thao tác nền tảng giữa ZWCAD 2026 và AutoCAD.
-    /// </summary>
     public static class CadCompat
     {
         public const string RegistrySubKey = @"Software\OFT_Lisp\OhtaTool";
@@ -53,17 +50,11 @@ namespace OhtaTool.Plugin
         public static CadDocument ActiveDocument =>
             CadApp.DocumentManager?.MdiActiveDocument;
 
-        /// <summary>
-        /// Khóa Document hiện hành khi thao tác Database từ giao diện Modeless PaletteSet.
-        /// </summary>
         public static IDisposable LockActiveDocument()
         {
             return ActiveDocument?.LockDocument();
         }
 
-        /// <summary>
-        /// Mở hộp thoại WPF dạng Modal gắn đúng cửa sổ cha của ZWCAD / AutoCAD.
-        /// </summary>
         public static bool? ShowModalDialog(System.Windows.Window window)
         {
             if (window == null)
@@ -79,9 +70,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        /// <summary>
-        /// Ghi thông báo ra dòng lệnh CAD.
-        /// </summary>
         public static void WriteMessage(string message)
         {
             try
@@ -90,13 +78,9 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Bỏ qua nếu chưa có bản vẽ đang mở
             }
         }
 
-        /// <summary>
-        /// Gửi chuỗi lệnh thực thi xuống dòng lệnh CAD (tự động đưa focus về vùng vẽ cho entsel/ssget).
-        /// </summary>
         public static void SendCommand(string macro)
         {
             if (string.IsNullOrWhiteSpace(macro))
@@ -120,9 +104,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        /// <summary>
-        /// Xác định thư mục gốc OHTA_TOOL/ từ vị trí DLL hoặc khóa Registry do OHTA_Loader.lsp lưu.
-        /// </summary>
         public static string GetRootDirectory()
         {
             string regRoot = null;
@@ -135,7 +116,6 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Bỏ qua lỗi đọc Registry
             }
 
             string asmPath = null;
@@ -147,7 +127,6 @@ namespace OhtaTool.Plugin
             {
             }
 
-            // Ưu tiên tìm ngược từ chính vị trí OHTATOOL.dll để nếu người dùng có nhiều bản sao vẫn lấy đúng bản đang chạy
             string fromAsm = ModuleDiscovery.ResolveRootDirectory(asmPath, null);
             if (!string.IsNullOrEmpty(fromAsm))
                 return fromAsm;

@@ -12,13 +12,6 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.Views
 {
-    /// <summary>
-    /// Nội dung "Cài đặt ghi chú" (từ điển Nhật → Việt + đồng bộ Google Sheet). Mục 195:
-    /// dùng chung cho tab Ghi chú của cửa sổ ⚙ Cài đặt GURO và hộp thoại NoteDictionaryWindow
-    /// (bảng DST). Mục 196: kiểu bảng "Danh sách góc bẻ thử" của Fname — ô Tìm, bảng chỉ xem,
-    /// bấm đúp để sửa / xóa trong NoteTuWindow. Nơi chứa đặt nút ➕ Thêm (ThemTu), Khôi phục
-    /// (KhoiPhuc) và Lưu (LuuAsync) ở thanh đáy.
-    /// </summary>
     public partial class NoteDictionaryPanel : UserControl
     {
         private ObservableCollection<NoteDictionaryItem> _items;
@@ -26,10 +19,6 @@ namespace ZwCadPlugin.Views
 
         private bool _daMo;
 
-        /// <summary>
-        /// Panel đã hiện ít nhất một lần (ô link / cờ đã được nạp). Chưa hiện thì LuuAsync
-        /// bỏ qua — nếu không sẽ ghi đè link Google Sheet bằng ô trống.
-        /// </summary>
         public bool DaMo => _daMo;
 
         public NoteDictionaryPanel()
@@ -39,19 +28,16 @@ namespace ZwCadPlugin.Views
             Loaded += Panel_Loaded;
         }
 
-        /// <summary>Cửa sổ chứa panel — làm chủ cho MessageBox.</summary>
         private Window Chu => Window.GetWindow(this);
 
         private void Panel_Loaded(object sender, RoutedEventArgs e)
         {
-            // Nằm trong TabControl thì Loaded chạy mỗi lần chọn tab -> chỉ khởi tạo lần đầu
             if (_daMo) return;
             _daMo = true;
             TxtSheetUrl.Text = JapanNoteTranslator.GetSheetUrl();
             ChkAutoUpload.IsChecked = JapanNoteTranslator.GetAutoUpload();
             HienNgayCapNhat();
             TxtTim.Focus();
-            // Mục 197: không tự tải mỗi lần mở nữa — tab Guro tự tải 1 lần mỗi ngày (như Fname)
         }
 
         private void HienNgayCapNhat()
@@ -213,7 +199,6 @@ namespace ZwCadPlugin.Views
             }
         }
 
-        /// <summary>Lọc theo ô Tìm: mọi từ (cách nhau dấu cách) phải có trong Nhật hoặc Việt.</summary>
         private bool KhopTim(object o)
         {
             string tim = TxtTim?.Text?.Trim();
@@ -228,7 +213,6 @@ namespace ZwCadPlugin.Views
             CapNhatThongKe();
         }
 
-        /// <summary>Nút ➕ Thêm từ của nơi chứa: thêm mới, trùng cụm từ Nhật thì cập nhật nghĩa.</summary>
         public void ThemTu()
         {
             var w = new NoteTuWindow(null, null, false) { Owner = Chu };
@@ -250,7 +234,6 @@ namespace ZwCadPlugin.Views
             CapNhatThongKe();
         }
 
-        /// <summary>Bấm đúp một dòng: sửa hoặc xóa.</summary>
         private void Dgr_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (!(DgrDictionary.SelectedItem is NoteDictionaryItem item)) return;
@@ -269,7 +252,6 @@ namespace ZwCadPlugin.Views
             CapNhatThongKe();
         }
 
-        /// <summary>Nút ⟲ Khôi phục mặc định của nơi chứa.</summary>
         public void KhoiPhuc()
         {
             var res = MessageBox.Show(Chu,
@@ -285,20 +267,16 @@ namespace ZwCadPlugin.Views
             }
         }
 
-        /// <summary>Lưu link Sheet, các cờ và từ điển; bật tự đẩy lên thì đẩy lên Google Sheet.</summary>
         public async Task LuuAsync()
         {
             if (!_daMo) return;
 
-            // Lưu URL Google Sheet và các cờ cấu hình
             JapanNoteTranslator.SetSheetUrl(TxtSheetUrl.Text?.Trim());
             JapanNoteTranslator.SetAutoUpload(ChkAutoUpload.IsChecked == true);
 
-            // Lọc các dòng hợp lệ và lưu vào từ điển & Registry
             var validItems = _items.Where(x => !string.IsNullOrWhiteSpace(x.Japanese)).ToList();
             JapanNoteTranslator.SaveItems(validItems);
 
-            // Nếu người dùng bật tự động đẩy lên Google Sheet khi Lưu
             if (ChkAutoUpload.IsChecked == true && validItems.Count > 0)
             {
                 string scriptUrl = JapanNoteTranslator.GetScriptUrl();

@@ -4,17 +4,11 @@ using System.Linq;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// Mốc làm đơn → các cột đơn tự đổi (GLOSSARY: Người triển khai, Người check, Trạng thái đơn):
-    /// bắt đầu làm = Người triển khai + bỏ "Chưa triển khai", thêm "Đang triển khai"; gửi check = Người check + bỏ "Chưa / Đang triển khai", thêm "Đang check".
-    /// Cột người ghi đè (báo cũ → mới); đơn Đã hoàn thành / STOP thì không đổi Trạng thái. Không đụng ステータス.
-    /// </summary>
     public static class MocDon
     {
         public const string BatDau = "bat_dau", GuiCheck = "gui_check";
         public const string DangTrienKhai = "Đang triển khai", DangCheck = "Đang check";
 
-        /// <summary>Thay đổi cần ghi (cho SuaDon.Body) + dòng báo. maNguoi null = không đổi cột người.</summary>
         public static (List<KeyValuePair<CotList, object>> Doi, List<string> Bao) Tinh(List<CotList> cots, DonTeams d, string moc, string maNguoi, string tenNguoi)
         {
             var doi = new List<KeyValuePair<CotList, object>>();
@@ -51,7 +45,6 @@ namespace TeamsTool.Core
                 bao.Add(ct.TieuDe + " đang " + HienTt(cuTt) + " — không đổi.");
             else
             {
-                // "Chưa triển khai" hết đúng ở cả 2 mốc; gửi check thì "Đang triển khai" cũng hết
                 bool Bo(string x) => PhanTichTeams.BoDau(x) == "chua trien khai" || (moc == GuiCheck && PhanTichTeams.BoDau(x) == PhanTichTeams.BoDau(DangTrienKhai));
                 var moi = ct.ChonNhieu ? cuTt.Where(x => !Bo(x)).ToList() : new List<string>();
                 if (!moi.Contains(chon)) moi.Add(chon);

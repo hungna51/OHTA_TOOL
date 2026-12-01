@@ -1,6 +1,3 @@
-//! Bộ lọc kiểu Microsoft Teams cho một danh sách: mỗi cột tích chọn giá trị (khớp bất kỳ giá trị nào),
-//! cột ngày lọc theo khoảng; giữa các cột phải khớp tất cả. Mỗi danh sách một bộ lọc, lưu trên máy ở
-//! %LOCALAPPDATA%\OHTA_TOOL\teams\bo_loc.json dạng {"<list_id>": BoLoc}.
 
 use std::collections::BTreeMap;
 
@@ -10,21 +7,17 @@ use serde::{Deserialize, Serialize};
 use crate::models::{CotList, DonTeams};
 use crate::table_rules::tach_nhan;
 
-/// Giá trị đặc biệt trong cột người: người đang đăng nhập.
 pub const TOI: &str = "@Tôi";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BoLoc {
-    /// tên cột → các giá trị đã tích ("" = ô trống)
     #[serde(default)]
     pub chon: BTreeMap<String, Vec<String>>,
-    /// tên cột ngày → (từ, đến) dạng yyyy-mm-dd, chuỗi rỗng = không giới hạn đầu đó
     #[serde(default)]
     pub ngay: BTreeMap<String, (String, String)>,
 }
 
 impl BoLoc {
-    /// Số cột đang lọc.
     pub fn so_cot(&self) -> usize {
         self.chon.values().filter(|v| !v.is_empty()).count()
             + self.ngay.values().filter(|(a, b)| !a.is_empty() || !b.is_empty()).count()
@@ -71,7 +64,6 @@ fn o(d: &DonTeams, c: &CotList) -> String {
     s.replace('\n', " ").trim().to_string()
 }
 
-/// Các giá trị để tích của một ô: cột người / lựa chọn tách theo ", ", cột khác là cả ô. Ô trống → rỗng.
 pub fn gia_tri(d: &DonTeams, c: &CotList) -> Vec<String> {
     let s = o(d, c);
     if s.is_empty() {
@@ -83,13 +75,11 @@ pub fn gia_tri(d: &DonTeams, c: &CotList) -> Vec<String> {
     }
 }
 
-/// Ngày của ô cột ngày (dạng hiển thị "dd/MM/yyyy[ HH:mm]").
 pub fn ngay_cua(d: &DonTeams, c: &CotList) -> Option<NaiveDate> {
     let s = o(d, c);
     NaiveDate::parse_from_str(s.split_whitespace().next()?, "%d/%m/%Y").ok()
 }
 
-/// Đếm số dòng theo từng giá trị của cột (nhiều nhất trước, rồi theo chữ). "" = ô trống.
 pub fn dem(ds: &[&DonTeams], c: &CotList) -> Vec<(String, usize)> {
     let mut m: BTreeMap<String, usize> = BTreeMap::new();
     for d in ds {
@@ -114,12 +104,10 @@ fn doc_het() -> BTreeMap<String, BoLoc> {
     tep().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-/// Bộ lọc đã lưu của danh sách.
 pub fn doc(list_id: &str) -> BoLoc {
     doc_het().remove(list_id).unwrap_or_default()
 }
 
-/// Lưu bộ lọc của danh sách (ghi tạm rồi đổi tên để không hỏng tệp).
 pub fn ghi(list_id: &str, b: &BoLoc) -> Result<(), String> {
     let f = tep().ok_or("Không có LOCALAPPDATA")?;
     let mut het = doc_het();
@@ -159,17 +147,13 @@ mod tests {
         let b = don("Chưa triển khai", "", "");
         let mut l = BoLoc::default();
         assert!(l.khop(&a, &cots, "An") && l.khop(&b, &cots, "An"));
-        // trong 1 cột: bất kỳ giá trị nào
         l.chon.insert("TT".into(), vec!["Hỏi giá".into(), "Xong".into()]);
         assert!(l.khop(&a, &cots, "An") && !l.khop(&b, &cots, "An"));
-        // giữa các cột: tất cả
         l.chon.insert("NTK".into(), vec![TOI.into()]);
         assert!(l.khop(&a, &cots, "An") && !l.khop(&a, &cots, "Cường"));
-        // ô trống
         let mut t = BoLoc::default();
         t.chon.insert("NTK".into(), vec![String::new()]);
         assert!(!t.khop(&a, &cots, "") && t.khop(&b, &cots, ""));
-        // khoảng ngày; ô không có ngày thì không khớp
         let mut n = BoLoc::default();
         n.ngay.insert("Han".into(), ("2026-11-20".into(), "2026-11-21".into()));
         assert!(n.khop(&a, &cots, "") && !n.khop(&b, &cots, ""));

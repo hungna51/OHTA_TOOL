@@ -17,7 +17,7 @@ namespace CsvTool.Views
             DataContext = vm;
             Resources["Mau"] = vm.AccentBrush;
             vm.DongHien.CollectionChanged += (s, e) => _dangChon = null;
-            Focusable = true;   // bấm thẻ / dòng lỗi xong, Esc trên tab xoá được cloud
+            Focusable = true;
             KeyDown += (s, e) =>
             {
                 if (e.Key != Key.Escape) return;
@@ -27,7 +27,6 @@ namespace CsvTool.Views
             };
         }
 
-        /// <summary>Bấm vào thẻ tấm (kể cả vào ô để sửa) → zoom tới khung; bấm lại cùng thẻ thì không zoom lại.</summary>
         private void TheBam(object sender, MouseButtonEventArgs e)
         {
             if (!((sender as FrameworkElement)?.DataContext is DongTam d) || d == _dangChon) return;
@@ -44,15 +43,13 @@ namespace CsvTool.Views
         private void LoiBam(object sender, MouseButtonEventArgs e)
         {
             if (!((sender as FrameworkElement)?.DataContext is DongLoi l)) return;
-            _dangChon = null;   // bấm lại thẻ của tấm này vẫn zoom về cả tấm
+            _dangChon = null;
             Focus();
             _vm.ChonLoi(l);
         }
 
-        /// <summary>Bấm vào vùng nhập trên thẻ lỗi không zoom bản vẽ và không lấy mất con trỏ.</summary>
         private void ChanBam(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
-        /// <summary>Lăn chuột qua ô chọn đang đóng không được đổi giá trị (làm đổi giá tấm mà không hay).</summary>
         private void ComboKhongLan(object sender, MouseWheelEventArgs e)
         {
             if (sender is ComboBox c && !c.IsDropDownOpen) e.Handled = true;
@@ -89,7 +86,6 @@ namespace CsvTool.Views
         }
 
 
-        // Ô công ty: danh sách nằm ngay dưới ô (không dùng Popup vì chạy trong PaletteSet), con trỏ luôn ở ô gõ
         private void CongTyVao(object sender, KeyboardFocusChangedEventArgs e)
         {
             OCongTy.SelectAll();
@@ -115,7 +111,7 @@ namespace CsvTool.Views
 
         private void CongTyBam(object sender, MouseButtonEventArgs e)
         {
-            if (!((e.OriginalSource as FrameworkElement)?.DataContext is CsvTool.Core.MucCongTy m)) return;   // bấm thanh cuộn thì bỏ qua
+            if (!((e.OriginalSource as FrameworkElement)?.DataContext is CsvTool.Core.MucCongTy m)) return;
             _vm.XongCongTy(m);
             e.Handled = true;
         }
@@ -139,22 +135,20 @@ namespace CsvTool.Views
 
         private void TimPhim(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Escape || _vm.TimKiem == "") return;   // ô trống: Esc đi tiếp để xoá cloud
+            if (e.Key != Key.Escape || _vm.TimKiem == "") return;
             _vm.TimKiem = "";
             e.Handled = true;
         }
 
-        /// <summary>Enter trong ô = ghi ngay (mặc định TextBox chỉ ghi khi rời ô).</summary>
         private void OPhim(object sender, KeyEventArgs e)
         {
             if ((e.Key != Key.Enter && e.Key != Key.Tab) || !(sender is TextBox t) || t.IsReadOnly) return;
             var b = t.GetBindingExpression(TextBox.TextProperty);
             b?.UpdateSource();
             if (b?.Status == System.Windows.Data.BindingStatus.Active) b.UpdateTarget();
-            e.Handled = e.Key == Key.Enter;   // Tab vẫn chuyển sang ô kế tiếp
+            e.Handled = e.Key == Key.Enter;
         }
 
-        /// <summary>DllTabLoader của OHTATOOL gọi bằng phản chiếu để lăn chuột trên PaletteSet.</summary>
         public void ScrollByMouseWheel(int wheelDelta)
         {
             if (wheelDelta == 0) return;

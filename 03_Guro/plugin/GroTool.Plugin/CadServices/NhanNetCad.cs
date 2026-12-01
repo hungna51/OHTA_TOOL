@@ -14,11 +14,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 173 (GĐ 3a): phần CAD của phân loại nét cho nhận Dim — đọc 3 selection set lisp gửi
-    /// (giữ đúng thứ tự ssname), gọi <see cref="PhanLoaiNet.Chay"/>, trả cho lisp
-    /// <c>(lines-cont arcs-cont circles tiny-circles)</c>, circles = <c>(((x y) r ename) ...)</c>.
-    /// </summary>
     public static class NhanNetCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -52,7 +47,6 @@ namespace ZwCadPlugin.CadServices
             return ds;
         }
 
-        /// <summary>Linetype của layer gốc (như (cdr (assoc 6 (tblsearch "LAYER" lay)))) hoặc null.</summary>
         private static string LtLayer(Transaction tr, Database db, string lay)
         {
             var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
@@ -103,7 +97,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        /// <summary>Bản ghi so A/B: khoá = nhóm + handle; trường i = vị trí trong danh sách lisp.</summary>
         public static List<SoSanh.BanGhi> BanGhi(PhanLoaiNet.KetQua kq)
         {
             var ds = new List<SoSanh.BanGhi>();

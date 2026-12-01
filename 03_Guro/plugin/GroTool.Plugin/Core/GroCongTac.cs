@@ -4,25 +4,15 @@ using System.Linq;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Chế độ chạy một bước GRO trong lúc chuyển lisp -> C# (mục 171).</summary>
     public enum CheDoBuoc
     {
-        /// <summary>Chạy bản lisp như cũ.</summary>
         Lisp,
-        /// <summary>C# chỉ tính (không ghi bản vẽ) + lisp chạy; so kết quả, in chỗ lệch, ÁP KẾT QUẢ LISP.</summary>
         AB,
-        /// <summary>Áp kết quả C#.</summary>
         CS,
     }
 
-    /// <summary>
-    /// Mục 171 (GĐ 0): danh sách các bước GRO sẽ chuyển sang C# + đọc/ghi chế độ. Registry
-    /// <c>HKCU\Software\OFT_Lisp\GRO\cs_&lt;buoc&gt;</c> = "lisp" / "ab" / "cs" (lớp CAD đọc/ghi;
-    /// file này chỉ là quy tắc thuần để test).
-    /// </summary>
     public static class GroCongTac
     {
-        /// <summary>Mã bước (dùng trong lisp, registry, tên file dump) -> mô tả. Thứ tự = thứ tự giai đoạn.</summary>
         public static readonly IReadOnlyList<KeyValuePair<string, string>> Buoc = new List<KeyValuePair<string, string>>
         {
             new KeyValuePair<string, string>("phanloai", "GD1 doc + phan loai text, ghep so luong, ma khac"),
@@ -56,7 +46,6 @@ namespace ZwCadPlugin.Core
 
         public static string ChuanMa(string ma) => (ma ?? "").Trim().ToLowerInvariant();
 
-        /// <summary>Chuỗi registry / lisp -> chế độ. Rỗng / lạ -> Lisp (an toàn: chưa chuyển thì chạy lisp).</summary>
         public static CheDoBuoc DocCheDo(string s)
         {
             switch ((s ?? "").Trim().ToLowerInvariant())
@@ -68,10 +57,8 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>Mục 228: bước đã nghiệm thu A/B (130837-1) -> registry CHƯA đặt thì chạy cs (máy đội chưa từng gõ GROCS).</summary>
         public static readonly string[] MacDinhCs = { "ghephc", "cungbogoc", "doctext3b", "dimkhop3b", "chuyenlayer3b" };
 
-        /// <summary>Chế độ của một bước từ giá trị registry: rỗng -> cs nếu bước đã nghiệm thu, còn lại như <see cref="DocCheDo(string)"/>.</summary>
         public static CheDoBuoc DocCheDo(string ma, string giaTri) =>
             string.IsNullOrWhiteSpace(giaTri) && MacDinhCs.Contains(ChuanMa(ma)) ? CheDoBuoc.CS : DocCheDo(giaTri);
 

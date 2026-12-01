@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// Những gì phòng 2 cần từ một DXF ASCII: lỗ tròn, chữ, kích thước bao (đơn vị bản vẽ).
 #[derive(Debug, Clone)]
 pub struct KetQuaDxf {
     pub lo: Vec<(f64, f64, f64)>,
@@ -59,7 +58,6 @@ pub fn doc_dxf_file(file: &Path) -> Result<KetQuaDxf, String> {
     Ok(doc_dxf(&text))
 }
 
-/// DXF 2007+ là UTF-8; cũ hơn là ANSI theo `$DWGCODEPAGE` (bản vẽ Nhật = CP932 / Shift_JIS).
 pub fn doc_chu(b: &[u8]) -> Result<String, String> {
     if b.len() > 22 && &b[..22] == b"AutoCAD Binary DXF\r\n\x1a\0" || b.starts_with(b"AutoCAD Binary DXF") {
         return Err("DXF nhị phân chưa đọc được — lưu lại dạng DXF ASCII".into());
@@ -171,7 +169,6 @@ fn them_thuc_the(kq: &mut KetQuaDxf, loai: &str, n: &[(i32, &str)]) {
     }
 }
 
-/// `\U+30BF` → `タ` (chữ Nhật trong DXF ANSI).
 pub fn giai_ma_unicode(s: &str) -> String {
     static RE_U: OnceLock<Regex> = OnceLock::new();
     let re = RE_U.get_or_init(|| Regex::new(r"\\U\+([0-9A-Fa-f]{4})").unwrap());
@@ -185,7 +182,6 @@ pub fn giai_ma_unicode(s: &str) -> String {
     .into_owned()
 }
 
-/// Bỏ mã định dạng MTEXT: `\P` xuống dòng, `{\fArial|b0;…}` giữ chữ.
 pub fn bo_ma_mtext(s: &str) -> String {
     static RE_FMT: OnceLock<Regex> = OnceLock::new();
     static RE_FLAGS: OnceLock<Regex> = OnceLock::new();

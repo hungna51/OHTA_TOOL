@@ -1,6 +1,3 @@
-//! Luồng quét + xuất CSV của CSVTOOL (`CsvTabViewModel.QuetCad` → `SauQuet` → `LuuData` → `XuatTuDong`) trên CadCraft:
-//! quét toàn bản vẽ S, ghép với số đã nhập trong data\<đơn>-data.csv, ghi lại data và <đơn>.csv khi không còn tấm lỗi.
-//! Giá: `tinh_gia` (tuỳ chọn) chạy trước khi ghi, như TinhGiaSauQuet; không có thì giữ giá đang có.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,15 +12,11 @@ pub struct CaiDat {
     pub lop_dim: String,
     pub lop_tapu: String,
     pub sap_xep: KieuSapXep,
-    /// CaiDat.CheDoTinh trên máy; -gia.json của đơn có CheDoTinh thì ưu tiên
     pub che_do_tinh: i32,
     pub dung_sai: f64,
     pub buoc_spline: f64,
-    /// Tạo <đơn>-A.dxf sau khi quét (khi không còn lỗi / cảnh báo ngoài giá); nét ケガキ / スリット ngoài hình chính là lỗi
     pub tao_file_a: bool,
-    /// In <đơn>.pdf (mỗi tấm 1 trang A3, ô 材料寸法チェック) khi không còn lỗi / cảnh báo ngoài giá
     pub in_pdf: bool,
-    /// Bảng nét ohta_mau (giữ màu, như OHTA_XUAT_DON chạy tự động); không thì in đen (như gro.ctb)
     pub pdf_mau: bool,
 }
 
@@ -44,17 +37,14 @@ impl Default for CaiDat {
     }
 }
 
-/// Một khung trên bản vẽ sau khi ghép (DongTam của C#).
 #[derive(Debug, Clone)]
 pub struct DongTam {
     pub ten: Option<String>,
     pub tam: Option<Tam>,
-    /// Lỗi chặn xuất (hình học + F-name + vát / pitchi + tên trùng), mỗi lỗi 1 dòng
     pub loi: Option<String>,
     pub bo_qua: bool,
     pub canh_bao: Vec<String>,
     pub dong_fname: Vec<String>,
-    /// Phần file A cần: handle + hộp khung, biên ngoài / lỗ (khi hình không lỗi), hộp cụm F-name
     pub handle: u64,
     pub khung_hop: (f64, f64, f64, f64),
     pub bien_ngoai: Option<Vec<(f64, f64)>>,
@@ -68,14 +58,11 @@ pub struct KetQua {
     pub data: Option<PathBuf>,
     pub csv: Option<PathBuf>,
     pub file_a: Option<PathBuf>,
-    /// Giờ sửa (ticks UTC kiểu .NET) của file A lúc ghi; khác đi tức là đã bị sửa tay (như moc_a của C#)
     pub moc_a: i64,
     pub pdf: Option<PathBuf>,
     pub moc_pdf: i64,
     pub loi: Vec<String>,
-    /// Cảnh báo hình / bẻ / Tapu: chặn tạo file A như C#
     pub canh_bao: Vec<String>,
-    /// Cảnh báo giá: không chặn file A
     pub canh_bao_gia: Vec<String>,
     pub trang_thai: String,
 }
@@ -88,7 +75,6 @@ fn noi(a: Option<String>, b: Option<String>) -> Option<String> {
     }
 }
 
-/// Quét toàn bản vẽ S và ghép thông tin tấm (QuetCad + SauQuet, không ghi file).
 pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &GiaDon, khong_can_z: &dyn Fn(&str) -> bool) -> Result<(crate::Drawing, Vec<DongTam>), String> {
     let d = crate::doc(dxf)?;
     let (khung, dimzin) = csv_khung::quet(&d, &csv_khung::tat_ca_khung(&d, &cd.lop_khung));
@@ -113,7 +99,6 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
         canh_bao.insert(h.handle_khung, r.canh_bao);
         hinh_tam.insert(h.handle_khung, (r.bien_ngoai, r.lo));
     }
-    // DongTam mới cho khung k: phần file A cần lấy từ kết quả hình
     let dong_tam = |k: &KhungTho, ten: Option<String>, tam: Option<Tam>, loi: Option<String>, bo_qua: bool, canh_bao: Vec<String>, dong_fname: Vec<String>| {
         let (bien_ngoai, lo) = hinh_tam.get(&k.handle).cloned().unwrap_or_default();
         let fname_hop = hinh.iter().find(|h| h.handle_khung == k.handle).and_then(|h| {
@@ -137,7 +122,6 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
         let cb = canh_bao.remove(&k.handle).unwrap_or_default();
         let lh = loi_hinh.get(&k.handle).cloned();
         let ten = dong_fname.iter().find(|d| d.starts_with("N=") && d.len() > 2).map(|d| d[2..].to_string());
-        // PhanTichKhung.Ghep
         let r = csv_khung::doc_fname_dim(k, &cd.lop_dim, dimzin).and_then(|t| {
             let da_co = cu.get(&t.n);
             let tt = match quet.get(&k.handle) {
@@ -148,7 +132,6 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
         });
         match r {
             Ok(mut tam) => {
-                // GiaDon.GiuSuaTay: chế độ tính chọn riêng được giữ
                 if let (Some(g), Some(c)) = (gia.tam.get(&tam.khung.n), cu.get(&tam.khung.n)) {
                     if quet.contains_key(&k.handle) && g.che_do_rieng {
                         tam.tt.che_do_tinh = c.che_do_tinh.clone();
@@ -167,12 +150,10 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
             }
         }
     }
-    // thẻ lỗi trước, rồi tấm đã sắp xếp (_tatCa của C#)
     let theo_handle: HashMap<u64, DongTam> = tot.iter().map(|(t, d)| (t.khung.handle_khung, d.clone())).collect();
     let mut ds = loi_ds;
     ds.extend(csv_xuat::sap_xep(tot.into_iter().map(|x| x.0).collect(), cd.sap_xep).into_iter().map(|t| theo_handle[&t.khung.handle_khung].clone()));
 
-    // DanhGiaLai: tên trùng → F-name → vát / pitchi
     let mut dem: HashMap<String, usize> = HashMap::new();
     for t in ds.iter().filter_map(|d| d.tam.as_ref()) {
         *dem.entry(t.khung.n.clone()).or_default() += 1;
@@ -189,7 +170,6 @@ pub fn quet(dxf: &Path, cd: &CaiDat, cu: &HashMap<String, ThongTinTam>, gia: &Gi
     Ok((d, ds))
 }
 
-/// Giờ sửa của tệp theo ticks UTC của .NET (File.GetLastWriteTimeUtc(f).Ticks); không có tệp → 0.
 pub fn moc_tep(f: &Path) -> i64 {
     std::fs::metadata(f)
         .and_then(|m| m.modified())
@@ -198,7 +178,6 @@ pub fn moc_tep(f: &Path) -> i64 {
         .map_or(0, |d| (d.as_nanos() / 100) as i64 + 621_355_968_000_000_000)
 }
 
-/// XuatDon.TepRa: chưa có, hoặc vẫn đúng bản lệnh ghi lần trước (mốc khớp) → ghi đè; đã sửa tay → "<tên> (2)".
 pub fn tep_ra(f: &Path, moc_cu: i64) -> PathBuf {
     if !f.exists() || (moc_cu != 0 && moc_tep(f) == moc_cu) {
         return f.to_path_buf();
@@ -206,7 +185,6 @@ pub fn tep_ra(f: &Path, moc_cu: i64) -> PathBuf {
     f.with_file_name(format!("{} (2).{}", f.file_stem().unwrap_or_default().to_string_lossy(), f.extension().unwrap_or_default().to_string_lossy()))
 }
 
-/// Tạo file A từ kết quả quét (TaoNhanh của C#). Lỗi → danh sách lỗi, không ghi gì.
 fn xuat_file_a(d: &crate::Drawing, ds: &[DongTam], f: &Path) -> Result<(), Vec<String>> {
     let mut tam = Vec::new();
     let mut loi = Vec::new();
@@ -236,7 +214,6 @@ fn xuat_file_a(d: &crate::Drawing, ds: &[DongTam], f: &Path) -> Result<(), Vec<S
     crate::file_a::ghi(&a, f).map_err(|e| vec![e])
 }
 
-/// Quét + ghi data CSV + (không còn tấm lỗi) <đơn>.csv. `tinh_gia` (nếu có) tính lại giá các tấm trước khi ghi.
 pub fn xuat_csv(
     dxf: &Path,
     cd: &CaiDat,
@@ -275,7 +252,6 @@ pub fn xuat_csv(
     if let Some(f) = tinh_gia {
         kq.canh_bao_gia.extend(f(&mut tam, &gia));
     }
-    // file data sắp mất dòng: giữ 1 bản để lấy lại số đã nhập nếu quét nhầm
     let con: std::collections::HashSet<&str> = tam.iter().map(|t| t.khung.n.as_str()).collect();
     if cu.keys().any(|n| !con.contains(n.as_str())) {
         std::fs::copy(&f_data, csv_xuat::duong_data_truoc_quet(&tm, &ma)).map_err(|e| format!("Không sao lưu được file data, chưa ghi: {e}"))?;
@@ -292,12 +268,10 @@ pub fn xuat_csv(
     if !cd.tao_file_a && !cd.in_pdf {
         return Ok(kq);
     }
-    // TaoNhanh của C#: còn lỗi / cảnh báo (trừ giá) thì không tạo file A và PDF
     if !kq.canh_bao.is_empty() {
         kq.trang_thai += &format!(" Còn {} cảnh báo, chưa tạo file A và PDF.", kq.canh_bao.len());
         return Ok(kq);
     }
-    // mốc lần ghi trước (ai\xuat_don.json): file chưa bị sửa tay thì ghi đè, đã sửa thì ghi "(2)"
     let moc = std::fs::read_to_string(tm.join("ai").join("xuat_don.json"))
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(s.trim_start_matches('\u{feff}')).ok())
@@ -319,7 +293,6 @@ pub fn xuat_csv(
         }
     }
     if cd.in_pdf {
-        // tấm gia công (bẻ, pitchi, vát, Tapu, Sara, cuộn) in trước, giữ thứ tự danh sách
         let theo_thu_tu: Vec<&DongTam> = ds.iter().filter(|x| !x.bo_qua && x.tam.is_some()).collect();
         let gia_cong = |x: &&DongTam| x.tam.as_ref().is_some_and(|t| la_tam_gia_cong(&t.tt));
         let khung: Vec<(f64, f64, f64, f64)> =
@@ -340,7 +313,6 @@ pub fn xuat_csv(
     Ok(kq)
 }
 
-/// PhanTichKhung.LaTamGiaCong: có bẻ, pitchi, vát, Tapu, Sara hoặc cuộn (chỉ có lỗ thì không).
 pub fn la_tam_gia_cong(t: &ThongTinTam) -> bool {
     !t.duong_be.is_empty() || t.pitchi_so_lan > 0 || t.vat > 0 || t.tappu > 0 || t.sara > 0 || csv_hinh::loai_cuon(&t.loai_gia_cong) != "0"
 }

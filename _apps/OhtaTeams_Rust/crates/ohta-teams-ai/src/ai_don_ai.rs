@@ -1,5 +1,3 @@
-//! Port 1:1 phần gọi AI của `_apps/OhtaTeams/Services/AiDon.cs` mà Thử nhanh (tab CAD 05_AI) dùng:
-//! đọc kỹ & chọn mẫu (`DocPhongTo`), đọc lại, tinh chỉnh `<bango>.py`, AI viết mẫu mới, danh sách mẫu, ảnh hướng dẫn.
 
 use crate::ai_don::{
     chay_lenh, doc_chi_tiet, ghi_chi_tiet_don, ghi_trien_khai_don, kiem_python, moi_truong_ve, tep_ho_so, tep_ma_tam,
@@ -22,7 +20,6 @@ fn thu_muc_quy_chuan(goc: &Path) -> PathBuf {
     goc.join("_apps").join("OhtaTeams").join("data").join("quy_chuan")
 }
 
-/// Bộ quy chuẩn riêng của phòng (*.md trong quy_chuan\<n_ten>, trừ bai_hoc.md). Máy chưa chia bộ → *.md ở gốc quy_chuan.
 pub fn quy_chuan(goc: &Path, phong: usize) -> String {
     let mut tm = thu_muc_quy_chuan(goc).join(THU_MUC_PHONG[phong - 1]);
     if !tm.is_dir() {
@@ -42,7 +39,6 @@ pub fn quy_chuan(goc: &Path, phong: usize) -> String {
     ds.iter().filter_map(|f| fs::read_to_string(f).ok()).collect::<Vec<_>>().join("\n\n")
 }
 
-/// Model Claude: cấu hình app (`ai_model`) nếu là model Claude, không thì mặc định.
 pub fn model() -> String {
     let m = doc_cau_hinh_ai().model;
     if m.starts_with("claude-") {
@@ -56,7 +52,6 @@ pub fn nguon_ai() -> String {
     doc_cau_hinh_ai().nguon
 }
 
-/// Một mẫu biên dạng: tên, nhóm, mô tả, tệp, thông số (tên, ý nghĩa, mặc định — None = bắt buộc), ảnh hướng dẫn.
 #[derive(Debug, Clone, Default)]
 pub struct MauVe {
     pub ten: String,
@@ -70,7 +65,6 @@ pub struct MauVe {
 }
 
 impl MauVe {
-    /// Mô tả gửi AI chọn mẫu: kèm nhóm để AI lọc theo loại trước.
     pub fn mo_ta_ai(&self) -> String {
         if self.nhom.is_empty() {
             self.mo_ta.clone()
@@ -78,7 +72,6 @@ impl MauVe {
             format!("[{}] {}", self.nhom, self.mo_ta)
         }
     }
-    /// Thông số riêng AI cần đọc (bỏ x, y… chương trình tự tính).
     pub fn tham_so_chu(&self) -> String {
         self.tham_so
             .iter()
@@ -92,7 +85,6 @@ impl MauVe {
     }
 }
 
-/// Mẫu biên dạng dùng được cho đơn: thư viện chung + mẫu thử của đơn. Python chưa sẵn sàng → rỗng.
 pub fn danh_sach_mau(goc: &Path, tm: Option<&Path>) -> Vec<MauVe> {
     let tt = kiem_python(goc, false);
     let Some(py) = tt.python.clone().filter(|_| tt.san_sang()) else { return Vec::new() };
@@ -136,7 +128,6 @@ pub fn danh_sach_mau(goc: &Path, tm: Option<&Path>) -> Vec<MauVe> {
         .collect()
 }
 
-/// Vẽ lại ảnh hướng dẫn `<ten>.png` cho mọi mẫu trong thư mục. Trả lỗi (rỗng = được).
 pub fn tao_anh_huong_dan(goc: &Path, thu_muc: &Path) -> String {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
@@ -172,8 +163,6 @@ pub fn tao_anh_huong_dan(goc: &Path, thu_muc: &Path) -> String {
         .join("; ")
 }
 
-/// BƯỚC 2 — Đọc kỹ & chọn mẫu: mỗi tấm còn CanBuoc2 (hoặc đúng tấm chi_khoa) có ảnh cắt → AI đọc kỹ lại số, lỗ, ケガキ,
-/// dim khách và CHỌN MẪU + tham_so; bỏ nghi vấn đã rõ, thêm nghi vấn mới. Trả câu báo (None = không có gì để làm).
 pub async fn doc_phong_to(
     goc: &Path,
     ct: &mut ChiTiet,
@@ -207,7 +196,6 @@ pub async fn doc_phong_to(
     let n = ds.len();
     for (k, (i, ten)) in ds.iter().enumerate() {
         bao(&format!("Bước 2: AI đọc kỹ & chọn mẫu {}/{n} — {ten} (ảnh cắt vùng tấm)…", k + 1));
-        // nghi vấn của tấm + nghi vấn chung của tệp (AI có thể đã trả lời được khi nhìn rõ)
         let dau_tep = format!("ai|{}|", ct.tam[*i].tep.to_lowercase());
         let nv: Vec<VanDe> = ct
             .nghi_van
@@ -253,11 +241,9 @@ pub async fn doc_phong_to(
     )))
 }
 
-/// Bước 2 trên ảnh của lần thử: AI đọc kỹ hình + chọn mẫu.
 pub async fn doc_thu_nhanh(goc: &Path, tm: &Path, bao: &mut (dyn FnMut(&str) + Send)) -> Result<ChiTiet, String> {
     let mut ct = doc_chi_tiet(tm).ok_or("Lần thử không còn dữ liệu.")?;
     let pt = doc_phong_to(goc, &mut ct, tm, TEN_THU_NHANH, bao, None).await?;
-    // AI lỗi (hết hạn mức, chưa đăng nhập…) thì dừng và báo rõ — đừng vẽ tiếp ra bản trống
     if !ct.tam.iter().any(|t| t.da_phong_to) {
         return Err(format!(
             "AI chưa đọc được hình — {}\nNguồn AI đang dùng: {} — đổi ở ⚙ → 🤖 AI nếu nguồn này hết hạn mức.",
@@ -271,7 +257,6 @@ pub async fn doc_thu_nhanh(goc: &Path, tm: &Path, bao: &mut (dyn FnMut(&str) + S
     Ok(ct)
 }
 
-/// AI đọc lại hình của lần thử (bước 2 cho đúng tấm đó, kể cả đã đọc) — ô người đã sửa giữ nguyên.
 pub async fn doc_lai_thu_nhanh(goc: &Path, tm: &Path, bao: &mut (dyn FnMut(&str) + Send)) -> Result<ChiTiet, String> {
     let mut ct = doc_chi_tiet(tm).ok_or("Lần thử không còn dữ liệu.")?;
     let truoc = crate::plate_spec::ghi_chi_tiet(&ct)?;
@@ -287,7 +272,6 @@ pub async fn doc_lai_thu_nhanh(goc: &Path, tm: &Path, bao: &mut (dyn FnMut(&str)
     }
 }
 
-/// AI đối chiếu Ảnh gốc và Hình vừa vẽ, tinh chỉnh `<bango>.py` của lần thử rồi vẽ lại. Mã mới chạy lỗi → khôi phục .bak.py.
 pub async fn tinh_chinh_thu_nhanh(goc: &Path, tm: &Path, yeu_cau: &str, bao: &mut (dyn FnMut(&str) + Send)) -> Result<KetQuaThuNhanh, String> {
     let bg = bango(TEN_THU_NHANH, 1);
     let (tep_ma, bak) = (tep_ma_tam(tm, &bg), tep_ma_tam_backup(tm, &bg));
@@ -354,7 +338,6 @@ pub async fn tinh_chinh_thu_nhanh(goc: &Path, tm: &Path, yeu_cau: &str, bao: &mu
     });
     match ve {
         Ok(kq_ve) => {
-            // ve_thu_nhanh đã đọc lại chi_tiet.json — ghi nhật ký vào bản mới nhất
             let mut ct2 = doc_chi_tiet(tm).unwrap_or_else(|| ct.clone());
             if let Some(t) = ct2.tam.first_mut() {
                 t.nhat_ky_tinh_chinh = if kq.tom_tat.trim().is_empty() { format!("AI đã tinh chỉnh {bg}.py.") } else { kq.tom_tat.clone() };
@@ -378,7 +361,6 @@ pub async fn tinh_chinh_thu_nhanh(goc: &Path, tm: &Path, yeu_cau: &str, bao: &mu
     }
 }
 
-/// AI viết mẫu biên dạng mới cho tấm chưa có mẫu, kiểm an toàn, lưu ai\ban_ve\mau_thu\<ten>.py và gán cho tấm.
 pub async fn de_xuat_mau(
     goc: &Path,
     ct: &mut ChiTiet,
@@ -400,7 +382,6 @@ pub async fn de_xuat_mau(
         .flatten();
     bao(&format!("Phòng 3: AI viết mẫu vẽ mới cho {}…", tk.ten));
     let qc_ve = fs::read_to_string(thu_muc_ve_dxf(goc).join("QUY_CHUAN_VE.md")).ok();
-    // hồ sơ tấm đã xác nhận + ghi chú chung đơn
     let ten_tam = danh_so(ct, title).into_iter().find(|(j, _)| *j == i_tam).map(|(_, t)| t).unwrap_or_default();
     let ho_so: String = [tep_ho_so(tm, &ten_tam, ".md"), thu_muc_ho_so(tm).join("_don.md")]
         .iter()
@@ -421,11 +402,11 @@ pub async fn de_xuat_mau(
         let thu = thu_vien_thu(tm);
         fs::create_dir_all(&thu).map_err(|e| e.to_string())?;
         fs::write(thu.join(format!("{}.py", mm.ten)), &mm.ma).map_err(|e| e.to_string())?;
-        let loi_anh = tao_anh_huong_dan(goc, &thu); // ảnh hướng dẫn để kiểm ở Thư viện mẫu
+        let loi_anh = tao_anh_huong_dan(goc, &thu);
         if !loi_anh.is_empty() {
             bao(&format!("Mẫu thử đã lưu, chưa vẽ được ảnh hướng dẫn: {loi_anh}"));
         }
-        ct.tam[i_tam].bien_dang = mm.ten.clone(); // biên dạng nằm trong bảng tấm — trien_khai.json dựng lại từ đó
+        ct.tam[i_tam].bien_dang = mm.ten.clone();
         if let Some(x) = kq.tam.iter_mut().find(|x| x.khoa == khoa) {
             x.bien_dang = mm.ten.clone();
         }
@@ -435,7 +416,6 @@ pub async fn de_xuat_mau(
     Ok(mm)
 }
 
-/// AI viết mẫu Python cho hình chưa có mẫu của lần thử (lưu là mẫu thử của lần thử) rồi vẽ lại.
 pub async fn viet_mau_thu_nhanh(goc: &Path, tm: &Path, bao: &mut (dyn FnMut(&str) + Send)) -> Result<KetQuaThuNhanh, String> {
     let (mut ct, mut kq, ds, _) = ve_thu_nhanh(goc, tm, bao, false)?;
     let Some((i, _)) = ds.first().cloned() else { return Err("Không có tấm nào để viết mẫu — Sửa thông số.".into()) };

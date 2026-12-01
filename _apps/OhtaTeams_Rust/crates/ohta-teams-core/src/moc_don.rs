@@ -18,7 +18,6 @@ fn hien_tt(ds: &[String]) -> String {
     }
 }
 
-/// Tính thay đổi cột đơn theo mốc làm đơn (`bat_dau` hoặc `gui_check`), đồng bộ 1:1 với `MocDon.Tinh` bên C#.
 pub fn tinh_moc_don(
     cots: &[CotList],
     d: &DonTeams,
@@ -145,9 +144,6 @@ pub fn tinh_moc_don(
     (doi, bao)
 }
 
-/// Cập nhật cột đơn theo mốc lên SharePoint Lists, có tự thử lại 1 lần nếu xung đột `ETag`.
-/// `chi`: chỉ đổi các cột (tên trong) người dùng để tích; None = mọi cột.
-/// `ten_nguoi = None`: dùng người đang đăng nhập; `Some("")`: không đổi cột người.
 pub async fn cap_nhat_moc_don(
     gc: &GraphClient,
     tab: &TabDaChon,
@@ -210,7 +206,6 @@ pub async fn cap_nhat_moc_don(
     sua_cot_don(gc, tab, item_id, thu, chi, &ten_theo_ma, |cots, d| Ok(tinh_moc_don(cots, d, moc, ma.as_deref(), ten.as_deref()))).await
 }
 
-/// Tải đơn mới nhất, tính cột đổi bằng `tinh`, ghi lên Lists (thử lại 1 lần nếu xung đột `ETag`). Trả các dòng cũ → mới.
 pub async fn sua_cot_don(
     gc: &GraphClient,
     tab: &TabDaChon,
@@ -324,7 +319,6 @@ mod tests {
         };
         assert_eq!(tt_bat_dau, vec!["Câu hỏi - xác nhận", "Đang triển khai"]);
 
-        // Mốc gui_check bỏ Đang triển khai, thêm Đang check
         don.tho
             .insert("TrangThai".into(), json!(["Đang triển khai", "Câu hỏi - xác nhận"]));
         let (doi2, _) = tinh_moc_don(&cots, &don, GUI_CHECK, Some("13"), Some("Lê Gia Vinh"));
@@ -334,7 +328,6 @@ mod tests {
         };
         assert_eq!(tt_moi, vec!["Câu hỏi - xác nhận", "Đang check"]);
 
-        // Đơn đã hoàn thành -> không đổi trạng thái
         don.tho
             .insert("TrangThai".into(), json!(["Đã hoàn thành"]));
         let (doi3, bao3) = tinh_moc_don(&cots, &don, GUI_CHECK, None, None);

@@ -7,9 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Bộ quét các thư mục con trong OHTA_TOOL/ để ánh xạ 1-1 thành các Tab trên PaletteSet.
-    /// </summary>
     public static class ModuleDiscovery
     {
         private static readonly string[] DefaultPaletteColors = new[]
@@ -23,10 +20,6 @@ namespace OhtaTool.Plugin.Core
             "#455A64"
         };
 
-        /// <summary>
-        /// Kiểm tra một tên thư mục con trực tiếp trong OHTA_TOOL/ có phải thư mục hệ thống cần bỏ qua không.
-        /// Bỏ qua: rules, bin, obj, các thư mục bắt đầu bằng "_" hoặc ".".
-        /// </summary>
         public static bool ShouldIgnoreFolder(string folderName)
         {
             if (string.IsNullOrWhiteSpace(folderName))
@@ -49,9 +42,6 @@ namespace OhtaTool.Plugin.Core
             return false;
         }
 
-        /// <summary>
-        /// Tìm thư mục gốc OHTA_TOOL/ từ đường dẫn ưu tiên (Registry) hoặc đi ngược từ vị trí file OHTATOOL.dll.
-        /// </summary>
         public static string ResolveRootDirectory(string executingAssemblyPath, string overrideRootDir = null)
         {
             if (IsValidRootDirectory(overrideRootDir))
@@ -86,10 +76,6 @@ namespace OhtaTool.Plugin.Core
                    Directory.Exists(Path.Combine(dir, "_system"));
         }
 
-        /// <summary>
-        /// Quét toàn bộ thư mục con hợp lệ trong rootDir và trả về danh sách ModuleManifest đã chuẩn hóa & sắp xếp.
-        /// Nếu includeAdminOnly = false thì ẩn các tab có adminOnly = true trên máy thường.
-        /// </summary>
         public static List<ModuleManifest> DiscoverModules(string rootDir, bool includeAdminOnly = true)
         {
             var results = new List<ModuleManifest>();
@@ -235,7 +221,6 @@ namespace OhtaTool.Plugin.Core
                 ? (!string.IsNullOrEmpty(tool.Command) ? tool.Command : "Công cụ chưa đặt tên")
                 : tool.Name.Trim();
 
-            // Trống = chưa có nhóm -> hiện ở nhóm "Khác" (ModuleGrouping)
             tool.Category = (tool.Category ?? string.Empty).Trim();
             tool.Icon = (tool.Icon ?? string.Empty).Trim();
 
@@ -294,7 +279,6 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // Bỏ qua nếu file đang khóa hoặc lỗi đọc
             }
             return null;
         }

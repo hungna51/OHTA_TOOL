@@ -6,13 +6,12 @@ using System.Text.RegularExpressions;
 
 namespace CsvTool.Core
 {
-    /// <summary>Một nét cắt trên 0-KAKOU đã làm phẳng thành dãy điểm từ đầu tới cuối nét.</summary>
     public sealed class NetCat
     {
         public long Handle;
-        public string Loai;      // LINE, ARC, CIRCLE, ELLIPSE, SPLINE, LWPOLYLINE, POLYLINE
-        public bool Kin;         // cờ closed của polyline / spline; circle luôn kín
-        public double DoDai;     // chiều dài thật, không phải của dãy điểm
+        public string Loai;
+        public bool Kin;
+        public double DoDai;
         public List<(double X, double Y)> Diem = new List<(double, double)>();
         public (double X, double Y) Dau => Diem[0];
         public (double X, double Y) Cuoi => Diem[Diem.Count - 1];
@@ -20,19 +19,16 @@ namespace CsvTool.Core
 
     public sealed class NetBe { public double X1, Y1, X2, Y2; }
 
-    /// <summary>Cung hoặc đường tròn (Goc = 360) ngoài layer cắt, nằm trọn trong khung.</summary>
     public sealed class CungHinh { public double CX, CY, R, Goc, X1, Y1, X2, Y2; }
 
     public sealed class ChuHinh { public string Lop, NoiDung; public double MinX, MinY, MaxX, MaxY; }
 
-    /// <summary>LEADER / MULTILEADER: chữ và các đầu mũi tên.</summary>
     public sealed class GhiChuDan
     {
         public string Lop, NoiDung;
         public List<(double X, double Y)> Mui = new List<(double, double)>();
     }
 
-    /// <summary>Mọi thứ phép phân tích hình học cần của một khung tấm.</summary>
     public sealed class DuLieuHinh
     {
         public long HandleKhung;
@@ -40,18 +36,16 @@ namespace CsvTool.Core
         public List<NetBe> Be = new List<NetBe>();
         public List<(string Loai, (double MinX, double MinY, double MaxX, double MaxY) Hop)> SaiKakou = new List<(string, (double, double, double, double))>();
         public List<(string Loai, (double MinX, double MinY, double MaxX, double MaxY) Hop)> SaiFname = new List<(string, (double, double, double, double))>();
-        /// <summary>Nét màu trắng trong khung nhưng không ở 0-KAKOU: dễ là nét cắt vẽ nhầm layer, file cắt sẽ mất nét.</summary>
         public List<(string Lop, (double MinX, double MinY, double MaxX, double MaxY) Hop)> NetTrangSaiLop = new List<(string, (double, double, double, double))>();
         public int SoHatch;
-        public List<ChuHinh> ChuTrongKhung = new List<ChuHinh>();   // chọn trọn trong khung
-        public List<ChuHinh> ChuFname = new List<ChuHinh>();        // F-name chạm khung
-        public List<ChuHinh> ChuQuanh = new List<ChuHinh>();        // ký hiệu bẻ có thể nằm ngoài khung
+        public List<ChuHinh> ChuTrongKhung = new List<ChuHinh>();
+        public List<ChuHinh> ChuFname = new List<ChuHinh>();
+        public List<ChuHinh> ChuQuanh = new List<ChuHinh>();
         public List<GhiChuDan> Dan = new List<GhiChuDan>();
-        public List<string> ChuDanTrong = new List<string>();       // chữ của leader có mũi tên chỉ vào khung
-        public List<string> ChuDim = new List<string>();            // chữ ghi đè của DIMENSION trong khung
-        public List<CungHinh> CungMatCat = new List<CungHinh>();    // cung ngoài 0-KAKOU, để nhận mặt cắt tấm cuộn
-        public List<NetBe> DoanMatCat = new List<NetBe>();          // đoạn thẳng ngoài 0-KAKOU, phần thẳng nối tiếp cung cuộn
-        /// <summary>Nét 3-KEGAKI (ケガキ) và 4-SHT (スリット) trong khung, đã làm phẳng: phải nằm trong hình chính.</summary>
+        public List<string> ChuDanTrong = new List<string>();
+        public List<string> ChuDim = new List<string>();
+        public List<CungHinh> CungMatCat = new List<CungHinh>();
+        public List<NetBe> DoanMatCat = new List<NetBe>();
         public List<(string Lop, List<(double X, double Y)> Diem, (double MinX, double MinY, double MaxX, double MaxY) Hop)> NetPhu =
             new List<(string, List<(double, double)>, (double, double, double, double))>();
     }
@@ -59,19 +53,16 @@ namespace CsvTool.Core
     public sealed class KetQuaHinh
     {
         public ThongTinTam Tam;
-        public List<LoiQuet> Loi = new List<LoiQuet>();   // mọi lỗi biên dạng của tấm
+        public List<LoiQuet> Loi = new List<LoiQuet>();
         public List<LoiQuet> CanhBao = new List<LoiQuet>();
-        /// <summary>Biên ngoài và các lỗ đã làm phẳng (chỉ có khi không lỗi): phần thịt để đặt F-name trong file A.</summary>
         public List<(double X, double Y)> BienNgoai;
         public List<List<(double X, double Y)>> Lo;
     }
 
-    /// <summary>Làm phẳng cung tròn / polyline có bulge, sai số dây cung ≤ 0.005 mm.</summary>
     public static class LamPhang
     {
         private const double SaiSoDay = 0.005;
 
-        /// <summary>Điểm trên cung từ góc a0, quét góc có dấu (rad), gồm cả 2 đầu.</summary>
         public static List<(double X, double Y)> Cung(double cx, double cy, double r, double a0, double quet)
         {
             double buoc = r > SaiSoDay ? 2 * Math.Acos(1 - SaiSoDay / r) : Math.PI / 4;
@@ -85,7 +76,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>Polyline đỉnh + bulge; kín thì điểm cuối trùng điểm đầu.</summary>
         public static List<(double X, double Y)> Polyline(IReadOnlyList<(double X, double Y, double Bulge)> dinh, bool kin)
         {
             var kq = new List<(double, double)>();
@@ -109,14 +99,10 @@ namespace CsvTool.Core
         }
     }
 
-    /// <summary>
-    /// Phân tích hình học 1 khung, thay CSV--analyze-boundary + CSV--bend-list-smart + CSV--scan-machining-texts
-    /// của lisp v5.0.1. Vòng biên tính trên đa giác đã làm phẳng, không tạo REGION tạm trên bản vẽ.
-    /// </summary>
     public static class PhanTichHinh
     {
         private const double Eps = 1e-4;
-        private const double NguongSau = 0.01;   // lớn hơn sai số dây cung của 2 cung tiếp xúc
+        private const double NguongSau = 0.01;
         private const double BeTol = 0.001;
 
         private const string Poshi = "\u767A\u62BC\u3057", Shimame = "\u30B7\u30DE\u76EE", Hikishiro = "\u5F15\u4EE3";
@@ -125,8 +111,6 @@ namespace CsvTool.Core
 
         private static readonly Regex MaU = new Regex(@"\\U\+([0-9A-Fa-f]{4})", RegexOptions.Compiled);
 
-        /// <summary>hoiSoNhan(tên tấm, số đoạn): số đường bẻ nhấn 1 lần khi ký hiệu không khớp; null = không nhập.</summary>
-        /// <param name="kiemNetPhu">Đang tạo file A: nét ケガキ / スリット ngoài hình chính là lỗi.</param>
         public static KetQuaHinh Chay(DuLieuHinh d, double tol, int cheDoTinh, Func<string, int, int?> hoiSoNhan, bool kiemNetPhu = false)
         {
             var kq = new KetQuaHinh();
@@ -136,7 +120,6 @@ namespace CsvTool.Core
             string fname = string.Concat(d.ChuFname.Select(c => "," + c.NoiDung));
             var be = DuongBe(d, fname, hoiSoNhan, s => kq.CanhBao.Add(new LoiQuet { Handle = d.HandleKhung, NoiDung = s }));
             var chuTrong = d.ChuTrongKhung.Select(c => c.NoiDung).ToList();
-            // chữ của LEADER cũng là 1 đối tượng trong khung: không đếm 2 lần
             var ghiChu = chuTrong.Concat(d.ChuDanTrong.Where(x => !chuTrong.Contains(x))).Concat(d.ChuDim).ToList();
             int sara = DemSara(ghiChu), tapuGhi = DemTapu(ghiChu);
             if (d.SoHatch > 0 && tapuGhi > 0 && d.SoHatch != tapuGhi)
@@ -153,7 +136,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        // ── Biên dạng ────────────────────────────────────────────────
 
         private sealed class Vong
         {
@@ -162,11 +144,6 @@ namespace CsvTool.Core
             public double DienTich, ChuVi, MinX, MinY, MaxX, MaxY;
         }
 
-        /// <summary>
-        /// Báo đủ mọi lỗi: nét đã báo lỗi được loại ra rồi kiểm tra tiếp phần còn lại.
-        /// Biên ngoài còn hở thì không biết vòng nào là biên, nên chỉ kiểm tra các vòng kín có chồng nhau không.
-        /// </summary>
-        /// <summary>Nét 3-KEGAKI / 4-SHT có điểm nằm ngoài biên ngoài (quá dung sai): file A sẽ có nét lạc ngoài tấm.</summary>
         public static List<LoiQuet> NetPhuNgoaiHinh(DuLieuHinh d, List<(double X, double Y)> ngoai, double tol)
         {
             var kq = new List<LoiQuet>();
@@ -176,7 +153,7 @@ namespace CsvTool.Core
             {
                 if (FnameTrongTam.TrongDaGiac(p, ngoai)) return false;
                 for (int i = 0; i < ngoai.Count; i++)
-                    if (KcDoan(p, ngoai[i], ngoai[(i + 1) % ngoai.Count]) <= sai) return false;   // nét スリット bắt đầu đúng trên biên
+                    if (KcDoan(p, ngoai[i], ngoai[(i + 1) % ngoai.Count]) <= sai) return false;
                 return true;
             }
             foreach (var g in d.NetPhu.Where(n => n.Diem.Any(Ngoai)).GroupBy(n => n.Lop.ToUpperInvariant()))
@@ -281,7 +258,6 @@ namespace CsvTool.Core
         private static double KC((double X, double Y) a, (double X, double Y) b) =>
             Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-        /// <summary>CSV--find-freepoints: đầu mút không có đúng 2 nét gặp nhau.</summary>
         private static List<(double X, double Y)> DiemTu(List<NetCat> net, double tol)
         {
             var dau = new List<(double, double)>();
@@ -311,7 +287,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>CSV--group-curves-by-loop: nét tự kín thành 1 nhóm, nét hở gom theo đầu mút chạm nhau.</summary>
         private static List<List<NetCat>> NhomVong(List<NetCat> net, double tol, out List<(double X, double Y)> ho, out List<List<NetCat>> nhomHo)
         {
             ho = new List<(double, double)>();
@@ -349,7 +324,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>Nối các nét của nhóm thành 1 đa giác; suy biến hoặc tự cắt → null (REGION của lisp cũng hỏng).</summary>
         private static Vong TaoVong(List<NetCat> nhom, double tol)
         {
             var diem = new List<(double X, double Y)>(nhom[0].Diem);
@@ -406,7 +380,6 @@ namespace CsvTool.Core
             return false;
         }
 
-        /// <summary>2 đoạn cắt nhau thật: mọi đầu mút cách đường kia &gt; NguongSau, nên 2 cung tiếp xúc không bị tính.</summary>
         private static bool CatSau((double X, double Y) a, (double X, double Y) b, (double X, double Y) c, (double X, double Y) d)
         {
             if (Math.Max(a.X, b.X) < Math.Min(c.X, d.X) || Math.Max(c.X, d.X) < Math.Min(a.X, b.X) ||
@@ -453,10 +426,9 @@ namespace CsvTool.Core
             return !CatNhau(trong, ngoai);
         }
 
-        /// <summary>Một điểm chắc chắn nằm trong đa giác: giữa cặp giao đầu tiên của đường quét ngang.</summary>
         private static (double X, double Y) DiemTrong(Vong v)
         {
-            double y = v.MinY + (v.MaxY - v.MinY) * 0.5137;   // lệch giữa để không đi đúng qua đỉnh
+            double y = v.MinY + (v.MaxY - v.MinY) * 0.5137;
             var xs = new List<double>();
             for (int i = 0; i < v.Diem.Count; i++)
             {
@@ -474,7 +446,6 @@ namespace CsvTool.Core
             return TrongDaGiac(DiemTrong(a), b.Diem) || TrongDaGiac(DiemTrong(b), a.Diem) || CatNhau(a, b);
         }
 
-        // ── Đường bẻ ─────────────────────────────────────────────────
 
         private sealed class NhomBe
         {
@@ -584,7 +555,6 @@ namespace CsvTool.Core
             return kq.OrderByDescending(x => x.Dai).ToList();
         }
 
-        /// <summary>Ký hiệu của 1 nhóm bẻ: chữ chạm đường bẻ, hoặc leader có mũi tên cách đường bẻ ≤ 5 mm.</summary>
         private static List<(string Chu, double X, double Y)> KyHieuCua(NhomBe g, DuLieuHinh d)
         {
             double x1 = g.BaseX + g.DirX * g.Min, y1 = g.BaseY + g.DirY * g.Min;
@@ -612,7 +582,6 @@ namespace CsvTool.Core
             return Math.Sqrt(cx * cx + cy * cy);
         }
 
-        /// <summary>Đoạn thẳng có chạm hình chữ nhật không (cắt Liang-Barsky).</summary>
         private static bool DoanChamHop(double x1, double y1, double x2, double y2, double minX, double minY, double maxX, double maxY)
         {
             double t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1;
@@ -627,31 +596,24 @@ namespace CsvTool.Core
             return Cat(-dx, x1 - minX) && Cat(dx, maxX - x1) && Cat(-dy, y1 - minY) && Cat(dy, maxY - y1);
         }
 
-        // ── Loại gia công ────────────────────────────────────────────
 
         private static string GiaiMa(string s) => MaU.Replace(s ?? "", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
 
-        // lisp còn nhận chữ đầu ở dạng mã "\U+767A" khi chuỗi chưa giải mã
         private static bool CoPoshi(string s) => GiaiMa(s).Contains(Poshi) || (s ?? "").Contains("\\U+767A");
         private static bool CoShimame(string s) => GiaiMa(s).Contains(Shimame) || (s ?? "").Contains("\\U+30B7");
 
-        // Bản vẽ thật ghi "2x2-∅8孔皿モミ"; "皿小ネジ" là tên vít, không phải gia công
         private static readonly Regex RxSara = new Regex("\u76BF\\s*(\u30E2\u30DF|\u3082\u307F|\u63C9|\u52A0\u5DE5|\u53D6|\u30B6\u30B0\u30EA|\u3056\u3050\u308A)|\u30B5\u30E9\\s*(\u30E2\u30DF|\u3082\u307F|\u63C9|\u52A0\u5DE5|\u53D6)|\u3055\u3089\u3082\u307F", RegexOptions.Compiled);
         private static readonly Regex RxTapu = new Regex("\u30BF\u30C3\u30D7|\\bTAP\\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex RxMaMtext = new Regex(@"\\[A-OQ-Za-z][^;\\]*;|[{}]", RegexOptions.Compiled);
         private static readonly Regex RxTich = new Regex(@"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*[-‐−–ー]", RegexOptions.Compiled);
         private static readonly Regex RxDauSo = new Regex(@"^\s*(\d+)\s*(?:[-‐−–ー]|[xX×*]\s*[∅φΦØøMm%])", RegexOptions.Compiled);
-        // dòng trên chỉ ghi lỗ: "5-∅6.8" rồi xuống dòng "皿加工(∅12.8)"
         private static readonly Regex RxDongLo = new Regex(@"^\s*\d+\s*(?:[xX×*]\s*\d+\s*)?[-‐−–ーxX×*]\s*(?:[∅φΦØø]|%%[Cc]|[Mm]\d)", RegexOptions.Compiled);
         private static readonly Regex RxChoSo = new Regex("(\\d+)\\s*(?:\u7B87\u6240|\u30F6\u6240|\u304B\u6240|\u30AB\u6240|\u30B1\u6240|\u500B\u6240)", RegexOptions.Compiled);
 
-        // bỏ mã định dạng MTEXT, đưa chữ nửa độ rộng (ｻﾗﾓﾐ) về chữ thường
         private static string ChuanChu(string s) => RxMaMtext.Replace(GiaiMa(s), "").Normalize(NormalizationForm.FormKC);
 
-        /// <summary>Tổng số lỗ Sara theo ghi chú: "2x2-∅8孔皿モミ" = 4, "4-φ8皿もみ" = 4, "皿モミ 3箇所" = 3, "5-∅6.8" + dòng "皿加工" = 5, không ghi số = 1.</summary>
         public static int DemSara(IEnumerable<string> chu) => DemGhiChu(chu, RxSara);
 
-        /// <summary>Tổng số lỗ Tapu theo ghi chú: "4-M5タップ" = 4, "5×2-M12タップ" = 10, "4-M5" + dòng "タップ" = 4, không ghi số = 1.</summary>
         public static int DemTapu(IEnumerable<string> chu) => DemGhiChu(chu, RxTapu);
 
         private static int DemGhiChu(IEnumerable<string> chu, Regex loai)
@@ -664,7 +626,6 @@ namespace CsvTool.Core
                 {
                     if (!loai.IsMatch(dong[i])) continue;
                     int? so = SoLoGhi(dong[i]);
-                    // dòng trên là ghi chú gia công khác thì số lỗ không thuộc dòng này
                     if (so == null && i > 0 && RxDongLo.IsMatch(dong[i - 1]) && !RxSara.IsMatch(dong[i - 1]) && !RxTapu.IsMatch(dong[i - 1]))
                         so = SoLoGhi(dong[i - 1]);
                     tong += so ?? 1;
@@ -675,11 +636,6 @@ namespace CsvTool.Core
 
         private const double DungSaiTam = 0.5, DungSaiDay = 0.2, DungSaiGoc = 1, DungSaiCuon = 2;
 
-        /// <summary>
-        /// Nhận cuộn chỉ bằng hình: mặt cắt là 2 cung đồng tâm cách nhau đúng độ dày, và chiều dài khai triển
-        /// bằng X hoặc Y của tấm. Khai triển = cung giữa + phần thẳng tiếp tuyến + chân bẻ − 2 × denta mỗi góc bẻ
-        /// (denta lấy từ dòng V= cùng góc). Cả vòng → r2, một phần vòng → r1, không có → null.
-        /// </summary>
         public static string LoaiCuonTuHinh(IReadOnlyList<CungHinh> cung, double x, double y, double doDay, IReadOnlyList<NetBe> doan = null,
                                             IReadOnlyList<(double Goc, double Denta)> be = null)
         {
@@ -687,7 +643,6 @@ namespace CsvTool.Core
             foreach (CungHinh a in cung)
                 foreach (CungHinh b in cung)
                 {
-                    // có chân bẻ thì cung ngoài ngắn hơn cung trong khoảng t / R ở mỗi đầu (131190-5: 63.02° và 63.22°)
                     double lechGoc = DungSaiGoc + 2 * doDay / Math.Max(b.R, 1e-9) * 180 / Math.PI;
                     if (a.R <= b.R || Math.Abs(a.R - b.R - doDay) > DungSaiDay || Math.Abs(a.Goc - b.Goc) > lechGoc) continue;
                     if (Math.Abs(a.CX - b.CX) > DungSaiTam || Math.Abs(a.CY - b.CY) > DungSaiTam) continue;
@@ -701,14 +656,8 @@ namespace CsvTool.Core
             return kq;
         }
 
-        private const double GocTiepTuyen = 3;   // độ: đoạn lệch tiếp tuyến ít hơn thế là phần thẳng nối tiếp, nhiều hơn là chân bẻ
+        private const double GocTiepTuyen = 3;
 
-        /// <summary>
-        /// Phần thẳng ở 2 đầu cung, mỗi đầu cần 1 nét chạm đầu cung ngoài và 1 nét chạm đầu cung trong.
-        /// Tiếp tuyến: cộng trung bình 2 nét. Chân bẻ: đi lần theo từng chân (2 nét song song cách nhau t),
-        /// cộng chiều dài chân đo giữa 2 đỉnh nhọn mặt ngoài, trừ 2 × denta của dòng V= cùng góc ở mỗi góc bẻ.
-        /// Một góc bẻ không có dòng V= cùng góc thì bỏ cả đầu đó (tấm sẽ không khớp, không đoán).
-        /// </summary>
         private static double PhanThang(CungHinh a, CungHinh b, IReadOnlyList<NetBe> doan, double doDay, IReadOnlyList<(double Goc, double Denta)> be)
         {
             double tong = 0;
@@ -725,7 +674,7 @@ namespace CsvTool.Core
                     continue;
                 }
                 if (na.Lech <= GocTiepTuyen || nb.Lech <= GocTiepTuyen || !SongSong(na.Net, nb.Net)) continue;
-                double? d = Denta(be, 180 - (na.Lech + nb.Lech) / 2);   // chân vuông với cung → 90°
+                double? d = Denta(be, 180 - (na.Lech + nb.Lech) / 2);
                 if (d == null) continue;
                 double? chan = DoChan(na.Net, (px, py), nb.Net, qb, doan, doDay, be);
                 if (chan != null) tong += chan.Value - 2 * d.Value;
@@ -733,11 +682,6 @@ namespace CsvTool.Core
             return tong;
         }
 
-        /// <summary>
-        /// Đi lần theo chân bẻ từ đầu cung (tối đa 8 chân). Mỗi chân = 2 nét song song fa, fb; chiều dài = khoảng phủ
-        /// của 4 đầu mút chiếu lên trục chân, tức khoảng giữa 2 đỉnh nhọn mặt ngoài (131190-6: 92.68 / 91.14 → 94.42).
-        /// Trả tổng chiều dài chân trừ 2 × denta các góc giữa 2 chân; góc thiếu dòng V= → null.
-        /// </summary>
         private static double? DoChan(NetBe fa, (double X, double Y) qa, NetBe fb, (double X, double Y) qb,
                                       IReadOnlyList<NetBe> doan, double doDay, IReadOnlyList<(double Goc, double Denta)> be)
         {
@@ -752,7 +696,7 @@ namespace CsvTool.Core
                 tong += chieu.Max() - chieu.Min();
 
                 NetBe ga = NetNoi(doan, ea, fa, doDay), gb = NetNoi(doan, eb, fb, doDay);
-                if (ga == null || gb == null || ga == gb || !SongSong(ga, gb)) return tong;   // hết chân (đầu tự do có nắp dày t)
+                if (ga == null || gb == null || ga == gb || !SongSong(ga, gb)) return tong;
                 var ka = DauKia(ga, ea);
                 double vx = ka.X - ea.X, vy = ka.Y - ea.Y, lv = Math.Sqrt(vx * vx + vy * vy);
                 double lechChan = Math.Acos(Math.Max(-1, Math.Min(1, (ux * vx + uy * vy) / Math.Max(lv, 1e-9)))) * 180 / Math.PI;
@@ -777,7 +721,6 @@ namespace CsvTool.Core
         private static (double X, double Y) DauKia(NetBe d, (double X, double Y) gan) =>
             Math.Abs(d.X1 - gan.X) + Math.Abs(d.Y1 - gan.Y) <= Math.Abs(d.X2 - gan.X) + Math.Abs(d.Y2 - gan.Y) ? (d.X2, d.Y2) : (d.X1, d.Y1);
 
-        /// <summary>Nét khác 'bo' chạm điểm p, dài hơn nắp (1.5t); nhiều nét thì lấy nét dài nhất.</summary>
         private static NetBe NetNoi(IReadOnlyList<NetBe> doan, (double X, double Y) p, NetBe bo, double doDay)
         {
             NetBe kq = null; double dai = 0;
@@ -791,7 +734,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>Nét dài nhất chạm điểm (px, py) của cung, dài hơn nắp đầu (1.5t); Lech = góc với tiếp tuyến tại điểm đó (0–90°).</summary>
         private static (NetBe Net, double Dai, double Lech) NetTaiDau(CungHinh c, double px, double py, IReadOnlyList<NetBe> doan, double doDay)
         {
             (NetBe, double, double) kq = (null, 0, 0);
@@ -823,7 +765,6 @@ namespace CsvTool.Core
             return m.Success && int.TryParse(m.Groups[1].Value, out int n) && n > 0 ? n : (int?)null;
         }
 
-        /// <summary>CSV--scan-machining-texts: đọc mọi chữ trong khung ra "m, m(pitchi), t, s, k".</summary>
         public static string LoaiGiaCong(IEnumerable<ChuHinh> chu, bool coDuongBe, bool coTapu = false, bool coSara = false)
         {
             bool m = coDuongBe, pitchi = false, t = coTapu, s = coSara, k = false;

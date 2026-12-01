@@ -1,19 +1,13 @@
-//! MCP CadCraft cho agent (ADR 0012 hướng d) có rào chắn Q2 / Q7: không bao giờ ghi đè DXF đơn (`<mã>-s.dxf`, file A,
-//! `ai\ban_ve\*.dxf`). `open` một DXF gốc → mở bản sao "<tên> (n).dxf" (như lamdon open); `save` chỉ ghi bản sao "(n)"
-//! hoặc ảnh PNG / SVG; lưu / xuất / in / mở qua `command_line`, `script`, `execute` bị chặn (dùng tool `open` / `save`).
-//! Mọi tool khác (đo, tìm chữ, render, vẽ / sửa trong bộ nhớ) chuyển thẳng cho CadCraft.
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-/// "x\131474-s (2).dxf" → true: bản sao sửa tay (n ≥ 2).
 pub fn la_ban_sao(p: &Path) -> bool {
     let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     stem.rsplit_once(" (").and_then(|(_, n)| n.strip_suffix(')')).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n >= 2)
 }
 
-/// Bản sao để sửa (như lam_don::ban_sao_sua): "(n)" đầu tiên chưa có, hoặc bản đã có mới hơn tệp gốc (đang sửa dở).
 pub fn ban_sao_sua(s: &Path) -> Result<PathBuf, String> {
     let stem = s.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
     let ext = s.extension().and_then(|x| x.to_str()).unwrap_or("dxf").to_string();
@@ -39,19 +33,16 @@ fn la_dwg(p: &Path) -> bool {
     p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dwg"))
 }
 
-/// Lệnh gõ tay có lưu / xuất / in / mở tệp → bị chặn.
 fn lenh_ghi_tep(text: &str) -> Option<String> {
     let rx = regex::Regex::new(r"(?i)(^|[\s_.\-])(q?save|saveas|export\w*|\w*out|wblock|plot|publish|open|recover|new)(\s|$)").unwrap();
     rx.captures(text).map(|c| c[2].to_string())
 }
 
-/// Phiên MCP: CadCraft headless + tệp đang mở.
 pub struct Phien {
     server: cadcraft_mcp::Server,
     dang_mo: Option<PathBuf>,
 }
 
-/// Cắm đọc / ghi / plot tệp của cadcraft-io vào engine (như install_io của cadcraft-cli), một lần mỗi tiến trình.
 fn cai_io() {
     static MOT_LAN: std::sync::Once = std::sync::Once::new();
     MOT_LAN.call_once(|| {
@@ -74,7 +65,6 @@ impl Default for Phien {
     fn default() -> Self {
         crate::thiet_lap_font_pub();
         cai_io();
-        // DWG đọc trong tiến trình con (exe gọi chuyen_dxf::lam_worker đầu main), DWG lạ có sập cũng không sập MCP
         cadcraft_io::dwg_worker::use_own_worker();
         Self { server: cadcraft_mcp::Server::new(Box::new(cadcraft_mcp::Headless::default())), dang_mo: None }
     }
@@ -92,7 +82,6 @@ fn them_ghi_chu(mut tra_loi: Value, msg: &str) -> Value {
 }
 
 impl Phien {
-    /// Một thông điệp JSON-RPC → trả lời (None với thông báo một chiều).
     pub fn xu_ly(&mut self, mut msg: Value) -> Option<Value> {
         let id = msg.get("id").cloned().unwrap_or(Value::Null);
         if msg.get("method").and_then(Value::as_str) != Some("tools/call") {
@@ -115,7 +104,6 @@ impl Phien {
             }
             "open" => {
                 let p = PathBuf::from(msg.pointer("/params/arguments/path").and_then(Value::as_str).unwrap_or(""));
-                // DWG = bản gốc khách, chỉ đọc (save không bao giờ ghi .dwg) → mở thẳng, không tạo bản sao
                 if la_ban_ve(&p) && !la_dwg(&p) && !la_ban_sao(&p) {
                     match ban_sao_sua(&p) {
                         Ok(sao) => {
@@ -166,7 +154,6 @@ impl Phien {
     }
 }
 
-/// Chạy MCP trên stdio (JSON-RPC mỗi dòng).
 pub fn chay_stdio() -> std::io::Result<()> {
     use std::io::{BufRead, Write};
     let mut p = Phien::default();
@@ -231,7 +218,6 @@ mod tests {
         assert_ne!(r.pointer("/result/isError"), Some(&json!(true)), "{r}");
         assert_eq!(std::fs::read(&goc).unwrap(), truoc, "tệp gốc không được đổi");
         assert_ne!(std::fs::read(d.join("1-s (2).dxf")).unwrap(), truoc, "bản sao đã lưu nét mới");
-        // DWG gốc khách: mở thẳng (không sinh "(2).dwg" kể cả khi đọc lỗi), không bao giờ lưu ra .dwg
         let dwg = d.join("khach.dwg");
         std::fs::write(&dwg, b"khong phai dwg").unwrap();
         goi(&mut p, 6, "open", json!({"path": dwg.to_string_lossy()}));

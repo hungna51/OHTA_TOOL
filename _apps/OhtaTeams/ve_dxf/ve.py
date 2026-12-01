@@ -25,7 +25,7 @@ import traceback
 
 DAY = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, DAY)
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # numpy (matplotlib) nhiều luồng có lúc hết bộ nhớ khi vẽ ảnh
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 
 def in_json(o):
@@ -34,7 +34,6 @@ def in_json(o):
 
 
 def _fitz():
-    # PyMuPDF >= 1.24.3: tên "pymupdf"; "import fitz" in FutureWarning ra stderr, làm hỏng dòng JSON cuối mà OhtaTeams đọc
     try:
         import pymupdf
         return pymupdf
@@ -46,7 +45,7 @@ def _fitz():
 def kiem():
     kq = {"python": sys.executable, "ezdxf": None, "matplotlib": False, "pymupdf": False}
     try:
-        _fitz()  # PyMuPDF: cắt ảnh tấm từ PDF khách
+        _fitz()
         kq["pymupdf"] = True
     except ImportError:
         pass
@@ -56,7 +55,7 @@ def kiem():
     except ImportError:
         pass
     try:
-        import matplotlib  # noqa: F401 — chỉ để vẽ ảnh xem trước
+        import matplotlib
         kq["matplotlib"] = True
     except ImportError:
         pass
@@ -132,7 +131,7 @@ def anh_huong_dan(moi_truong, thu_muc):
             if not vd:
                 raise ValueError("mẫu chưa có VI_DU (số ví dụ)")
             t = {"x": float(vd.get("x", 300)), "y": float(vd.get("y", 100)), "tham_so": dict(vd.get("tham_so") or {})}
-            for k in ("be_x", "be_y", "doan_x", "doan_y", "dinh"):  # dinh: mẫu da_giac (25/11)
+            for k in ("be_x", "be_y", "doan_x", "doan_y", "dinh"):
                 t[k] = list(vd.get(k, []))
             nen = mt.NenVe(moi_truong)
             nen.dat_ti_le(t["x"], t["y"])
@@ -146,7 +145,6 @@ def anh_huong_dan(moi_truong, thu_muc):
                 if chu:
                     e.dxf.text = chu
                     e.override().render()
-            # nhãn "C15" (vát góc) bằng số thông số → ghi tên (c1…)
             for e in nen.msp.query("MTEXT TEXT"):
                 chu_nhan = e.text if e.dxftype() == "MTEXT" else e.dxf.text
                 if chu_nhan[:1] == "C":
@@ -160,7 +158,7 @@ def anh_huong_dan(moi_truong, thu_muc):
                             e.text = ten_ts
                         else:
                             e.dxf.text = ten_ts
-            anh = os.path.splitext(tep)[0] + ".png"  # cạnh mẫu, trong thư mục nhóm
+            anh = os.path.splitext(tep)[0] + ".png"
             dm.qsave(nen.msp, anh, bg="#FFFFFF", size_inches=(6, 4), dpi=110)
             kq.append({"ten": ten, "anh": anh, "loi": None})
         except Exception as ex:
@@ -220,7 +218,7 @@ def dim_da_ve(nen):
     return kq
 
 
-TARO_MOI = {"M3": 2.6, "M4": 3.4, "M5": 4.3, "M6": 5.1, "M8": 6.9, "M10": 8.6, "M12": 10.5, "M14": 12.2, "M16": 14.3, "M20": 17.7}  # Ø mồi như lệnh TMT
+TARO_MOI = {"M3": 2.6, "M4": 3.4, "M5": 4.3, "M6": 5.1, "M8": 6.9, "M10": 8.6, "M12": 10.5, "M14": 12.2, "M16": 14.3, "M20": 17.7}
 
 
 def hai_tam_khoa(px, py, k, goc, tam_nho):
@@ -238,11 +236,11 @@ def cung_khoa(them_cung, lon, nho, R, r):
     k = math.hypot(nho[0] - lon[0], nho[1] - lon[1])
     if not (abs(R - r) < k < R + r):
         return False
-    h = math.degrees(math.atan2(nho[1] - lon[1], nho[0] - lon[0]))       # hướng tâm lớn → tâm nhỏ
-    a = math.degrees(math.acos((R * R + k * k - r * r) / (2 * R * k)))   # nửa góc giao nhìn từ tâm lớn
-    b = math.degrees(math.acos((r * r + k * k - R * R) / (2 * r * k)))   # nhìn từ tâm nhỏ
-    them_cung(lon, R, (h + a) % 360, (h - a) % 360)              # phần vòng lớn ngoài vòng nhỏ (góc 0–360 cho CAD)
-    them_cung(nho, r, (h + 180 + b) % 360, (h + 180 - b) % 360)  # phần vòng nhỏ lồi ra ngoài
+    h = math.degrees(math.atan2(nho[1] - lon[1], nho[0] - lon[0]))
+    a = math.degrees(math.acos((R * R + k * k - r * r) / (2 * R * k)))
+    b = math.degrees(math.acos((r * r + k * k - R * R) / (2 * r * k)))
+    them_cung(lon, R, (h + a) % 360, (h - a) % 360)
+    them_cung(nho, r, (h + 180 + b) % 360, (h + 180 - b) % 360)
     return True
 
 
@@ -253,7 +251,6 @@ def ve_lo_khoa(nen, px, py, D, dn, k, goc, tam_nho):
     if not cung_khoa(nen.cung, lon, nho, D / 2.0, dn / 2.0):
         nen.lo_tron(lon[0], lon[1], D)
         nen.lo_tron(nho[0], nho[1], dn)
-    # dấu tâm như bản sửa 18/11: đoạn qua 2 tâm (ra ngoài mỗi vòng 1.6) + đoạn vuông góc tại mỗi tâm
     R, r = D / 2.0, dn / 2.0
     h = math.atan2(nho[1] - lon[1], nho[0] - lon[0])
     ux, uy, vx, vy = math.cos(h), math.sin(h), -math.sin(h), math.cos(h)
@@ -273,15 +270,14 @@ def ve_chi_tiet_khoa(nen, ten, D, dn, k, goc, tam_nho, tam, ref, khung):
     R, r = D / 2.0, dn / 2.0
     lien = {"layer": mt.LOP_DIM, "linetype": "Continuous"}
     lon0, nho0 = hai_tam_khoa(ref[0], ref[1], k, goc, tam_nho)
-    goc_x, goc_y = ref  # gốc phóng: tâm khách dim tới của lỗ tham chiếu ↔ điểm `tam`
+    goc_x, goc_y = ref
 
-    def P(p):  # toạ độ thật trên tấm → toạ độ trên hình chi tiết
+    def P(p):
         return (tam[0] + (p[0] - goc_x) * TL, tam[1] + (p[1] - goc_y) * TL)
     lon, nho = P(lon0), P(nho0)
     if not cung_khoa(lambda c, rr, a0, a1: nen.msp.add_arc(c, rr, a0, a1, dxfattribs=lien), lon, nho, R * TL, r * TL):
         nen.msp.add_circle(lon, R * TL, dxfattribs=lien)
         nen.msp.add_circle(nho, r * TL, dxfattribs=lien)
-    # đường tâm (nét CENTER theo layer 1-SUNPOU): qua 2 tâm + vuông góc tại mỗi tâm
     h = math.atan2(nho[1] - lon[1], nho[0] - lon[0])
     ux, uy = math.cos(h), math.sin(h)
     vx, vy = -uy, ux
@@ -292,14 +288,13 @@ def ve_chi_tiet_khoa(nen, ten, D, dn, k, goc, tam_nho, tam, ref, khung):
     nen.chu(tam[0] - 20 * s, top + 45 * s, "%s (%d:1)" % (ten, TL))
     nen.leader([(lon[0] + R * TL * 0.7, lon[1] + R * TL * 0.7), (lon[0] + R * TL + 20 * s, top + 15 * s), (lon[0] + R * TL + 21 * s, top + 15 * s)], "Ø%g" % D)
     nen.leader([(nho[0] - r * TL * 0.7, nho[1] + r * TL * 0.7), (nho[0] - r * TL - 25 * s, top + 15 * s), (nho[0] - r * TL - 45 * s, top + 15 * s)], "Ø%g" % dn)
-    # dim như khách: mép tấm → tâm khách dim tới → tâm kia (chữ = số thật)
     x0, y0, x1, y1 = khung
     g = round(math.degrees(h)) % 360
     if g in (0, 180):
         mep = x0 if abs(ref[0] - x0) <= abs(x1 - ref[0]) else x1
         mepP = P((mep, ref[1]))[0]
         yd = min(lon[1] - R * TL, nho[1] - r * TL) - 25 * s
-        nen.msp.add_line((mepP, tam[1] - R * TL - 15 * s), (mepP, tam[1] + R * TL + 15 * s), dxfattribs=lien)  # nét mép tấm
+        nen.msp.add_line((mepP, tam[1] - R * TL - 15 * s), (mepP, tam[1] + R * TL + 15 * s), dxfattribs=lien)
         moc = sorted([(mepP, None), (tam[0], None), (P(lon0 if tam_nho else nho0)[0], None)])
         for (a_, _), (b_, _) in zip(moc, moc[1:]):
             if b_ - a_ > 0.01:
@@ -313,11 +308,11 @@ def ve_chi_tiet_khoa(nen, ten, D, dn, k, goc, tam_nho, tam, ref, khung):
         for a_, b_ in zip(moc, moc[1:]):
             if b_ - a_ > 0.01:
                 nen.dim_doc(a_, b_, tam[0], xd, chu="%g" % round((b_ - a_) / TL, 2))
-    nen.msp.add_circle(ref, D * 1.6, dxfattribs=lien)  # khoanh lỗ tham chiếu trên tấm
+    nen.msp.add_circle(ref, D * 1.6, dxfattribs=lien)
     nen.chu(ref[0] - D * 1.6 - 18 * s, ref[1] + 4 * s, ten)
 
 
-assert hai_tam_khoa(10, 230, 6, 0, True) == ((16.0, 230.0), (10, 230))  # khách 18/11: dim tới tâm Ø7, Ø12 lệch 6 sang phải
+assert hai_tam_khoa(10, 230, 6, 0, True) == ((16.0, 230.0), (10, 230))
 
 
 def huong_khoa(g):
@@ -366,7 +361,7 @@ def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
             if dai:
                 w, l, goc = float(g["rong"]), float(g["dai"]), math.radians(float(g.get("goc") or 0))
                 r, nua = w / 2.0, (l - w) / 2.0
-                ux, uy = math.cos(goc), math.sin(goc)   # trục dài
+                ux, uy = math.cos(goc), math.sin(goc)
                 vx, vy = -uy, ux
                 a1, a2 = (px - ux * nua, py - uy * nua), (px + ux * nua, py + uy * nua)
                 nen.duong((a1[0] + vx * r, a1[1] + vy * r), (a2[0] + vx * r, a2[1] + vy * r))
@@ -392,11 +387,11 @@ def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
             phi.append(d)
         if khoa:
             phi.append(float(g["d_nho"]))
-            ref = min(pts, key=lambda p: (p[0], abs(p[1] - (by0 + by1) / 2.0)))  # như khách: lỗ sát mép trái, gần giữa
+            ref = min(pts, key=lambda p: (p[0], abs(p[1] - (by0 + by1) / 2.0)))
             ve_chi_tiet_khoa(nen, "ABCDEFGH"[so_chi_tiet % 8], d, float(g["d_nho"]), float(g["lech"]), huong_khoa(g), g.get("tam") != "lon",
                              (bx0 - 140.0 * nen.ti_le, (by0 + by1) / 2.0 - so_chi_tiet * 160.0 * nen.ti_le), ref, (bx0, by0, bx1, by1))
             so_chi_tiet += 1
-        if g.get("noi_tam"):  # khách vẽ đường tâm nối các lỗ → nối hàng / cột NGOÀI CÙNG của nhóm (lỗ khoá: qua tâm Ø lớn)
+        if g.get("noi_tam"):
             tam_noi = [hai_tam_khoa(px, py, float(g["lech"]), huong_khoa(g), g.get("tam") != "lon")[0] for px, py in pts] if khoa else pts
             for cot in (0, 1):
                 for v in (min(p[cot] for p in tam_noi), max(p[cot] for p in tam_noi)):
@@ -408,14 +403,13 @@ def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
         if len(pts) == 1 and thuong:
             nen.dim_phi(pts[0][0], pts[0][1], d, le=le or 80.0)
             continue
-        if thuong:  # nhóm lỗ tròn thường: dim Ø "n-Øx" chỉ vào lỗ gần góc trên-trái (bản sửa 18/11)
+        if thuong:
             gx, gy = min(pts, key=lambda p: (p[0] - p[1], p[0]))
-            nen.dim_phi(gx, gy, d, goc=-45.0, le=(le or 80.0) / 2.0, chu="%d-<>" % len(pts), chu_ngang=True)  # xuống phải, chữ ngang (bản sửa 18/11)
+            nen.dim_phi(gx, gy, d, goc=-45.0, le=(le or 80.0) / 2.0, chu="%d-<>" % len(pts), chu_ngang=True)
             continue
-        s_ = nen.ti_le  # khoảng nhãn theo tỉ lệ dim
+        s_ = nen.ti_le
         yn = y1 + (53 + k * 26) * s_ if y_nhan_duoi is None else y_nhan_duoi - (53 + k * 26) * s_
-        gx, gy = min(pts, key=lambda p: (abs(p[1] - yn), p[0]))  # đường dẫn từ lỗ gần chỗ đặt nhãn nhất — ngắn, không cắt ngang tấm
-        # mũi tên chạm MÉP lỗ (lỗ khoá: mép Ø lớn) theo hướng ra điểm gãy — không chỉ vào giữa lỗ (bản sửa 18/11)
+        gx, gy = min(pts, key=lambda p: (abs(p[1] - yn), p[0]))
         if khoa:
             (cx_, cy_), ban_kinh = hai_tam_khoa(gx, gy, float(g["lech"]), huong_khoa(g), g.get("tam") != "lon")[0], d / 2.0
         else:
@@ -437,7 +431,7 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
     import moi_truong as mt
     hinh = chan_dim.hinh_tu_nen(nen) if hinh is None else hinh
     le, buoc = le or mt.LE_DIM, buoc or mt.BUOC_DIM
-    co = dim_da_ve(nen) + [("ngang", x1 - x0), ("doc", y1 - y0)] + [("phi", d) for d in lo_phi] + list(co_them)  # Ø lỗ / nhãn: là đủ
+    co = dim_da_ve(nen) + [("ngang", x1 - x0), ("doc", y1 - y0)] + [("phi", d) for d in lo_phi] + list(co_them)
     thieu = []
     for d in t.get("dim_khach", []):
         loai, so = d.get("loai", ""), float(d.get("gia_tri", 0) or 0)
@@ -467,7 +461,6 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
                 thieu.append(loi)
                 continue
         elif loai == "r":
-            # chỉ dim R khi bản vẽ thật sự có cung bán kính đó (gần tâm khách ghi nếu có) — không thì báo lệch, không dim sai
             cung = [e for e in nen.msp.query('ARC[layer=="%s"]' % mt.LOP_CAT) if abs(float(e.dxf.radius) - so) <= 0.05]
             if tu or den:
                 cung.sort(key=lambda e: (e.dxf.center.x - tu) ** 2 + (e.dxf.center.y - den) ** 2)
@@ -476,7 +469,7 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
                 continue
             c, g0 = cung[0].dxf.center, cung[0].dxf.start_angle
             quet = (cung[0].dxf.end_angle - g0) % 360
-            goc = next((g for g in (45, 225, 135, 315) if 1 < (g - g0) % 360 < quet - 1), g0 + quet / 2.0)  # mũi tên phải nằm trên cung
+            goc = next((g for g in (45, 225, 135, 315) if 1 < (g - g0) % 360 < quet - 1), g0 + quet / 2.0)
             d2 = nen.msp.add_radius_dim(center=(c.x, c.y), radius=so, angle=goc, dimstyle=nen.kieu_dim, override=nen.ov(), dxfattribs={"layer": mt.LOP_DIM})
             d2.render()
         else:
@@ -509,7 +502,7 @@ def ve_dim_diem(nen, hinh, loai, so, diem, khung, le):
             return ten + ": hai điểm cách %g, khác số khách" % round(dai, 2)
         nx, ny = -(by - ay) / dai, (bx - ax) / dai
         mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
-        if nx * (mx - cx) + ny * (my - cy) < 0:   # đường dim ra phía ngoài hình
+        if nx * (mx - cx) + ny * (my - cy) < 0:
             nx, ny = -nx, -ny
         nen.dim_xien((ax, ay), (bx, by), (mx + nx * le * 0.5, my + ny * le * 0.5))
         return None
@@ -520,7 +513,7 @@ def ve_dim_diem(nen, hinh, loai, so, diem, khung, le):
         return ten + ": góc giữa 3 điểm là %g°, khác số khách" % round(goc, 2)
     r = 0.6 * min(math.hypot(p1[0] - c[0], p1[1] - c[1]), math.hypot(p2[0] - c[0], p2[1] - c[1]))
     gb = g1 + ((g2 - g1 + math.pi) % (2 * math.pi) - math.pi) / 2.0
-    if (g2 - g1) % (2 * math.pi) > math.pi:   # dim góc 3 điểm đo ngược chiều kim đồng hồ p1 → p2: đổi chỗ để ra góc nhỏ (120°, không phải 240°)
+    if (g2 - g1) % (2 * math.pi) > math.pi:
         p1, p2 = p2, p1
     nen.dim_goc(c, p1, p2, (c[0] + r * math.cos(gb), c[1] + r * math.sin(gb)))
     return None
@@ -554,7 +547,7 @@ assert chuoi_khach({"dim_khach": [{"loai": "ngang", "tu": 0, "den": 635}, {"loai
                    "ngang", 0, 635) == [([0, 10, 160], None), ([0, 190, 310], 20)]
 
 
-NGAN_DIM = 25.0  # mm: dim ngắn hơn ở ĐẦU / CUỐI chuỗi thì chữ ra ngoài 2 bên (bản sửa 18/11: 10 sang trái, 15 sang phải)
+NGAN_DIM = 25.0
 
 
 def chu_ngoai(i, n, a, b, duong, doc, s=1.0):
@@ -586,23 +579,23 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
     chi_dim: bỏ F-name + khung (ảnh hướng dẫn)."""
     import moi_truong as mt
     le, buoc = mt.khoang_dim(x1 - x0, y1 - y0)
-    le, buoc = max(10.0, le * nen.ti_le), max(8.0, buoc * nen.ti_le)  # tỉ lệ dim theo cỡ tấm (18/11)
+    le, buoc = max(10.0, le * nen.ti_le), max(8.0, buoc * nen.ti_le)
     ck_x, ck_y = chuoi_khach(t, "ngang", x0, x1), chuoi_khach(t, "doc", y0, y1)
-    tren = bool(ck_x or ck_y)  # dim theo khách
+    tren = bool(ck_x or ck_y)
     import chan_dim
-    vien = chan_dim.hinh_tu_nen(nen)   # viền + lỗ trước khi thêm dấu: đáy tam giác nằm trên mép → chỉ vẽ chữ V
+    vien = chan_dim.hinh_tu_nen(nen)
     kg = sorted((mt.ke_gaki_so(k) for k in t.get("ke_gaki", [])), key=lambda k: k[0])
     for kx, ky, canh, huong, cao in kg:
         bo_day = canh > 0 and all(chan_dim.tren_hinh(vien, p) for p in mt.dinh_tam_giac(kx, ky, canh, huong, cao)[1:])
         nen.ke_gaki(kx, ky, canh, huong, cao, bo_day)
     sl = [[float(v) for v in s[:4]] for s in (t.get("slit") or []) if isinstance(s, (list, tuple)) and len(s) >= 4]
-    for s in sl:   # 25/11: スリット = nét cắt đơn 4-SHT
+    for s in sl:
         nen.slit((s[0], s[1]), (s[2], s[3]))
-    for d in t.get("duong_tam") or []:   # 25/11: đường tâm khách dim từ đó (xiên 45°…) — Drawing7
+    for d in t.get("duong_tam") or []:
         if isinstance(d, (list, tuple)) and len(d) >= 4:
             nen.duong_tam_khach_ve((float(d[0]), float(d[1])), (float(d[2]), float(d[3])))
-    y_duoi = y0 - 10.0 * nen.ti_le if tren else None  # dim ở trên → nhãn leader xuống dưới
-    if sl:         # nhãn スリット (bản đúng 25/11): leader từ giữa nét slit đầu ra ngoài bên trái tấm
+    y_duoi = y0 - 10.0 * nen.ti_le if tren else None
+    if sl:
         mx, my = (sl[0][0] + sl[0][2]) / 2.0, (sl[0][1] + sl[0][3]) / 2.0
         xk, yk = x0 - 25 * nen.ti_le, my - 40 * nen.ti_le
         nen.leader([(mx, my), (xk, yk), (xk - 1, yk)], "スリット" if len(sl) == 1 else "%d-スリット" % len(sl))
@@ -611,8 +604,8 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
         yk = y1 + 53 * nen.ti_le if not tren else y_duoi - 53 * nen.ti_le
         nen.leader([(gx, gy), (gx + 23 * nen.ti_le, yk), (gx + 24 * nen.ti_le, yk)], "%d-ケガキ" % len(kg))
     lo_x, lo_y, lo_phi, thieu_lo = ve_lo(nen, t, y1, 1 if kg else 0, le, y_duoi)
-    hinh = chan_dim.hinh_tu_nen(nen)   # 25/11: chân dim chỉ đặt vào đỉnh / cạnh / điểm cực cung / tâm lỗ / ケガキ (0.05)
-    bo = []                            # dim không vẽ vì chân không chạm hình
+    hinh = chan_dim.hinh_tu_nen(nen)
+    bo = []
 
     def chan2(truc, a, b, duong):
         ca, cb = chan_dim.chan(hinh, truc, a, duong), chan_dim.chan(hinh, truc, b, duong)
@@ -623,8 +616,8 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
     if tren:
         dx = [x for c, _ in ck_x for x in doan_gop(c)]
         dy = [x for c, _ in ck_y for x in doan_gop(c)]
-        tren_max, phai_max = y1, x1  # đường dim khách đặt ngoài tấm → dim tổng phải ra ngoài nữa
-        for c, tai in ck_x:  # có tai: đặt đúng chỗ khách (kể cả trong hình); không: hàng trên tấm
+        tren_max, phai_max = y1, x1
+        for c, tai in ck_x:
             yd = tai if tai is not None else y1 + le + hang_x * buoc
             yb = min(max(yd, y0), y1)
             dg = doan_gop(c)
@@ -646,7 +639,6 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
                 nen.dim_doc(a, b, xb, xd, chu=chu, x_a=xa, x_b=xb2, vi_tri_chu=chu_ngoai(i, len(dg), a, b, xd, 1, nen.ti_le))
             hang_y += tai is None
             phai_max = max(phai_max, xd)
-        # đường tâm qua tâm tấm — chỉ hướng có dim khách đo từ tâm (bản sửa 18/11: 190 | 190 từ y = 230 → chỉ đường tâm ngang)
         cx, cy, ra = (x0 + x1) / 2.0, (y0 + y1) / 2.0, 10.0
         if any(abs(m - cx) <= 0.5 for c, _ in ck_x for m in c[1:-1]):
             nen.duong_tam((cx, y0 - ra), (cx, y1 + ra))
@@ -655,12 +647,10 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
     else:
         mx = chuoi(list(t.get("be_x", [])) + [k[0] for k in kg] + nen.moc_x + lo_x, x0, x1)
         my = chuoi(list(t.get("be_y", [])) + nen.moc_y + lo_y, y0, y1)
-        # mốc không có đối tượng nào để chân dim chạm (vd tâm cung không có dấu tâm) → bỏ khỏi chuỗi
         mx = [m for m in mx if chan_dim.chan(hinh, "x", m, y0 - le) is not None]
         my = [m for m in my if chan_dim.chan(hinh, "y", m, x1 + le) is not None]
-        # chuỗi dim chi tiết (bước đều gộp "100P×5=500"); quá MOC_TOI_DA đoạn thì tách thêm hàng
         dx, dy = doan_gop(mx) if len(mx) > 2 else [], doan_gop(my) if len(my) > 2 else []
-        dx, dy = dx[:1] if len(dx) == 2 else dx, dy[:1] if len(dy) == 2 else dy  # 1 mốc giữa: chỉ mép → mốc
+        dx, dy = dx[:1] if len(dx) == 2 else dx, dy[:1] if len(dy) == 2 else dy
         for i in range(0, len(dx), mt.MOC_TOI_DA):
             for a, b, chu in dx[i:i + mt.MOC_TOI_DA]:
                 ya, yb2 = chan2("x", a, b, y0 - le - hang_x * buoc)
@@ -673,7 +663,6 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
                 if xa is not None and xb2 is not None:
                     nen.dim_doc(a, b, x1, x1 + le + hang_y * buoc, chu=chu, x_a=xa, x_b=xb2)
             hang_y += 1
-    # đã có trên nhãn: C góc (2 cạnh), R góc, rộng × dài lỗ dài, bước P
     co_them = [(l, v) for k, v in nhan_goc for l in (("r",) if k == "R" else ("ngang", "doc"))]
     for g in t.get("lo", []) or []:
         if isinstance(g, dict) and str(g.get("loai") or "") == "dai":
@@ -681,14 +670,14 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
     co_them += [("ngang", (b - a) / int(chu.split("×")[1].split("=")[0])) for a, b, chu in dx if chu != "<>"]
     co_them += [("doc", (b - a) / int(chu.split("×")[1].split("=")[0])) for a, b, chu in dy if chu != "<>"]
     dn = t.get("dinh") or []
-    rt, cx, cy = (x1 - x0) / 2.0, (x0 + x1) / 2.0, (y0 + y1) / 2.0   # tấm tròn: mọi đỉnh trên vòng tâm khung bao, mọi cạnh là cung bán kính đó
+    rt, cx, cy = (x1 - x0) / 2.0, (x0 + x1) / 2.0, (y0 + y1) / 2.0
     tron = (len(dn) >= 2 and abs((x1 - x0) - (y1 - y0)) <= 0.05
             and all(isinstance(q, (list, tuple)) and len(q) > 2 and abs(abs(float(q[2] or 0)) - rt) <= 0.05
                     and abs(math.hypot(float(q[0]) - cx, float(q[1]) - cy) - rt) <= 0.05 for q in dn))
-    if tron:       # tấm tròn: dim tổng là Ø (1-XY) thay cho X / Y (bản đúng 25/11)
+    if tron:
         co_them.append(("phi", x1 - x0))
     hx, hy, thieu = du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi, co_them, le, buoc, tren, hinh)
-    y_tong = max(y1 + le + hx * buoc, tren_max + buoc) if tren else (y0 - le - hx * buoc)  # dim tổng luôn ngoài cùng
+    y_tong = max(y1 + le + hx * buoc, tren_max + buoc) if tren else (y0 - le - hx * buoc)
     x_tong = max(x1 + le + hy * buoc, phai_max + buoc) if tren else x1 + le + hy * buoc
     if tron:
         nen.dim_phi((x0 + x1) / 2.0, (y0 + y1) / 2.0, x1 - x0, goc=225.0, le=le / 2.0, lop=mt.LOP_XY)
@@ -699,12 +688,11 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=()):
         xa, xb2 = chan2("y", y0, y1, x_tong)
         if xa is not None and xb2 is not None:
             nen.dim_doc(y0, y1, xa, x_tong, lop=mt.LOP_XY, x_a=xa, x_b=xb2)
-    thieu = list(dict.fromkeys(thieu_lo + bo + thieu))  # chuỗi khách bỏ dim rồi du_dim_khach thử lại cùng dim → một dòng
+    thieu = list(dict.fromkeys(thieu_lo + bo + thieu))
     if chi_dim:
         return thieu
-    # F-name: thử dưới tấm (bản chuẩn 12/11) và bên phải (bản chuẩn 130996-3) — giữ chỗ cho Khung_IN nhỏ hơn
     _, day, phai, _ = mt.bao_tat_ca(nen)
-    f = nen.ti_le_fname  # F-name nhỏ theo tấm thì chỗ đặt + lề khung cũng thu theo
+    f = nen.ti_le_fname
     cho = [(x0 + mt.LECH_FNAME * f, (day - (40.0 + mt.CAO_FNAME) * f) if tren else (y_tong - mt.DUOI_FNAME * f)), (phai + mt.DACH_FNAME * f, y1 - 6.0 * f)]
     tot = None
     for fx, fy in cho:
@@ -743,17 +731,17 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
         thieu_ts = [ts[0] for ts in tham_so_mau(mod) if ts[2] is None and ts[0] not in (t.get("tham_so") or {})]
         if thieu_ts:
             raise ValueError("thiếu thông số mẫu '%s': %s — nhập ở ✎ Sửa thông số → Thông số mẫu" % (ten, ", ".join(thieu_ts)))
-        nen.dat_ti_le(float(t.get("x") or 0), float(t.get("y") or 0))  # tỉ lệ dim theo cỡ tấm — trước khi mẫu vẽ dim riêng
+        nen.dat_ti_le(float(t.get("x") or 0), float(t.get("y") or 0))
         mod.ve(nen, t)
         import goc_khoet
-        diem_goc = goc_khoet.diem_goc(nen, t)                             # đỉnh của ô goc trước khi vát — để tô vàng mục chưa chắc
-        _, nhan_goc, canh_bao = goc_khoet.ap_dung(nen, t, lo_tron(t))   # vát / bo theo đỉnh + khoét trong (chung mọi mẫu)
+        diem_goc = goc_khoet.diem_goc(nen, t)
+        _, nhan_goc, canh_bao = goc_khoet.ap_dung(nen, t, lo_tron(t))
         x0, y0, x1, y1 = mt.khung_bao(nen)
         if x1 <= x0 or y1 <= y0:
             raise ValueError("mẫu '%s' không vẽ viền cắt nào" % ten)
-        thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")), nhan_goc=nhan_goc)  # chi_hinh: 🧪 Thử nhanh, không F-name / Khung_IN
+        thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")), nhan_goc=nhan_goc)
         import chua_chac
-        chua_chac.to_vang(nen, t, diem_goc)   # 25/11: phần vẽ từ giá trị AI tự suy (khách không ghi số) → vàng, chờ người xác nhận
+        chua_chac.to_vang(nen, t, diem_goc)
         if tep_ma:
             ma_tam.xuat_ma_tam(nen, t, tep_ma)
 
@@ -766,14 +754,14 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
             from ezdxf.addons.drawing import matplotlib as dm
             anh = os.path.splitext(tep)[0] + ".png"
             dm.qsave(nen.msp, anh, bg="#FFFFFF", size_inches=(6, 4), dpi=110)
-        except Exception:  # ảnh xem trước hỏng không làm hỏng bản vẽ
+        except Exception:
             anh = None
     return tep, anh, thieu, canh_bao
 
 
-LE_ANH = 0.03       # nới tối thiểu 3% trang mỗi bên
-LE_ANH_VUNG = 0.3   # và 30% kích thước vùng mỗi bên — 100% (13/11) làm tấm nhỏ xíu, AI phóng to sót góc vát không nhãn (test2)
-DPI_ANH = 250       # đủ nét cho lượt AI đọc phóng to
+LE_ANH = 0.03
+LE_ANH_VUNG = 0.3
+DPI_ANH = 250
 
 
 def cat_anh(tep_viec):

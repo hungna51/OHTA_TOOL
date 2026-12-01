@@ -4,12 +4,10 @@ using System.Linq;
 
 namespace CsvTool.Core
 {
-    /// <summary>Tính hình cloud chữ nhật bao các vị trí lỗi; cloud chồng nhau được gộp thành một.</summary>
     public static class CloudLoi
     {
-        private const double BulgeRaNgoai = 0.5;   // đi ngược chiều kim đồng hồ, bulge dương cong ra ngoài
+        private const double BulgeRaNgoai = 0.5;
 
-        /// <summary>Mỗi cloud là danh sách đỉnh + bulge của 1 polyline kín. Khoảng cách và cỡ cung theo cỡ khung.</summary>
         public static List<List<(double X, double Y, double Bulge)>> Tao(
             IEnumerable<(double MinX, double MinY, double MaxX, double MaxY)> viTri, double coKhung)
         {

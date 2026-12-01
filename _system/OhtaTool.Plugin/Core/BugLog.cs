@@ -6,10 +6,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Nhật ký xoay vòng của OHTA TOOL (%LOCALAPPDATA%\OHTA_TOOL\logs): ohta.log → ohta.1.log → ohta.2.log.
-    /// Báo lỗi gửi kèm các dòng cuối. Ghi nhật ký không bao giờ được làm hỏng lệnh đang chạy, nên mọi lỗi bị nuốt.
-    /// </summary>
     public static class BugLog
     {
         public const long MaxBytes = 1024 * 1024;
@@ -22,10 +18,8 @@ namespace OhtaTool.Plugin.Core
         private static string FilePath(int index) =>
             Path.Combine(Directory, index == 0 ? "ohta.log" : "ohta." + index + ".log");
 
-        /// <summary>Số dòng cuối gửi kèm báo lỗi.</summary>
         public const int TailLines = 1000;
 
-        // Gộp dòng giống hệt liên tiếp (catch trong vòng lặp duyệt đối tượng): ghi 1 lần + "lap lai N lan"
         private static string _lastKey;
         private static string _lastNguon;
         private static int _repeat;
@@ -52,7 +46,6 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // nhật ký là phụ: không ghi được (đĩa đầy, file bị khoá) thì bỏ qua
             }
         }
 
@@ -88,7 +81,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>Tối đa `lines` dòng cuối, nối sang file cũ hơn khi file hiện tại chưa đủ.</summary>
         public static List<string> Tail(int lines)
         {
             var result = new List<string>();

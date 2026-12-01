@@ -7,7 +7,6 @@ using System.Text;
 
 namespace CsvTool.Core
 {
-    /// <summary>data\&lt;đơn&gt;-giavl.csv: giá vật liệu tạm của đơn. Thông số gia công luôn lấy từ database, không lưu ở đây.</summary>
     public sealed class GiaVlDon
     {
         public const string TieuDe = "Vat lieu,Do day,Gia VL";
@@ -25,10 +24,6 @@ namespace CsvTool.Core
 
         public void Xoa(string vatLieu, double doDay) => Dong.RemoveAll(x => x.VatLieu == vatLieu && x.DoDay == doDay);
 
-        /// <summary>
-        /// Bảng giá để tính: dòng có giá tạm chỉ thay đơn giá vật liệu, mọi thông số khác giữ của database.
-        /// Vật liệu + độ dày không có trong database thì giá tạm không có tác dụng.
-        /// </summary>
         public BangGia Gop(BangGia b) => new BangGia
         {
             CapNhat = b.CapNhat, CongTyUuDai = b.CongTyUuDai, TenNhat = b.TenNhat, DacBiet = b.DacBiet, HeSoVL = b.HeSoVL,
@@ -45,7 +40,6 @@ namespace CsvTool.Core
             }).ToList(),
         };
 
-        /// <summary>Các cặp vật liệu + độ dày trong đơn và số dòng tấm của mỗi cặp. Độ dày không phải số thì bỏ qua.</summary>
         public static List<(string VatLieu, double DoDay, int SoTam)> DsVatLieu(IEnumerable<TamXuat> ds) =>
             ds.Select(t => (t.M, Ok: double.TryParse((t.T ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double d), Day: d))
               .Where(x => x.Ok && !string.IsNullOrEmpty(x.M))
@@ -56,7 +50,6 @@ namespace CsvTool.Core
 
         private static string So(double d) => d.ToString("R", CultureInfo.InvariantCulture);
 
-        /// <summary>Chưa có file → trống. File hỏng → ném lỗi để không ghi đè mất giá đã nhập.</summary>
         public static GiaVlDon DocFile(string file)
         {
             var kq = new GiaVlDon();
@@ -66,7 +59,6 @@ namespace CsvTool.Core
             using (var r = new StreamReader(s, Encoding.UTF8)) noiDung = r.ReadToEnd();
             foreach (string dong in noiDung.TrimStart('\uFEFF').Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
             {
-                // file của bản trước có thêm cột gia công: bỏ qua các cột đó
                 if (dong.StartsWith("Vat lieu,Do day,Gia VL") || dong.Trim() == "") continue;
                 List<string> o = CsvXuat.TachO(dong);
                 if (o.Count < 3 || o[0] == "") throw new FormatException("Dòng giá vật liệu sai cột: " + dong);
@@ -78,7 +70,6 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>Ghi ra file tạm rồi thay (UTF-8 BOM, CRLF); file đang bị giữ thì ném IOException, file cũ còn nguyên.</summary>
         public void GhiFile(string file)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file));

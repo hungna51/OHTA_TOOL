@@ -5,10 +5,6 @@ using AiTool.Core;
 
 namespace AiTool.Tests
 {
-    /// <summary>
-    /// Test logic thuần của AiTool (Core/): đọc dòng tiến độ / kết quả mà OhtaTeams_Rust.exe --thu-nhanh-* in ra.
-    /// In OK / FAIL từng ca rồi tổng kết, cùng kiểu GroTool.Tests. Mã thoát 1 nếu có ca hỏng.
-    /// </summary>
     internal static class Program
     {
         private static int _ok, _fail;

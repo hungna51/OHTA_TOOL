@@ -99,7 +99,6 @@
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
 
-        <!-- Tab kiểu nút bo góc, tab đang chọn tô xanh -->
         <Style x:Key="SettingsTabItemStyle" TargetType="TabItem">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -139,7 +138,6 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
         <Border Grid.Row="0"
                 Background="#0277BD"
                 Padding="16,12">
@@ -168,11 +166,9 @@
             </StackPanel>
         </Border>
 
-        <!-- Vùng nội dung: chia tab theo nhóm cài đặt -->
         <TabControl Grid.Row="1" Margin="10,10,10,6" Padding="0" Background="Transparent" BorderThickness="0"
                     ItemContainerStyle="{StaticResource SettingsTabItemStyle}">
 
-            <!-- TAB 1: Quy tắc nhập liệu -->
             <TabItem Header="✎  Nhập liệu">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="2,8,2,0">
                     <StackPanel>
@@ -199,7 +195,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB 2: Dữ liệu (Google Sheet) -->
             <TabItem Header="🗄  Dữ liệu">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="2,8,2,0">
                     <StackPanel>
@@ -227,7 +222,6 @@
                                 <TextBlock Style="{StaticResource CardHint}" Margin="0,0,0,8"
                                            Text="Gửi lên Google Sheet chờ admin duyệt. Máy này dùng được ngay sau khi gửi."/>
 
-                                <!-- 1. Vật liệu -->
                                 <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -243,7 +237,6 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- 2. Góc bẻ thử -->
                                 <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -270,7 +263,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- TAB: Chờ phê duyệt (chỉ hiện trên máy admin) -->
             <TabItem x:Name="TabApprovals" Visibility="{Binding ApprovalTabVisibility}">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">
@@ -340,7 +332,6 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 3: Thông tin -->
             <TabItem Header="ℹ  Thông tin">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="2,8,2,0">
                     <StackPanel>
@@ -371,7 +362,6 @@
             </TabItem>
         </TabControl>
 
-        <!-- Footer -->
         <Border Grid.Row="2"
                 Background="#ECEFF1"
                 BorderBrush="#CFD8DC"

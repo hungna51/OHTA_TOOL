@@ -1,6 +1,3 @@
-//! Nhóm lệnh `lamdon` (skill ohta-lamdon): nhận đơn → vẽ lại → CAP → gửi check, trả về JSON CLI-Anything.
-//! Chạy exe làm đơn cùng giao thức `@`/`#KQ`/`#LOI` (`OhtaTeams_Rust.exe` cạnh exe này — `cs_cli`; dự phòng OhtaTeams.exe C#)
-//! rồi đổi sang JSON. Tách tiến trình để CAD riêng (xuất đơn) và Python chạy như khi tab CAD gọi.
 
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
@@ -14,7 +11,6 @@ pub struct OrderArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum OrderAction {
-    /// Mốc bắt đầu làm: Người triển khai = người đăng nhập (hoặc --nguoi), Trạng thái → Đang triển khai
     Start {
         ma: String,
         #[arg(long)]
@@ -22,97 +18,70 @@ pub enum OrderAction {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Luật + trải phẳng + vẽ ai\ban_ve + gom <mã>-s.dxf từ ai\chi_tiet.json (không gọi AI)
     Redraw { dir: PathBuf },
-    /// Render <mã>-s.dxf và <mã>-A.dxf bằng CadCraft ra <mã>-s.png / <mã>-A.png cạnh chúng (không sửa DXF)
     Render { dir: PathBuf },
-    /// CAP không cần ZWCAD (CadCraft): quét <mã>-s.dxf → data\<mã>-data.csv + <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf
     CapCsv {
         dir: PathBuf,
-        /// Công ty tính giá (bỏ trống = CongTy trong data\<mã>-gia.json)
         company: Option<String>,
-        /// Không tính giá, giữ giá đang có
         #[arg(long)]
         no_price: bool,
-        /// Không tạo file A
         #[arg(long)]
         no_file_a: bool,
-        /// Không in PDF
         #[arg(long)]
         no_pdf: bool,
-        /// PDF in theo gro.ctb (đen, màu 1 giữ đỏ — như in tay trên tab CSV); mặc định giữ màu như OHTA_XUAT_DON (ohta_mau.ctb)
         #[arg(long)]
         pdf_gro: bool,
-        /// Giá trên báo giá (見積) của từng tấm, dạng "tên tấm=giá" (lặp lại được): ghi làm giá tay, tính lại không đè
         #[arg(long = "gia-bao-gia")]
         gia_bao_gia: Vec<String>,
     },
-    /// Đơn tham khảo (参考): truy đơn gốc, so từng tấm → ai\tham_khao.json (chưa chốt gì, không ghi kho)
     Ref {
         dir: PathBuf,
-        /// Nguyên văn cột 注意 (bỏ trống = chu_y trong ai\tiep_nhan.json)
         #[arg(long)]
         note: Option<String>,
     },
-    /// Ghi quyết định NGƯỜI DÙNG đã chốt cho một tấm (số thứ tự từ 1)
     RefDecide {
         dir: PathBuf,
         #[arg(long)]
         plate: usize,
-        /// Tên tấm gốc để repeat
         #[arg(long, conflicts_with = "new", required_unless_present = "new")]
         repeat: Option<String>,
-        /// Làm mới, không dùng lại
         #[arg(long)]
         new: bool,
     },
-    /// Ghi lý do NGƯỜI DÙNG bỏ qua cảnh báo 🔴 (không thấy đơn gốc, nghi nhầm mã…)
     RefSkip {
         dir: PathBuf,
         #[arg(long)]
         reason: String,
     },
-    /// Tạo tệp repeat đã chốt: <mã>-rp.csv, <mã>.pdf, <mã>-番号.PDF, data\<mã>-rp.json
     RefBuild { dir: PathBuf },
-    /// Mở bản sao "<mã>-s (2).dxf" trong app CadCraft (không bao giờ mở/ghi đè chính <mã>-s.dxf)
     Open { dir: PathBuf },
-    /// CAP: ZWCAD ẩn xuất <mã>.csv có giá + <mã>-A.dxf + <mã>.pdf; kết quả = ai\xuat_don.json
     Cap {
         dir: PathBuf,
-        /// Công ty tính giá (bỏ trống = cong_ty_gia trong ai\tiep_nhan.json)
         company: Option<String>,
     },
-    /// Gửi check: tin theo mau_tin_don.txt + <mã>.zip vào chuỗi đơn ở kênh đơn, Người check + Đang check
     SendCheck {
         ma: String,
-        /// Nhãn AI trong tin, vd "Opus 5.5(high)"
         #[arg(long)]
         ai: Option<String>,
         #[arg(long = "tag")]
         tags: Vec<String>,
-        /// Thư mục đơn (bỏ trống = tự tìm theo ⚙ Thư mục đơn)
         #[arg(long)]
         dir: Option<PathBuf>,
-        /// Tệp đính kèm thay cho zip tự đóng gói
         #[arg(long = "file")]
         files: Vec<PathBuf>,
-        /// Tệp UTF-8 chứa nội dung tin thay cho mẫu
         #[arg(long)]
         text_file: Option<PathBuf>,
         #[arg(long)]
         dry_run: bool,
     },
-    /// Gửi hoàn thành: đính <mã>.zip vào đơn, gửi tin tag người phụ trách, Đã hoàn thành + ngày + số tấm theo CSV
     SendDone {
         ma: String,
-        /// Người tag thay cho bảng Người phụ trách
         #[arg(long = "tag")]
         tags: Vec<String>,
         #[arg(long)]
         dir: Option<PathBuf>,
         #[arg(long)]
         text_file: Option<PathBuf>,
-        /// Người dùng xác nhận Câu hỏi - xác nhận của đơn đã được trả lời
         #[arg(long)]
         answered: bool,
         #[arg(long)]
@@ -120,7 +89,6 @@ pub enum OrderAction {
     },
 }
 
-/// Tham số dòng lệnh của OhtaTeams.exe cho từng lệnh.
 pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
     fn s(p: &Path) -> String {
         p.to_string_lossy().into_owned()
@@ -143,7 +111,7 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
         | OrderAction::Ref { .. }
         | OrderAction::RefDecide { .. }
         | OrderAction::RefSkip { .. }
-        | OrderAction::RefBuild { .. } => {} // chạy trong tiến trình
+        | OrderAction::RefBuild { .. } => {}
         OrderAction::Cap { dir, company } => {
             v.extend(["--xuat-don".into(), s(dir)]);
             if let Some(c) = company {
@@ -200,7 +168,6 @@ pub struct DauRa {
     pub loi: Option<String>,
 }
 
-/// Đọc stdout giao thức ThuNhanhCli: `@ …` tiến độ (dòng không tiền tố nối vào dòng trước), `#KQ json`, `#LOI …`.
 pub fn doc_dau_ra(out: &str) -> DauRa {
     let mut r = DauRa::default();
     for dong in out.lines().map(|d| d.trim_end_matches('\r')) {
@@ -221,7 +188,6 @@ pub fn doc_dau_ra(out: &str) -> DauRa {
     r
 }
 
-/// Exe chạy lệnh làm đơn: `OhtaTeams_Rust.exe` cạnh exe này.
 fn tim_exe_cs() -> Result<PathBuf, String> {
     std::env::current_exe()
         .ok()
@@ -291,7 +257,6 @@ pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
     if out.status.success() {
         return Ok((json!({ "tien_do": r.tien_do, "ket_qua": r.ket_qua }), human));
     }
-    // lỗi vẫn kèm kết quả (vd xuat_don.json có danh sách loi) để agent sửa đúng chỗ
     let mut loi = r.loi.unwrap_or_else(|| format!("OhtaTeams.exe thoát mã {:?}", out.status.code()));
     if let Some(kq) = &r.ket_qua {
         loi.push_str(&format!(" | ket_qua: {kq}"));
@@ -302,7 +267,6 @@ pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
     Err(loi)
 }
 
-/// `<mã>-s.dxf` và `<mã>-A.dxf` (có thì) của thư mục đơn → PNG cùng tên. Trả về các PNG đã ghi.
 pub fn render_don(tm: &Path) -> Result<Vec<PathBuf>, String> {
     let ma = ohta_teams_ai::ai_don::ma_don_cua(tm);
     let s = ohta_teams_ai::ai_don::file_s(tm, &ma);
@@ -319,16 +283,12 @@ pub fn render_don(tm: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(ra)
 }
 
-/// Exe app CadCraft: `bin\cadcraft\cadcraft.exe` cạnh exe này (bản đóng gói), dự phòng bản `cargo install`
-/// của build_rust.ps1 ở `%LOCALAPPDATA%\OHTA_TOOL\cadcraft\bin`. None → giao diện ẩn nút.
 pub fn tim_cadcraft() -> Option<PathBuf> {
     let canh = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("cadcraft").join("cadcraft.exe")));
     let cai = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("OHTA_TOOL").join("cadcraft").join("bin").join("cadcraft.exe"));
     [canh, cai].into_iter().flatten().find(|p| p.is_file())
 }
 
-/// Bản sao để sửa trong CadCraft (ADR 0012, Q7): `<mã>-s (n).dxf` đầu tiên chưa có, hoặc bản đã có
-/// mà mới hơn `-s.dxf` (đang sửa dở — giữ). Bản cũ hơn `-s.dxf` không bị ghi đè, lấy số kế tiếp.
 pub fn ban_sao_sua(s: &Path) -> Result<PathBuf, String> {
     let stem = s.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
     let sua = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
@@ -352,13 +312,11 @@ pub fn mo_cadcraft(tm: &Path) -> Result<PathBuf, String> {
         return Err(format!("Chưa có {} — vẽ lại (lamdon redraw) trước.", s.display()));
     }
     let p = ban_sao_sua(&s)?;
-    // log CadCraft không được lẫn vào stdout JSON của CLI
     use std::process::Stdio;
     std::process::Command::new(&exe).arg("--").arg(&p).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("Không mở được {}: {e}", exe.display()))?;
     Ok(p)
 }
 
-/// CAP phần CSV trên CadCraft (ADR 0012 bước 4): cài đặt tab CSV + bảng giá của máy, như lệnh OHTA_XUAT_DON phần CSV.
 #[cfg(feature = "cadcraft")]
 pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_cad::cap::KetQua, String> {
     ohta_teams_ai::ai_don::chan_cap(tm)?;
@@ -375,7 +333,6 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     let khong_can_z = |m: &str| cat.find_material(m).is_some_and(|x| x.z.trim().is_empty());
     let gia_vl = ohta_teams_cad::tinh_gia::doc_gia_vl(&ohta_teams_cad::csv_xuat::duong_gia_vl(tm, &ma))?;
     let bang = if tinh_gia { nguon_gia::doc_bang_gia()? } else { None };
-    // công ty chưa có trong database: không ghi CSV với hệ số thường, báo để thêm
     if let Some((b, _)) = &bang {
         let nhap = if cong_ty.is_empty() {
             ohta_teams_cad::csv_xuat::GiaDon::doc_file(&ohta_teams_cad::csv_xuat::duong_gia(tm, &ma))?.cong_ty.unwrap_or_default()
@@ -384,7 +341,6 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         };
         ohta_teams_ai::pricing::chan_cong_ty_moi(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap)?;
     }
-    // giá báo giá của từng tấm: ghi làm giá tay trước khi tính, nên tính lại hay mất kết nối bảng giá đều không đè
     let ap_bao_gia = |ds: &mut [ohta_teams_cad::csv_xuat::Tam]| {
         for t in ds.iter_mut() {
             if let Some((_, g)) = tc.gia_bao_gia.iter().find(|(n, _)| *n == t.khung.n) {
@@ -400,7 +356,6 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     let mut kq = match &bang {
         Some((b, _)) => {
             let f = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], don: &ohta_teams_cad::csv_xuat::GiaDon| {
-                // bảng giá tra theo tên gốc: tên Nhật phải đổi trước (như CsvTabViewModel.XuatDonTuDong), không thì mất hệ số của công ty
                 ap_bao_gia(ds);
                 let nhap = if cong_ty.is_empty() { don.cong_ty.clone().unwrap_or_default() } else { cong_ty.to_string() };
                 let goc = ohta_teams_ai::pricing::ten_goc_cong_ty(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap);
@@ -418,7 +373,6 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         _ => {}
     }
     if kq.file_a.is_some() || kq.pdf.is_some() {
-        // gộp mốc file A / PDF vào ai\xuat_don.json (giữ các trường khác của lần CAP trước): lần sau biết tệp đã bị sửa tay chưa
         let fj = tm.join("ai").join("xuat_don.json");
         let mut v: serde_json::Value = std::fs::read_to_string(&fj)
             .ok()
@@ -439,17 +393,14 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     Ok(kq)
 }
 
-/// Tuỳ chọn của lamdon cap-csv.
 pub struct TuyChonCap {
     pub tinh_gia: bool,
     pub tao_file_a: bool,
     pub in_pdf: bool,
     pub pdf_mau: bool,
-    /// (tên tấm, giá báo giá): ghi làm giá tay trước khi tính giá
     pub gia_bao_gia: Vec<(String, f64)>,
 }
 
-/// "131498-1=47000" → ("131498-1", 47000). Sai dạng thì lỗi, không đoán.
 fn doc_gia_bao_gia(ds: &[String]) -> Result<Vec<(String, f64)>, String> {
     ds.iter()
         .map(|d| {
@@ -460,7 +411,6 @@ fn doc_gia_bao_gia(ds: &[String]) -> Result<Vec<(String, f64)>, String> {
         .collect()
 }
 
-/// Kết quả cap_csv cho CLI: chưa ghi được <mã>.csv (còn lỗi) thì là lỗi kèm kết quả để agent sửa đúng chỗ.
 #[cfg(feature = "cadcraft")]
 fn cap_csv_json(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<(Value, String), String> {
     let kq = cap_csv(tm, cong_ty, tc)?;
@@ -515,9 +465,9 @@ mod tests {
         let p2 = ban_sao_sua(&s).unwrap();
         assert!(p2.ends_with("1-s (2).dxf"));
         std::fs::write(&p2, "sua tay").unwrap();
-        assert_eq!(ban_sao_sua(&s).unwrap(), p2); // đang sửa dở, mới hơn -s → dùng lại
+        assert_eq!(ban_sao_sua(&s).unwrap(), p2);
         std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(&s, "ve lai").unwrap(); // -s vẽ lại sau → không đè bản (2)
+        std::fs::write(&s, "ve lai").unwrap();
         let p3 = ban_sao_sua(&s).unwrap();
         assert!(p3.ends_with("1-s (3).dxf"));
         assert_eq!(std::fs::read_to_string(&p2).unwrap(), "sua tay");

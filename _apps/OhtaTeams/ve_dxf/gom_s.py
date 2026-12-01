@@ -37,10 +37,10 @@ def tep_ra(ra, f_moc):
 
 
 def gom(ban_ve, ra):
-    tep = sorted((f for f in glob.glob(os.path.join(ban_ve, "*.dxf")) if " (" not in os.path.basename(f)), key=so_tam)  # bỏ bản (2)
+    tep = sorted((f for f in glob.glob(os.path.join(ban_ve, "*.dxf")) if " (" not in os.path.basename(f)), key=so_tam)
     if not tep:
         raise SystemExit("khong co DXF trong " + ban_ve)
-    dich = ezdxf.readfile(tep[0])          # nền = bản đầu (cùng môi trường vẽ: layer, kiểu chữ, kiểu dim)
+    dich = ezdxf.readfile(tep[0])
     msp = dich.modelspace()
     for e in list(msp):
         msp.delete_entity(e)

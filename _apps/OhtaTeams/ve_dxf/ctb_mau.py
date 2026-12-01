@@ -16,7 +16,7 @@ DEN = (4, 7)
 
 
 def tao_ctb():
-    ctb = acadctb.new_ctb()          # mặc định mọi màu: dùng màu đối tượng
+    ctb = acadctb.new_ctb()
     ctb.description = "OHTA: mau theo layer, cyan/trang in den"
     for aci in DEN:
         ctb[aci].color = (0, 0, 0)
@@ -45,7 +45,6 @@ def main(tm):
 
 
 if __name__ == "__main__":
-    # tự kiểm: cyan / trắng thành đen, màu khác giữ màu đối tượng
     _c = tao_ctb()
     assert _c[4].color == (0, 0, 0) and _c[7].color == (0, 0, 0) and _c[1].has_object_color()
     main(sys.argv[1:])

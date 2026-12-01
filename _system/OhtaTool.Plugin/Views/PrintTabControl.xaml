@@ -73,10 +73,8 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <!-- Header theo màu tab -->
             <Border Background="{Binding AccentBrush}" Padding="12,10">
                 <DockPanel LastChildFill="True">
-                    <!-- Nền trắng, bánh răng tô màu tab (logo làm mặt nạ) như Fname/Guro -->
                     <Button DockPanel.Dock="Right" Style="{StaticResource WhiteIconBtnStyle}" Command="{Binding SettingsCommand}" IsEnabled="{Binding IsIdle}"
                             Width="30" Height="30" Padding="4" Margin="6,0,0,0" VerticalAlignment="Top"
                             ToolTip="Cài đặt in: mặc định, layer khung, cấu hình in">
@@ -99,7 +97,6 @@
             </Border>
 
             <StackPanel Margin="12,4,12,12">
-                <!-- Khoá khi đang in (palette vẫn nhận cú bấm giữa hai trang) -->
                 <StackPanel IsEnabled="{Binding IsIdle}">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Cấu hình in"/>
                 <ComboBox ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding SelectedProfile}"/>
@@ -131,7 +128,6 @@
                 </WrapPanel>
                 </StackPanel>
 
-                <!-- Tiến độ in: nhảy sau mỗi trang (CAD đang in một trang thì palette đứng im) -->
                 <Border Margin="0,12,0,0" Visibility="{Binding ProgressVisibility}" Background="#FFFFFF"
                         BorderBrush="#C8E6C9" BorderThickness="1" CornerRadius="5" Padding="9,8">
                     <StackPanel>

@@ -7,7 +7,6 @@
              SnapsToDevicePixels="True"
              PreviewKeyDown="OnPreviewKeyDown">
     <UserControl.Resources>
-        <!-- Nút nhỏ trên thanh header / phụ trợ -->
         <Style x:Key="SmallActionBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="Foreground" Value="#334E68"/>
@@ -41,7 +40,6 @@
             </Setter>
         </Style>
 
-        <!-- Nút + Thêm viền xanh chuẩn như ảnh mẫu -->
         <Style x:Key="AddChipBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="Foreground" Value="#1976D2"/>
@@ -76,7 +74,6 @@
             </Setter>
         </Style>
 
-        <!-- Nút hành động chính (Đặt / Hút / Cập nhật) -->
         <Style x:Key="PrimaryBtnStyle" TargetType="Button">
             <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -105,7 +102,6 @@
             </Setter>
         </Style>
 
-        <!-- Nhãn khóa N=, M=, T=, Q=, Z= -->
         <Style x:Key="FnameKeyLabelStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Consolas"/>
             <Setter Property="FontSize" Value="13.5"/>
@@ -115,7 +111,6 @@
             <Setter Property="Width" Value="34"/>
         </Style>
 
-        <!-- Thẻ công cụ mở rộng bên dưới -->
         <Style x:Key="ToolCardBtnStyle" TargetType="Button">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Margin" Value="0,0,4,4"/>
@@ -142,13 +137,11 @@
             </Setter>
         </Style>
 
-        <!-- Nhãn khóa nằm giữa dòng (T=, Z=) -->
         <Style x:Key="FnameKeyInlineStyle" TargetType="TextBlock" BasedOn="{StaticResource FnameKeyLabelStyle}">
             <Setter Property="Width" Value="Auto"/>
             <Setter Property="Margin" Value="8,0,4,0"/>
         </Style>
 
-        <!-- Mũi tên thu/mở cho Expander phẳng -->
         <Style x:Key="FlatExpanderToggleStyle" TargetType="ToggleButton">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -188,7 +181,6 @@
             </Setter>
         </Style>
 
-        <!-- Expander phẳng: tiêu đề kéo giãn hết chiều ngang -->
         <Style x:Key="FlatExpanderStyle" TargetType="Expander">
             <Setter Property="Template">
                 <Setter.Value>
@@ -209,7 +201,6 @@
             </Setter>
         </Style>
 
-        <!-- Chip đếm số dòng trên tiêu đề thẻ -->
         <Style x:Key="CountBadgeStyle" TargetType="Border">
             <Setter Property="Background" Value="#E2E8F0"/>
             <Setter Property="CornerRadius" Value="8"/>
@@ -221,13 +212,12 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>   <!-- 0. Header -->
-            <RowDefinition Height="*"/>      <!-- 1. Vùng nhập + gia công (cuộn khi cần) -->
-            <RowDefinition Height="Auto"/>   <!-- 2. Nút hành động cố định (luôn thấy) -->
-            <RowDefinition Height="Auto"/>   <!-- 3. Thanh phản hồi -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 0. Header của Tab Fname -->
         <Border Grid.Row="0"
                 Background="{Binding AccentBrush}"
                 Padding="10,7">
@@ -263,7 +253,6 @@
                                Stretch="Uniform"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Button>
-                    <!-- Số đỏ: yêu cầu chờ phê duyệt (chỉ máy admin) -->
                     <Border Background="#E53935"
                             BorderBrush="#FFFFFF"
                             BorderThickness="1.5"
@@ -288,7 +277,6 @@
             </Grid>
         </Border>
 
-        <!-- 1. Thân chính: nhập 5 trường + gia công + tùy chọn + xem trước + lệnh bổ sung -->
         <ScrollViewer x:Name="MainScroller"
                       Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
@@ -296,14 +284,12 @@
                       Padding="8,8,8,4">
             <StackPanel>
 
-                <!-- Khối trên cùng: THÔNG TIN TẤM (Cột trái) song song bên cạnh XEM TRƯỚC (Cột phải) -->
                 <Grid Margin="0,0,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.3*"/>  <!-- Cột trái: Thông tin F-NAME 5 hàng -->
-                        <ColumnDefinition Width="*"/>     <!-- Cột phải: Xem trước kết quả thời gian thực -->
+                        <ColumnDefinition Width="1.3*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Cột trái: Thẻ nhập THÔNG TIN F-NAME (5 hàng riêng biệt: N, M, T, Q, Z) -->
                     <Border Grid.Column="0"
                             Background="#FFFFFF"
                             BorderBrush="#CFD8DC"
@@ -328,12 +314,11 @@
                                            VerticalAlignment="Center"/>
                             </DockPanel>
 
-                            <!-- Hàng 1: N= (+1) -->
                             <Grid Margin="0,0,0,5">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>   <!-- N= -->
-                                    <ColumnDefinition Width="*"/>      <!-- TextBox N -->
-                                    <ColumnDefinition Width="Auto"/>   <!-- +1 -->
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource FnameKeyLabelStyle}" Text="N="/>
                                 <TextBox Grid.Column="1"
@@ -360,11 +345,10 @@
                                         ToolTip="Tăng số thứ tự cuối của N= thêm 1 (VD: A-1 -> A-2)"/>
                             </Grid>
 
-                            <!-- Hàng 2: M= -->
                             <Grid Margin="0,0,0,5">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>   <!-- M= -->
-                                    <ColumnDefinition Width="*"/>      <!-- ComboBox M -->
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource FnameKeyLabelStyle}" Text="M="/>
                                 <ComboBox Grid.Column="1"
@@ -382,13 +366,12 @@
                                           ToolTip="Chọn mác vật liệu chuẩn hoặc gõ từ khóa để xổ xuống danh sách ứng viên phù hợp"/>
                             </Grid>
 
-                            <!-- Hàng 3: T= và T thực: -->
                             <Grid Margin="0,0,0,5">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>   <!-- T= -->
-                                    <ColumnDefinition Width="*"/>      <!-- ComboBox T -->
-                                    <ColumnDefinition Width="Auto"/>   <!-- T thực: -->
-                                    <ColumnDefinition Width="Auto"/>   <!-- Giá trị T thực -->
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource FnameKeyLabelStyle}" Text="T="/>
                                 <ComboBox Grid.Column="1"
@@ -429,8 +412,6 @@
                                                    FontWeight="Bold"
                                                    Foreground="#0F172A"
                                                    VerticalAlignment="Center"/>
-                                        <!-- T thực lấy từ dòng Bổ sung của tab tam: chỉ 1 dấu * (giải thích ở dải cuối bảng + tooltip),
-                                             không ghi chữ dài ở đây để khỏi ép mất ô nhập T= -->
                                         <TextBlock Text="*"
                                                    Visibility="{Binding RealThicknessMarkerVisibility}"
                                                    FontSize="12"
@@ -442,13 +423,12 @@
                                 </Border>
                             </Grid>
 
-                            <!-- Hàng 4: Q= (− +) -->
                             <Grid Margin="0,0,0,5">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>   <!-- Q= -->
-                                    <ColumnDefinition Width="*"/>      <!-- TextBox Q -->
-                                    <ColumnDefinition Width="Auto"/>   <!-- − -->
-                                    <ColumnDefinition Width="Auto"/>   <!-- + -->
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource FnameKeyLabelStyle}" Text="Q="/>
                                 <TextBox Grid.Column="1"
@@ -484,11 +464,10 @@
                                         ToolTip="Tăng số lượng Q thêm 1"/>
                             </Grid>
 
-                            <!-- Hàng 5: Z= -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>   <!-- Z= -->
-                                    <ColumnDefinition Width="*"/>      <!-- ComboBox Z -->
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Style="{StaticResource FnameKeyLabelStyle}" Text="Z="/>
                                 <ComboBox Grid.Column="1"
@@ -508,7 +487,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Cột phải: Thẻ XEM TRƯỚC (2-F-NAME) nằm bên cạnh -->
                     <Border Grid.Column="1"
                             Background="#1E293B"
                             BorderBrush="#0F172A"
@@ -549,7 +527,6 @@
                     </Border>
                 </Grid>
 
-                <!-- Thẻ gia công: BẺ / UỐN (V=) và NHẤN 1 LẦN. Chưa có dòng nào thì chỉ chiếm 1 hàng tiêu đề. -->
                 <Border Background="#FFFFFF"
                         BorderBrush="#CFD8DC"
                         BorderThickness="1"
@@ -558,7 +535,6 @@
                         Margin="0,6,0,0">
                     <StackPanel>
 
-                        <!-- BẺ / UỐN (V=) -->
                         <Grid Margin="0,0,0,2">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse Width="6" Height="6" Fill="#1976D2" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -592,7 +568,6 @@
                                             Padding="5,4"
                                             Margin="0,3,0,0">
                                         <StackPanel>
-                                            <!-- 1 hàng: Góc + 📐 | Tra V | ✕ -->
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -645,7 +620,6 @@
                                                         ToolTip="Xóa dòng bẻ này"/>
                                             </Grid>
 
-                                            <!-- Nguồn số liệu khi bảng TraV không tính được: [Bẻ thử] / [Nội suy] + mã tấm tham khảo -->
                                             <TextBlock Text="{Binding SourceText}"
                                                        Visibility="{Binding SourceVisibility}"
                                                        FontSize="10"
@@ -654,7 +628,6 @@
                                                        TextWrapping="Wrap"
                                                        Margin="2,2,0,0"/>
 
-                                            <!-- Thông số dao: xuống dòng theo từng cụm "tên giá trị" -->
                                             <ItemsControl ItemsSource="{Binding DetailChunks}"
                                                           Margin="2,2,0,0"
                                                           Focusable="False"
@@ -674,7 +647,6 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
 
-                                            <!-- Cảnh báo đỏ: góc nhọn nhỏ hơn góc tối thiểu trong bảng -->
                                             <TextBlock Text="{Binding WarningText}"
                                                        Visibility="{Binding WarningVisibility}"
                                                        FontSize="10"
@@ -690,7 +662,6 @@
 
                         <Separator Margin="0,7,0,5" Background="#E2E8F0"/>
 
-                        <!-- NHẤN 1 LẦN (内R-発押し) -->
                         <Grid Margin="0,0,0,2">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse Width="6" Height="6" Fill="#00897B" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -724,7 +695,6 @@
                                             Padding="5,4"
                                             Margin="0,3,0,0">
                                         <StackPanel>
-                                            <!-- 1 hàng: 内R + Góc + 📐 + ✕ -->
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -774,7 +744,6 @@
                                                         ToolTip="Xóa dòng nhấn này"/>
                                             </Grid>
 
-                                            <!-- Chuỗi xuất -->
                                             <TextBlock Text="{Binding FormattedLine}"
                                                        FontFamily="Consolas"
                                                        FontSize="10.5"
@@ -791,7 +760,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Tùy chọn xuất: 1 hàng gọn (Chiều cao chữ chỉnh bằng kéo thả trực tiếp trên CAD) -->
                 <Border Background="#F8FAFC"
                         BorderBrush="#E2E8F0"
                         BorderThickness="1"
@@ -824,7 +792,6 @@
                 </Border>
 
 
-                <!-- Lệnh Fname bổ sung (từ 01_Fname/module.json): 2 cột, thu/mở được. Thêm lệnh mới không làm panel dài ra. -->
                 <Border Visibility="{Binding ExtraToolsVisibility}"
                         Background="#FFFFFF"
                         BorderBrush="#CFD8DC"
@@ -901,7 +868,6 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 2. Nút hành động chính: cố định dưới vùng cuộn, luôn thấy dù thêm bao nhiêu dòng gia công -->
         <Border Grid.Row="2"
                 Background="#FFFFFF"
                 BorderBrush="#CFD8DC"
@@ -936,9 +902,7 @@
             </StackPanel>
         </Border>
 
-        <!-- 3. Thanh phản hồi trạng thái dưới chân Tab (+ dải đỏ khi bản đang chạy thấp hơn phien_ban_toi_thieu trên Sheet) -->
         <StackPanel Grid.Row="3">
-            <!-- T thực đang lấy từ số bổ sung (tab tam, Nguon = Bổ sung) -->
             <Border Visibility="{Binding RealThicknessMarkerVisibility}"
                     Background="#FFF7ED"
                     BorderBrush="#FED7AA"

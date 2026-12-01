@@ -7,20 +7,10 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// Hồ sơ tấm (12/11): mỗi tấm mới một tệp ai\ho_so\&lt;đơn&gt;-n.md (+ ảnh &lt;đơn&gt;-n.png cắt từ bản vẽ) gom thông số, mô tả chi tiết,
-    /// tiết diện, câu hỏi + câu trả lời — sinh từ chi_tiet.json / kiem_tra.json (bản gốc là JSON), phòng 3 gửi cho AI.
-    /// Ghi chú chung cả đơn: ho_so\_don.md.
-    /// </summary>
     public static class PhongHoSo
     {
         public const string ThuMuc = "ho_so", TepDon = "_don.md";
 
-        /// <summary>
-        /// Cấu trúc thư mục đơn 18/11 (người dùng chỉnh): bản nháp &lt;đơn&gt;-番号.PDF và bảng &lt;đơn&gt;.csv ở THƯ MỤC ĐƠN (ngoài ai\);
-        /// hồ sơ mỗi tấm một thư mục ai\ho_so\&lt;đơn&gt;-n\ (md, ảnh cắt, sơ đồ đỉnh, anh.json); _don.md vẫn ở ai\ho_so\.
-        /// Đơn làm trước đó: chuyển tệp từ chỗ cũ sang chỗ mới (không ghi đè tệp đã có ở chỗ mới). Trả số tệp đã chuyển.
-        /// </summary>
         public static int ChuyenCauTrucCu(string tm, string title)
         {
             if (string.IsNullOrEmpty(tm) || !Directory.Exists(tm)) return 0;
@@ -29,11 +19,10 @@ namespace TeamsTool.Core
             {
                 if (!File.Exists(tu) || File.Exists(den)) return;
                 try { Directory.CreateDirectory(Path.GetDirectoryName(den)); File.Move(tu, den); so++; }
-                catch (IOException) { } catch (UnauthorizedAccessException) { } // tệp đang mở: lần sau chuyển
+                catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
             string ai = Path.Combine(tm, PhongTiepNhan.ThuMucAi), ten = PhongTiepNhan.TenAnToan(title);
             Chuyen(Path.Combine(ai, PhongTiepNhan.TenBango(title)), Path.Combine(tm, PhongTiepNhan.TenBango(title)));
-            // 27/11: <đơn>.csv ở thư mục đơn là CSV có tính tiền của tab CSV; bảng AI dời vào ai\<đơn>-ai.csv
             Chuyen(Path.Combine(ai, "trien_khai.csv"), Path.Combine(ai, ten + "-ai.csv"));
             string csvGoc = Path.Combine(tm, ten + ".csv");
             if (LaCsvAi(csvGoc)) Chuyen(csvGoc, Path.Combine(ai, ten + "-ai.csv"));
@@ -43,16 +32,15 @@ namespace TeamsTool.Core
                 {
                     string tenTep = Path.GetFileName(f);
                     if (tenTep == TepDon) continue;
-                    if (tenTep == "anh.json") { try { File.Delete(f); } catch (IOException) { } continue; } // việc cắt ảnh cũ (tạm)
+                    if (tenTep == "anh.json") { try { File.Delete(f); } catch (IOException) { } continue; }
                     string goc = Path.GetFileNameWithoutExtension(tenTep);
                     if (goc.EndsWith("-dinh", StringComparison.Ordinal)) goc = goc.Substring(0, goc.Length - 5);
-                    if (!goc.StartsWith(ten + "-", StringComparison.OrdinalIgnoreCase)) continue; // không phải tệp tấm
+                    if (!goc.StartsWith(ten + "-", StringComparison.OrdinalIgnoreCase)) continue;
                     Chuyen(f, Path.Combine(hs, goc, tenTep));
                 }
             return so;
         }
 
-        /// <summary>CSV do phòng AI ghi (dòng đầu đúng tiêu đề 7 cột của PhongTrienKhai), không phải CSV tính tiền của tab CSV.</summary>
         public static bool LaCsvAi(string f)
         {
             try
@@ -65,14 +53,9 @@ namespace TeamsTool.Core
             catch (IOException) { return false; }
         }
 
-        /// <summary>Tên tấm &lt;đơn&gt;-n: đánh liên tục các tấm Mới theo thứ tự bảng (bản vẽ rồi tấm) — trùng bango phòng 3, tên DXF, CSV.</summary>
         public static List<(TamAi Tam, string Ten)> DanhSo(ChiTiet ct, string title) =>
             ct.Tam.Where(t => t.Moi).Select((t, i) => (t, PhongTrienKhai.Bango(title, i + 1))).ToList();
 
-        /// <summary>
-        /// Vấn đề thuộc tấm: luật (mã chứa khoá tấm); AI ghi đúng số BV / tên tấm; hoặc vấn đề AI của tệp chỉ có một tấm.
-        /// Không thuộc tấm nào → mục "Chung cả đơn".
-        /// </summary>
         public static bool CuaTam(VanDe v, TamAi t, ChiTiet ct)
         {
             if (v.Ma.StartsWith("luat|", StringComparison.Ordinal)) return v.Ma.StartsWith("luat|" + t.Khoa + "|", StringComparison.Ordinal);
@@ -83,7 +66,6 @@ namespace TeamsTool.Core
             return tam.Length == 0 && v.Ma.StartsWith(tep, StringComparison.Ordinal) && ct.Tam.Count(x => x.Moi && x.Tep == t.Tep) == 1;
         }
 
-        /// <summary>Hồ sơ md của một tấm. tk = kết quả trải phẳng (null khi chưa xác nhận).</summary>
         public static string Md(string ten, TamAi t, IEnumerable<VanDe> vanDe, TamTrienKhai tk, string tepAnh)
         {
             var sb = new StringBuilder();
@@ -134,7 +116,6 @@ namespace TeamsTool.Core
             return sb.ToString();
         }
 
-        /// <summary>Hồ sơ chung cả đơn: ghi chú chung theo tệp + vấn đề không thuộc tấm nào.</summary>
         public static string MdDon(string title, string congTy, ChiTiet ct, IEnumerable<VanDe> chung)
         {
             var sb = new StringBuilder("# " + title + " — chung cả đơn\n\n");
@@ -165,7 +146,6 @@ namespace TeamsTool.Core
             if (!string.IsNullOrWhiteSpace(giaTri)) sb.Append("- ").Append(nhan).Append(": ").Append(giaTri.Trim()).Append('\n');
         }
 
-        /// <summary>Mảng JSON đối tượng → mỗi phần tử một dòng "khoá=giá trị".</summary>
         private static void Ds(StringBuilder sb, string nhan, string json)
         {
             List<object> l;

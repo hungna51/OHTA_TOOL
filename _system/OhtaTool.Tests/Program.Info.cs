@@ -6,7 +6,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Tests
 {
-    // Test tab Info: phien ban tung tab, dem lisp/lenh, CHANGELOG, trang thai cap nhat
     internal static partial class Program
     {
         private static void TestInfoTabFeatures()

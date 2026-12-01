@@ -56,7 +56,6 @@ pub enum Screen {
     Tabs(String, String, String, String),
     Orders,
     Detail(String),
-    /// Phòng AI (mã đơn đang mở)
     PhongAi(Option<String>),
 }
 
@@ -95,37 +94,24 @@ pub struct GuiState {
     pub show_quick_lab: Signal<bool>,
     pub show_templates: Signal<bool>,
     pub ai_order_modal: Signal<Option<(String, String)>>,
-    /// (list_id, deltaLink) — mốc hỏi phần thay đổi của danh sách đơn
     pub moc_delta: Signal<Option<(String, String)>>,
     pub thong_bao: Signal<Vec<ThongBao>>,
     pub show_thong_bao: Signal<bool>,
-    /// (ngày, "ô:mã đơn" đã nhắc hạn trong ngày đó)
     pub da_nhac: Signal<(chrono::NaiveDate, Vec<String>)>,
-    /// ô danh sách đang xem (0 = danh sách đơn, 1 = danh sách báo giá)
     pub o_xem: Signal<usize>,
-    /// danh sách ở ô kia, giữ ở nền: vẫn hỏi phần thay đổi và báo thông báo
     pub ds_nen: Signal<Option<DsNen>>,
-    /// đang chọn danh sách (nhóm → kênh → tab) cho ô nào
     pub chon_cho_o: Signal<Option<usize>>,
-    /// khung chat trợ lý (Claude Code)
     pub tro_ly: Signal<tro_ly_pane::TroLy>,
-    /// hội thoại đơn theo mã đơn
     pub hoi_thoai: Signal<std::collections::BTreeMap<String, tro_ly_pane::TroLy>>,
     pub show_tro_ly: Signal<bool>,
-    /// bề rộng khung trợ lý (px), kéo giãn được
     pub tro_ly_rong: Signal<u32>,
-    /// chữ chèn vào ô nhập trợ lý (vd đường dẫn từ cây đơn)
     pub tro_ly_chen: Signal<Option<String>>,
-    /// khung 📁 Đơn (cây thư mục đơn) và bề rộng riêng
     pub show_cay: Signal<bool>,
     pub cay_rong: Signal<u32>,
-    /// menu chuột phải trên thư mục đơn / zip của khung 📁 Đơn
     pub menu_don: Signal<Option<gui_don_modal::MenuDon>>,
-    /// hộp gửi đơn đang mở (thư mục đơn, loại gửi)
     pub gui_don: Signal<Option<(std::path::PathBuf, crate::gui_don::Loai)>>,
 }
 
-/// Một danh sách không đang xem nhưng vẫn chạy nền.
 #[derive(Clone, PartialEq)]
 pub struct DsNen {
     pub o: usize,
@@ -158,7 +144,6 @@ impl GuiState {
         self.danh_ba.set(loc);
     }
 
-    /// Ghi dang_lam.json (CLI / skill làm đơn đọc) — chỉ khi đang xem danh sách đơn; báo giá không ghi vào.
     pub fn ghi_dang_lam(&self, ds: &[DonTeams]) -> Result<(), String> {
         if *self.o_xem.peek() != 0 {
             return Ok(());
@@ -166,7 +151,6 @@ impl GuiState {
         ghi_dang_lam_tu_don(ds)
     }
 
-    /// Đặt danh sách đã có sẵn (đơn đã gắn đường dẫn Teams) làm danh sách đang xem.
     pub fn dat_don_san(&mut self, cots: Vec<CotList>, ds: Vec<DonTeams>) {
         let db = danh_ba(&ds, &cots);
         self.cots.set(cots);
@@ -266,7 +250,6 @@ pub fn launch_gui() {
 fn ohta_teams_app_root() -> Element {
     let gc_init = tao_graph_tu_exe();
     let da_vao = GraphClient::da_co_dang_nhap();
-    // mở lại đúng ô đã xem lần trước (ô trống thì về danh sách đơn)
     let o_dau = Some(config::o_dang_xem()).filter(|o| config::o_danh_sach(*o).is_some()).unwrap_or(0);
     let mut state = use_context_provider(|| GuiState {
         gc: Signal::new(gc_init),
@@ -320,7 +303,6 @@ fn ohta_teams_app_root() -> Element {
         gui_don: Signal::new(None),
     });
 
-    // Khởi động sau đăng nhập
     use_effect(move || {
         if GraphClient::da_co_dang_nhap() {
             spawn(async move {
@@ -329,7 +311,6 @@ fn ohta_teams_app_root() -> Element {
         }
     });
 
-    // Bấm thông báo Windows → exe mới ghi mo_don.txt rồi thoát; ở đây đọc và mở đơn, đưa cửa sổ lên trước
     let cua_so = dioxus::desktop::use_window();
     use_future(move || {
         let cua_so = cua_so.clone();
@@ -359,7 +340,6 @@ fn ohta_teams_app_root() -> Element {
         }
     });
 
-    // Tự cập nhật nền (màn danh sách + màn chi tiết + chuyển tiếp chat 5 phút/lần)
     use_future(move || async move {
         loop {
             let secs = (state.chu_ky_giay)().clamp(15, 300);
@@ -478,7 +458,6 @@ fn ohta_teams_app_root() -> Element {
                             if let Some((tc, ten)) = config::o_danh_sach(o) {
                                 button {
                                     class: "btn-hd",
-                                    // ô đang xem: nền trắng chữ chàm; ô kia: trong suốt, chữ trắng mờ
                                     style: if o == (state.o_xem)() { "background:#FFFFFF;color:#3F46B5;font-weight:700;border-color:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.25);" } else { "background:transparent;color:rgba(255,255,255,.78);border-color:rgba(255,255,255,.35);" },
                                     title: "{tc.nhom_ten} › {tc.kenh_ten} › {tc.tab_ten} — đổi trong Cài đặt → Danh sách",
                                     onclick: move |_| { spawn(async move { xem_o(state, o).await; }); },
@@ -542,7 +521,6 @@ fn ohta_teams_app_root() -> Element {
             if (state.show_thong_bao)() {
                 BangThongBao {}
             }
-            // nội dung + khung trợ lý nằm cạnh nhau (không đè lên nhau)
             div { style: "flex:1;display:flex;min-height:0;",
             nav { class: "cot-nut",
                 button {
@@ -552,7 +530,6 @@ fn ohta_teams_app_root() -> Element {
                         if matches!((state.screen)(), Screen::PhongAi(_)) {
                             state.screen.set(Screen::Orders);
                         } else {
-                            // đang xem chi tiết đơn nào thì mở đúng đơn đó
                             let id = match (state.screen)() { Screen::Detail(id) if (state.o_xem)() == 0 => Some(id), _ => None };
                             spawn(async move { mo_phong_ai(state, id).await; });
                         }
@@ -601,7 +578,6 @@ fn ohta_teams_app_root() -> Element {
                     }
                 }
             }
-            // Phòng AI đã có cột thư mục và hội thoại riêng: tạm ẩn hai khung này, ra khỏi thì hiện lại
             if (state.show_cay)() && !matches!(cur_screen, Screen::PhongAi(_)) {
                 khung_phai::KhungKeo { rong: state.cay_rong, khoa: "cay_rong", khung_phai::CayDon {} }
             }
@@ -857,7 +833,6 @@ fn render_columns_modal(mut state: GuiState) -> Element {
     }
 }
 
-/// Tên ngắn của ô để ghi đằng trước thông báo; rỗng khi chỉ có một danh sách.
 fn ten_o_tb(o: usize) -> String {
     if (0..config::SO_O_DS).filter(|x| config::o_danh_sach(*x).is_some()).count() > 1 {
         config::o_danh_sach(o).map(|x| x.1).unwrap_or_default()
@@ -866,17 +841,12 @@ fn ten_o_tb(o: usize) -> String {
     }
 }
 
-/// Kết quả hỏi phần thay đổi một danh sách.
 enum KqDelta {
-    /// mốc mới, danh sách mới nếu có đổi (kèm số dòng đổi), thông báo
     Xong(String, Option<(Vec<DonTeams>, usize)>, Vec<ThongBao>),
-    /// lỗi giữa chừng: giữ dữ liệu và mốc cũ, lần sau hỏi lại
     ThuLai,
-    /// mốc hỏng: phải tải lại cả danh sách
     MocHong,
 }
 
-/// Hỏi Teams phần thay đổi từ mốc trước; đơn đổi thì tải lại riêng đơn đó, so cũ/mới để báo.
 #[allow(clippy::too_many_arguments)]
 async fn delta_ds(
     gc: &GraphClient,
@@ -931,13 +901,11 @@ async fn delta_ds(
     KqDelta::Xong(moc_moi, (so > 0).then_some((ds, so)), moi_tb)
 }
 
-/// Phần thay đổi của danh sách đang xem.
 async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaChon) {
     let moc = (state.moc_delta)().filter(|(l, _)| *l == tab_cfg.list_id).map(|x| x.1);
     let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
     let o = (state.o_xem)();
     let kq = delta_ds(gc, tab_cfg, (state.tab_don)().as_ref(), moc, &(state.don)(), &(state.cots)(), &ten_map, &(state.toi_ten)(), o).await;
-    // người dùng vừa chuyển danh sách trong lúc hỏi → bỏ kết quả
     if (state.tab_cfg)().map(|x| x.list_id).as_deref() != Some(&tab_cfg.list_id) {
         return;
     }
@@ -956,12 +924,10 @@ async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaCh
     }
 }
 
-/// Phần thay đổi của danh sách chạy nền (ô không đang xem).
 async fn cap_nhat_delta_nen(mut state: GuiState, gc: &GraphClient) {
     let Some(n) = (state.ds_nen)() else { return };
     let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
     let kq = delta_ds(gc, &n.cfg, n.tab_don.as_ref(), n.moc.clone(), &n.don, &n.cots, &ten_map, &(state.toi_ten)(), n.o).await;
-    // trong lúc hỏi mà người dùng đổi chỗ 2 danh sách thì bỏ kết quả
     if (state.ds_nen)().map(|x| (x.o, x.cfg.list_id)) != Some((n.o, n.cfg.list_id.clone())) {
         return;
     }
@@ -983,7 +949,6 @@ async fn cap_nhat_delta_nen(mut state: GuiState, gc: &GraphClient) {
     }
 }
 
-/// Nạp danh sách ô `o` vào nền (mới nhất từ Teams, lỗi thì lấy bản lưu trên máy).
 pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
     let Some(gc) = (state.gc)() else { return };
     let Some((cfg, _)) = config::o_danh_sach(o) else {
@@ -1001,7 +966,7 @@ pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
     let (cots, ds) = gc.tao_toan_bo_voi_url(&tho, tab_don.as_ref(), &cfg.kenh_id);
     let moc = gc.delta_list(&cfg.site_id, &cfg.list_id, None).await.ok().map(|x| x.1);
     if (state.o_xem)() == o {
-        return; // người dùng đã chuyển sang xem chính nó
+        return;
     }
     if o == 0 {
         let _ = ghi_dang_lam_tu_don(&ds);
@@ -1009,7 +974,6 @@ pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
     state.ds_nen.set(Some(DsNen { o, cfg, tab_don, don: ds, cots, moc }));
 }
 
-/// Chuyển sang xem ô `o`: danh sách đang xem cất vào nền, lấy ô `o` từ nền ra (có sẵn thì hiện ngay).
 pub async fn xem_o(mut state: GuiState, o: usize) {
     let cur = (state.o_xem)();
     let Some((cfg, ten)) = config::o_danh_sach(o) else { return };
@@ -1049,7 +1013,6 @@ pub async fn xem_o(mut state: GuiState, o: usize) {
     }
 }
 
-/// Mở một đơn ở ô `o` (chuyển danh sách trước nếu cần).
 pub async fn mo_don_o(mut state: GuiState, o: usize, id: String) {
     if o != (state.o_xem)() {
         xem_o(state, o).await;
@@ -1060,7 +1023,6 @@ pub async fn mo_don_o(mut state: GuiState, o: usize, id: String) {
     state.detail_tick.set((state.detail_tick)().wrapping_add(1));
 }
 
-/// Mở Phòng AI (danh sách đơn), đứng ở đơn `id` nếu có.
 pub async fn mo_phong_ai(mut state: GuiState, id: Option<String>) {
     if (state.o_xem)() != 0 {
         xem_o(state, 0).await;
@@ -1069,7 +1031,6 @@ pub async fn mo_phong_ai(mut state: GuiState, id: Option<String>) {
     state.screen.set(Screen::PhongAi(id));
 }
 
-/// Nhắc đơn của mình đến hạn hôm nay / ngày mai, mỗi đơn một lần mỗi ngày (tính trong lần chạy app này).
 fn nhac_han(mut state: GuiState, o: usize, ds: &[DonTeams]) {
     if !config::thong_bao_o(o) {
         return;
@@ -1115,7 +1076,6 @@ fn them_thong_bao(mut state: GuiState, moi: Vec<ThongBao>) {
     state.thong_bao.set(ds);
 }
 
-/// Bảng thông báo thả xuống dưới nút chuông; bấm một dòng để mở đơn.
 #[component]
 fn BangThongBao() -> Element {
     let mut state = use_context::<GuiState>();
@@ -1156,7 +1116,7 @@ fn BangThongBao() -> Element {
                                 if let Some(x) = v.get_mut(i) { x.da_doc = true; }
                                 state.thong_bao.set(v);
                                 let id = id.clone();
-                                spawn_forever(async move { mo_don_o(state, o, id).await; }); // bảng chuông đóng giữa chừng
+                                spawn_forever(async move { mo_don_o(state, o, id).await; });
                             },
                             div { style: "font-weight:600;font-size:12.5px;", "{ten}" }
                             div { style: "font-size:12px;color:#334E68;", "{t.noi_dung}" }
@@ -1272,14 +1232,12 @@ pub async fn chon_tab_va_mo(
                 list_url,
             };
             let o = state.chon_cho_o.take().unwrap_or((state.o_xem)());
-            // 2 tab Teams có thể cùng trỏ vào một danh sách SharePoint (chỉ khác dạng xem) → 2 ô giống hệt nhau
             if let Some(k) = (0..config::SO_O_DS).find(|k| *k != o && config::o_danh_sach(*k).is_some_and(|x| x.0.list_id == cfg.list_id)) {
                 state.bao(format!("Tab {} cùng một danh sách SharePoint với ô {} — hãy chọn danh sách khác (vd 見積り › BÁO GIÁ 2026).", cfg.tab_ten, k + 1), true);
                 return;
             }
             config::ghi_o_danh_sach(o, Some(&cfg));
             if o != (state.o_xem)() {
-                // chọn cho ô kia: chuyển sang xem nó luôn (danh sách đang xem cất vào nền)
                 xem_o(state, o).await;
                 return;
             }
@@ -1357,8 +1315,6 @@ struct NguCanhChuyen {
     nhom_dich: (String, String),
 }
 
-/// Tự điền ngày theo các quy tắc của ô `o` (vd Hạn hoàn thành = 切断スタート納期 − 1 ngày làm việc), ghi lên Teams.
-/// Chỉ dòng chưa xong; quy tắc không "tính lại" thì chỉ điền ô đang trống. Trả số ô đã ghi.
 pub async fn chay_tu_dien(state: GuiState, o: usize) -> Result<usize, String> {
     let gc = (state.gc)().ok_or("Chưa đăng nhập Teams")?;
     let (cfg, _, don, cots) = du_lieu_o(state, o).ok_or("Danh sách chưa tải xong")?;
@@ -1381,7 +1337,6 @@ pub async fn chay_tu_dien(state: GuiState, o: usize) -> Result<usize, String> {
             };
             match gc.sua_don(&cfg.site_id, &cfg.list_id, &d.id, &d.etag, &body_sua_don(&[(cot, &val)])).await {
                 Ok(_) => so += 1,
-                // 412: dòng vừa đổi (máy khác / lần trước đã ghi) — lượt sau đọc lại rồi tính tiếp
                 Err(e) if e.to_string().contains("412") => {}
                 Err(e) => loi.push(format!("{ten}: {e}")),
             }
@@ -1395,8 +1350,6 @@ pub async fn chay_tu_dien(state: GuiState, o: usize) -> Result<usize, String> {
     Ok(so)
 }
 
-/// Dữ liệu của ô `o`: đang xem thì lấy từ màn hình, không thì từ danh sách nền.
-/// Tải tệp đính kèm về ai\\goc và gộp 番号.PDF cho các thư mục đơn (chạy nền, từng đơn một). Đơn đã có đủ thì bỏ qua.
 pub fn tai_tep_thu_muc(mut state: GuiState, viec: Vec<(DonTeams, std::path::PathBuf)>) {
     static DANG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
     let (Some(gc), Some((cfg, ..))) = ((state.gc)(), du_lieu_o(state, 0)) else { return };
@@ -1448,7 +1401,6 @@ pub fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeam
     }
 }
 
-/// Kênh nguồn / kênh đích (kênh của tab danh sách) của ô `o` và nhóm của chúng.
 async fn ngu_canh_chuyen(state: GuiState, o: usize) -> Result<(NguCanhChuyen, Option<TabTeams>, Vec<CotList>), String> {
     let gc = (state.gc)().ok_or("Chưa đăng nhập Teams")?;
     let (cfg, tab_don, don, cots) = du_lieu_o(state, o).ok_or("Danh sách chưa tải xong")?;
@@ -1460,7 +1412,6 @@ async fn ngu_canh_chuyen(state: GuiState, o: usize) -> Result<(NguCanhChuyen, Op
     Ok((NguCanhChuyen { gc, cfg, don, nguon, dich, nhom_nguon, nhom_dich }, tab_don, cots))
 }
 
-/// Chuỗi tin gốc ở kênh nguồn → đơn có chuỗi đó.
 fn don_theo_goc<'a>(nc: &'a NguCanhChuyen) -> HashMap<String, &'a DonTeams> {
     let mut m = HashMap::new();
     for d in &nc.don {
@@ -1473,14 +1424,9 @@ fn don_theo_goc<'a>(nc: &'a NguCanhChuyen) -> HashMap<String, &'a DonTeams> {
     m
 }
 
-/// Chuyển các tin người viết ở kênh nguồn từ `tu_luc` (None = mốc đã lưu) sang chuỗi của đơn ở kênh đích.
-/// Tin đã có bên đích thì bỏ qua (không chuyển trùng), nên chạy lại cùng khoảng thời gian là an toàn.
-/// Có đơn chuyển lỗi thì giữ nguyên mốc để lần sau thử lại — trước đây mốc vẫn dời lên nên tin lỗi bị sót hẳn.
-/// Trả (số tin đã chuyển, số đơn lỗi).
 pub async fn chay_chuyen_tiep(state: GuiState, o: usize, tu_luc: Option<chrono::NaiveDateTime>) -> Result<(usize, usize), String> {
     use std::sync::atomic::{AtomicBool, Ordering};
     static DANG_CHAY: AtomicBool = AtomicBool::new(false);
-    // tự động và bấm tay chạy chồng nhau thì cả hai cùng thấy "chưa có bên đích" → chuyển trùng
     if DANG_CHAY.swap(true, Ordering::SeqCst) {
         return Err("Đang chuyển tiếp, đợi lượt trước xong".into());
     }
@@ -1522,7 +1468,6 @@ pub async fn chay_chuyen_tiep(state: GuiState, o: usize, tu_luc: Option<chrono::
         }
     }
     if loi.is_empty() {
-        // chỉ dời mốc khi lần này không có đơn lỗi; chuyển bù (tu_luc) không đụng mốc tự động
         if tu_luc.is_none() {
             config::set_moc_chuyen(o, Some(bat_dau - chrono::Duration::minutes(2)));
         }
@@ -1538,7 +1483,6 @@ pub async fn chay_chuyen_tiep(state: GuiState, o: usize, tu_luc: Option<chrono::
     Ok((so, loi.len()))
 }
 
-/// Một dòng thống kê: đơn còn tin ở kênh nguồn chưa có bên kênh đích.
 #[derive(Clone, PartialEq)]
 pub struct DongChuaChuyen {
     pub don_id: String,
@@ -1547,8 +1491,6 @@ pub struct DongChuaChuyen {
     pub tin_cuoi: Option<chrono::NaiveDateTime>,
 }
 
-/// Đếm tin người viết trong `so_ngay` ngày qua ở kênh nguồn mà chưa có bên kênh đích.
-/// Trả (theo đơn, số tin ở chuỗi chưa gắn đơn nào — loại này app không tự chuyển được).
 pub async fn thong_ke_chua_chuyen(state: GuiState, o: usize, so_ngay: i64) -> Result<(Vec<DongChuaChuyen>, usize), String> {
     let (nc, _, _) = ngu_canh_chuyen(state, o).await?;
     let moc = (Local::now() - chrono::Duration::days(so_ngay)).naive_local();

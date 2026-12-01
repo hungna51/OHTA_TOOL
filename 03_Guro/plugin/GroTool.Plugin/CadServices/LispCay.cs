@@ -11,15 +11,8 @@ using Autodesk.AutoCAD.Runtime;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 174: đọc tham số lisp (ResultBuffer) thành cây: List&lt;object&gt; (danh sách), double (mọi số),
-    /// string, ObjectId (ename), null (nil), true (T). Danh sách 2 / 3 số thực ZWCAD có thể gửi dạng
-    /// Point2d / Point3d — đổi lại thành danh sách số. Nhờ vậy lisp gửi THẲNG list số thực, không qua
-    /// chuỗi (bài học mục 170).
-    /// </summary>
     public static class LispCay
     {
-        /// <summary>Các tham số cấp cao nhất.</summary>
         public static List<object> Doc(ResultBuffer rb)
         {
             var goc = new List<object>();

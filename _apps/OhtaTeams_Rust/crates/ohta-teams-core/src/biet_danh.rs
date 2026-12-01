@@ -1,6 +1,3 @@
-//! Biệt danh nhân viên: tên ngắn dễ nhận ra (nhất là tên tiếng Nhật / tên công ty) chỉ để HIỂN THỊ.
-//! Dữ liệu trên Teams và giá trị gửi đi vẫn là tên thật. Lưu trên máy ở
-//! %LOCALAPPDATA%\OHTA_TOOL\teams\biet_danh.json dạng {"<tên thật>": "<biệt danh>"}; nạp một lần vào bộ nhớ.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -18,12 +15,10 @@ fn bang() -> &'static RwLock<BTreeMap<String, String>> {
     })
 }
 
-/// Biệt danh của `ten` (chuỗi rỗng nếu chưa đặt).
 pub fn cua(ten: &str) -> String {
     bang().read().ok().and_then(|b| b.get(ten.trim()).cloned()).unwrap_or_default()
 }
 
-/// Tên để hiển thị: biệt danh nếu có, không thì tên thật.
 pub fn hien(ten: &str) -> String {
     let b = cua(ten);
     if b.is_empty() {
@@ -33,12 +28,10 @@ pub fn hien(ten: &str) -> String {
     }
 }
 
-/// Như `hien` cho chuỗi nhiều tên "a, b".
 pub fn hien_ds(ds: &str) -> String {
     ds.split(',').map(str::trim).filter(|x| !x.is_empty()).map(hien).collect::<Vec<_>>().join(", ")
 }
 
-/// Ghi cả bảng (tên → biệt danh); biệt danh rỗng thì bỏ.
 pub fn ghi(moi: &BTreeMap<String, String>) -> Result<(), String> {
     let sach: BTreeMap<String, String> = moi
         .iter()
@@ -56,7 +49,6 @@ pub fn ghi(moi: &BTreeMap<String, String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Bản sao cả bảng (cho màn cài đặt).
 pub fn tat_ca() -> BTreeMap<String, String> {
     bang().read().map(|b| b.clone()).unwrap_or_default()
 }

@@ -4,11 +4,6 @@ using System.Reflection;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Nạp DLL phụ thuộc (PdfSharp, Microsoft.Extensions.*, System.Memory…) từ thư mục chứa OHTATOOL.dll,
-    /// bất kể phiên bản được yêu cầu. Plugin không có app.config nên ZWCAD (net48) không có binding
-    /// redirect; thiếu bước này dễ gặp FileLoadException khi phiên bản lệch (ADR 0005).
-    /// </summary>
     public static class PluginAssemblyResolver
     {
         private static readonly object Gate = new object();

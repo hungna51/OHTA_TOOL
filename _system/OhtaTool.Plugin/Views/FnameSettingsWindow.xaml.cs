@@ -49,7 +49,7 @@ namespace OhtaTool.Plugin.Views
             {
                 TxtUpdateStatus.Text = await _updateData();
             }
-            catch (Exception ex) // async void: lỗi lọt ra ngoài sẽ làm sập CAD
+            catch (Exception ex)
             {
                 TxtUpdateStatus.Text = "Lỗi cập nhật: " + ex.GetBaseException().Message;
             }
@@ -59,11 +59,8 @@ namespace OhtaTool.Plugin.Views
             }
         }
 
-        /// <summary>Mở cửa sổ thêm / cập nhật vật liệu (tham số = cửa sổ cha).</summary>
         public Action<Window> OpenMaterialEditor { get; set; }
 
-        /// <summary>Điền tab Dữ liệu / Thông tin: trạng thái cấu hình ghi Sheet, đường dẫn cache, lần đồng bộ cuối.</summary>
-        /// <summary>Cảnh báo liên kết giữa các bảng (catalog / trav_90 / tam) của lần tải dữ liệu gần nhất.</summary>
         public void SetDataWarnings(System.Collections.Generic.IList<string> warnings)
         {
             if (warnings == null || warnings.Count == 0)
@@ -92,17 +89,14 @@ namespace OhtaTool.Plugin.Views
             TxtInfoDataFolder.Text = _dataFolder ?? string.Empty;
         }
 
-        // ---------- Tab Chờ phê duyệt ----------
 
         private OhtaTool.Plugin.ViewModels.FnameTabViewModel _approvals;
 
-        /// <summary>Gắn ViewModel cho tab Chờ phê duyệt (danh sách, số đỏ, ẩn/hiện tab theo quyền admin).</summary>
         public void AttachApprovals(OhtaTool.Plugin.ViewModels.FnameTabViewModel vm)
         {
             _approvals = vm;
             DataContext = vm;
             RefreshApprovalLabels(null);
-            // Máy admin mở Cài đặt mà danh sách chưa tải trong phiên này -> tự tải
             if (vm != null && vm.IsApprovalAdmin && vm.PendingRequests.Count == 0 && vm.PendingCount > 0)
                 Loaded += (s, e) => OnReloadApprovalsClick(null, null);
         }
@@ -129,9 +123,9 @@ namespace OhtaTool.Plugin.Views
                 string msg = await _approvals.RefreshPendingAsync();
                 RefreshApprovalLabels(msg);
                 if (_approvals.IsApprovalAdmin && sender != null && !ReferenceEquals(sender, BtnReloadApprovals))
-                    TabApprovals.IsSelected = true; // bấm Kiểm tra ở tab Thông tin -> chuyển sang tab duyệt
+                    TabApprovals.IsSelected = true;
             }
-            catch (Exception ex) // async void: lỗi lọt ra ngoài sẽ làm sập CAD
+            catch (Exception ex)
             {
                 RefreshApprovalLabels("Lỗi: " + ex.GetBaseException().Message);
             }
@@ -189,7 +183,6 @@ namespace OhtaTool.Plugin.Views
             }
         }
 
-        /// <summary>Mở cửa sổ bổ sung góc bẻ thử (tham số = cửa sổ cha).</summary>
         public Action<Window> OpenTrialEditor { get; set; }
 
         private void OnAddTrialBendClick(object sender, RoutedEventArgs e)
@@ -206,10 +199,8 @@ namespace OhtaTool.Plugin.Views
             }
         }
 
-        /// <summary>Mở danh sách góc bẻ thử / nội suy (tham số = cửa sổ cha).</summary>
         public Action<Window> OpenTrialList { get; set; }
 
-        /// <summary>Mở các ảnh bằng chứng của yêu cầu trong trình duyệt (tab Chờ phê duyệt).</summary>
         private void OnViewImagesClick(object sender, RoutedEventArgs e)
         {
             if (!(sender is FrameworkElement btn) || !(btn.Tag is OhtaTool.Plugin.Core.FnameUpdateRequest req))

@@ -10,11 +10,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Tab Info (dựng sẵn trong OHTATOOL.dll, luôn nằm cuối): nhà phát triển, phiên bản Tool,
-    /// phiên bản riêng + số lisp/lệnh của từng tab, nút kiểm tra cập nhật / quay về bản trước.
-    /// Viết bằng code (không XAML) vì giao diện chỉ đọc, ít trạng thái.
-    /// </summary>
     public sealed class InfoTabControl : UserControl, IOhtaScrollableTabView
     {
         private static readonly Brush Accent = Hex(ToolInfoCore.InfoAccentColor);
@@ -33,9 +28,6 @@ namespace OhtaTool.Plugin.Views
         private readonly Button _sendCancel;
         private Button _adminButton;
 
-        /// <param name="modules">Các tab đang nạp (không gồm tab Info).</param>
-        /// <param name="loadedVersion">Phiên bản DLL đang chạy trong phiên CAD.</param>
-        /// <param name="installedVersion">VERSION trên đĩa (khác loadedVersion = đã cài bản mới, chờ khởi động lại CAD).</param>
         public InfoTabControl(
             IList<ModuleManifest> modules,
             string loadedVersion,
@@ -55,7 +47,6 @@ namespace OhtaTool.Plugin.Views
 
             var stack = new StackPanel();
 
-            // 1. Đầu tab
             var header = new StackPanel();
             header.Children.Add(new TextBlock
             {
@@ -74,7 +65,6 @@ namespace OhtaTool.Plugin.Views
             });
             stack.Children.Add(new Border { Background = Accent, Padding = new Thickness(12, 10, 12, 10), Child = header });
 
-            // 2. Thông tin chung
             var info = new Grid();
             info.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -88,7 +78,6 @@ namespace OhtaTool.Plugin.Views
             AddRow(info, "GitHub", Link(ToolInfoCore.RepoUrl));
             stack.Children.Add(Card("THÔNG TIN", info));
 
-            // 3. Phiên bản từng tab
             var tabs = new Grid();
             tabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tabs.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -104,7 +93,6 @@ namespace OhtaTool.Plugin.Views
             }
             stack.Children.Add(Card("CÁC TAB", tabs));
 
-            // 4. Cập nhật
             var update = new StackPanel();
             _updateStatus = Text(string.Empty, sub: true);
             _updateStatus.Margin = new Thickness(0, 0, 0, 8);
@@ -120,7 +108,6 @@ namespace OhtaTool.Plugin.Views
             update.Children.Add(buttons);
             stack.Children.Add(Card("CẬP NHẬT", update));
 
-            // 4b. Báo lỗi (ADR 0007) — máy admin có thêm nút xem danh sách (Task 7)
             _bugPanel = new StackPanel();
             _bugPanel.Children.Add(Text("Gặp lỗi khi dùng tool? Gửi mô tả + ảnh cửa sổ CAD + nhật ký cho admin (cũng gõ được lệnh OHTABUG).", sub: true));
             _bugButtons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -129,7 +116,6 @@ namespace OhtaTool.Plugin.Views
             _bugButtons.Children.Add(bug);
             _bugPanel.Children.Add(_bugButtons);
 
-            // Tiến trình gửi báo lỗi ở nền (BugSender) — người dùng vẫn làm việc tiếp khi đang gửi
             _sendBar = new ProgressBar { Height = 6, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 8, 0, 4) };
             _sendText = Text("", sub: true);
             _sendCancel = MakeButton("✕  Huỷ gửi", primary: false);
@@ -155,7 +141,6 @@ namespace OhtaTool.Plugin.Views
             stack.Children.Add(Card("BÁO LỖI", _bugPanel));
             LoadAdminBugCount();
 
-            // 5. Có gì mới (mục đầu CHANGELOG.md)
             string notes = ToolInfoCore.ReadLatestChangelogEntry(rootDir, out string notesVersion);
             if (notes.Length > 0)
                 stack.Children.Add(Card("CÓ GÌ MỚI · v" + notesVersion, Text(notes)));
@@ -179,10 +164,6 @@ namespace OhtaTool.Plugin.Views
             _scroller.ScrollToVerticalOffset(_scroller.VerticalOffset - (wheelDelta / 120.0) * 48.0);
         }
 
-        /// <summary>
-        /// Máy admin (tab admin trên Sheet): thêm nút "🐞 Báo lỗi (N)" mở danh sách. Hỏi Sheet ở luồng nền;
-        /// không phải admin / mất mạng thì im lặng, không hiện gì.
-        /// </summary>
         private void LoadAdminBugCount()
         {
             System.Threading.Tasks.Task.Run(() =>
@@ -201,7 +182,6 @@ namespace OhtaTool.Plugin.Views
                     }
                     if (!res.ok || !res.isAdmin)
                     {
-                        // Không hiện gì cho người dùng, nhưng ghi lý do để admin tra được (thiếu khoá, script cũ, mất mạng...)
                         BugLog.Write("INFO", "khong hien nut danh sach bao loi: "
                             + (res.ok ? "may " + Environment.MachineName + " khong co trong tab admin" : res.message));
                         return;
@@ -248,7 +228,6 @@ namespace OhtaTool.Plugin.Views
             catch { _updateStatus.Text = string.Empty; }
         }
 
-        // ---------------------------------------------------------------- dựng giao diện
 
         private static Border Card(string title, UIElement body)
         {

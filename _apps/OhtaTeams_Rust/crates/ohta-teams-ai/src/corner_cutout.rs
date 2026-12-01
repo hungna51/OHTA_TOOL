@@ -96,8 +96,6 @@ pub fn doc_goc(s: &str) -> Result<Vec<GocVat>, String> {
     Ok(ds)
 }
 
-/// Ô `goc` ghi dạng mảng ([{dinh, kieu, gia_tri}] hoặc ["1 C10"]) → chuỗi `doc_goc` đọc được.
-/// Mục thiếu trường vẫn ghi ra để `doc_goc` báo lỗi, không bỏ im (đơn 131498 mất vát vì mảng bị bỏ).
 pub fn goc_tu_mang(a: &[Value]) -> String {
     a.iter()
         .map(|g| match g {
@@ -293,7 +291,6 @@ pub fn ke_gaki_json(chu: &str) -> Result<String, String> {
     serde_json::to_string(&ds).map_err(|e| e.to_string())
 }
 
-/// Đọc chuỗi tham số `"r1=45; r2=38"` thành map giữ đúng số như `PhongTrienKhai.ThamSo`.
 pub fn parse_tham_so(chu: &str) -> HashMap<String, f64> {
     let mut d = HashMap::new();
     for muc in chu.split([';', '\n']) {
@@ -309,7 +306,6 @@ pub fn parse_tham_so(chu: &str) -> HashMap<String, f64> {
     d
 }
 
-/// Đổi `c1..c4` / `r1..r4` cũ của mẫu `phang`/`4canh` sang ô `goc` chung. Trả `Some((goc_moi, tham_so_moi))`.
 pub fn doi_goc_cu_raw(bien_dang: &str, tham_so: &str, goc: &str) -> Option<(String, String)> {
     static RX_OLD: OnceLock<Regex> = OnceLock::new();
     if bien_dang != "phang" && bien_dang != "4canh" {

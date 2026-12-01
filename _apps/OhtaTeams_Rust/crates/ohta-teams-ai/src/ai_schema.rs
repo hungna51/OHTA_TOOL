@@ -35,7 +35,6 @@ impl TokenUsage {
     }
 }
 
-/// Số JSON như `new JsonNumber(F(d))` bên C# (định dạng "0.##"): 2260 → `2260`, 27.5 → `27.5`, không ra `2260.0`.
 pub fn so_json(d: f64) -> Value {
     serde_json::from_str(&crate::unfold::f2(d)).unwrap_or(Value::Null)
 }

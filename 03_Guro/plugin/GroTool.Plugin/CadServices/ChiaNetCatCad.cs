@@ -16,11 +16,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 181 (GĐ 5d-a): phần CAD của chia nét cắt / kegaki về tấm (danh sách chi tiết). Lisp gửi chính
-    /// ss-kakou-keg (thứ tự ssname) + các mục ((tid bb-final bb-cut (pt9...)) ...) đúng thứ tự ds-ct. Chỉ đọc
-    /// bản vẽ. Trả (so-net ((pt9...) ...)) — pt9 cuối cùng từng mục.
-    /// </summary>
     public static class ChiaNetCatCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -32,7 +27,6 @@ namespace ZwCadPlugin.CadServices
             return new Hop(LispCay.So(b[0]) ?? 0, LispCay.So(b[1]) ?? 0, LispCay.So(b[2]) ?? 0, LispCay.So(b[3]) ?? 0);
         }
 
-        /// <summary>(cdr (assoc 10 ed)) cho các loại có trong bộ lọc ssget của lisp (dự phòng khi không có hộp bao).</summary>
         private static Point3d? Diem10(Entity e)
         {
             switch (e)

@@ -9,7 +9,6 @@ using ZwCadPlugin.ViewModels;
 
 namespace ZwCadPlugin.Views
 {
-    /// <summary>Tab Guro hợp nhất trên bảng OHTA TOOL (Home | Tấm | Error).</summary>
     public partial class GuroTabControl : UserControl
     {
         private readonly GuroTabViewModel _vm;
@@ -33,7 +32,6 @@ namespace ZwCadPlugin.Views
             };
         }
 
-        /// <summary>OHTA gọi (qua phản chiếu) khi lăn chuột trên tab — PaletteSet không tự cuộn.</summary>
         public void ScrollByMouseWheel(int wheelDelta)
         {
             if (wheelDelta == 0) return;

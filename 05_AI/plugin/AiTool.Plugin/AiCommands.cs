@@ -19,17 +19,14 @@ using CadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
 
 namespace AiTool
 {
-    /// <summary>Lệnh của tab AI &amp; cửa sổ Photo to DXF. Dòng lệnh viết không dấu (ZWCAD không chắc hiện được dấu).</summary>
     public class AiCommands
     {
-        /// <summary>Mở nhanh cửa sổ nổi Photo to DXF.</summary>
         [CommandMethod("P2D")]
         public void MoPhotoToDxf() => PhotoToDxfHost.MoCuaSo();
 
         [CommandMethod("OHTAP2D")]
         public void MoOhtaPhotoToDxf() => PhotoToDxfHost.MoCuaSo();
 
-        /// <summary>Chèn DXF của lần thử đang chọn: bấm điểm = góc dưới trái biên dạng.</summary>
         [CommandMethod("OHTADXFCHEN")]
         public void ChenVaoBanVe()
         {

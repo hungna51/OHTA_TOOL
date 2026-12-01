@@ -13,14 +13,13 @@ import re
 
 import moi_truong as mt
 
-DUNG_SAI = 0.5      # mm: toạ độ / tên góc lệch đỉnh quá mức này → báo không thấy đỉnh
-NOI = 0.02          # mm: hai đầu mút coi là nối nhau
+DUNG_SAI = 0.5
+NOI = 0.02
 GAY = math.radians(1.0)
 TEN_GOC = {"trai_duoi": (0, 0), "phai_duoi": (1, 0), "phai_tren": (1, 1), "trai_tren": (0, 1)}
 DINH_K = re.compile(r"^k(\d+)\.(\d+)$")
 
 
-# ---------- đoạn: thẳng L (a → b) hoặc cung A (a → b quanh c, ccw = ngược chiều kim đồng hồ) ----------
 
 def _L(a, b, src=None):
     return {"k": "L", "a": tuple(a), "b": tuple(b), "src": src}
@@ -93,7 +92,6 @@ def _giua(s):
     return (s["c"][0] + s["r"] * math.cos(a0 + q / 2), s["c"][1] + s["r"] * math.sin(a0 + q / 2))
 
 
-# ---------- dựng vòng ----------
 
 def _tu_thuc_the(e, src):
     t = e.dxftype()
@@ -178,7 +176,6 @@ def _khoet_vong(k):
     return kq
 
 
-# ---------- vát / bo một vòng ----------
 
 def _ap_goc(vong, yc):
     """yc {chỉ số đoạn bắt đầu tại đỉnh: (kiểu, giá trị, tên đỉnh)} → (vòng mới, [(kiểu, giá trị, điểm giữa mảnh góc)])."""
@@ -208,7 +205,7 @@ def _ap_goc(vong, yc):
             c = (p[0] + b[0] * v / math.sin(phi / 2), p[1] + b[1] * v / math.sin(phi / 2))
             re_trai = (-u_in[0]) * u_out[1] - (-u_in[1]) * u_out[0] > 0
             manh[i] = _A(p_in, p_out, c, v, re_trai)
-        if not ten.endswith("(R khoét)"):      # R bo sẵn của khoét chữ nhật: không nhãn riêng (dim như khách)
+        if not ten.endswith("(R khoét)"):
             nhan.append((k, v, _giua(manh[i])))
     moi = []
     for i, s in enumerate(vong):
@@ -241,7 +238,6 @@ def _ve_vong(nen, vong):
             nen.cung(s["c"], s["r"], g0, g1) if q > 0 else nen.cung(s["c"], s["r"], g1, g0)
 
 
-# ---------- tìm đỉnh ----------
 
 def _vong_goc(nen, t):
     """→ (vòng ngoài, [vòng khoét (R)], [vòng trong khác của mẫu]) đã chuẩn hoá, chưa vát / bo."""
@@ -303,7 +299,6 @@ def _tim(d, ngoai, khoet, trong, ten):
     return v, i
 
 
-# ---------- kiểm khoét (K3) ----------
 
 def _trong_da_giac(p, pts):
     x, y, kq = p[0], p[1], False
@@ -361,7 +356,6 @@ def kiem_khoet(ngoai, khoet, lo, t_day):
     return cb
 
 
-# ---------- áp vào bản vẽ ----------
 
 def diem_goc(nen, t):
     """Toạ độ đỉnh của từng mục t["goc"] TRƯỚC khi vát / bo (để tô vàng mục chưa chắc); không tìm được → None."""
@@ -391,7 +385,7 @@ def ap_dung(nen, t, lo=()):
         return [], [], []
     ngoai, khoet, trong = _vong_goc(nen, t)
     ten = _danh_so(ngoai, khoet, trong)
-    yc = {}   # id(vòng) → {chỉ số: (kiểu, giá trị, tên)}
+    yc = {}
     for k in khoet:
         if k["r"] > 0:
             yc[id(k)] = {i: ("R", k["r"], "%s (R khoét)" % k["ten"]) for i in k["dinh"]}
@@ -414,7 +408,7 @@ def ap_dung(nen, t, lo=()):
     for vong in [ngoai] + khoet + trong:
         y = yc.get(id(vong))
         if y:
-            if vong.get("goc_cu"):     # vòng của mẫu: xoá nét cũ rồi vẽ lại cả vòng
+            if vong.get("goc_cu"):
                 for e in {id(s["src"]): s["src"] for s in vong["seg"] if s["src"] is not None}.values():
                     nen.msp.delete_entity(e)
             vong["seg"], nh = _ap_goc(vong["seg"], y)
@@ -443,7 +437,6 @@ def _nhom_nhan(nen, ngoai, nhan):
     return kq
 
 
-# ---------- sơ đồ đỉnh ----------
 
 def so_do(nen, t, ra):
     """Ảnh PNG viền ngoài + khoét (CHƯA vát / bo) có ghi tên đỉnh — người / AI chỉ đỉnh theo đây. → số đỉnh viền ngoài."""
@@ -467,7 +460,7 @@ def so_do(nen, t, ra):
     for chu, (v, i) in ten.items():
         p = v["seg"][i]["a"]
         d1, d2 = _huong(v["seg"][i - 1], True), _huong(v["seg"][i], False)
-        n = _don_vi(-d1[1] - d2[1], d1[0] + d2[0])      # pháp tuyến trái (vòng chiều kim đồng hồ → ra ngoài vòng)
+        n = _don_vi(-d1[1] - d2[1], d1[0] + d2[0])
         msp.add_circle(p, cao / 5, dxfattribs={"color": 1})
         msp.add_text(chu, height=cao, dxfattribs={"color": 1 if v is ngoai else 5}).set_placement(
             (p[0] + n[0] * cao * 1.3, p[1] + n[1] * cao * 1.3), align=TextEntityAlignment.MIDDLE_CENTER)

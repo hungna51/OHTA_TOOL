@@ -17,16 +17,9 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 218 (GĐ 3d): đọc bản vẽ cho <see cref="CungBoGoc"/>. Tham số lisp: ss (nét trên layer), arcs-cont (ename cung),
-    /// texts ((x y nguong) ...). Đầu nét = điểm đầu / cuối của mọi LINE ARC LWPOLYLINE POLYLINE SPLINE ELLIPSE trong ss
-    /// + các cung arcs-cont, đạo hàm lấy tại GetParameterAtPoint(điểm) như vlax-curve-getParamAtPoint của lisp.
-    /// Chỉ đọc. Trả (so-cung-bo (ename ...)).
-    /// </summary>
     public static class CungBoGocCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-        // LINE ARC LWPOLYLINE POLYLINE (2D/3D) SPLINE ELLIPSE - luoi POLYLINE khong phai Curve, lisp cung bo qua (diem nil)
         private static bool LaDau(Entity e) => e is Line || e is Arc || e is Polyline || e is Polyline2d || e is Polyline3d || e is Spline || e is Ellipse;
 
         public static object Chay(Document doc, string cheDo, object ssLisp, List<object> arcsLisp, List<object> textsLisp)

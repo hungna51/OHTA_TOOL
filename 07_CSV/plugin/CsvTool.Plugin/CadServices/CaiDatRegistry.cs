@@ -8,11 +8,10 @@ using Microsoft.Win32;
 
 namespace CsvTool.CadServices
 {
-    /// <summary>Đọc / ghi CaiDatCsv trong registry HKCU.</summary>
     public static class CaiDatRegistry
     {
         public const string KhoaMoi = @"Software\OFT_Lisp\CSV";
-        public const string KhoaCu = @"Software\Autodesk";   // khoá lisp xuat_csv cũ dùng
+        public const string KhoaCu = @"Software\Autodesk";
 
         public static CaiDatCsv Doc()
         {
@@ -27,7 +26,6 @@ namespace CsvTool.CadServices
                 c.Ghi((k, v) => moi.SetValue(k, v));
         }
 
-        // Tạo file A và PDF nhanh: nhớ riêng theo CAD đang dùng
 #if ZWCAD
         private const string KhoaNhanh = KhoaMoi + @"\Nhanh\ZWCAD";
 #else
@@ -55,10 +53,9 @@ namespace CsvTool.CadServices
                     k.SetValue("ProfileIn", profile ?? "");
                 }
             }
-            catch (Exception) { }   // không nhớ được thì lần sau về mặc định, không chặn việc in
+            catch (Exception) { }
         }
 
-        /// <summary>Tên profile in của tab PRINT (HKCU\Software\OFT_Lisp\IN, giá trị profiles dạng JSON).</summary>
         public static List<string> DocTenProfileIn()
         {
             var kq = new List<string>();
@@ -73,7 +70,6 @@ namespace CsvTool.CadServices
             return kq;
         }
 
-        // chuỗi kết nối có mật khẩu: mã hoá DPAPI theo tài khoản Windows, không để trong CaiDatCsv
         private const string TenKetNoi = "KetNoiBangGia";
         private static readonly byte[] MuoiKetNoi = Encoding.ASCII.GetBytes("OHTA-CSV-KETNOI");
 

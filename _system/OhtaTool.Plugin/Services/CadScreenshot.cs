@@ -9,10 +9,6 @@ using System.Runtime.InteropServices;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Chụp TOÀN BỘ cửa sổ CAD (bản vẽ + bảng OHTA + dòng lệnh) cho báo lỗi — chụp trước khi form báo lỗi hiện.
-    /// Dùng handle cửa sổ chính của tiến trình nên chạy giống nhau trên ZWCAD và AutoCAD. Lỗi gì cũng trả null.
-    /// </summary>
     public static class CadScreenshot
     {
         private const int MaxSide = 1600;

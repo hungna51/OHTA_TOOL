@@ -11,14 +11,12 @@ using System.Text;
 
 namespace CsvTool.Core
 {
-    /// <summary>Thông tin kết nối tách từ chuỗi postgresql://user:pass@host:port/db?sslmode=...</summary>
     public sealed class KetNoiDb
     {
         public string Host, Database, User, Password;
         public int Port = 5432;
-        public bool KiemChungChi = true;   // sslmode=require của libpq: chỉ mã hoá, không xác minh chứng chỉ
+        public bool KiemChungChi = true;
 
-        /// <summary>Lỗi không được chứa chuỗi kết nối vì có mật khẩu.</summary>
         public static KetNoiDb Phan(string chuoi)
         {
             const string sai = "Chuỗi kết nối không đúng dạng postgresql://tài-khoản:mật-khẩu@máy-chủ:cổng/tên-database";
@@ -45,12 +43,7 @@ namespace CsvTool.Core
         }
     }
 
-    /// <summary>
-    /// Client Postgres tối thiểu, chỉ để đọc: giao thức v3, truy vấn đơn, kết quả dạng chữ. Không dùng Npgsql vì kéo
-    /// nhiều DLL dễ lệch phiên bản trong ZWCAD (không có binding redirect). Bắt buộc TLS và SCRAM-SHA-256,
-    /// từ chối mọi kiểu đăng nhập khác và xác minh chữ ký của máy chủ.
     /// shortcut: mật khẩu không qua SASLprep, mật khẩu có ký tự Unicode lạ cần đổi sang ASCII nếu đăng nhập hỏng.
-    /// </summary>
     public sealed class PostgresDoc : IDisposable
     {
         private const int HanKetNoiMs = 8000, HanDocMs = 15000, GoiToiDa = 16 * 1024 * 1024;
@@ -67,10 +60,9 @@ namespace CsvTool.Core
                 tcp.ReceiveTimeout = HanDocMs;
                 tcp.SendTimeout = HanDocMs;
                 NetworkStream ns = tcp.GetStream();
-                ns.Write(new byte[] { 0, 0, 0, 8, 4, 210, 22, 47 }, 0, 8);   // SSLRequest
+                ns.Write(new byte[] { 0, 0, 0, 8, 4, 210, 22, 47 }, 0, 8);
                 if (ns.ReadByte() != 'S') throw new IOException("Máy chủ không hỗ trợ mã hoá SSL nên tool không gửi đăng nhập.");
                 var ssl = new SslStream(ns, false, (s, cert, chain, loi) => !k.KiemChungChi || loi == SslPolicyErrors.None);
-                // .NET 4.8 (ZWCAD) không nhận SslProtocols.None ở đây
                 try { ssl.AuthenticateAsClient(k.Host, null, SslProtocols.Tls12, false); }
                 catch (AuthenticationException) { throw new IOException("Không xác minh được chứng chỉ máy chủ. Nếu nhà cung cấp dùng chứng chỉ riêng, thêm ?sslmode=require vào chuỗi kết nối."); }
                 return new PostgresDoc(ssl, k.User, k.Database, k.Password, tcp);
@@ -78,7 +70,6 @@ namespace CsvTool.Core
             catch { tcp.Dispose(); throw; }
         }
 
-        /// <summary>Stream đã sẵn sàng (TLS do Mo lo); test truyền thẳng stream vào máy chủ giả.</summary>
         public PostgresDoc(Stream s, string user, string database, string password, IDisposable tcp = null)
         {
             _s = s; _tcp = tcp;
@@ -137,7 +128,6 @@ namespace CsvTool.Core
             }
         }
 
-        /// <summary>SCRAM-SHA-256 (RFC 5802 / 7677): trả ClientProof và ServerSignature.</summary>
         public static (byte[] Proof, byte[] ServerSignature) TinhScram(string password, byte[] muoi, int soLan, string authMessage)
         {
 #pragma warning disable SYSLIB0060
@@ -163,7 +153,6 @@ namespace CsvTool.Core
             return b;
         }
 
-        /// <summary>Truy vấn đơn, mỗi dòng là mảng chữ theo thứ tự cột (NULL = null).</summary>
         public List<string[]> Hoi(string sql)
         {
             var m = new MemoryStream();
@@ -261,7 +250,6 @@ namespace CsvTool.Core
         }
     }
 
-    /// <summary>Đọc 7 bảng giá của price-calc trong 1 giao dịch chỉ đọc, các bảng nhất quán với nhau.</summary>
     public sealed class NguonPostgres : INguonBangGia
     {
         private readonly string _chuoi;
@@ -278,14 +266,12 @@ namespace CsvTool.Core
             }
         }
 
-        /// <summary>Tách khỏi kết nối để test được với dữ liệu giả.</summary>
         public static BangGia DocBang(Func<string, List<string[]>> hoi)
         {
             double S(string s) => s == null ? 0 : double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
             var b = new BangGia { CapNhat = DateTime.Now };
             foreach (var r in hoi("SELECT \"vatLieu\",\"doDay\",\"donGia\",\"giaUon\",\"giaCat\",\"giaMoLo\",\"giaTappu\",\"giaVat\",\"tyTrong\" FROM \"BangGiaVL\" ORDER BY id"))
                 b.Dong.Add(new DongBangGia { VatLieu = r[0], DoDay = S(r[1]), DonGia = S(r[2]), GiaUon = S(r[3]), GiaCat = S(r[4]), GiaMoLo = S(r[5]), GiaTappu = S(r[6]), GiaVat = S(r[7]), TyTrong = S(r[8]) });
-            // web dùng find(): tên trùng thì lấy dòng đầu
             foreach (var r in hoi("SELECT \"tenCongTy\",\"isUuDai\",\"tiengNhat\" FROM \"CongTy\" ORDER BY id"))
                 if (!b.CongTyUuDai.ContainsKey(r[0])) { b.CongTyUuDai[r[0]] = r[1] == "t"; b.TenNhat[r[0]] = r[2] ?? ""; }
             foreach (var r in hoi("SELECT \"tenCongTy\",\"donGiaTamDon\",\"donGiaTamGiaCong\",\"soSanhGiaThuong\" FROM \"CongTyDacBiet\" ORDER BY id"))
@@ -294,17 +280,15 @@ namespace CsvTool.Core
                 if (!b.HeSoVL.ContainsKey(r[0])) b.HeSoVL[r[0]] = S(r[1]);
             foreach (var r in hoi("SELECT \"tenLoai\",\"heSo\" FROM \"HeSoGiaCong\" ORDER BY id"))
             {
-                string ten = (r[0] ?? "").Trim().Normalize();   // "Nón lệch" gõ trên web có thể ở dạng dấu tổ hợp
+                string ten = (r[0] ?? "").Trim().Normalize();
                 if (!b.HeSoGiaCong.ContainsKey(ten)) b.HeSoGiaCong[ten] = S(r[1]);
             }
             foreach (var r in hoi("SELECT \"loai\",\"heSo\" FROM \"HeSoPitchiKakumaru\" ORDER BY \"thuTu\",id"))
                 (r[0] == "trong_luong" ? b.PitchiTrongLuong : r[0] == "chieu_dai" ? b.PitchiChieuDai : new List<double>()).Add(S(r[1]));
             foreach (var r in hoi("SELECT \"heSo\" FROM \"HeSoCuon\" ORDER BY id")) b.HeSoCuon.Add(S(r[0]));
             if (b.Dong.Count == 0) throw new InvalidOperationException("Bảng giá trên database đang trống.");
-            // không có số mặc định: thiếu bảng / thiếu số thì báo, không tính giá
             List<string[]> cd;
             try { cd = hoi("SELECT \"giaToiThieu\",\"buToiDa\" FROM \"CaiDatGia\" ORDER BY id LIMIT 1"); }
-            // máy chủ trả lỗi SQL (thiếu bảng / cột) ≠ mất mạng: không để NguonGiaCoDem quay sang bản sao
             catch (IOException ex) when (ex.Message.StartsWith("Database báo lỗi")) { throw new InvalidOperationException(BangGia.LoiThieuCaiDat); }
             if (cd.Count == 0 || cd[0][0] == null || cd[0][1] == null || (b.GiaToiThieu = S(cd[0][0])) <= 0 || (b.BuToiDa = S(cd[0][1])) <= 0)
                 throw new InvalidOperationException(BangGia.LoiThieuCaiDat);
