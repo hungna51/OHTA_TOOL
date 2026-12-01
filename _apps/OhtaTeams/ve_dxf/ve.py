@@ -727,13 +727,20 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
     tep_ma = t.get("tep_ma")
     dung_lai_ma = bool(t.get("dung_lai_ma"))
 
-    if tep_ma and os.path.exists(tep_ma) and not dung_lai_ma:
+    tach = t.get("bien_dang") == "tach_hinh"   # ADR 0014: file .py tach tu DXF khach la ban goc
+    bao_tach = []
+    if tach:
+        import tach_hinh
+        bao_tach = tach_hinh.chuan_bi(viec, t, tep_ma)   # chua co .py thi tach; co roi thi giu nguyen
+    if tach or (tep_ma and os.path.exists(tep_ma) and not dung_lai_ma):
         nen = mt.NenVe(viec["moi_truong"])
         ma_tam.chay_ma_tam(nen, tep_ma)
         x0, y0, x1, y1 = mt.khung_bao(nen)
         if x1 <= x0 or y1 <= y0:
             raise ValueError("file .py cua tam '%s' khong ve vien cat nao" % os.path.basename(tep_ma))
-        thieu, canh_bao = [], []
+        if tach:
+            tach_hinh.kiem_fname(nen, t)
+        thieu, canh_bao = [], bao_tach
     else:
         ten = t.get("bien_dang", "")
         if ten not in mau:

@@ -15,10 +15,10 @@ Hội thoại chính chỉ **điều phối**: gọi từng khối bằng Agent,
 
 | # | Khối | Làm gì | Chạy ở | Model | Mức |
 |---|---|---|---|---|---|
-| A | Nhận + đọc | `--nhan-don`, tải tệp, xuất `ai\doc_text.md`, ohta-doc bước 2–3 → `chi_tiet.json` nháp + danh sách Q | subagent | sonnet | medium |
+| A | Nhận + đọc | `--nhan-don`, tải tệp, xuất `ai\doc_text.md`, ohta-doc bước 2–3 → `chi_tiet.json` nháp + danh sách Q + tem 番号 | subagent | sonnet | medium |
 | 3 | Hỏi-đáp | hỏi người dùng, ghi `ai\hoi_dap.json`, chốt `chi_tiet.json` | hội thoại chính | giữ nguyên | giữ nguyên |
 | 4 | Tham khảo | ohta-thamkhao (chỉ khi 注意 có mã đơn cũ) | subagent | sonnet | medium |
-| B | Vẽ + tự kiểm + CSV | ohta-ve (`--ve-lai`, checklist dim, `kiem_dim.py`, xem ảnh render; còn lỗi thì sửa `chi_tiet.json` và vẽ lại, tối đa 2 vòng) rồi CSV (ohta-cap, mục "CSV để gửi check") + tem 番号 | subagent | sonnet | medium |
+| B | Vẽ + tự kiểm + CSV | ohta-ve (`--ve-lai`, checklist dim, `kiem_dim.py`, xem ảnh render; còn lỗi thì sửa `chi_tiet.json` và vẽ lại, tối đa 2 vòng) rồi CSV (ohta-cap, mục "CSV để gửi check") | subagent | sonnet | medium |
 | 7 | Báo + gửi | báo lại, ohta-gui khi người dùng bảo gửi | hội thoại chính | giữ nguyên | giữ nguyên |
 
 Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên chỉ tách khối khi có lý do: cần hỏi người dùng (3), cần đơn cũ (4), hoặc đơn > 6 tấm (khối B tách: mỗi nhóm ≤ 6 tấm một subagent **chỉ kiểm và đề xuất sửa**, một subagent B khác sửa, vẽ lại, xuất CSV).
@@ -35,10 +35,10 @@ Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên c
 ## Thứ tự
 
 1. **Khối A** → báo dòng `注意 (Chú ý) của đơn: …` nguyên văn và dòng `Công ty (cấp 1): …` (có cảnh báo công ty mới thì báo người dùng ngay), trả danh sách Q (kèm đáp án đề xuất). Không còn ô đoán mà chưa hỏi.
+   **Luôn tạo / đánh bango `<mã>-番号.pdf`** (nếu chưa có thì tạo từ PDF khách; đơn triển khai mới dùng **chữ đỏ, viền đỏ, nền trắng**, đóng ở dòng tấm trên đơn đặt hàng và cạnh từng tấm trên trang bản vẽ, chú ý xử lý đúng góc xoay trang PDF; **tuyệt đối không để tem bango che thông tin của tấm (vật liệu, chiều dày, số lượng, kích thước) hay chú thích của khách**, đặt xong phải mở ảnh/PDF kiểm tra lại; nếu tệp gốc đang mở bị khóa thì ghi bản `(2)`). Làm ngay trong khối A, sau khi ghi `chi_tiet.json` (ảnh so của tấm tách hình cắt từ tệp này); đã có người đóng sẵn thì dùng luôn.
 2. **Khối 3** (hội thoại chính): hỏi theo vòng, ghi `hoi_dap.json`; nếu Q làm đổi dữ liệu thì gọi lại khối A với đáp án để chốt `chi_tiet.json`.
 3. 注意 nêu mã đơn cũ (参考…, … 図面参考, リピート…) → **khối 4** trước khối B. Đơn repeat hoàn toàn: xong khối 4 sang thẳng khối 7.
-4. **Khối B**: vẽ → tự kiểm (🔴 / `SAI VI TRI` / `THIEU` / `DU` thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
-   **Luôn tạo / đánh bango `<mã>-番号.pdf`** (nếu chưa có thì tạo từ PDF khách; đơn triển khai mới dùng **chữ đỏ, viền đỏ, nền trắng**, đóng ở dòng tấm trên đơn đặt hàng và cạnh từng tấm trên trang bản vẽ, chú ý xử lý đúng góc xoay trang PDF; **tuyệt đối không để tem bango che thông tin của tấm (vật liệu, chiều dày, số lượng, kích thước) hay chú thích của khách**, đặt xong phải mở ảnh/PDF kiểm tra lại; nếu tệp gốc đang mở bị khóa thì ghi bản `(2)`).
+4. **Khối B**: vẽ → tự kiểm (🔴 / `SAI VI TRI` / `THIEU` / `DU`, hoặc ảnh so của tấm tách hình lệch phiếu, thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
 5. **Khối 7** — báo lại: tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán, và **từng ý của 注意 đã áp ra sao**. **ohta-gui** chỉ khi người dùng bảo gửi.
 
 Ghi đè `-番号.PDF` đã có bản người sửa — chỉ làm khi người dùng bảo.

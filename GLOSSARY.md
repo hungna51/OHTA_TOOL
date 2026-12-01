@@ -38,6 +38,22 @@ _Avoid_: xuất đơn (khi chỉ nói một tệp)
 Bản vẽ trải phẳng gom mọi tấm mới của đơn (`<đơn>-s.dxf`), kèm F-name; là bản người check kiểm.
 _Avoid_: file -s, bản vẽ gom
 
+**Bản vẽ tấm**:
+Bản vẽ trải phẳng của riêng một tấm; các bản vẽ tấm gom lại thành file S.
+_Avoid_: file S của tấm
+
+**Tách hình**:
+Lấy hình và dim của một tấm từ bản vẽ CAD của khách làm bản vẽ tấm, thay cho vẽ lại.
+_Avoid_: trích xuất, copy CAD
+
+**Chú dẫn**:
+Chữ có đường chỉ vào lỗ, vát hoặc dấu khắc của một tấm (`3-Ø6`, `2-C12`, `マーキング`). Khác **Ghi chú** (chữ cạnh hình ghi độ dày, số lượng, vật liệu).
+_Avoid_: ghi chú lỗ, leader
+
+**Dim nghi vấn**:
+Dim mà chân dim (dóng theo hướng đo) không ứng với đỉnh, tâm hay điểm cực nào của hình, hoặc chỉ nằm trên đường tâm, hoặc số khách hiện khác số đo trên hình; luôn phải được xác nhận.
+_Avoid_: dim sai, dim lơ lửng
+
 **Phiếu bango**:
 PDF phiếu và bản vẽ khách đã đóng tên từng tấm (`<đơn>-番号.pdf`).
 _Avoid_: file 番号, tem bango (khi nói cả tệp)
@@ -97,6 +113,10 @@ _Avoid_: test DXF, kiểm CadCraft
 **Đơn**:
 Một yêu cầu gia công của khách, là một dòng trong danh sách đơn trên Teams; có thư mục đơn và một chuỗi trao đổi.
 _Avoid_: order, job
+
+**Chỉ dẫn**:
+Yêu cầu nằm ngoài bản vẽ khách (cột 注意, mail khách, trả lời của người phụ trách) làm tấm khác với bản vẽ; chỉ dẫn được ưu tiên hơn bản vẽ.
+_Avoid_: ghi chú (đã dùng cho chữ cạnh hình)
 
 **Đơn tham khảo**:
 Đơn mới mà cột 注意 nêu mã đơn làm trước (`参考128125`, `120177 図面参考`) để đối chiếu. Đối chiếu xong mới biết đơn lặp lại toàn bộ, lặp lại một phần, chỉ để xem, hay người tạo đơn ghi nhầm mã.

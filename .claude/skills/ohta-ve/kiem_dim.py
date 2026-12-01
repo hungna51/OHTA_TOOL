@@ -59,13 +59,28 @@ def mo_ta(vt):
     return f" ({vt[0]}{phia}, chan {x:.2f} - {y:.2f})"
 
 
+def gia_tri(e):
+    """So hien tren dim. Dim goc 2 canh: goc nam o phia co cung dim (get_measurement co the tra goc bu)."""
+    if e.dimtype & 7 != 2:
+        return float(e.get_measurement())
+    d = e.dxf
+    a1, a2, b1, b2, q = (d.get(t) for t in ("defpoint2", "defpoint3", "defpoint4", "defpoint", "defpoint5"))
+    u, w = a2 - a1, b2 - b1
+    cheo = lambda m, n: m.x * n.y - m.y * n.x
+    mau = cheo(u, w)
+    c = a1 + u * (cheo(b1 - a1, w) / mau)
+    r1 = u.normalize() * math.copysign(1, cheo(q - c, w) / mau)
+    r2 = w.normalize() * math.copysign(1, cheo(u, q - c) / mau)
+    return math.degrees(math.acos(max(-1.0, min(1.0, r1.x * r2.x + r1.y * r2.y))))
+
+
 def doc_dim(msp, khung, le=None):
     """[(gia tri, vi tri)]. le = None: moi dim; so: chi dim co diem do nam trong khung noi them le.
     khung None: khong tinh vi tri."""
     out = []
     for e in msp.query("DIMENSION"):
         try:
-            v = round(float(e.get_measurement()), 2)
+            v = round(gia_tri(e), 2)
         except Exception:
             continue
         out.append((e, v))
@@ -176,6 +191,26 @@ def tu_kiem():
     loi = 0
     with tempfile.TemporaryDirectory() as tm:
         goc, minh = os.path.join(tm, "goc.dxf"), os.path.join(tm, "minh.dxf")
+        # dim goc 2 canh kieu khach (don 131539): cung dim nam trong goc 45, ezdxf doc ra 135
+        for tep, hai_canh in ((goc, True), (minh, False)):
+            doc = ezdxf.new(setup=True)
+            msp = doc.modelspace()
+            msp.add_lwpolyline([(0, 0), (60, 0), (60, 60), (0, 60)], close=True, dxfattribs={"layer": "0-KAKOU"})
+            if hai_canh:
+                d = msp.add_angular_dim_2l(base=(40, 10), line1=((22, 22), (0, 0)), line2=((1, 0), (30, 0))).render()
+                e = msp.query("DIMENSION")[0]
+                e.dxf.defpoint2, e.dxf.defpoint3 = (22, 22), (0, 0)
+                e.dxf.defpoint4, e.dxf.defpoint = (1, 0), (30, 0)
+                e.dxf.defpoint5 = (26.2, 10.86)
+            else:
+                msp.add_angular_dim_3p(base=(26.2, 10.86), center=(0, 0), p1=(30, 0), p2=(22, 22)).render()
+            doc.saveas(tep)
+        ra = io.StringIO()
+        with contextlib.redirect_stdout(ra):
+            kq = main([minh, goc, "0", "60", "0", "60"])
+        if kq != 0 or "khop: 1 dim" not in ra.getvalue():
+            loi += 1
+            print(f"HONG 'dim goc 2 canh': ma {kq}\n{ra.getvalue()}")
         ghi(goc, (1000, 500), chuan + [xa], lo)
         khung = ["1000", "1100", "500", "560"]
         ds = [(t, d, p, khung, ma, chu) for t, d, p, ma, chu in ca]

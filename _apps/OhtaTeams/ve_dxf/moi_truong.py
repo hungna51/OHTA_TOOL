@@ -99,6 +99,13 @@ class NenVe:
         self.ti_le_fname = cao_fname(max(w, h)) / CAO_FNAME
         return self.ti_le
 
+    def dat_cao_chu_dim(self, h):
+        """Chu dim cao h mm (theo ban khach): ti le dim = h / (dimtxt * dimscale cua kieu dim)."""
+        st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
+        goc = float(st.dxf.get("dimtxt", 0) or 0) * self.dimscale0 if st is not None else 0.0
+        if goc > 0 and h > 0:
+            self.ti_le = h / goc
+
     def ov(self, them=None):
         """Override kiểu dim theo tỉ lệ (DIMSCALE gốc × ti_le) + override riêng."""
         o = {"dimscale": self.dimscale0 * self.ti_le}
