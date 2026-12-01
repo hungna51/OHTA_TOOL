@@ -7,7 +7,7 @@ description: >
 
 # Vẽ đơn OHTA
 
-Trong ohta-lamdon chia hai khối: **5a Vẽ** (`--ve-lai`, đọc dòng `@`, sửa `chi_tiet.json` / mẫu vẽ khi lỗi) và **5b Tự kiểm** (xem ảnh render, checklist dim, `kiem_dim.py`; chỉ ghi đề xuất sửa vào `aiban_giao.md`, không tự sửa). Đối chiếu với khách bằng `ai\doc_text.md` và DXF khách; chỉ mở ảnh PDF khách khi chỗ đó là `khong_chac`.
+Trong ohta-lamdon chạy chung một khối B (vẽ → tự kiểm → CAP); phần vẽ gồm **5a Vẽ** (`--ve-lai`, đọc dòng `@`, sửa `chi_tiet.json` / mẫu vẽ khi lỗi) và phần tự kiểm **5b** (xem ảnh render, checklist dim, `kiem_dim.py`; khi tự kiểm theo nhóm riêng thì chỉ ghi đề xuất sửa vào `aiban_giao.md`; trong khối B chạy một mình thì tự sửa và vẽ lại). Đối chiếu với khách bằng `ai\doc_text.md` và DXF khách; chỉ mở ảnh PDF khách khi chỗ đó là `khong_chac`.
 
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Cần `ai\chi_tiet.json` (chưa có → làm ohta-doc trước).
 
