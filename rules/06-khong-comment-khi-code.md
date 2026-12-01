@@ -19,7 +19,11 @@ Chỉ một dòng ngắn, và chỉ khi nó giải thích **vì sao** mà code k
 - Ràng buộc ngầm có thể làm người sau sửa sai (thứ tự gọi, khóa file, encoding).
 - Dòng bản quyền / giấy phép bắt buộc của mã bên thứ ba (vd `(c) Lee Mac`).
 
-## 3. Cách Làm
+## 3. Ngoại Lệ: File Code Được Sao
+
+File / đoạn code sao chép từ nguồn ngoài (thư viện, mã mẫu, `(c) Lee Mac`...) **KHÔNG dọn comment, không sửa comment**. Giữ nguyên để còn đối chiếu với bản gốc. Luật bỏ comment chỉ áp cho code do mình tự viết.
+
+## 4. Cách Làm
 
 1. Đặt tên biến, hàm rõ nghĩa thay cho comment.
 2. Tách đoạn dài thành hàm có tên rõ thay vì chèn comment ngăn đoạn.
