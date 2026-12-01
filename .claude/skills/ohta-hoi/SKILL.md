@@ -13,12 +13,34 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 1. **Người nhận**: `orders get <mã> --refresh --json` → cột `担当者 (Phụ Trách)` (vd `チャック`). Tên tag Teams = tên người
    mà `lamdon send-done <mã> --dry-run` in ở dòng `tag …` (vd `ドー・フー・チャック`); biệt danh ở `%LOCALAPPDATA%\OHTA_TOOL\teams\biet_danh.json`.
    Chỉ tag người phụ trách, không tag người check (họ ở cùng chuỗi nên vẫn thấy).
-2. **Ảnh minh hoạ** → `ai\hoi_<Qn>.png`: một ảnh ghép, trái = vùng cắt bản vẽ khách chỗ đang hỏi (PyMuPDF `get_pixmap(clip=…)`,
-   chú ý góc xoay trang), phải = hình đang vẽ (`ai\ban_ve\<mã>-n.png`); mỗi bên khung đỏ + nhãn đỏ ngắn (không dấu nếu font thiếu).
-   Mở ảnh kiểm trước khi gửi.
-3. **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ): dòng `[AI-<model>(<mức nỗ lực>)]`, mã đơn, câu Qn, các phương án A / B…
-   (ghi rõ hiện đang làm theo phương án nào), nhờ chọn. Cho người dùng xem nguyên tin + ảnh + kênh + người tag; chờ duyệt.
-4. **Gửi**: `chat reply <mã> --channel <channel_id> --tag "<tên tag>" --image ai\hoi_<Qn>.png --text "@<tên tag> …<tin>"`.
+2. **Ảnh minh hoạ** → `ai\hoi_<Qn>.png`: một ảnh ghép, trái = vùng cắt bản vẽ khách chỗ đang hỏi, khung đỏ quanh đúng
+   số / nét đang hỏi; phải = **sơ đồ phóng to so sánh các phương án**: đang làm = nét xanh liền, phương án khác = đỏ đứt,
+   dim ghi số của từng bên, nhãn chỉ vào chỗ khác nhau. Nhãn bằng **tiếng Nhật** (chuyển thẳng cho khách được).
+   - Viết `ai\hoi_<Qn>.json` theo mẫu [mau_anh_hoi.json](mau_anh_hoi.json) (chép rồi sửa) → `python -I <thư mục skill>\anh_hoi.py <tệp json>`.
+   - Toạ độ sơ đồ lấy từ DXF khách (mm, y lên), không ước lượng bằng mắt. `cat` / `khung` = tỉ lệ 0..1 của trang PDF.
+   - Câu không so được bằng hình (vật liệu, số lượng…): chỉ cần vùng cắt + hình đang vẽ (`ai\ban_ve\<mã>-n.png`).
+   - Mở ảnh kiểm trước khi gửi: khung đỏ đúng chỗ, chữ không đè nét / đè nhau.
+3. **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ), đọc `chat read <mã> --json` trước để không hỏi lại điều đã trả lời
+   (trả lời mới làm đổi bản vẽ thì báo người dùng). Mẫu:
+   ```
+   @<tên tag>
+   [AI-<model>(<mức nỗ lực>)]
+   Đơn <mã>, câu Qn: nhờ <xưng hô> hỏi khách giúp.
+   Tấm <n>, <chỗ nào>: <hai nguồn lệch nhau bao nhiêu>.
+   A: <phương án, kèm số đo> (đang vẽ theo A)
+   B: <phương án, kèm số đo>
+
+   Câu để chuyển khách:
+   <công ty> <người liên hệ>様
+   いつもお世話になっております。
+   部品<n>（<材質 板厚>）の<箇所>について確認させてください。
+   <図面とCADの違い>。
+   A：<案> ※現状はAで作図しています
+   B：<案>
+   添付図をご確認のうえ、どちらが正しいかご指示をお願いいたします。
+   ```
+   Cho người dùng xem nguyên tin + ảnh + kênh + người tag; chờ duyệt. Lưu tin vào `ai\tin_hoi_<Qn>.txt`.
+4. **Gửi** (`--text "$(cat ai/tin_hoi_<Qn>.txt)"` trong bash): `chat reply <mã> --channel <channel_id> --tag "<tên tag>" --image ai\hoi_<Qn>.png --text "@<tên tag> …<tin>"`.
    - `--channel` là **mã kênh** (`channel_id` của chuỗi OHTA-日本 trong `orders get … --json` → `hoi_thoai`), không phải tên nhóm.
    - Tin **phải chứa đúng `@<tên tag>`** — `--tag` chỉ biến chữ `@<tên>` có sẵn trong tin thành tag; thiếu thì tin lên mà không ai bị tag.
    - `chat reply` không có chạy thử — bước 3 là chạy thử. Gửi xong đọc lại `chat read <mã> --json`: tin có `<at id=…>` và ảnh.
