@@ -50,5 +50,5 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 6. **Hồ sơ**: sửa `tra_loi` của Qn trong `ai\chi_tiet.json` (`hoi_dap`) thành "Tạm … — đã hỏi phụ trách <ngày>, chờ trả lời",
    để lúc gửi hoàn thành (ohta-gui) hỏi lại đã được trả lời chưa.
 
-Có câu trả lời: sửa `chi_tiet.json` theo phương án được chọn; phương án khác cái đang làm → vẽ lại (ohta-ve) + CAP (ohta-cap); bỏ "Câu hỏi - xác nhận" khỏi Trạng thái.
+Có câu trả lời: sửa `chi_tiet.json` theo phương án được chọn; phương án khác cái đang làm → vẽ lại (ohta-ve) + xuất lại CSV, đã CAP rồi thì CAP lại (ohta-cap); bỏ "Câu hỏi - xác nhận" khỏi Trạng thái.
 Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trách), Trạng thái có thêm "Câu hỏi - xác nhận", `hoi_dap` ghi đang chờ.

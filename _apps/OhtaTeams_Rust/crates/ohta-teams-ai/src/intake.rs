@@ -194,6 +194,14 @@ pub fn cot_cong_ty(cot: &[(String, String)]) -> String {
         .unwrap_or_default()
 }
 
+/// Công ty tính giá của đơn: cột `Công ty (cấp 1)`; chưa ghi → "".
+pub fn cot_cong_ty_cap1(cot: &[(String, String)]) -> String {
+    cot.iter()
+        .find(|(k, _)| bo_dau(k) == "cong ty (cap 1)")
+        .map(|(_, v)| v.trim().to_string())
+        .unwrap_or_default()
+}
+
 /// Chữ ở cột 注意 (Chú Ý) của đơn; nhiều cột khớp thì ghép, không có → "".
 pub fn cot_chu_y(cot: &[(String, String)]) -> String {
     cot.iter()
@@ -326,6 +334,15 @@ pub fn doc_tiep_nhan(json_str: &str) -> Option<TiepNhan> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cong_ty_cap_1_khac_cot_cong_ty() {
+        let c = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let cot = vec![c("CÔNG TY", "GURO"), c("Công ty (cấp 2)", "B"), c("Công ty (cấp 1)", " A ")];
+        assert_eq!(cot_cong_ty_cap1(&cot), "A");
+        assert_eq!(cot_cong_ty(&cot), "GURO");
+        assert_eq!(cot_cong_ty_cap1(&cot[..2]), "");
+    }
 
     #[test]
     fn chu_y_cua_don() {

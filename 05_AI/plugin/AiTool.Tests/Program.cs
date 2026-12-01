@@ -6,7 +6,7 @@ using AiTool.Core;
 namespace AiTool.Tests
 {
     /// <summary>
-    /// Test logic thuần của AiTool (Core/): đọc dòng tiến độ / kết quả mà OhtaTeams.exe --thu-nhanh-* in ra.
+    /// Test logic thuần của AiTool (Core/): đọc dòng tiến độ / kết quả mà OhtaTeams_Rust.exe --thu-nhanh-* in ra.
     /// In OK / FAIL từng ca rồi tổng kết, cùng kiểu GroTool.Tests. Mã thoát 1 nếu có ca hỏng.
     /// </summary>
     internal static class Program
@@ -25,7 +25,7 @@ namespace AiTool.Tests
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-            Console.WriteLine("=== Dong in ra cua OhtaTeams.exe --thu-nhanh-* ===");
+            Console.WriteLine("=== Dong in ra cua OhtaTeams_Rust.exe --thu-nhanh-* ===");
             Kiem("@ -> tien do", DongExe.Doc("@ AI đang đọc…").Loai, LoaiDong.TienDo);
             Kiem("@ -> chu bo tien to", DongExe.Doc("@ AI đang đọc…").Chu, "AI đang đọc…");
             Kiem("#TM -> thu muc", DongExe.Doc("#TM C:\\a\\261125-1").Chu, "C:\\a\\261125-1");
@@ -83,16 +83,10 @@ namespace AiTool.Tests
             Kiem("XoaTatCaCho giu muc dang chay", hc.XoaTatCaCho() + "|" + hc.TongSo + "|" + hc.DangChay?.Id, "1|1|3");
 
             Console.WriteLine();
-            Console.WriteLine("=== Duong dan OhtaTeams.exe ===");
-            Kiem("exe nam o <OHTA_TOOL>\\_apps\\OhtaTeams\\bin",
-                 DuongDan.Exe(Path.Combine("C:\\x", "OHTA_TOOL", "05_AI")), Path.Combine("C:\\x", "OHTA_TOOL", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
-            Kiem("thu muc module co \\ cuoi", DuongDan.Exe("C:\\x\\OHTA_TOOL\\05_AI\\"), Path.Combine("C:\\x", "OHTA_TOOL", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
-            string gocTam = Path.Combine(Path.GetTempPath(), "ohta_exe_" + Guid.NewGuid().ToString("N"));
-            string rust = Path.Combine(gocTam, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
-            Directory.CreateDirectory(Path.GetDirectoryName(rust));
-            File.WriteAllText(rust, "");
-            Kiem("co ban Rust (ung dung chinh) thi dung ban Rust", DuongDan.Exe(Path.Combine(gocTam, "05_AI")), rust);
-            Directory.Delete(gocTam, true);
+            Console.WriteLine("=== Duong dan OhtaTeams_Rust.exe ===");
+            string rust = Path.Combine("C:\\x", "OHTA_TOOL", "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
+            Kiem("exe nam o <OHTA_TOOL>\\_apps\\OhtaTeams_Rust\\bin (khong con ban C#)", DuongDan.Exe(Path.Combine("C:\\x", "OHTA_TOOL", "05_AI")), rust);
+            Kiem("thu muc module co \\ cuoi", DuongDan.Exe("C:\\x\\OHTA_TOOL\\05_AI\\"), rust);
             Kiem("Tham so co khoang trang duoc boc ngoac kep", DuongDan.ThamSo("--thu-nhanh-moi", "C:\\a b\\x.png"), "--thu-nhanh-moi \"C:\\a b\\x.png\"");
             Kiem("Tham so ket thuc bang \\ khong nuot ngoac kep", DuongDan.ThamSo("--thu-nhanh-ve", "C:\\a b\\"), "--thu-nhanh-ve \"C:\\a b\\\\\"");
 

@@ -31,8 +31,16 @@ _Avoid_: khung bao, zone
 ## Đầu ra
 
 **CAP**:
-Bộ ba tệp đầu ra của một đơn: CSV có tính giá, file A và PDF. "CAP đơn" là xuất cả ba.
+Bộ ba tệp đầu ra của một đơn: CSV có tính giá, file A và PDF. "CAP đơn" là xuất cả ba, làm sau khi người check đồng ý; xuất riêng CSV để gửi check chưa phải là CAP.
 _Avoid_: xuất đơn (khi chỉ nói một tệp)
+
+**File S**:
+Bản vẽ trải phẳng gom mọi tấm mới của đơn (`<đơn>-s.dxf`), kèm F-name; là bản người check kiểm.
+_Avoid_: file -s, bản vẽ gom
+
+**Phiếu bango**:
+PDF phiếu và bản vẽ khách đã đóng tên từng tấm (`<đơn>-番号.pdf`).
+_Avoid_: file 番号, tem bango (khi nói cả tệp)
 
 **File A**:
 Bản vẽ DXF của đơn cho khâu cắt (`<đơn>-A.dxf`), chữ đã tách thành nét.
@@ -106,12 +114,16 @@ _Avoid_: đơn được nêu, đơn cũ
 Kết quả đối chiếu: tấm của đơn mới giống hệt tấm ở đơn gốc nên dùng lại tên tấm và dữ liệu cũ, chỉ đổi số lượng. Đơn repeat hoàn toàn là đơn mà mọi tấm đều repeat; nó không chứa bản vẽ, chỉ trỏ về đơn gốc.
 _Avoid_: tham khảo (khi đã xác định giống hệt)
 
+**Công ty tính giá**:
+Công ty khách mà bảng giá dùng để tính giá của đơn, ghi ở cột `Công ty (cấp 1)` của đơn. Khác cột `CÔNG TY` (vd GURO).
+_Avoid_: công ty (khi không nói rõ cột nào)
+
 **Danh sách đơn**:
 Danh sách trên Teams (tab ở kênh đơn, vd 注文書2026.1-VN) mà mỗi dòng là một đơn.
 _Avoid_: list, tab đơn
 
 **Báo giá**:
-Một yêu cầu báo giá của khách, là một dòng trong danh sách báo giá. Chưa có quy trình làm (đọc → vẽ → CAP → gửi check) như đơn.
+Một yêu cầu báo giá của khách, là một dòng trong danh sách báo giá. Chưa có quy trình làm (đọc → vẽ → gửi check → CAP) như đơn.
 _Avoid_: đơn (khi nói về báo giá)
 
 **Danh sách báo giá**:
@@ -135,7 +147,7 @@ Người kiểm lại đơn đã triển khai trước khi giao. Là người đ
 _Avoid_: người duyệt, reviewer
 
 **Gửi check**:
-Trả lời vào chuỗi trao đổi của đơn ở kênh đơn (chưa có thì mở trao đổi mới), kèm tệp đơn, tag người check để nhờ kiểm.
+Trả lời vào chuỗi trao đổi của đơn ở kênh đơn (chưa có thì mở trao đổi mới), tag người check để nhờ kiểm trước khi CAP. Kèm file S, phiếu bango và CSV có giá (chỉ khi đơn đã ghi công ty tính giá). Đơn repeat một phần kèm thêm PDF tấm repeat và CSV repeat. Đơn repeat hoàn toàn không có file S nên kèm phiếu bango, PDF tấm và CSV repeat. Đơn GURO theo quy trình riêng.
 _Avoid_: gửi duyệt, nộp
 
 **Gửi hoàn thành**:

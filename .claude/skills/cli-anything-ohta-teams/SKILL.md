@@ -75,14 +75,14 @@ cli-anything-ohta-teams.exe templates test 4canh --x 300 --y 200 --json
 
 ## Làm đơn (skill ohta-lamdon)
 
-Cầu nối sang ứng dụng chính `OhtaTeams_Rust.exe` cạnh exe này (dự phòng `_apps\OhtaTeams\bin\OhtaTeams.exe` C# cũ), xem [cong-cu.md](../ohta-lamdon/cong-cu.md):
+Cầu nối sang ứng dụng chính `OhtaTeams_Rust.exe` cạnh exe này, xem [cong-cu.md](../ohta-lamdon/cong-cu.md):
 
 ```powershell
 cli-anything-ohta-teams.exe lamdon start 130819 --dry-run --json
 cli-anything-ohta-teams.exe lamdon redraw "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon render "C:\...\DTK\130819" --json   # CadCraft: <mã>-s.png / <mã>-A.png cạnh DXF, không sửa DXF
 cli-anything-ohta-teams.exe lamdon open "C:\...\DTK\130819" --json     # mở bản sao "<mã>-s (2).dxf" trong app CadCraft (người sửa tay), không đụng -s.dxf
-cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" --json  # CAP đủ CSV + giá + file A + PDF bằng CadCraft, không cần ZWCAD; còn lỗi tấm thì ok=false kèm danh sách loi
+cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" "<công ty>" --no-file-a --no-pdf --json  # chỉ CSV + giá để gửi check (bỏ 2 cờ = đủ bộ CAP) bằng CadCraft, không cần ZWCAD; còn lỗi tấm thì ok=false kèm danh sách loi
 cli-anything-ohta-teams.exe lamdon cap "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon send-check 130819 --ai "Opus 5.5(high)" --tag "An" --dry-run --json
 cli-anything-ohta-teams.exe lamdon send-done 130819 --dry-run --json   # gửi hoàn thành: đính zip vào đơn + tag người phụ trách

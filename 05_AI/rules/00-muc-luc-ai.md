@@ -1,6 +1,6 @@
 # Mục lục rules — tab DXF ảnh (05_AI)
 
-Tab chạy pipeline Thử nhanh của OhtaTeams (`_apps/OhtaTeams`, code chung `06_Teams/plugin/TeamsTool.Plugin/Core`). Đọc bảng **Đọc gì trước** rồi chỉ mở file rule ứng với việc đang làm.
+Tab chạy pipeline Thử nhanh của OhtaTeams (`_apps/OhtaTeams_Rust`). Đọc bảng **Đọc gì trước** rồi chỉ mở file rule ứng với việc đang làm.
 
 ## Đọc gì trước
 

@@ -220,7 +220,9 @@ pub fn AiRoomPane(don_id: String, title: String, #[props(default)] phong: Option
                                     let list_url = tab_cfg.map(|t| t.list_url).unwrap_or_default();
                                     match ws_local.tiep_nhan_don(&d, &f, &tep, gc.as_ref(), &list_url, Some(&q)).await {
                                         Ok(tn) => {
-                                            banner.set(format!("Đã tiếp nhận {} tệp ({})", tn.tep.len(), tn.cong_ty));
+                                            let moi = ohta_teams_ai::pricing::canh_bao_cong_ty_moi(&ws_local.dong_cong_ty(), &ohta_teams_ai::intake::cot_cong_ty_cap1(&d.tat_ca));
+                                            let moi = moi.map(|c| format!(" — ⚠ {c}")).unwrap_or_default();
+                                            banner.set(format!("Đã tiếp nhận {} tệp ({}){moi}", tn.tep.len(), tn.cong_ty));
                                             q.ket_thuc_viec(job, None);
                                         }
                                         Err(e) => {

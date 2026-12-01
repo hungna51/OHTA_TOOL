@@ -369,6 +369,11 @@ async fn nhan_don(args: &[String]) -> Result<i32, String> {
     let thu = args.iter().any(|a| a == "--thu");
     let chu_y = ohta_teams_ai::intake::cot_chu_y(&d.tat_ca);
     bao(&format!("注意 (Chú ý) của đơn: {}", if chu_y.is_empty() { "(trống)" } else { &chu_y }));
+    let cty = ohta_teams_ai::intake::cot_cong_ty_cap1(&d.tat_ca);
+    bao(&format!("Công ty (cấp 1): {}", if cty.is_empty() { "(trống) — không xuất CSV khi gửi check" } else { &cty }));
+    if let Some(c) = ohta_teams_ai::pricing::canh_bao_cong_ty_moi(&ohta_teams_ai::pricing::ds_cong_ty_gia(), &cty) {
+        bao(&format!("⚠ {c}"));
+    }
     Ok(if cot_don(&gc, &tab, &d, BAT_DAU, tham_so(args, "--nguoi"), thu).await { 0 } else { 1 })
 }
 
@@ -404,7 +409,6 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
             return Err(format!("Không thấy tệp nội dung {f}"));
         }
     }
-    let mut kiem_tm: Option<PathBuf> = None; // thư mục đơn cần kiểm đủ tệp (khi gửi gói tự đóng)
     let mut tep: Vec<PathBuf> = Vec::new();
     let mut ten_tag: Vec<String> = Vec::new();
     for i in 2..args.len().saturating_sub(1) {
@@ -421,37 +425,49 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         }
     }
     let thu = args.iter().any(|a| a == "--thu");
-    let chu = if let Some(f) = f_chu {
-        std::fs::read_to_string(f).map_err(|e| e.to_string())?.replace('\r', "").trim().to_string()
-    } else {
-        // tự soạn theo mẫu từ thư mục đơn; không --tep thì tự đóng gói <mã>.zip
+    // không --tep thì kiểm tệp và tự đóng gói <mã>.zip (kể cả khi --chu-tep thay nội dung tin)
+    let tu_goi = tep.is_empty();
+    let tm = if tu_goi || f_chu.is_none() {
         let tm = tham_so(args, "--tm").map(PathBuf::from).or_else(|| ohta_teams_ai::intake::thu_muc_don(&config::thu_muc_goc(), &ma));
         let tm = tm
             .filter(|t| t.is_dir())
             .ok_or_else(|| format!("Không thấy thư mục đơn {ma} (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>."))?;
-        let tm = std::path::absolute(&tm).map_err(|e| e.to_string())?;
-        let chu = crate::gui_don::tin_check(g, &tm, &ma, tham_so(args, "--ai").unwrap_or(""));
-        if tep.is_empty() {
-            kiem_tm = Some(tm.clone());
-        }
-        chu
+        Some(std::path::absolute(&tm).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
+    let chu = match f_chu {
+        Some(f) => std::fs::read_to_string(f).map_err(|e| e.to_string())?.replace('\r', "").trim().to_string(),
+        None => crate::gui_don::tin_check(g, tm.as_deref().ok_or("Thiếu thư mục đơn.")?, &ma, tham_so(args, "--ai").unwrap_or("")),
     };
     let gc = graph()?;
     let (tab, cots, ds, d) = tim_don(&gc, &ma).await?;
     if dang_stop(&trang_thai(&cots, &d)) {
         return Err("Đơn đang STOP, không gửi được.".into());
     }
-    if let Some(tm) = kiem_tm {
-        if let Some(l) = crate::gui_don::kiem_tep(&tm, &ma, la_guro(&cots, &d)) {
-            return Err(l);
+    if let Some(tm) = tm.filter(|_| tu_goi) {
+        let guro = la_guro(&cots, &d);
+        let cty = ohta_teams_ai::intake::cot_cong_ty_cap1(&d.tat_ca);
+        if let Some(l) = crate::gui_don::kiem_check(&tm, &ma, guro, &cty) {
+            let moi = ohta_teams_ai::pricing::canh_bao_cong_ty_moi(&ohta_teams_ai::pricing::ds_cong_ty_gia(), &cty);
+            return Err(moi.map_or(l.clone(), |c| format!("{l} {c}")));
         }
-        let zip = tin_chuoi_don::dong_goi(&tm, &ma)?;
+        let trong_goi = tin_chuoi_don::tep_gui_check(&tm, &ma, guro);
+        let zip = tin_chuoi_don::dong_goi_tep(&tm, &ma, &trong_goi)?;
         let kb = std::fs::metadata(&zip).map(|m| m.len() / 1024).unwrap_or(0);
         bao(&format!(
             "Đã đóng gói {} ({} tệp, {kb} KB).",
             zip.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-            tin_chuoi_don::tep_dong_goi(&tm).len()
+            trong_goi.len()
         ));
+        for f in &trong_goi {
+            bao(&format!("{}Trong gói — {}", if thu { "[THỬ] " } else { "" }, f.strip_prefix(&tm).unwrap_or(f).display()));
+        }
+        let csv = format!("{}.csv", ohta_teams_ai::intake::ten_an_toan(&ma)).to_lowercase();
+        let co_csv = trong_goi.iter().any(|f| f.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == csv));
+        if !guro && !co_csv && cty.is_empty() && !ohta_teams_ai::tham_khao::repeat_het(&tm) {
+            bao("Đơn chưa ghi Công ty (cấp 1): không kèm CSV.");
+        }
         tep.push(zip);
     }
     // chỉ chuỗi ở kênh đơn (kênh có tab danh sách) — không lấy chuỗi ở kênh nhận đơn

@@ -10,7 +10,7 @@ namespace AiTool.Core
     public enum LoaiDong { TienDo, ThuMuc, KetQua, Loi, Khac }
 
     /// <summary>
-    /// Một dòng OhtaTeams.exe --thu-nhanh-* in ra (giao thức ở _apps\OhtaTeams\Services\ThuNhanhCli.cs):
+    /// Một dòng OhtaTeams_Rust.exe --thu-nhanh-* in ra (giao thức ở _apps\OhtaTeams_Rust\crates\ohta-teams-app\src\cs_cli.rs):
     /// "@ chữ" tiến độ · "#TM thư mục" · "#KQ json" · "#LOI chữ"; dòng khác (python in ra…) là Khac.
     /// </summary>
     public static class DongExe
@@ -143,14 +143,12 @@ namespace AiTool.Core
     public static class DuongDan
     {
         /// <summary>
-        /// Ứng dụng OHTA chính: &lt;OHTA_TOOL&gt;\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe (ADR 0011, cùng các cờ --thu-nhanh-*);
-        /// máy chưa có bản Rust thì dùng OhtaTeams.exe C# cũ ở _apps\OhtaTeams\bin.
+        /// Ứng dụng OHTA: &lt;OHTA_TOOL&gt;\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe (ADR 0011, nhận các cờ --thu-nhanh-*).
         /// </summary>
         public static string Exe(string thuMucModuleAi)
         {
             string goc = Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName;
-            string rust = Path.Combine(goc, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
-            return File.Exists(rust) ? rust : Path.Combine(goc, "_apps", "OhtaTeams", "bin", "OhtaTeams.exe");
+            return Path.Combine(goc, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
         }
 
         /// <summary>Ghép tham số dòng lệnh Windows: có khoảng trắng / ngoặc kép thì bọc "…", \ cuối nhân đôi để không nuốt ngoặc kép.</summary>

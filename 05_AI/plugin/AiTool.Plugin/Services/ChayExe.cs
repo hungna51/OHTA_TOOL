@@ -9,7 +9,7 @@ using AiTool.Core;
 namespace AiTool.Services
 {
     /// <summary>
-    /// Chạy OhtaTeams.exe --thu-nhanh-* ẩn, chuyển từng dòng in ra về cho tab (DongExe đọc). Huỷ = giết tiến trình.
+    /// Chạy OhtaTeams_Rust.exe --thu-nhanh-* ẩn, chuyển từng dòng in ra về cho tab (DongExe đọc). Huỷ = giết tiến trình.
     /// CAD không chờ AI trên luồng của mình; mọi việc đọc / vẽ nằm trong OhtaTeams (một nguồn code với cửa sổ Thử nhanh).
     /// </summary>
     public static class ChayExe

@@ -1,18 +1,18 @@
-# Lệnh làm đơn OHTA (CLI-Anything và OhtaTeams exe)
+# Lệnh làm đơn OHTA (CLI-Anything và OhtaTeams_Rust.exe)
 
 Chỉ mở khi khối cần chạy lệnh. Luật chung: [cong-cu.md](cong-cu.md).
 
 ## Cách gọi (ưu tiên CLI-Anything)
 
-`OHTA_TOOL\_apps\OhtaTeams_Rust\bin\cli-anything-ohta-teams.exe lamdon …` gọi đúng 4 lệnh dưới của OhtaTeams.exe và trả **một** JSON (`--json`): `{"ok": true, "data": {"tien_do": [...], "ket_qua": …}}` hoặc `{"ok": false, "error": "… | ket_qua: … | tien_do: …"}` — không cần Start-Process / đọc tệp.
+`OHTA_TOOL\_apps\OhtaTeams_Rust\bin\cli-anything-ohta-teams.exe lamdon …` gọi đúng các lệnh dưới của OhtaTeams_Rust.exe và trả **một** JSON (`--json`): `{"ok": true, "data": {"tien_do": [...], "ket_qua": …}}` hoặc `{"ok": false, "error": "… | ket_qua: … | tien_do: …"}` — không cần Start-Process / đọc tệp.
 
-| CLI-Anything | = OhtaTeams.exe |
+| CLI-Anything | = OhtaTeams_Rust.exe |
 |---|---|
 | `lamdon start <mã> [--nguoi <tên>] [--dry-run] --json` | `--nhan-don` |
 | `lamdon redraw <thư mục đơn> --json` | `--ve-lai` |
 | `lamdon render <thư mục đơn> --json` | (CadCraft, không gọi exe) `<mã>-s.png` + `<mã>-A.png` để xem cả trang gom |
 | `lamdon open <thư mục đơn> --json` | (CadCraft) mở bản sao `<mã>-s (2).dxf` cho người sửa tay; không bao giờ mở chính `-s.dxf` |
-| `lamdon cap-csv <thư mục đơn> [công ty] [--no-price] [--no-file-a] [--no-pdf] [--pdf-gro] [--gia-bao-gia "<tên tấm>=<giá>"]… --json` | (CadCraft, không cần ZWCAD) đủ bộ ba CAP: `data\<mã>-data.csv` + `<mã>.csv` có giá + `<mã>-A.dxf` + `<mã>.pdf` (A3, ô 材料寸法チェック); tệp đã sửa tay thì ghi `(2)`. Dùng khi ZWCAD Trial / lỗi chặn `cap` |
+| `lamdon cap-csv <thư mục đơn> [công ty] [--no-price] [--no-file-a] [--no-pdf] [--pdf-gro] [--gia-bao-gia "<tên tấm>=<giá>"]… --json` | (CadCraft, không cần ZWCAD) `--no-file-a --no-pdf` = chỉ CSV để gửi check: `data\<mã>-data.csv` + `<mã>.csv` có giá. Không kèm hai cờ đó = đủ bộ CAP (thêm `<mã>-A.dxf` + `<mã>.pdf` A3, ô 材料寸法チェック; dùng khi ZWCAD Trial / lỗi chặn `cap`). Công ty chưa có trong database giá → lỗi, không ghi gì. Tệp đã sửa tay thì ghi `(2)` |
 | `lamdon cap <thư mục đơn> [công ty] --json` | `--xuat-don` |
 | `lamdon ref <thư mục đơn> [--note "<注意>"]` · `ref-decide … --plate <stt> --repeat <tấm gốc> \| --new` · `ref-skip … --reason "…"` · `ref-build …` | (Rust, không gọi exe) đơn tham khảo: đối chiếu, ghi quyết định của người dùng, tạo `-rp.csv` + PDF + `-番号` — xem ohta-thamkhao |
 | `lamdon send-check <mã> --ai "<model>(<mức>)" [--tag <tên>]… [--dir <tm>] [--file <tệp>]… [--text-file <tệp>] [--dry-run] --json` | `--gui-chuoi-don` (`--tm`/`--tep`/`--chu-tep`/`--thu`) |
@@ -23,15 +23,15 @@ Chỉ mở khi khối cần chạy lệnh. Luật chung: [cong-cu.md](cong-cu.md
 
 `cli-anything-ohta-teams.exe --help` không có `lamdon` (bản exe cũ) → gọi thẳng exe ứng dụng như dưới.
 
-## OhtaTeams_Rust.exe (ứng dụng chính, cùng cờ với OhtaTeams.exe C# cũ)
+## OhtaTeams_Rust.exe
 
-Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe`; máy chưa có bản Rust thì `OHTA_TOOL\_apps\OhtaTeams\bin\OhtaTeams.exe` (C#) (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công. Exe đang bị app giữ khoá mà cần bản mới → build ra `_apps\OhtaTeams\bin_tam`, chạy xong xoá.
+Ở **thư mục chính** `OHTA_TOOL\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe` (CAD nạp DLL của thư mục chính; `teams.json` chỉ có ở thư mục chính — exe worktree không gọi được Teams). Là WinExe: chạy bằng `Start-Process -RedirectStandardOutput <tệp> -NoNewWindow -PassThru`, đợi `WaitForExit`, đọc tệp (UTF-8). Dòng `@ …` = tiến độ, `#KQ <json>` = kết quả, `#LOI …` = lỗi; mã thoát 0 = thành công.
 
 | Lệnh | Làm |
 |---|---|
-| `--nhan-don <mã> [--nguoi <tên>] [--thu]` | Mốc bắt đầu làm: Người triển khai = người đăng nhập Teams trên máy (hoặc `--nguoi`), Trạng thái bỏ "Chưa triển khai", thêm "Đang triển khai". |
+| `--nhan-don <mã> [--nguoi <tên>] [--thu]` | Mốc bắt đầu làm: Người triển khai = người đăng nhập Teams trên máy (hoặc `--nguoi`), Trạng thái bỏ "Chưa triển khai", thêm "Đang triển khai". In `Công ty (cấp 1): …` và cảnh báo khi công ty chưa có trong database giá. |
 | `--ve-lai <thư mục đơn>` | Luật kiểm (chuẩn hoá M / Z theo `01_Fname\data\catalog.csv`), trải phẳng, vẽ `ai\ban_ve\<mã>-n.dxf` + `.png`, gom `<mã>-s.dxf`. Không gọi AI. |
 | `--xuat-don <thư mục đơn> [công ty]` | CAP: ZWCAD riêng thu nhỏ (~20 giây) → `<mã>.csv` có giá + `<mã>-A.dxf` + `<mã>.pdf`; kết quả ở `ai\xuat_don.json`. Không truyền công ty thì dùng `cong_ty_gia` trong `ai\tiep_nhan.json`. |
-| `--gui-chuoi-don <mã> --ai "<model>(<mức nỗ lực>)" [--tag <tên>]… [--thu]` | Gửi check: tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` + zip `<mã>.zip` (trừ `ai\`, `(2)`) vào chuỗi trao đổi của đơn ở **kênh đơn** (OHTA-日本; chưa có chuỗi thì mở trao đổi mới và gắn vào đơn — không bao giờ gửi vào kênh nhận đơn OHTA-受注); gửi thật xong thì Người check = người tag đầu, Trạng thái bỏ "Chưa / Đang triển khai", thêm "Đang check". `--chu-tep` / `--tep` / `--tm` thay tin / tệp / thư mục tự tìm. |
+| `--gui-chuoi-don <mã> --ai "<model>(<mức nỗ lực>)" [--tag <tên>]… [--thu]` | Gửi check: tin theo `_apps\OhtaTeams\data\mau_tin_don.txt` + zip `<mã>.zip` (tệp theo bảng ở ohta-gui) vào chuỗi trao đổi của đơn ở **kênh đơn** (OHTA-日本; chưa có chuỗi thì mở trao đổi mới và gắn vào đơn — không bao giờ gửi vào kênh nhận đơn OHTA-受注); gửi thật xong thì Người check = người tag đầu, Trạng thái bỏ "Chưa / Đang triển khai", thêm "Đang check". `--chu-tep` thay nội dung tin (vẫn kiểm và đóng gói); `--tep` thay tệp gửi; `--tm` thay thư mục tự tìm. |
 
 Cột người đã có người khác thì bị ghi đè và báo cũ → mới; đơn Đã hoàn thành / STOP thì không đổi Trạng thái. `--thu` chỉ in, không ghi / không gửi.

@@ -225,6 +225,24 @@ pub fn goi_y_cong_ty_gia(tim: &str) -> Vec<MucCongTy> {
     }
 }
 
+fn cau_cong_ty_moi(ten: &str) -> String {
+    format!("Công ty \"{}\" chưa có (hoặc trùng nhiều tên) trong database giá — thêm vào database rồi mới xuất được CSV.", ten.trim())
+}
+
+/// Công ty có tên mà danh sách giá trên máy không có → câu báo (danh sách rỗng thì không kết luận).
+pub fn canh_bao_cong_ty_moi(ds: &[MucCongTy], tim: &str) -> Option<String> {
+    (!tim.trim().is_empty() && !ds.is_empty() && tim_dung_cong_ty(ds, tim).is_none()).then(|| cau_cong_ty_moi(tim))
+}
+
+/// Chặn xuất CSV khi công ty có tên mà bảng giá (`ten`: tên gốc) không có.
+pub fn chan_cong_ty_moi<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Result<(), String> {
+    let mut ten = ten.peekable();
+    if tim.trim().is_empty() || ten.peek().is_none() || ten_goc_cong_ty(ten, ten_nhat, tim).is_some() {
+        return Ok(());
+    }
+    Err(cau_cong_ty_moi(tim))
+}
+
 /// Tên gốc trong bảng giá ứng với tên đã gõ / dán (tên Nhật, có 株式会社…). `ten_nhat`: tên gốc → tên Nhật. Không chắc → None.
 pub fn ten_goc_cong_ty<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Option<String> {
     let ds: Vec<MucCongTy> = ten
@@ -236,6 +254,22 @@ pub fn ten_goc_cong_ty<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std
 #[cfg(test)]
 mod tests_ten_goc {
     use super::*;
+
+    #[test]
+    fn cong_ty_moi_thi_bao_va_chan() {
+        let ds = vec![MucCongTy { ten: "HANWA".into(), tieng_nhat: "阪和興業".into(), ..Default::default() }];
+        assert!(canh_bao_cong_ty_moi(&ds, "阪和興業株式会社").is_none());
+        assert!(canh_bao_cong_ty_moi(&ds, "XYZ").unwrap().contains("XYZ"));
+        assert!(canh_bao_cong_ty_moi(&ds, "  ").is_none());
+        assert!(canh_bao_cong_ty_moi(&[], "XYZ").is_none()); // máy chưa có bảng giá: không kết luận
+
+        let ten = vec!["HANWA".to_string()];
+        let nhat = std::collections::BTreeMap::new();
+        assert!(chan_cong_ty_moi(ten.iter(), &nhat, "hanwa").is_ok());
+        assert!(chan_cong_ty_moi(ten.iter(), &nhat, "").is_ok());
+        assert!(chan_cong_ty_moi(ten.iter(), &nhat, "XYZ").unwrap_err().contains("XYZ"));
+        assert!(chan_cong_ty_moi([].into_iter(), &nhat, "XYZ").is_ok());
+    }
 
     #[test]
     fn ten_nhat_ra_ten_goc_bang_gia() {

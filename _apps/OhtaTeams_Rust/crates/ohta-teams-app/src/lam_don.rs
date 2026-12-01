@@ -221,25 +221,13 @@ pub fn doc_dau_ra(out: &str) -> DauRa {
     r
 }
 
-/// Exe chạy lệnh làm đơn: `OhtaTeams_Rust.exe` cạnh exe này (bản Rust, cùng cờ với C#), không có thì
-/// `_apps\OhtaTeams\bin\OhtaTeams.exe` gần nhất khi đi ngược từ thư mục exe / thư mục hiện tại.
+/// Exe chạy lệnh làm đơn: `OhtaTeams_Rust.exe` cạnh exe này.
 fn tim_exe_cs() -> Result<PathBuf, String> {
-    if let Some(p) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("OhtaTeams_Rust.exe"))).filter(|p| p.is_file()) {
-        return Ok(p);
-    }
-    let goc = [
-        std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)),
-        std::env::current_dir().ok(),
-    ];
-    for g in goc.into_iter().flatten() {
-        for d in g.ancestors() {
-            let p = d.join("_apps").join("OhtaTeams").join("bin").join("OhtaTeams.exe");
-            if p.is_file() {
-                return Ok(p);
-            }
-        }
-    }
-    Err("Không thấy _apps\\OhtaTeams\\bin\\OhtaTeams.exe (build bằng build_ohta.ps1 ở thư mục chính).".into())
+    std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("OhtaTeams_Rust.exe")))
+        .filter(|p| p.is_file())
+        .ok_or_else(|| "Không thấy OhtaTeams_Rust.exe cạnh cli-anything-ohta-teams.exe (build bằng _apps\\OhtaTeams_Rust\\build_rust.ps1).".into())
 }
 
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
@@ -387,6 +375,15 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     let khong_can_z = |m: &str| cat.find_material(m).is_some_and(|x| x.z.trim().is_empty());
     let gia_vl = ohta_teams_cad::tinh_gia::doc_gia_vl(&ohta_teams_cad::csv_xuat::duong_gia_vl(tm, &ma))?;
     let bang = if tinh_gia { nguon_gia::doc_bang_gia()? } else { None };
+    // công ty chưa có trong database: không ghi CSV với hệ số thường, báo để thêm
+    if let Some((b, _)) = &bang {
+        let nhap = if cong_ty.is_empty() {
+            ohta_teams_cad::csv_xuat::GiaDon::doc_file(&ohta_teams_cad::csv_xuat::duong_gia(tm, &ma))?.cong_ty.unwrap_or_default()
+        } else {
+            cong_ty.to_string()
+        };
+        ohta_teams_ai::pricing::chan_cong_ty_moi(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap)?;
+    }
     // giá báo giá của từng tấm: ghi làm giá tay trước khi tính, nên tính lại hay mất kết nối bảng giá đều không đè
     let ap_bao_gia = |ds: &mut [ohta_teams_cad::csv_xuat::Tam]| {
         for t in ds.iter_mut() {
@@ -407,10 +404,7 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
                 ap_bao_gia(ds);
                 let nhap = if cong_ty.is_empty() { don.cong_ty.clone().unwrap_or_default() } else { cong_ty.to_string() };
                 let goc = ohta_teams_ai::pricing::ten_goc_cong_ty(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap);
-                let mut cb = tg::ham_tinh_gia(b, goc.as_deref().unwrap_or(&nhap), &gia_vl, khong_toi_thieu_kg)(ds, don);
-                if goc.is_none() && !nhap.is_empty() {
-                    cb.push(format!("Công ty \"{nhap}\" không xác định được trong bảng giá: giá tính theo hệ số thường, kiểm lại tên."));
-                }
+                let cb = tg::ham_tinh_gia(b, goc.as_deref().unwrap_or(&nhap), &gia_vl, khong_toi_thieu_kg)(ds, don);
                 cb
             };
             cap::xuat_csv(&s, &cd, &khong_can_z, Some(&f))?

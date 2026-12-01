@@ -3,8 +3,8 @@ name: ohta-lamdon
 description: >
   Làm một đơn gia công tấm OHTA từ đầu tới cuối trong Claude Code, thay các phòng AI của OhtaTeams, chia thành các khối
   chạy bằng subagent riêng để không dồn ảnh / văn bản đã đọc vào một hội thoại:
-  nhận đơn → đọc (ohta-doc) → hỏi-đáp → tham khảo (ohta-thamkhao) → vẽ + tự kiểm (ohta-ve) → CAP (ohta-cap) → gửi check (ohta-gui).
-  Dùng khi người dùng giao "làm đơn <mã>", "đọc và làm đơn …".
+  nhận đơn → đọc (ohta-doc) → hỏi-đáp → tham khảo (ohta-thamkhao) → vẽ + tự kiểm (ohta-ve) → CSV (ohta-cap) → gửi check (ohta-gui).
+  CAP làm sau khi người check đồng ý. Dùng khi người dùng giao "làm đơn <mã>", "đọc và làm đơn …".
 ---
 
 # Làm đơn OHTA
@@ -18,10 +18,10 @@ Hội thoại chính chỉ **điều phối**: gọi từng khối bằng Agent,
 | A | Nhận + đọc | `--nhan-don`, tải tệp, xuất `ai\doc_text.md`, ohta-doc bước 2–3 → `chi_tiet.json` nháp + danh sách Q | subagent | sonnet | medium |
 | 3 | Hỏi-đáp | hỏi người dùng, ghi `ai\hoi_dap.json`, chốt `chi_tiet.json` | hội thoại chính | giữ nguyên | giữ nguyên |
 | 4 | Tham khảo | ohta-thamkhao (chỉ khi 注意 có mã đơn cũ) | subagent | sonnet | medium |
-| B | Vẽ + tự kiểm + CAP | ohta-ve (`--ve-lai`, checklist dim, `kiem_dim.py`, xem ảnh render; còn lỗi thì sửa `chi_tiet.json` và vẽ lại, tối đa 2 vòng) rồi ohta-cap + tem 番号 | subagent | sonnet | medium |
+| B | Vẽ + tự kiểm + CSV | ohta-ve (`--ve-lai`, checklist dim, `kiem_dim.py`, xem ảnh render; còn lỗi thì sửa `chi_tiet.json` và vẽ lại, tối đa 2 vòng) rồi CSV (ohta-cap, mục "CSV để gửi check") + tem 番号 | subagent | sonnet | medium |
 | 7 | Báo + gửi | báo lại, ohta-gui khi người dùng bảo gửi | hội thoại chính | giữ nguyên | giữ nguyên |
 
-Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên chỉ tách khối khi có lý do: cần hỏi người dùng (3), cần đơn cũ (4), hoặc đơn > 6 tấm (khối B tách: mỗi nhóm ≤ 6 tấm một subagent **chỉ kiểm và đề xuất sửa**, một subagent B khác sửa, vẽ lại, CAP).
+Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên chỉ tách khối khi có lý do: cần hỏi người dùng (3), cần đơn cũ (4), hoặc đơn > 6 tấm (khối B tách: mỗi nhóm ≤ 6 tấm một subagent **chỉ kiểm và đề xuất sửa**, một subagent B khác sửa, vẽ lại, xuất CSV).
 
 Đổi model / mức: sửa bảng này, không ghi cứng trong skill con. Khối B không đạt 2 lần liên tiếp → chạy lại **một** lần với model lên một bậc (haiku → sonnet → opus), trần là **opus, mức medium** (không lên cao hơn), rồi mới báo người dùng.
 
@@ -34,12 +34,14 @@ Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên c
 
 ## Thứ tự
 
-1. **Khối A** → báo dòng `注意 (Chú ý) của đơn: …` nguyên văn, trả danh sách Q (kèm đáp án đề xuất). Không còn ô đoán mà chưa hỏi.
+1. **Khối A** → báo dòng `注意 (Chú ý) của đơn: …` nguyên văn và dòng `Công ty (cấp 1): …` (có cảnh báo công ty mới thì báo người dùng ngay), trả danh sách Q (kèm đáp án đề xuất). Không còn ô đoán mà chưa hỏi.
 2. **Khối 3** (hội thoại chính): hỏi theo vòng, ghi `hoi_dap.json`; nếu Q làm đổi dữ liệu thì gọi lại khối A với đáp án để chốt `chi_tiet.json`.
 3. 注意 nêu mã đơn cũ (参考…, … 図面参考, リピート…) → **khối 4** trước khối B. Đơn repeat hoàn toàn: xong khối 4 sang thẳng khối 7.
-4. **Khối B**: vẽ → tự kiểm (🔴 / `THIEU` / `DU` thì sửa, vẽ lại, tối đa 2 vòng) → CAP. Xong khi `thanh_cong: true`; lỗi đỏ của CAP thì quay lại vẽ.
+4. **Khối B**: vẽ → tự kiểm (🔴 / `THIEU` / `DU` thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
    **Luôn tạo / đánh bango `<mã>-番号.pdf`** (nếu chưa có thì tạo từ PDF khách; đơn triển khai mới dùng **chữ đỏ, viền đỏ, nền trắng**, đóng ở dòng tấm trên đơn đặt hàng và cạnh từng tấm trên trang bản vẽ, chú ý xử lý đúng góc xoay trang PDF; **tuyệt đối không để tem bango che thông tin của tấm (vật liệu, chiều dày, số lượng, kích thước) hay chú thích của khách**, đặt xong phải mở ảnh/PDF kiểm tra lại; nếu tệp gốc đang mở bị khóa thì ghi bản `(2)`).
 5. **Khối 7** — báo lại: tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán, và **từng ý của 注意 đã áp ra sao**. **ohta-gui** chỉ khi người dùng bảo gửi.
 
 Ghi đè `-番号.PDF` đã có bản người sửa — chỉ làm khi người dùng bảo.
-Xong khi: thư mục đơn có CAP do lệnh xuất tạo và `ai\xuat_don.json` ghi `"thanh_cong": true`; đơn repeat hoàn toàn thì có `-rp.csv`, `.pdf`, `-番号.PDF` do `ref-build` tạo — hoặc người dùng đã nhận danh sách lỗi còn lại kèm lý do.
+6. **Sau khi người check đồng ý** (người dùng báo): **ohta-cap** mục "CAP" (repeat một phần thì chạy lại `ref-build`), rồi **ohta-gui** gửi hoàn thành khi người dùng bảo.
+
+Xong khi: thư mục đơn có `-s.dxf`, `-番号.pdf` và `<mã>.csv` (đơn ghi Công ty (cấp 1)); đơn repeat hoàn toàn thì có `-rp.csv`, `.pdf`, `-番号.PDF` do `ref-build` tạo — hoặc người dùng đã nhận danh sách lỗi còn lại kèm lý do.

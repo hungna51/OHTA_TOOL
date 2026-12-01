@@ -39,7 +39,37 @@ pub struct KeHoach {
     pub can_xac_nhan: bool,
 }
 
-/// Tệp đơn chưa đủ / chưa khớp để gửi → lý do.
+/// Gói AI gửi check (trước CAP) chưa đủ / CSV cũ → lý do. `cty`: Công ty (cấp 1) của đơn, trống thì không đòi CSV.
+/// GURO và repeat hoàn toàn theo luật `kiem_tep`. Người tự gửi trong app không qua đây.
+pub fn kiem_check(tm: &Path, ma: &str, guro: bool, cty: &str) -> Option<String> {
+    if guro || ohta_teams_ai::tham_khao::repeat_het(tm) {
+        return kiem_tep(tm, ma, guro);
+    }
+    if let Some(l) = crate::don_tham_khao::chan_gui(tm, ma) {
+        return Some(l);
+    }
+    let ten = ten_an_toan(ma);
+    let thieu = |t: String, cach: &str| (!tm.join(&t).is_file()).then(|| format!("Thiếu {t}. {cach} rồi gửi."));
+    if let Some(l) = thieu(format!("{ten}-s.dxf"), "Vẽ (lamdon redraw)").or_else(|| thieu(format!("{ten}-番号.pdf"), "Tạo phiếu bango")) {
+        return Some(l);
+    }
+    if ohta_teams_ai::tham_khao::co_repeat(tm) {
+        if let Some(l) = thieu(format!("{ten}.pdf"), "Tạo tệp repeat (lamdon ref-build)") {
+            return Some(l);
+        }
+    }
+    let csv = format!("{ten}.csv");
+    if !tm.join(&csv).is_file() {
+        return (!cty.trim().is_empty()).then(|| format!("Thiếu {csv}. Xuất CSV (lamdon cap-csv … \"{}\" --no-file-a --no-pdf) rồi gửi.", cty.trim()));
+    }
+    let luc = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    match (luc(ai_don::file_s(tm, ma)), luc(tm.join(&csv))) {
+        (Some(s), Some(c)) if s > c => Some(format!("{ten}-s.dxf mới hơn {csv}. Xuất CSV lại rồi gửi.")),
+        _ => None,
+    }
+}
+
+/// Tệp đơn chưa đủ / chưa khớp để gửi hoàn thành → lý do.
 pub fn kiem_tep(tm: &Path, ma: &str, guro: bool) -> Option<String> {
     if let Some(l) = crate::don_tham_khao::chan_gui(tm, ma) {
         return Some(l);
@@ -147,7 +177,14 @@ pub async fn chuan_bi(gc: &GraphClient, g: &Path, ma: &str, loai: Loai, tm: &Pat
     let (tab, cots, ds, don) = crate::cs_cli::tim_don(gc, ma).await?;
     let ma = don.title.trim().to_string();
     let tt = trang_thai(&cots, &don);
-    let chan = if dang_stop(&tt) { Some("Đơn đang STOP, không gửi được.".into()) } else { kiem_tep(tm, &ma, la_guro(&cots, &don)) };
+    // người tự gửi check: không chặn vì tệp (gói có tệp nào gửi tệp đó)
+    let chan = if dang_stop(&tt) {
+        Some("Đơn đang STOP, không gửi được.".into())
+    } else if loai == Loai::HoanThanh {
+        kiem_tep(tm, &ma, la_guro(&cots, &don))
+    } else {
+        None
+    };
     let zip = format!("{}.zip", ten_an_toan(&ma));
     let (tag, noi_dung, goi, cot) = match loai {
         Loai::Check => {
@@ -196,8 +233,11 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
     if k.loai == Loai::HoanThanh && con_cau_hoi(&tt) && !da_tra_loi {
         return Err("Đơn còn Câu hỏi - xác nhận: xác nhận câu hỏi đã được trả lời rồi gửi.".into());
     }
-    if let Some(l) = kiem_tep(&k.tm, ma, la_guro(&k.cots, &d)) {
-        return Err(l);
+    let guro = la_guro(&k.cots, &d);
+    if k.loai == Loai::HoanThanh {
+        if let Some(l) = kiem_tep(&k.tm, ma, guro) {
+            return Err(l);
+        }
     }
     let (_, _, db) = gc.nguoi_cong_ty_va_site(&k.tab.list_url).await.map_err(|e| e.to_string())?;
     let tags = chon_tag(&db, ten_tag)?;
@@ -206,7 +246,7 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
     let mut bao = Vec::new();
     let kq_cot = match k.loai {
         Loai::Check => {
-            let zip = tin_chuoi_don::dong_goi(&k.tm, ma)?;
+            let zip = tin_chuoi_don::dong_goi_tep(&k.tm, ma, &tin_chuoi_don::tep_gui_check(&k.tm, ma, guro))?;
             bao.push(gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, noi_dung), &tags, &[zip]).await?);
             cap_nhat_moc_don(gc, &k.tab, &d.id, GUI_CHECK, Some(&tags[0].ten), false, Some(chi)).await
         }
@@ -247,6 +287,37 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
 mod tests {
     use super::*;
     use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn chan_ai_gui_check() {
+        let tm = std::env::temp_dir().join(format!("ohta_gui_check_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tm);
+        std::fs::create_dir_all(&tm).unwrap();
+        let k = |cty: &str| kiem_check(&tm, "999999", false, cty);
+        assert!(k("A").unwrap().contains("999999-s.dxf"));
+        ghi(&tm, "999999-s.dxf", 10);
+        assert!(k("A").unwrap().contains("999999-番号.pdf"));
+        ghi(&tm, "999999-番号.PDF", 0);
+        assert!(k("A").unwrap().contains("999999.csv"));
+        assert_eq!(k("  "), None); // đơn chưa ghi công ty: không đòi CSV
+        ghi(&tm, "999999.csv", 5);
+        assert!(k("").unwrap().contains("mới hơn")); // CSV cũ hơn -s thì chặn dù không ghi công ty
+        ghi(&tm, "999999.csv", 20);
+        assert_eq!(k("A"), None); // không cần file A, PDF
+        assert_eq!(kiem_check(&tm, "999999", true, "A"), kiem_tep(&tm, "999999", true)); // GURO giữ luật cũ
+
+        // repeat một phần: thêm -rp.csv khớp quyết định và PDF tấm repeat
+        use ohta_teams_ai::tham_khao::{csv_rp, ghi as ghi_tk, TamSo, ThamKhao, MOI, REPEAT};
+        let t = |q: &str| TamSo { quyet: q.into(), chon: "X-1".into(), q: "1".into(), ..Default::default() };
+        ghi_tk(&tm, &ThamKhao { tam: vec![t(REPEAT), t(MOI)], ..Default::default() }).unwrap();
+        ai_don::ghi_chi_tiet_don(&tm, &Default::default()).unwrap();
+        assert!(k("A").unwrap().contains("999999-rp.csv"));
+        std::fs::write(tm.join("999999-rp.csv"), csv_rp(&[("X-1".into(), 1, vec![0])])).unwrap();
+        assert!(k("A").unwrap().contains("999999.pdf"));
+        ghi(&tm, "999999.pdf", 0);
+        assert_eq!(k("A"), None);
+        std::fs::remove_dir_all(&tm).unwrap();
+    }
 
     fn ghi(tm: &Path, ten: &str, giay: u64) {
         std::fs::write(tm.join(ten), b"x").unwrap();

@@ -533,6 +533,11 @@ pub fn repeat_het(tm: &Path) -> bool {
     doc(tm).is_some_and(|k| !k.tam.is_empty() && k.tam.iter().all(|t| t.quyet == REPEAT))
 }
 
+/// Có tấm chốt repeat (một phần hoặc hoàn toàn).
+pub fn co_repeat(tm: &Path) -> bool {
+    doc(tm).is_some_and(|k| k.tam.iter().any(|t| t.quyet == REPEAT))
+}
+
 /// Dòng thêm vào tin gửi check; không phải đơn tham khảo → "".
 pub fn tin(tm: &Path) -> String {
     let Some(k) = doc(tm) else { return String::new() };

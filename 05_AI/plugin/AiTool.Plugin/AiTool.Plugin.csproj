@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    AITOOL.dll - tab "Tao du lieu DXF tu anh" (OHTA_TOOL/05_AI, ADR 0006) - goi OhtaTeams.exe (thu nhanh chay an), chen DXF vao ban ve.
+    AITOOL.dll - tab "Tao du lieu DXF tu anh" (OHTA_TOOL/05_AI, ADR 0006) - goi OhtaTeams_Rust.exe (thu nhanh chay an), chen DXF vao ban ve.
     Bien dich kep giong _system/OhtaTool.Plugin: net48 = ZWCAD 2026 (define ZWCAD), net10.0-windows = AutoCAD 2027 (define AUTOCAD).
     Build bang OHTA_TOOL\build_ohta.ps1 (tu do SDK, chep DLL ra 05_AI\bin\ZwCAD | bin\AutoCAD).
   -->

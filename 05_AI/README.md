@@ -28,9 +28,9 @@ Tab **AI** đóng vai trò trung tâm các tính năng AI cho CAD (mỗi tính n
 
 **Các lần thử** dùng chung thư mục `%LOCALAPPDATA%\OHTA_TOOL\thu_nhanh` với cửa sổ Thử nhanh — làm bên nào cũng thấy bên kia.
 
-## Cách chạy (`OhtaTeams.exe` CLI)
+## Cách chạy (`OhtaTeams_Rust.exe` CLI)
 
-CAD không tự gọi AI: tab & cửa sổ nổi chạy ẩn `_apps\OhtaTeams\bin\OhtaTeams.exe` (`Services/ThuNhanhCli.cs`), cùng luồng `AiDon.TaoThuNhanh → DocThuNhanh → VeThuNhanh`.
+CAD không tự gọi AI: tab & cửa sổ nổi chạy ẩn `_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe` (`crates/ohta-teams-app/src/cs_cli.rs`), cùng luồng tạo lần thử → AI đọc → vẽ.
 
 | Lệnh exe | Việc |
 |---|---|
@@ -57,7 +57,7 @@ Stdout UTF-8, mỗi dòng: `@ tiến độ` · `#TM thư mục` · `#KQ json` ·
     ├── AiCommands.cs            P2D, OHTAP2D, OHTADXFCHEN
     ├── Core/ThuNhanh.cs         đọc dòng exe, LanThu, HangChoCore, DuongDan (test: AiTool.Tests)
     ├── Services/
-    │   ├── ChayExe.cs           chạy OhtaTeams.exe ẩn, huỷ = giết tiến trình
+    │   ├── ChayExe.cs           chạy OhtaTeams_Rust.exe ẩn, huỷ = giết tiến trình
     │   └── PhotoToDxfHost.cs    quản lý cửa sổ nổi modeless (nhớ vị trí, chạy ngầm khi ẩn)
     ├── CadServices/ChenDxf.cs   DxfIn + Database.Insert dời gốc (0,0) → điểm bấm
     ├── ViewModels/

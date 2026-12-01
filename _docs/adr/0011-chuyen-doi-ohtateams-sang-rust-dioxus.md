@@ -22,3 +22,7 @@ Từ [ADR 0009](0009-ung-dung-ohtateams-rieng.md) và [ADR 0010](0010-phong-lam-
 - **Rust GUI thuần (`iced` / `egui`):** ra 1 file `.exe` nhỏ gọn không cần WebView2, nhưng triển khai bảng nhiều cột kéo thả, render tin nhắn chat HTML kèm ảnh và hỗ trợ IME tiếng Việt/Nhật tốn nhiều công sức hơn.
 - **Tách ngay thành 2 ứng dụng riêng (`OhtaTeams` và `OhtaAi`):** giảm kích thước từng app, nhưng cắt rời luồng người dùng đang quen mở Phòng AI ngay từ dòng đơn và chuột phải trên bảng đơn.
 - **Viết lại cả thư viện mẫu vẽ `ve_dxf/*.py` sang Rust:** bỏ hẳn phụ thuộc Python, nhưng làm mất ưu thế lớn nhất hiện tại là AI dễ đọc/sửa/sinh script Python `<bango>.py` ngắn gọn cho từng tấm.
+
+## Cập nhật 02/12/2026
+
+Đã xoá mã nguồn ứng dụng C# (`_apps/OhtaTeams`, trừ `ve_dxf` và `data` bản Rust đang dùng) và các chỗ gọi dự phòng `OhtaTeams.exe`. Tab Teams trên CAD (`06_Teams`) giữ nguyên.

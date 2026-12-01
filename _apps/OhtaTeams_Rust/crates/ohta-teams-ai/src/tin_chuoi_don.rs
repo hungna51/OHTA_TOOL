@@ -143,11 +143,32 @@ pub fn tep_dong_goi(tm: &Path) -> Vec<PathBuf> {
     ra
 }
 
-/// Ghi `<tm>\<mã>.zip` (đè zip cũ); tên tệp không phải ASCII (番号) lưu UTF-8.
+/// Tệp gói gửi check (trước CAP): file S, -番号, CSV; repeat một phần thêm -rp.csv và PDF tấm repeat.
+/// GURO và repeat hoàn toàn giữ nguyên như `tep_dong_goi`. Thiếu tệp nào thì gói không có tệp đó.
+pub fn tep_gui_check(tm: &Path, ma: &str, guro: bool) -> Vec<PathBuf> {
+    let mut ra = tep_dong_goi(tm);
+    if guro || crate::tham_khao::repeat_het(tm) {
+        return ra;
+    }
+    let ma = crate::intake::ten_an_toan(ma);
+    let mut chi = vec![format!("{ma}-s.dxf"), format!("{ma}-番号.pdf"), format!("{ma}.csv")];
+    if crate::tham_khao::co_repeat(tm) {
+        chi.extend([format!("{ma}-rp.csv"), format!("{ma}.pdf")]);
+    }
+    let chi: Vec<String> = chi.iter().map(|t| t.to_lowercase()).collect();
+    ra.retain(|f| f.parent() == Some(tm) && f.file_name().is_some_and(|n| chi.contains(&n.to_string_lossy().to_lowercase())));
+    ra
+}
+
+/// Gói gửi hoàn thành: mọi tệp đơn (`tep_dong_goi`).
 pub fn dong_goi(tm: &Path, ma: &str) -> Result<PathBuf, String> {
+    dong_goi_tep(tm, ma, &tep_dong_goi(tm))
+}
+
+/// Ghi `<tm>\<mã>.zip` (đè zip cũ) gồm `tep`; tên tệp không phải ASCII (番号) lưu UTF-8.
+pub fn dong_goi_tep(tm: &Path, ma: &str, tep: &[PathBuf]) -> Result<PathBuf, String> {
     let ra = tm.join(format!("{ma}.zip"));
     let tam = tm.join(format!("{ma}.zip.tmp"));
-    let tep = tep_dong_goi(tm);
     if tep.is_empty() {
         return Err("Thư mục đơn không có tệp nào để đóng gói.".into());
     }
@@ -156,7 +177,7 @@ pub fn dong_goi(tm: &Path, ma: &str) -> Result<PathBuf, String> {
         let f = fs::File::create(&tam).map_err(|e| e.to_string())?;
         let mut z = zip::ZipWriter::new(f);
         let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        for f in &tep {
+        for f in tep {
             let rel = f.strip_prefix(tm).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
             z.start_file(rel, opt).map_err(|e| e.to_string())?;
             z.write_all(&fs::read(f).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
@@ -189,6 +210,36 @@ mod tests {
     use super::*;
     use crate::plate_spec::TamAi;
     use crate::qc_rules::VanDe;
+
+    #[test]
+    fn goi_gui_check_truoc_cap() {
+        use crate::tham_khao::{TamSo, ThamKhao, MOI, REPEAT};
+        let tm = std::env::temp_dir().join(format!("ohta_goi_check_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tm);
+        for t in ["7-s.dxf", "7-番号.PDF", "7.csv", "7.pdf", "7-A.dxf", "7-rp.csv", "7-s (2).dxf", "plot.log", "data/7-data.csv", "ai/x.json"] {
+            let f = tm.join(t);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, "x").unwrap();
+        }
+        let ten = |ds: Vec<PathBuf>| ds.iter().map(|f| f.strip_prefix(&tm).unwrap().to_string_lossy().replace('\\', "/")).collect::<Vec<_>>();
+        // đơn mới: không file A, PDF, data, plot.log
+        assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-s.dxf", "7-番号.PDF", "7.csv"]);
+        // GURO giữ nguyên: mọi tệp đơn
+        assert_eq!(tep_gui_check(&tm, "7", true), tep_dong_goi(&tm));
+        let tk = |a: &str, b: &str| {
+            let t = |q: &str| TamSo { quyet: q.into(), ..Default::default() };
+            crate::tham_khao::ghi(&tm, &ThamKhao { tam: vec![t(a), t(b)], ..Default::default() }).unwrap();
+        };
+        tk(REPEAT, MOI);
+        assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-rp.csv", "7-s.dxf", "7-番号.PDF", "7.csv", "7.pdf"]);
+        tk(REPEAT, REPEAT);
+        assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-rp.csv", "7-番号.PDF", "7.pdf"]);
+        // zip đúng các tệp đưa vào; không có tệp nào thì báo lỗi
+        let zip = dong_goi_tep(&tm, "7", &tep_gui_check(&tm, "7", false)).unwrap();
+        assert_eq!(zip::ZipArchive::new(fs::File::open(zip).unwrap()).unwrap().len(), 3);
+        assert!(dong_goi_tep(&tm, "7", &[]).is_err());
+        fs::remove_dir_all(&tm).unwrap();
+    }
 
     #[test]
     fn ghep_bo_dong_rong_giu_sua_tay() {

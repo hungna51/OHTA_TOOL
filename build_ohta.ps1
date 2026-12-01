@@ -23,7 +23,7 @@ $TeamsProj     = Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Plugin\TeamsTool
 $TeamsTestProj = Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Tests\TeamsTool.Tests.csproj"
 $HasTeams = Test-Path $TeamsProj
 # _apps/OhtaTeams_Rust: ung dung OHTA chinh (Rust + Dioxus, ADR 0011) - thay OhtaTeams.exe C#.
-# _apps/OhtaTeams chi con ma nguon cu + ve_dxf / data dung chung (khong build nua).
+# _apps/OhtaTeams chi con ve_dxf / data dung chung (ma nguon C# da xoa).
 $RustBuild = Join-Path $OhtaRoot "_apps\OhtaTeams_Rust\build_rust.ps1"
 
 # --- Tu do SDK CAD dang cai tren may (moi may co the cai phien ban khac nhau) ---

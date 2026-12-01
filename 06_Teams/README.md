@@ -1,6 +1,6 @@
 # 06_Teams — Tab Teams: đơn đang làm (dữ liệu từ ứng dụng OhtaTeams)
 
-Từ [ADR 0009](../_docs/adr/0009-ung-dung-ohtateams-rieng.md) việc duyệt đơn Teams nằm ở ứng dụng riêng **[OhtaTeams.exe](../_apps/OhtaTeams/README.md)** (chạy ngoài CAD). **Tab Teams trên CAD chỉ hiện một đơn — đơn đang làm:**
+Từ [ADR 0009](../_docs/adr/0009-ung-dung-ohtateams-rieng.md) việc duyệt đơn Teams nằm ở ứng dụng riêng **[OhtaTeams](../_apps/OhtaTeams_Rust/README.md)** (`OhtaTeams_Rust.exe`, chạy ngoài CAD). **Tab Teams trên CAD chỉ hiện một đơn — đơn đang làm:**
 
 1. Bản vẽ đang mở nằm trong thư mục của một đơn chưa xong (thư mục dưới **Thư mục đơn** đặt ở ⚙ của OhtaTeams, sâu ≤ 3 cấp, tên chứa Title đơn — bỏ dấu, không phân biệt hoa thường) → hiện đơn đó.
 2. Không khớp → đơn bấm **📌 Đang làm** trong OhtaTeams.
@@ -8,7 +8,7 @@ Từ [ADR 0009](../_docs/adr/0009-ung-dung-ohtateams-rieng.md) việc duyệt đ
 
 Thẻ đơn: Title, cách chọn (theo bản vẽ / 📌), trạng thái, hạn, người triển khai / check, mọi cột; nút **Mở trên Teams**, **📁 Mở thư mục đơn**, **Mở OhtaTeams**. Tab đọc `%LOCALAPPDATA%\OHTA_TOOL\teams\dang_lam.json` (OhtaTeams ghi mỗi lần tải đơn / bấm 📌 / lưu ⚙), tự vẽ lại khi file đổi hoặc chuyển bản vẽ; file cũ hơn 1 ngày thì dòng cập nhật tô vàng. CAD không đăng nhập Microsoft.
 
-Mã: `Views/DangLamControl.cs` (tab CAD), `Core/DangLam.cs` (đọc/ghi file, khớp bản vẽ ↔ đơn — OhtaTeams dùng chung bằng link nguồn). Phần dưới mô tả màn hình duyệt đơn của **OhtaTeams**.
+Mã: `Views/DangLamControl.cs` (tab CAD), `Core/DangLam.cs` (đọc/ghi file, khớp bản vẽ ↔ đơn). Phần dưới mô tả màn hình duyệt đơn của **OhtaTeams**.
 
 ## OhtaTeams: duyệt đơn
 
@@ -30,7 +30,7 @@ Mã: `Views/DangLamControl.cs` (tab CAD), `Core/DangLam.cs` (đọc/ghi file, kh
 
 Cột được nhận theo **tên hiển thị** (không phân biệt hoa thường / dấu): "Hạn hoàn thành", "Trạng thái", "ステータス", "…triển khai", "…check…".
 
-Graph + màn hình duyệt đơn nằm trong `_apps/OhtaTeams` ([ADR 0008](../_docs/adr/0008-tab-teams-graph-api.md), [ADR 0009](../_docs/adr/0009-ung-dung-ohtateams-rieng.md)); tab CAD trong `TEAMSTOOL.dll` (`plugin/TeamsTool.Plugin`, ra `bin/<ZwCAD|AutoCAD>/`). Đang phát triển (`stage: "dev"`) và `adminOnly: true`: chỉ máy Admin thấy tab.
+Graph + màn hình duyệt đơn nằm trong `_apps/OhtaTeams_Rust` ([ADR 0008](../_docs/adr/0008-tab-teams-graph-api.md), [ADR 0009](../_docs/adr/0009-ung-dung-ohtateams-rieng.md)); tab CAD trong `TEAMSTOOL.dll` (`plugin/TeamsTool.Plugin`, ra `bin/<ZwCAD|AutoCAD>/`). Đang phát triển (`stage: "dev"`) và `adminOnly: true`: chỉ máy Admin thấy tab.
 
 ## Cài đặt một lần (admin Microsoft 365)
 
@@ -51,7 +51,7 @@ Thêm quyền mới sau khi đã đăng nhập → trong OhtaTeams bấm ⚙ →
 ## Mỗi máy
 
 1. Chép `teams.json` vào `06_Teams\data\` (hoặc trong OhtaTeams bấm **⚙** → nhập Tenant ID, Client ID → **Lưu**, ứng dụng tự tạo file).
-2. Mở `_apps\OhtaTeams\bin\OhtaTeams.exe` (hoặc nút **Mở OhtaTeams** trên tab CAD). Chưa đăng nhập thì chỉ có nút **Đăng nhập** (mờ nếu chưa có `teams.json`). Bấm → trình duyệt mở `microsoft.com/devicelogin`, mã hiện to dưới nút và đã chép sẵn → dán, đăng nhập tài khoản công ty.
+2. Mở `_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe` (hoặc nút **Mở OhtaTeams** trên tab CAD). Chưa đăng nhập thì chỉ có nút **Đăng nhập** (mờ nếu chưa có `teams.json`). Bấm → trình duyệt mở `microsoft.com/devicelogin`, mã hiện to dưới nút và đã chép sẵn → dán, đăng nhập tài khoản công ty.
 3. Chọn nhóm → kênh → tab Lists. **⟳ Làm mới** khi cần. ⚙ → **Thư mục đơn** để tab CAD khớp bản vẽ với đơn. Đăng xuất ở ⚙.
 
 ## Dữ liệu nằm ở đâu

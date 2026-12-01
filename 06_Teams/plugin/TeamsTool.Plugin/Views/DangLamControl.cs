@@ -224,9 +224,8 @@ namespace TeamsTool.Views
         private void MoUngDung()
         {
             // shortcut: mở thêm một cửa sổ nếu OhtaTeams đang chạy; làm "chỉ một bản" khi người dùng thấy phiền
-            // ứng dụng OHTA chính là bản Rust (ADR 0011); máy chưa có thì mở OhtaTeams.exe C# cũ
+            // ứng dụng OHTA là bản Rust (ADR 0011)
             string exe = Path.GetFullPath(Path.Combine(_thuMucModule, "..", "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe"));
-            if (!File.Exists(exe)) exe = Path.GetFullPath(Path.Combine(_thuMucModule, "..", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
             if (File.Exists(exe)) MoNgoai(exe);
             else MessageBox.Show("Không thấy " + exe + ".\nCập nhật OHTA TOOL để có ứng dụng OhtaTeams.", "Teams", MessageBoxButton.OK, MessageBoxImage.Warning);
         }

@@ -517,7 +517,12 @@ impl AiWorkspace {
             chu_y: crate::intake::cot_chu_y(&don.tat_ca),
             tep: tep_list,
         };
-        let tn = giu_phan_nguoi_sua(tn, doc_tiep_nhan_don(thu_muc_don));
+        let mut tn = giu_phan_nguoi_sua(tn, doc_tiep_nhan_don(thu_muc_don));
+        // đơn đã ghi Công ty (cấp 1) thì đó là công ty tính giá
+        let cap1 = crate::intake::cot_cong_ty_cap1(&don.tat_ca);
+        if !cap1.is_empty() {
+            tn.cong_ty_gia = cap1;
+        }
         luu_tiep_nhan_don(thu_muc_don, &tn)?;
         Ok(tn)
     }
@@ -548,6 +553,8 @@ impl AiWorkspace {
                 Err(e) => loi.push(format!("không gộp được 番号.PDF: {e}")),
             }
         }
+        // lúc lấy đơn: công ty mới thì báo để thêm vào database (so bằng code, không AI)
+        loi.extend(crate::pricing::canh_bao_cong_ty_moi(&self.dong_cong_ty(), &crate::intake::cot_cong_ty_cap1(&don.tat_ca)));
         Ok((tn.tep.len(), da_gop, loi))
     }
 

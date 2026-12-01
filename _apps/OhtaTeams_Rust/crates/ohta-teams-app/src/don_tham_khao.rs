@@ -52,6 +52,27 @@ fn doc_json(f: &Path) -> Value {
     std::fs::read_to_string(f).ok().and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}))
 }
 
+/// Trang tấm mới của đơn repeat một phần lấy từ đâu.
+#[derive(Debug, PartialEq)]
+enum TrangCap {
+    /// Chưa CAP: `<mã>.pdf` chỉ gồm tấm repeat
+    Khong,
+    /// `<mã>.pdf` hiện tại là bản CAP: cất lại rồi ghép
+    Moi,
+    /// `<mã>.pdf` hiện tại là bản đã gộp: ghép bản CAP đã cất
+    Cu,
+}
+
+fn trang_cap(co_pdf: bool, moc: i64, gop: i64, rieng: i64, co_cat: bool) -> TrangCap {
+    if !co_pdf || moc == rieng {
+        TrangCap::Khong
+    } else if moc == gop && co_cat {
+        TrangCap::Cu
+    } else {
+        TrangCap::Moi
+    }
+}
+
 pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
     if let Some(l) = tk::chan(tm) {
         return Err(l);
@@ -68,9 +89,6 @@ pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
     let f_pdf = tm.join(format!("{ma}.pdf"));
     let f_xuat = ai_don::file_xuat_don(tm);
     let xuat = doc_json(&f_xuat);
-    if !het && !f_pdf.is_file() {
-        return Err("Đơn repeat một phần: vẽ và CAP tấm mới trước, rồi tạo tệp repeat.".into());
-    }
     let mut kq = KetQua::default();
     let tam = tm.join("ai").join("tham_khao");
     std::fs::create_dir_all(&tam).map_err(|e| e.to_string())?;
@@ -87,14 +105,21 @@ pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
     }
     let python = ai_don::kiem_python(goc, false).python;
     let pdf_moi = tam.join("ra.pdf");
+    let mut co_cap = false;
     if !het {
-        // trang tấm mới lấy từ PDF của CAP; lần chạy lại dùng bản CAP đã cất (f_pdf lúc đó là bản đã gộp)
+        // đã CAP thì trang tấm mới lấy từ PDF của CAP; lần chạy lại dùng bản CAP đã cất
         let cap = tam.join("cap.pdf");
-        let da_gop = k.moc.get("gop").copied().unwrap_or(0);
-        if moc_tep(&f_pdf) != da_gop || !cap.is_file() {
-            std::fs::copy(&f_pdf, &cap).map_err(|e| e.to_string())?;
+        let moc = |khoa: &str| k.moc.get(khoa).copied().unwrap_or(0);
+        match trang_cap(f_pdf.is_file(), moc_tep(&f_pdf), moc("gop"), moc("rieng"), cap.is_file()) {
+            TrangCap::Khong => {}
+            nguon => {
+                if nguon == TrangCap::Moi {
+                    std::fs::copy(&f_pdf, &cap).map_err(|e| e.to_string())?;
+                }
+                trang.insert(0, cap);
+                co_cap = true;
+            }
         }
-        trang.insert(0, cap);
     }
     gop_pdf(&trang, &pdf_moi, python.as_deref())?;
     let csv = tam.join("rp.csv");
@@ -117,13 +142,14 @@ pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
         let moc_cap = xuat["moc_pdf"].as_i64().unwrap_or(0);
         let m = moc_tep(&f_pdf);
         let ten = format!("{ma}.pdf");
-        if m == moc_cap || k.moc.get("gop").copied() == Some(m) {
+        if m == moc_cap || k.moc.get("gop").copied() == Some(m) || k.moc.get("rieng").copied() == Some(m) {
             k.moc.insert(ten, m);
         }
         dat(&pdf_moi, &f_pdf, &mut k, &mut kq)?;
         if kq.tep.last() == Some(&f_pdf) {
             let m = moc_tep(&f_pdf);
-            k.moc.insert("gop".into(), m);
+            // moc_pdf = bản này: CAP sau đó ghi đè được, không ra "(2)"
+            k.moc.insert(if co_cap { "gop" } else { "rieng" }.into(), m);
             let mut x = xuat;
             x["moc_pdf"] = json!(m);
             ghi_an_toan(&f_xuat, serde_json::to_string_pretty(&x).unwrap_or_default().as_bytes())?;
@@ -162,4 +188,20 @@ pub fn chan_gui(tm: &Path, ma: &str) -> Option<String> {
     // người được gõ giá vào cột 3: chỉ so tên tấm + số lượng
     let hai_cot = |s: &str| s.trim_start_matches('\u{feff}').lines().filter(|l| !l.trim().is_empty()).map(|l| l.split(',').take(2).map(str::trim).collect::<Vec<_>>().join(",")).collect::<Vec<_>>();
     (hai_cot(&co) != hai_cot(&tk::csv_rp(&dong))).then(|| format!("{} chưa có hoặc không khớp quyết định repeat — chạy tạo tệp repeat (lamdon ref-build).", f.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trang_cap_khi_ghep_repeat_mot_phan() {
+        // (có <mã>.pdf, mốc của nó, mốc bản đã gộp, mốc bản chỉ-repeat, có bản CAP đã cất)
+        assert_eq!(trang_cap(false, 0, 0, 0, false), TrangCap::Khong); // chưa CAP
+        assert_eq!(trang_cap(true, 5, 0, 5, false), TrangCap::Khong); // bản chỉ-repeat do chính lệnh ghi
+        assert_eq!(trang_cap(true, 9, 0, 5, false), TrangCap::Moi); // CAP ghi đè sau đó
+        assert_eq!(trang_cap(true, 7, 7, 5, true), TrangCap::Cu); // chạy lại khi tệp là bản gộp
+        assert_eq!(trang_cap(true, 8, 7, 5, true), TrangCap::Moi); // CAP lại
+        assert_eq!(trang_cap(true, 7, 7, 0, false), TrangCap::Moi); // mất bản CAP đã cất
+    }
 }

@@ -19,7 +19,7 @@ Phạm vi: (A) quy trình làm đơn tham khảo, rồi đơn mẫu 121703 trong
    - Repeat một phần: tấm mới đánh số liên tục từ 1, đi quy trình thường (`<mã>.csv`, `-s.dxf`, `-A.dxf`); `-rp.csv` riêng; `<mã>.pdf` gộp cả hai; một `-番号.PDF`.
    - `data\<mã>-rp.json`: đơn được nêu, đơn gốc, số lượng từng tấm, tên công ty.
 6. **`-番号.PDF`**: trang đơn mới trước, ô mã tấm repeat xanh da trời (chữ, viền, mũi tên; chú thích FreeText) cạnh `vung` của tấm và vừa trong `vung_phieu` (ô trống trên dòng tấm của 注文書) — không có `vung` thì đặt ở lề và báo, không có `vung_phieu` thì báo. Rồi chỉ trang phiếu của chính đơn được nêu, giữ nguyên, thêm nhãn đỏ nền trắng `<mã> 参考` dưới dòng đầu fax (như mẫu 128125). Tô màu kiểm tra do người làm.
-7. **Gửi check**: dòng `Repeat: 121703-1 ×10 (đơn được nêu 128125)`; tấm khác / không rõ vào "Nhờ check kỹ". Zip của đơn repeat hoàn toàn chỉ có `-番号.PDF`, `.pdf`, `-rp.csv`. Không tự ghi cột LOẠI ĐƠN.
+7. **Gửi check**: dòng `Repeat: 121703-1 ×10 (đơn được nêu 128125)`; tấm khác / không rõ vào "Nhờ check kỹ". Zip của đơn repeat hoàn toàn chỉ có `-番号.PDF`, `.pdf`, `-rp.csv`. Từ 02/12/2026 gửi check trước CAP: repeat một phần gửi `-s.dxf`, `-番号.PDF`, `.csv` (tấm mới), `-rp.csv`, `.pdf` (tấm repeat); `ref-build` không đòi CAP trước. Không tự ghi cột LOẠI ĐƠN.
 
 ## Tách tấm (đơn mẫu 121703)
 - Chỉ lấy hình trong `Khung_IN` có `N=` trùng mã trong CSV của đơn. `-S.dxf` còn phần mẫu có F-name rác, và bản không dim nằm ngoài khung: không lấy.

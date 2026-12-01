@@ -33,7 +33,7 @@ Xong khi: `con_chan` là null.
 
 ### 4. Tạo tệp
 - Mọi tấm repeat: `lamdon ref-build <thư mục đơn>`; không vẽ, không CAP.
-- Repeat một phần: ohta-ve → ohta-cap cho tấm mới, rồi `lamdon ref-build`. CAP lại thì chạy lại `ref-build`.
+- Repeat một phần: ohta-ve → xuất CSV cho tấm mới (ohta-cap, mục "CSV để gửi check"; không CAP), rồi `lamdon ref-build` — `<mã>.pdf` lúc này chỉ gồm tấm repeat. Người check đồng ý → CAP rồi chạy lại `ref-build` để `<mã>.pdf` gộp cả hai.
 - Không tấm nào repeat: đi tiếp ohta-ve như đơn thường.
 Xem lại bằng Read: `<mã>-rp.csv` (tên tấm gốc, số lượng đơn mới, giá trống), `<mã>.pdf` (N giữ tên tấm gốc, Q mới), `<mã>-番号.PDF` (ô xanh đúng dòng, trang đơn được nêu có nhãn 参考).
 Báo lại `canh_bao` — nhất là ô mã đặt ở lề, cần người kéo về đúng dòng — và tệp ghi ra "(2)".
