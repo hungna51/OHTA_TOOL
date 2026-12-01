@@ -9,7 +9,17 @@ description: >
 
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước. Cần `ai\chi_tiet.json` (chưa có → làm ohta-doc trước).
 
-Chạy `--ve-lai <thư mục đơn>`. Đọc mọi dòng `@`; xem từng `ai\ban_ve\<mã>-n.png` so với bản vẽ khách: viền, lỗ, dim, F-name (M / Z đúng bảng, cỡ chữ theo cỡ tấm). Sai → sửa `chi_tiet.json` (hoặc mẫu vẽ) rồi chạy lại.
+Chạy `--ve-lai <thư mục đơn>`. Đọc mọi dòng `@`; xem từng `ai\ban_ve\<mã>-n.png` so với bản vẽ khách: viền, lỗ, **đủ dim + đúng vị trí dim theo bản khách** (kể cả nét đánh dấu `3-KEGAKI` / `マーキング`, dim `DIMALIGNED` vuông góc 2 đường song song, vát `2-C...`, dùng chung **1 kiểu `ISO-26`** với `dimdec=2, dimzin=8`). Sau khi sửa phải **kiểm tra so khớp từng chỉ số `DIMENSION` với DXF gốc của khách** và báo lại nếu PDF khách làm tròn khác số đo thực. F-name (M / Z đúng bảng, cỡ chữ theo cỡ tấm). Sai → sửa `chi_tiet.json` (hoặc mẫu vẽ / DXF) rồi chạy lại.
+Nếu phải thêm dim nhỏ bổ sung (như dim lỗ dài `< 8 mm`, `R`) lên DXF: giữ đúng dimstyle `ISO-26` (cùng `dimscale` với bản vẽ), tách chữ đoạn hẹp (đoạn đầu/cuối lệch ngoài, đoạn giữa hạ xuống dưới đường dim), đặt `R` hướng vào khoảng trống, và kiểm tra lại ảnh PDF sau khi xuất.
+**Dim lỗ tròn (bài học 131465-1, người check bắt lỗi):** tấm có 2 lỗ lệch tâm thì dim X như bản khách: mỗi lỗ một hàng riêng, đủ 2 đoạn `0 → tâm lỗ` và `tâm lỗ → mép đối diện` (lỗ trên ở hàng trên tấm, lỗ dưới ở hàng dưới tấm). Không dim chuỗi 3 đoạn (đoạn chênh tâm 13.03) và không bỏ hàng dưới. Vẽ xong đối chiếu từng dim với bản khách (đủ số lượng, đúng giá trị, đúng hàng) rồi mới báo.
+**Checklist dim BẮT BUỘC cho từng tấm trước khi báo xong (bài học 131465-1, người check bắt lỗi dim 2 lần):**
+1. Lập bảng dim khách (từ DXF khách trong `ai\goc` hoặc ảnh PDF): giá trị + hàng/cột nó nằm (trên / dưới / trái / phải tấm) + dim nào là chuỗi, dim nào là tổng.
+2. Liệt kê dim của mình (`DIMENSION` + `get_measurement()` + `defpoint`) và so từng dòng: **đủ số lượng, đúng giá trị (không làm tròn), đúng hàng**. Thiếu dòng nào → thêm; dư hoặc thêm dim khách không có (vd chênh tâm 13.03) → bỏ.
+3. Tấm 2 lỗ lệch tâm: mỗi lỗ một hàng X riêng (lỗ trên ở hàng trên tấm, lỗ dưới ở hàng dưới tấm), mỗi hàng đủ 2 đoạn `0 → tâm lỗ` và `tâm lỗ → mép đối diện`.
+4. Tấm đối xứng (gương) vẫn phải dim lại theo bản khách của chính tấm đó, không copy nguyên từ tấm kia.
+5. Xuất PDF, xem lại ảnh từng tấm so với bản khách; đồng bộ cả `-s.dxf` (sửa `ai\ban_ve` xong phải gom lại vào `-s.dxf`, không để hai nơi lệch nhau).
+6. Báo người dùng bảng đối chiếu (khớp / làm tròn khác / khác biệt) trước khi gửi check.
+7. Chạy `kiem_dim.py` (trong `.agents/skills/ohta-ve/`) cho từng tấm: `python kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>`; còn `THIEU` / `DU` thì chưa được báo xong. Luật đầy đủ: `05_AI/rules/02-doi-chieu-dim.md`.
 `<mã>-s.dxf` đã sửa tay → bản gom mới nằm ở `(2)`; báo người dùng, không ghi đè.
 
 Xong khi: mọi tấm vẽ được (không dòng lỗi), mọi hình khớp bản vẽ khách, luật không còn vấn đề 🔴.

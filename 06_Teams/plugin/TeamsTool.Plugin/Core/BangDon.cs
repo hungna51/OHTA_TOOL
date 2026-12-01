@@ -130,5 +130,25 @@ namespace TeamsTool.Core
         /// <summary>Kiểm tra đơn có khớp thẻ lọc nhanh maLoc ("" = khớp tất cả).</summary>
         public static bool KhopLocNhanh(DonTeams d, string maLoc, DateTime homNay) =>
             string.IsNullOrEmpty(maLoc) || NhomNhanh(d, homNay) == maLoc;
+
+        /// <summary>
+        /// Dấu vân tay danh sách đơn để nhận biết dữ liệu có thay đổi khi tự cập nhật nền:
+        /// gồm Id, ETag, trạng thái tệp đính kèm, chuỗi chat gắn kèm và các trường hiển thị chính.
+        /// </summary>
+        public static string DauVanTayDanhSach(IEnumerable<DonTeams> ds)
+        {
+            if (ds == null) return "";
+            return string.Join("\n", ds.Where(d => d != null).Select(d => string.Join("|",
+                d.Id ?? "",
+                d.ETag ?? "",
+                d.CoTep ? "1" : "0",
+                d.HoiThoaiMeta ?? "",
+                d.Title ?? "",
+                d.TrangThai ?? "",
+                d.StatusJp ?? "",
+                d.Han?.Ticks.ToString() ?? "",
+                d.TrienKhai ?? "",
+                d.Check ?? "")));
+        }
     }
 }

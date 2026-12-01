@@ -1,6 +1,7 @@
-# Ket qua build .NET (tao lai bang build_ohta.ps1)
+# Ket qua build .NET / Rust (tao lai bang build_ohta.ps1 / build_rust.ps1)
 bin/
 obj/
+target/
 *.pdb
 OHTATOOL.old_*
 

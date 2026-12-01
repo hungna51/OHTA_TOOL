@@ -59,6 +59,18 @@ namespace TeamsTool.Views
 
         private readonly CheckBox _caDaXong = new CheckBox { Content = "Xem cả đơn xong", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Foreground = KieuTeams.ChuChinh };
         private readonly CheckBox _cuaToi = new CheckBox { Content = "Chỉ đơn của tôi", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Foreground = KieuTeams.ChuChinh };
+        private readonly CheckBox _tuLamMoiCheck = new CheckBox
+        {
+            Content = "Tự cập nhật", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+            Foreground = KieuTeams.ChuChinh, ToolTip = "Tự động kiểm tra thay đổi ở nền và khi quay lại cửa sổ từ Teams",
+        };
+        private bool _dongBoTuLamMoi;
+        private readonly System.Windows.Threading.DispatcherTimer _henLamMoi = new System.Windows.Threading.DispatcherTimer();
+        private DateTime _lanDongBoCuoi = DateTime.MinValue;
+        private DateTime _lanTaiDanhSachCuoi = DateTime.MinValue;
+        private bool _choVeLai, _epVeLai;
+        private Window _cuaSoGoc;
+        private EventHandler _onCuaSoActivated;
         private readonly TextBox _tim = new TextBox { Width = 210, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
                                                      Padding = new Thickness(2, 3, 2, 3), ToolTip = "Tìm đơn: số đơn, tên, ghi chú… (mọi cột, không dấu). Đang tìm thì tìm cả đơn đã xong." };
         private Border _timKhungTam;
@@ -189,11 +201,24 @@ namespace TeamsTool.Views
             // Màn hình chính
             _caDaXong.Click += (s, e) => VeDon();
             _cuaToi.Click += (s, e) => VeDon();
+            _tuLamMoiCheck.Click += (s, e) =>
+            {
+                if (_dongBoTuLamMoi) return;
+                CaiDatTeams.TuLamMoi = _tuLamMoiCheck.IsChecked == true;
+                CapNhatHenLamMoi();
+                if (CaiDatTeams.TuLamMoi) TuDongCapNhat();
+            };
             _nhanVien.SelectionChanged += (s, e) => { if (_oDanhSach) VeDon(); };
             _tim.TextChanged += (s, e) => { _henTim.Stop(); _henTim.Start(); };
             _tim.KeyDown += (s, e) => { if (e.Key == Key.Escape) _tim.Clear(); };
             _henChuyen.Tick += (s, e) => QuetChuyenTiep();
             _henChuyen.Start();
+            _henLamMoi.Tick += (s, e) => TuDongCapNhat();
+            _onCuaSoActivated = (s, e) =>
+            {
+                if (CaiDatTeams.TuLamMoi && GraphTeams.DaCoDangNhap && _tab != null && (DateTime.Now - _lanDongBoCuoi).TotalSeconds >= 8)
+                    TuDongCapNhat();
+            };
             _henTim.Tick += (s, e) =>
             {
                 _henTim.Stop();
@@ -254,13 +279,48 @@ namespace TeamsTool.Views
             Content = goc;
 
             Action onHangThayDoi = () => Dispatcher.BeginInvoke(new Action(CapNhatDemAi));
-            Loaded += (s, e) => { HangAi.ThayDoi += onHangThayDoi; CapNhatDemAi(); };
-            Unloaded += (s, e) => HangAi.ThayDoi -= onHangThayDoi;
+            Loaded += (s, e) =>
+            {
+                HangAi.ThayDoi += onHangThayDoi;
+                CapNhatDemAi();
+                Window w = Window.GetWindow(this);
+                if (w != null && !ReferenceEquals(w, _cuaSoGoc))
+                {
+                    if (_cuaSoGoc != null) _cuaSoGoc.Activated -= _onCuaSoActivated;
+                    _cuaSoGoc = w;
+                    _cuaSoGoc.Activated += _onCuaSoActivated;
+                }
+                CapNhatHenLamMoi();
+            };
+            Unloaded += (s, e) =>
+            {
+                HangAi.ThayDoi -= onHangThayDoi;
+                _henLamMoi.Stop();
+                if (_cuaSoGoc != null) { _cuaSoGoc.Activated -= _onCuaSoActivated; _cuaSoGoc = null; }
+            };
 
+            CapNhatHenLamMoi();
             CapNhatFooterThuMuc();
             CapNhatHeaderDuongDan();
             CapNhatMan();
             if (GraphTeams.DaCoDangNhap) Chay(SauDangNhap); // còn phiên cũ: vào thẳng tab đã chọn, tự tải đơn một lần
+        }
+
+        private void CapNhatHenLamMoi()
+        {
+            _dongBoTuLamMoi = true;
+            _tuLamMoiCheck.IsChecked = CaiDatTeams.TuLamMoi;
+            _dongBoTuLamMoi = false;
+            _henLamMoi.Interval = TimeSpan.FromSeconds(CaiDatTeams.ChuKyLamMoiGiay);
+            if (CaiDatTeams.TuLamMoi && GraphTeams.DaCoDangNhap) _henLamMoi.Start();
+            else _henLamMoi.Stop();
+        }
+
+        private void TuDongCapNhat()
+        {
+            if (!CaiDatTeams.TuLamMoi || !GraphTeams.DaCoDangNhap || _tab == null || _ban || _dangCapNhat) return;
+            if (_oDanhSach) CapNhatNen(_tab[5], _tab[6], null, imLang: true);
+            else if (_chiTietDon != null && _chiTietDangSua == null) CapNhatChiTietNen(imLang: true);
         }
 
         private void CapNhatDemAi()
@@ -553,8 +613,12 @@ namespace TeamsTool.Views
                 _toiTen = null;
                 _tab = null;
                 _moKhungAi = false;
+                _chiTietDon = null;
+                _chiTietDangSua = null;
+                _chiTietChuoi.Clear();
                 _don.Clear();
                 _noiDung.Children.Clear();
+                CapNhatHenLamMoi();
                 CapNhatHeaderDuongDan();
                 BaoTrangThai("Đã đăng xuất.");
             }
@@ -563,6 +627,7 @@ namespace TeamsTool.Views
                 if (_don.Count > 0) GhiDangLam(); // thư mục gốc có thể vừa đổi
                 GopDanhBa();                       // danh sách nhân viên ẩn / hiện có thể vừa đổi
                 CapNhatFooterThuMuc();
+                CapNhatHenLamMoi();
                 BaoTrangThai("Đã lưu cài đặt." + _loiGhi);
             }
             CapNhatMan();
@@ -603,6 +668,7 @@ namespace TeamsTool.Views
         {
             (_, _toiTen) = await GraphTeams.Toi(CancellationToken.None);
             CapNhatMan();
+            CapNhatHenLamMoi();
             _tab = CaiDatTeams.TabChon();
             if (_tab != null) await TaiDon();
             else await HienNhom();
@@ -613,10 +679,23 @@ namespace TeamsTool.Views
         /// <summary>Gỡ control dùng lại (_trangThai, 2 ô lọc) khỏi khung cũ — WPF không cho một control có 2 cha.</summary>
         private static void Tach(FrameworkElement e) => (e.Parent as Panel)?.Children.Remove(e);
 
+        private void XoaTrangThaiChiTiet()
+        {
+            _phienChiTiet++;
+            _chiTietDon = null;
+            _chiTietDangSua = null;
+            _chiTietTopBar = null;
+            _chiTietFormPanel = null;
+            _chiTietTepPanel = null;
+            _vanTayTepChiTiet = null;
+            _chiTietChuoi.Clear();
+        }
+
         /// <summary>Đầu màn hình điều hướng / form sửa: gắn nội dung vào ScrollViewer.</summary>
         private void DauTrang(string duongDan, string nutLui, Action lui)
         {
             _oDanhSach = false;
+            XoaTrangThaiChiTiet();
             _cuonBangDoc = null;
             _cuonBangNgang = null;
             _noiDung.Children.Clear();
@@ -625,6 +704,7 @@ namespace TeamsTool.Views
             Tach(_trangThai);
             Tach(_caDaXong);
             Tach(_cuaToi);
+            Tach(_tuLamMoiCheck);
             Tach(_nhanVien);
             Tach(_timKhung);
             Tach(_thanhNhanh);
@@ -737,6 +817,7 @@ namespace TeamsTool.Views
             var tho = await GraphTeams.TaiList(_tab[5], listId, CancellationToken.None);
             var ds = await Task.Run(() => PhanTichTeams.DocToanBo(tho));
             if (_tab?[6] != listId) return;
+            _lanDongBoCuoi = _lanTaiDanhSachCuoi = DateTime.Now;
             DatDon(tho, ds);
             VeDon();
         }
@@ -766,13 +847,18 @@ namespace TeamsTool.Views
 
         private bool _dangCapNhat, _oDanhSach; // _oDanhSach: đang ở màn hình danh sách đơn
 
-        /// <summary>Tải lại ở nền sau khi đã hiện bản lưu tạm. Chỉ vẽ lại nếu người dùng vẫn đang ở danh sách đó.</summary>
-        private async void CapNhatNen(string siteId, string listId, DateTime? lucTam)
+        /// <summary>Tải lại ở nền (từ bản lưu tạm, bấm Làm mới, hoặc tự cập nhật định kỳ). Giữ vị trí cuộn &amp; không nháy khi dữ liệu không đổi.</summary>
+        private async void CapNhatNen(string siteId, string listId, DateTime? lucTam, bool imLang = false)
         {
-            if (_dangCapNhat) return;
+            if (_dangCapNhat)
+            {
+                if (!imLang) _epVeLai = true;
+                return;
+            }
             _dangCapNhat = true;
+            _lanDongBoCuoi = DateTime.Now;
             string goc = _trangThai.Text + (lucTam == null ? "" : " — bản lưu lúc " + lucTam.Value.ToString("dd/MM HH:mm"));
-            BaoTrangThai(goc + " — đang cập nhật…");
+            if (!imLang) BaoTrangThai(goc + " — đang cập nhật…");
             try
             {
                 if (_tabDon == null && _tab != null)
@@ -781,15 +867,75 @@ namespace TeamsTool.Views
                 var tho = await GraphTeams.TaiList(siteId, listId, CancellationToken.None);
                 var moi = await Task.Run(() => PhanTichTeams.DocToanBo(tho));
                 if (_tab?[6] != listId) return; // đã chuyển sang tab khác
+                string vanTayCu = BangDon.DauVanTayDanhSach(_don);
                 DatDon(tho, moi);
-                if (_oDanhSach) VeDon();
+                _lanTaiDanhSachCuoi = DateTime.Now;
+                string vanTayMoi = BangDon.DauVanTayDanhSach(_don);
+
+                if (!_oDanhSach) return;
+                if (imLang && !_epVeLai && vanTayCu == vanTayMoi && !_choVeLai)
+                {
+                    CapNhatChuTrangThaiDanhSach();
+                    return;
+                }
+                bool dangTuongTac = _nhanVien.IsDropDownOpen
+                                    || (_chon.Count > 0 && _thanhNhanh.IsKeyboardFocusWithin)
+                                    || Mouse.LeftButton == MouseButtonState.Pressed;
+                if (imLang && !_epVeLai && dangTuongTac)
+                {
+                    _choVeLai = true;
+                    return;
+                }
+                _choVeLai = false;
+                _epVeLai = false;
+                VeDonGiuViTri();
             }
-            catch (Exception ex) { if (_oDanhSach) BaoTrangThai(goc + ". Không cập nhật được: " + ex.Message); }
+            catch (Exception ex)
+            {
+                if (_oDanhSach && !imLang) BaoTrangThai(goc + ". Không cập nhật được: " + ex.Message);
+            }
             finally
             {
                 _dangCapNhat = false;
                 if (!GraphTeams.DaCoDangNhap) CapNhatMan();
             }
+        }
+
+        private void VeDonGiuViTri()
+        {
+            double doc = _cuonBangDoc?.VerticalOffset ?? 0;
+            double ngang = _cuonBangNgang?.HorizontalOffset ?? 0;
+            bool timFocus = _tim.IsKeyboardFocused;
+            int timCaret = _tim.CaretIndex;
+            VeDon();
+            _cuonBangDoc?.ScrollToVerticalOffset(doc);
+            _cuonBangNgang?.ScrollToHorizontalOffset(ngang);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_oDanhSach) return;
+                _cuonBangDoc?.ScrollToVerticalOffset(doc);
+                _cuonBangNgang?.ScrollToHorizontalOffset(ngang);
+                if (timFocus)
+                {
+                    _tim.Focus();
+                    _tim.CaretIndex = Math.Min(timCaret, _tim.Text.Length);
+                }
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        private void CapNhatChuTrangThaiDanhSach()
+        {
+            string tenNv = _nhanVien.SelectedItem as string;
+            string idNv = tenNv == null || tenNv == MoiNhanVien ? null : _danhBa.FirstOrDefault(kv => kv.Value == tenNv).Key;
+            bool dangTim = _tim.Text.Trim().Length > 0;
+            DateTime homNay = DateTime.Today;
+            int soLoc = _don.Count(d => (dangTim || _caDaXong.IsChecked == true || !d.DaXong)
+                                        && (_cuaToi.IsChecked != true || d.CuaToi(_toiTen))
+                                        && BangDon.KhopTim(d, _tim.Text)
+                                        && (idNv == null || SuaDon.CoNguoi(d, _cots, idNv))
+                                        && BangDon.KhopLocNhanh(d, _locNhanh, homNay));
+            BaoTrangThai(soLoc + " / " + _don.Count + " đơn (" + DateTime.Now.ToString("HH:mm:ss") + ")"
+                         + (dangTim ? " — kết quả tìm, gồm cả đơn đã xong (Esc xoá)" : "") + _loiGhi);
         }
 
         /// <summary>Đang chờ tải lần đầu hoặc dựng màn danh sách đơn.</summary>
@@ -839,9 +985,11 @@ namespace TeamsTool.Views
         {
             if (_tab == null) return;
             _oDanhSach = false;
+            XoaTrangThaiChiTiet();
             Tach(_trangThai);
             Tach(_caDaXong);
             Tach(_cuaToi);
+            Tach(_tuLamMoiCheck);
             Tach(_nhanVien);
             Tach(_timKhung);
             Tach(_thanhNhanh);
@@ -859,9 +1007,10 @@ namespace TeamsTool.Views
             int Dem(string k) => demNhom.TryGetValue(k, out int v) ? v : 0;
             var loc = coBan.Where(d => BangDon.KhopLocNhanh(d, _locNhanh, homNay)).ToList();
 
-            // Hàng 1: bộ lọc + nút Cột / Làm mới
+            // Hàng 1: bộ lọc + công tắc Tự cập nhật + nút Cột / Làm mới
             var hangLoc = new DockPanel();
             var phai = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            phai.Children.Add(_tuLamMoiCheck);
             phai.Children.Add(KieuTeams.NutIcon("Cột", Ic.Columns, _mau, (s2, e2) => ChonCot(), chinh: false));
             var lamMoi = KieuTeams.NutIcon("Làm mới", Ic.Refresh, _mau, (s, e) => CapNhatNen(_tab[5], _tab[6], null));
             lamMoi.Margin = new Thickness(0, 2, 0, 2);
@@ -905,7 +1054,7 @@ namespace TeamsTool.Views
 
             _khungChinh.Content = man;
             CapNhatThanhNhanh();
-            BaoTrangThai(loc.Count + " / " + _don.Count + " đơn (" + DateTime.Now.ToString("HH:mm") + ")"
+            BaoTrangThai(loc.Count + " / " + _don.Count + " đơn (" + DateTime.Now.ToString("HH:mm:ss") + ")"
                          + (dangTim ? " — kết quả tìm, gồm cả đơn đã xong (Esc xoá)" : "") + _loiGhi);
             _oDanhSach = true;
             CapNhatAi();
@@ -1405,6 +1554,23 @@ namespace TeamsTool.Views
             w.ShowDialog();
         }
 
+        private DonTeams _chiTietDon;
+        private string _chiTietDangSua;
+        private Border _chiTietTopBar;
+        private StackPanel _chiTietFormPanel;
+        private WrapPanel _chiTietTepPanel;
+        private string _vanTayTepChiTiet;
+        private sealed class TrangThaiChuoiChiTiet
+        {
+            public Grid Khung;
+            public HoiThoai Kenh, Chuoi;
+            public ScrollViewer Cuon;
+            public StackPanel DsTin;
+            public string VanTayTin;
+            public Func<bool> DangSoan;
+        }
+        private readonly List<TrangThaiChuoiChiTiet> _chiTietChuoi = new List<TrangThaiChuoiChiTiet>();
+
         /// <summary>
         /// Chi tiết đơn khoa học 2 cột độc lập + thanh tóm tắt đầu trang:
         /// bên trái là Tệp đính kèm (hỗ trợ kéo thả &amp; Thêm tệp) + form OHTA COMPANY / OFT BY OHTA;
@@ -1413,18 +1579,75 @@ namespace TeamsTool.Views
         private void HienChiTiet(DonTeams d, string thongBao = null, string dangSua = null)
         {
             _oDanhSach = false;
+            XoaTrangThaiChiTiet();
+            _chiTietDon = d;
+            _chiTietDangSua = dangSua;
             _cuonBangDoc = null;
             _cuonBangNgang = null;
             Tach(_trangThai);
             Tach(_caDaXong);
             Tach(_cuaToi);
+            Tach(_tuLamMoiCheck);
             Tach(_nhanVien);
             Tach(_timKhung);
             Tach(_thanhNhanh);
             CapNhatHeaderDuongDan();
             BaoTrangThai("");
 
-            // Thanh tóm tắt đầu trang
+            _chiTietTopBar = new Border
+            {
+                Background = Brushes.White, BorderBrush = KieuTeams.Vien, BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(12, 8, 12, 8), Child = TaoTopDockChiTiet(d),
+            };
+
+            // 2 cột cuộn độc lập, ngăn bởi GridSplitter
+            var traiStack = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
+            int phien = _phienChiTiet;
+            _tenTepDon.Clear();
+            traiStack.Children.Add(KhoiTep(d, phien));
+            _chiTietFormPanel = new StackPanel();
+            VeFormChiTiet(_chiTietFormPanel, d, dangSua);
+            traiStack.Children.Add(_chiTietFormPanel);
+
+            var cuonTrai = new ScrollViewer { Content = traiStack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            Border phaiChat = KhoiChat(d, phien);
+
+            var hai = new Grid { Margin = new Thickness(12, 10, 12, 10) };
+            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.48, GridUnitType.Star), MinWidth = 340 });
+            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.52, GridUnitType.Star), MinWidth = 360 });
+            var chiaHai = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext, ToolTip = "Kéo để đổi rộng form và chat" };
+            Grid.SetColumn(chiaHai, 1);
+            Grid.SetColumn(phaiChat, 2);
+            hai.Children.Add(cuonTrai);
+            hai.Children.Add(chiaHai);
+            hai.Children.Add(phaiChat);
+
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.Children.Add(_chiTietTopBar);
+            if (!string.IsNullOrEmpty(thongBao))
+            {
+                var banner = new Border
+                {
+                    Background = KieuTeams.Mau("#ECFDF5"), BorderBrush = KieuTeams.Mau("#A7F3D0"), BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(12, 8, 12, 0),
+                    Child = new TextBlock { Text = thongBao, Foreground = KieuTeams.Mau("#065F46"), TextWrapping = TextWrapping.Wrap, FontSize = 12 },
+                };
+                Grid.SetRow(banner, 1);
+                root.Children.Add(banner);
+            }
+            Grid.SetRow(hai, 2);
+            root.Children.Add(hai);
+
+            _khungChinh.Content = root;
+            CapNhatAi();
+        }
+
+        private DockPanel TaoTopDockChiTiet(DonTeams d)
+        {
             var topDock = new DockPanel();
             WrapPanel nut = NutChiTiet(d);
             DockPanel.SetDock(nut, Dock.Right);
@@ -1469,19 +1692,13 @@ namespace TeamsTool.Views
             if (!string.IsNullOrEmpty(d.Check))
                 traiTop.Children.Add(new TextBlock { Text = "Check: " + d.Check, FontSize = 11.5, Foreground = KieuTeams.ChuPhu, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) });
             topDock.Children.Add(traiTop);
+            return topDock;
+        }
 
-            var topBar = new Border
-            {
-                Background = Brushes.White, BorderBrush = KieuTeams.Vien, BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(12, 8, 12, 8), Child = topDock,
-            };
-
-            // 2 cột cuộn độc lập, ngăn bởi GridSplitter
-            var traiStack = new StackPanel { Margin = new Thickness(0, 0, 4, 0) };
-            int phien = ++_phienChiTiet;
-            _tenTepDon.Clear();
-            traiStack.Children.Add(KhoiTep(d, phien));
-
+        private void VeFormChiTiet(StackPanel formPanel, DonTeams d, string dangSua)
+        {
+            if (formPanel == null) return;
+            formPanel.Children.Clear();
             bool anOTrong = CaiDatTeams.Doc("an_o_trong") == "1";
             bool sua = !string.IsNullOrEmpty(d.ETag);
             List<CotList> cots = _cots.Count > 0 ? _cots
@@ -1501,7 +1718,7 @@ namespace TeamsTool.Views
                 {
                     daGanNutAn = true;
                     var cbAn = new CheckBox { Content = "Ẩn ô trống", IsChecked = anOTrong, VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5, Foreground = KieuTeams.ChuPhu };
-                    cbAn.Click += (s, e) => { CaiDatTeams.Ghi("an_o_trong", cbAn.IsChecked == true ? "1" : ""); HienChiTiet(d, thongBao, dangSua); };
+                    cbAn.Click += (s, e) => { CaiDatTeams.Ghi("an_o_trong", cbAn.IsChecked == true ? "1" : ""); VeFormChiTiet(formPanel, _chiTietDon ?? d, dangSua); };
                     DockPanel.SetDock(cbAn, Dock.Right);
                     tdHang.Children.Add(cbAn);
                 }
@@ -1524,44 +1741,8 @@ namespace TeamsTool.Views
                     }
                     khoi.Children.Add(luoi);
                 }
-                traiStack.Children.Add(KieuTeams.The(khoi));
+                formPanel.Children.Add(KieuTeams.The(khoi));
             }
-
-            var cuonTrai = new ScrollViewer { Content = traiStack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            Border phaiChat = KhoiChat(d, phien);
-
-            var hai = new Grid { Margin = new Thickness(12, 10, 12, 10) };
-            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.48, GridUnitType.Star), MinWidth = 340 });
-            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
-            hai.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.52, GridUnitType.Star), MinWidth = 360 });
-            var chiaHai = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, ResizeBehavior = GridResizeBehavior.PreviousAndNext, ToolTip = "Kéo để đổi rộng form và chat" };
-            Grid.SetColumn(chiaHai, 1);
-            Grid.SetColumn(phaiChat, 2);
-            hai.Children.Add(cuonTrai);
-            hai.Children.Add(chiaHai);
-            hai.Children.Add(phaiChat);
-
-            var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            root.Children.Add(topBar);
-            if (!string.IsNullOrEmpty(thongBao))
-            {
-                var banner = new Border
-                {
-                    Background = KieuTeams.Mau("#ECFDF5"), BorderBrush = KieuTeams.Mau("#A7F3D0"), BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(12, 8, 12, 0),
-                    Child = new TextBlock { Text = thongBao, Foreground = KieuTeams.Mau("#065F46"), TextWrapping = TextWrapping.Wrap, FontSize = 12 },
-                };
-                Grid.SetRow(banner, 1);
-                root.Children.Add(banner);
-            }
-            Grid.SetRow(hai, 2);
-            root.Children.Add(hai);
-
-            _khungChinh.Content = root;
-            CapNhatAi();
         }
 
         // ---------- Tệp đính kèm + chat kèm đơn (tải sau khi form đã hiện) ----------
@@ -1575,6 +1756,7 @@ namespace TeamsTool.Views
         private Border KhoiTep(DonTeams d, int phien)
         {
             var ds = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            _chiTietTepPanel = ds;
             Button nutThem = null;
             nutThem = KieuTeams.NutIcon("Thêm tệp…", Ic.Plus, _mau, async (s, e) =>
             {
@@ -1603,8 +1785,16 @@ namespace TeamsTool.Views
             p.Children.Add(ds);
             p.Children.Add(new TextBlock { Text = "Kéo thả tệp vào khung này hoặc bấm Thêm tệp… để đính kèm trực tiếp lên đơn.", Foreground = KieuTeams.Mau("#7B8794"), FontSize = 10.5, Margin = new Thickness(0, 4, 0, 0) });
 
-            if (!d.CoTep) ds.Children.Add(ChuPhu("Đơn chưa có tệp đính kèm."));
-            else { ds.Children.Add(ChuPhu("Đang tải danh sách tệp…")); TaiTepVao(ds, d, phien); }
+            if (!d.CoTep)
+            {
+                _vanTayTepChiTiet = "";
+                ds.Children.Add(ChuPhu("Đơn chưa có tệp đính kèm."));
+            }
+            else
+            {
+                ds.Children.Add(ChuPhu("Đang tải danh sách tệp…"));
+                _ = TaiTepVaoAsync(ds, d, phien);
+            }
 
             Border the = KieuTeams.The(p);
             the.AllowDrop = true;
@@ -1654,7 +1844,7 @@ namespace TeamsTool.Views
                 }
                 d.CoTep = true;
                 BaoTrangThai("Đã đính kèm " + xong + " tệp lên đơn " + d.Title + ".");
-                if (phien == _phienChiTiet) TaiTepVao(ds, d, phien);
+                if (phien == _phienChiTiet) await TaiTepVaoAsync(ds, d, phien);
             }
             catch (Exception ex)
             {
@@ -1663,15 +1853,20 @@ namespace TeamsTool.Views
             }
         }
 
-        private async void TaiTepVao(WrapPanel ds, DonTeams d, int phien)
+        private async Task<bool> TaiTepVaoAsync(WrapPanel ds, DonTeams d, int phien, bool imLang = false)
         {
+            if (ds == null || _tab == null) return false;
             string listUrl = _tab[7], listId = _tab[6];
             try
             {
                 List<TepDinhKem> tep = await GraphTeams.TepCuaDon(listUrl, listId, d.Id, CancellationToken.None);
-                if (phien != _phienChiTiet) return;
+                if (phien != _phienChiTiet) return false;
+                string vanTay = TraoDoi.DauVanTayTep(tep);
+                if (imLang && _vanTayTepChiTiet != null && vanTay == _vanTayTepChiTiet) return false;
+                _vanTayTepChiTiet = vanTay;
                 _tenTepDon.Clear();
                 foreach (TepDinhKem x in tep) _tenTepDon.Add(x.Ten);
+                d.CoTep = tep.Count > 0;
                 ds.Children.Clear();
                 if (tep.Count == 0) ds.Children.Add(ChuPhu("Đơn chưa có tệp đính kèm."));
                 foreach (TepDinhKem t in tep)
@@ -1688,8 +1883,13 @@ namespace TeamsTool.Views
                     b.ToolTip = "Tải về máy và mở";
                     ds.Children.Add(b);
                 }
+                return true;
             }
-            catch (Exception ex) { if (phien == _phienChiTiet) { ds.Children.Clear(); ds.Children.Add(ChuPhu(ex.Message, true)); } }
+            catch (Exception ex)
+            {
+                if (!imLang && phien == _phienChiTiet) { ds.Children.Clear(); ds.Children.Add(ChuPhu(ex.Message, true)); }
+                return false;
+            }
         }
 
         // Ảnh chat đã tải trong phiên (URL → ảnh) — vẽ lại chi tiết / trả lời không tải lại
@@ -1786,8 +1986,10 @@ namespace TeamsTool.Views
                 var khung = new Grid { Margin = new Thickness(i == 0 ? 0 : 6, 0, i == cot.Count - 1 ? 0 : 6, 0) };
                 khung.Children.Add(ChuPhu("Đang tải chat…"));
                 ngang.Children.Add(khung);
-                if (cot[i].Chuoi != null) TaiChuoiVao(khung, cot[i].Chuoi, phien, d);
-                else KhungTaoChuoi(khung, d, cot[i].Kenh, phien);
+                var tt = new TrangThaiChuoiChiTiet { Khung = khung, Kenh = cot[i].Kenh, Chuoi = cot[i].Chuoi };
+                _chiTietChuoi.Add(tt);
+                if (tt.Chuoi != null) _ = TaiChuoiVaoAsync(tt, phien, d);
+                else KhungTaoChuoi(tt, d, phien);
             }
 
             var g = new Grid();
@@ -1973,8 +2175,47 @@ namespace TeamsTool.Views
             return (vien, o, daTag, anhDan, tepMay);
         }
 
-        private async void TaiChuoiVao(Grid khung, HoiThoai h, int phien, DonTeams d)
+        private void VeDanhSachTin(StackPanel ds, List<TinNhan> tin, bool laNguon, DonTeams d)
         {
+            ds.Children.Clear();
+            foreach (TinNhan t in tin)
+            {
+                bool cuaMinh = !string.IsNullOrEmpty(_toiTen) && string.Equals(t.Nguoi, _toiTen, StringComparison.OrdinalIgnoreCase);
+                var tinStack = new StackPanel();
+                var dauTin = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                var gio = new TextBlock { Text = t.Luc?.ToString("dd/MM HH:mm") ?? "", FontSize = 10.5, Foreground = KieuTeams.Mau("#7B8794"), VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(gio, Dock.Right);
+                dauTin.Children.Add(gio);
+                dauTin.Children.Add(new TextBlock { Text = t.Nguoi, FontWeight = FontWeights.SemiBold, FontSize = 11.5, Foreground = cuaMinh ? _mau : KieuTeams.ChuChinh });
+                tinStack.Children.Add(dauTin);
+                if (t.Chu.Length > 0)
+                    tinStack.Children.Add(new TextBox { Text = t.Chu, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, TextWrapping = TextWrapping.Wrap, Foreground = KieuTeams.ChuChinh });
+                foreach (string url in t.Anh) tinStack.Children.Add(AnhChat(url));
+                if (t.Tep.Count > 0)
+                {
+                    var tep = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+                    foreach (TepDinhKem f in t.Tep) tep.Children.Add(NutTepChat(f));
+                    tinStack.Children.Add(tep);
+                }
+                var oTin = new Border
+                {
+                    Child = tinStack,
+                    Background = KieuTeams.Mau(cuaMinh ? "#EEF2FF" : "#F8FAFC"),
+                    BorderBrush = KieuTeams.Mau(cuaMinh ? "#C7D2FE" : "#E2E8F0"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7),
+                    Padding = new Thickness(10, 7, 10, 7),
+                    Margin = new Thickness(0, 0, 0, 6),
+                };
+                if (laNguon && t.LaTinNguoi) { TinNhan tinNay = t; oTin.ContextMenu = MenuChuyen("Chuyển tiếp tin này sang kênh đơn", () => ChuyenTay(d, new List<TinNhan> { tinNay })); }
+                ds.Children.Add(oTin);
+            }
+        }
+
+        private async Task TaiChuoiVaoAsync(TrangThaiChuoiChiTiet tt, int phien, DonTeams d)
+        {
+            Grid khung = tt.Khung;
+            HoiThoai h = tt.Chuoi;
             try
             {
                 var kq = await GraphTeams.TaiChuoi(h, CancellationToken.None);
@@ -1996,44 +2237,14 @@ namespace TeamsTool.Views
                 khung.Children.Add(tieuDe);
 
                 var ds = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-                foreach (TinNhan t in kq.Value.Tin)
-                {
-                    bool cuaMinh = !string.IsNullOrEmpty(_toiTen) && string.Equals(t.Nguoi, _toiTen, StringComparison.OrdinalIgnoreCase);
-                    var tin = new StackPanel();
-                    var dauTin = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-                    var gio = new TextBlock { Text = t.Luc?.ToString("dd/MM HH:mm") ?? "", FontSize = 10.5, Foreground = KieuTeams.Mau("#7B8794"), VerticalAlignment = VerticalAlignment.Center };
-                    DockPanel.SetDock(gio, Dock.Right);
-                    dauTin.Children.Add(gio);
-                    dauTin.Children.Add(new TextBlock { Text = t.Nguoi, FontWeight = FontWeights.SemiBold, FontSize = 11.5, Foreground = cuaMinh ? _mau : KieuTeams.ChuChinh });
-                    tin.Children.Add(dauTin);
-                    if (t.Chu.Length > 0)
-                        tin.Children.Add(new TextBox { Text = t.Chu, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, TextWrapping = TextWrapping.Wrap, Foreground = KieuTeams.ChuChinh });
-                    foreach (string url in t.Anh) tin.Children.Add(AnhChat(url));
-                    if (t.Tep.Count > 0)
-                    {
-                        var tep = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-                        foreach (TepDinhKem f in t.Tep) tep.Children.Add(NutTepChat(f));
-                        tin.Children.Add(tep);
-                    }
-                    var oTin = new Border
-                    {
-                        Child = tin,
-                        Background = KieuTeams.Mau(cuaMinh ? "#EEF2FF" : "#F8FAFC"),
-                        BorderBrush = KieuTeams.Mau(cuaMinh ? "#C7D2FE" : "#E2E8F0"),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(7),
-                        Padding = new Thickness(10, 7, 10, 7),
-                        Margin = new Thickness(0, 0, 0, 6),
-                    };
-                    if (laNguon && t.LaTinNguoi) { TinNhan tinNay = t; oTin.ContextMenu = MenuChuyen("Chuyển tiếp tin này sang kênh đơn", () => ChuyenTay(d, new List<TinNhan> { tinNay })); }
-                    ds.Children.Add(oTin);
-                }
+                VeDanhSachTin(ds, kq.Value.Tin, laNguon, d);
                 var sv = new ScrollViewer { Content = ds, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-                sv.Loaded += (s, e) => sv.ScrollToEnd();
+                bool daCuonDau = false;
+                sv.Loaded += (s, e) => { if (!daCuonDau) { daCuonDau = true; sv.ScrollToEnd(); } };
                 Grid.SetRow(sv, 1);
                 khung.Children.Add(sv);
 
-                var (soan, _, _, _, _) = TaoKhungSoanChat(
+                var (soan, oSoan, _, anhDanSoan, tepMaySoan) = TaoKhungSoanChat(
                     "Trả lời trong chuỗi hội thoại — gõ @ tag người, Ctrl+V dán ảnh hoặc đính kèm tệp",
                     "Gửi trả lời",
                     async (o, daTag, anhDan, tepMay, gui) =>
@@ -2053,10 +2264,13 @@ namespace TeamsTool.Views
                             await Task.Delay(400); // chờ Graph cập nhật trả lời mới trước khi tải lại
                             BaoTrangThai("Đã gửi trả lời vào chuỗi đơn " + d.Title + ".");
                             if (phien != _phienChiTiet) return;
+                            tt.Cuon = null;
+                            tt.DsTin = null;
+                            tt.VanTayTin = null;
                             khung.Children.Clear();
                             khung.RowDefinitions.Clear();
                             khung.Children.Add(ChuPhu("Đã gửi. Đang tải lại chat…"));
-                            TaiChuoiVao(khung, h, phien, d);
+                            await TaiChuoiVaoAsync(tt, phien, _chiTietDon ?? d);
                         }
                         catch (Exception ex)
                         {
@@ -2065,6 +2279,10 @@ namespace TeamsTool.Views
                             MessageBox.Show("Không gửi được:\n" + ex.Message, "Chat", MessageBoxButton.OK, MessageBoxImage.Warning);
                         }
                     });
+                tt.Cuon = sv;
+                tt.DsTin = ds;
+                tt.VanTayTin = TraoDoi.DauVanTayChuoi(kq.Value.Tin);
+                tt.DangSoan = () => oSoan.Text.Trim().Length > 0 || anhDanSoan.Count > 0 || tepMaySoan.Count > 0;
                 Grid.SetRow(soan, 2);
                 khung.Children.Add(soan);
             }
@@ -2263,8 +2481,10 @@ namespace TeamsTool.Views
         }
 
         /// <summary>Kênh đơn chưa có chuỗi chat: tên nhóm + khung trống + ô soạn kèm đính kèm/dán ảnh + nút Tạo trao đổi.</summary>
-        private async void KhungTaoChuoi(Grid khung, DonTeams d, HoiThoai kenh, int phien)
+        private async void KhungTaoChuoi(TrangThaiChuoiChiTiet tt, DonTeams d, int phien)
         {
+            Grid khung = tt.Khung;
+            HoiThoai kenh = tt.Kenh;
             try
             {
                 (string Id, string Ten)? nhom;
@@ -2296,7 +2516,7 @@ namespace TeamsTool.Views
                 Grid.SetRow(trong, 1);
                 khung.Children.Add(trong);
 
-                var (soan, _, _, _, _) = TaoKhungSoanChat(
+                var (soan, oSoan, _, anhDanSoan, tepMaySoan) = TaoKhungSoanChat(
                     "Nội dung tin đầu tiên — gõ @ tag người, Ctrl+V dán ảnh hoặc đính kèm tệp",
                     "Tạo trao đổi",
                     async (o, daTag, anhDan, tepMay, tao) =>
@@ -2331,6 +2551,10 @@ namespace TeamsTool.Views
                             MessageBox.Show("Không tạo được trao đổi:\n" + ex.Message, "Chat", MessageBoxButton.OK, MessageBoxImage.Warning);
                         }
                     });
+                tt.Cuon = null;
+                tt.DsTin = null;
+                tt.VanTayTin = null;
+                tt.DangSoan = () => oSoan.Text.Trim().Length > 0 || anhDanSoan.Count > 0 || tepMaySoan.Count > 0;
                 Grid.SetRow(soan, 2);
                 khung.Children.Add(soan);
             }
@@ -2342,6 +2566,102 @@ namespace TeamsTool.Views
                     khung.RowDefinitions.Clear();
                     khung.Children.Add(ChuPhu(ex.Message, true));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Tự động làm mới đơn đang mở trong chi tiết (trường form, tệp đính kèm, các chuỗi chat) mà không làm mất ô đang gõ chat.
+        /// Nếu quá 3 phút chưa tải danh sách tổng thì đồng bộ ngầm danh sách + dang_lam.json cho tab CAD.
+        /// </summary>
+        private async void CapNhatChiTietNen(bool imLang = true)
+        {
+            if (_dangCapNhat || _ban || _chiTietDon == null || _chiTietDangSua != null || _tab == null) return;
+            _dangCapNhat = true;
+            _lanDongBoCuoi = DateTime.Now;
+            DonTeams cu = _chiTietDon;
+            int phien = _phienChiTiet;
+            string siteId = _tab[5], listId = _tab[6];
+            if (!imLang) BaoTrangThai("Đang làm mới chi tiết đơn " + cu.Title + "…");
+            try
+            {
+                bool coDoi = false;
+                DonTeams sau = await TaiLaiMotDon(siteId, listId, cu.Id);
+                if (phien != _phienChiTiet || _chiTietDon?.Id != cu.Id || _chiTietDangSua != null) return;
+                if (sau != null && BangDon.DauVanTayDanhSach(new[] { cu }) != BangDon.DauVanTayDanhSach(new[] { sau }))
+                {
+                    _chiTietDon = sau;
+                    if (_chiTietTopBar != null) _chiTietTopBar.Child = TaoTopDockChiTiet(sau);
+                    VeFormChiTiet(_chiTietFormPanel, sau, null);
+                    coDoi = true;
+                }
+                DonTeams donHien = _chiTietDon ?? cu;
+
+                if (_chiTietTepPanel != null)
+                    if (await TaiTepVaoAsync(_chiTietTepPanel, donHien, phien, imLang: true))
+                        coDoi = true;
+
+                foreach (TrangThaiChuoiChiTiet tt in _chiTietChuoi.ToList())
+                {
+                    if (phien != _phienChiTiet) return;
+                    if (tt.Chuoi != null && tt.DsTin != null && tt.Cuon != null)
+                    {
+                        var kq = await GraphTeams.TaiChuoi(tt.Chuoi, CancellationToken.None);
+                        if (phien != _phienChiTiet || kq == null) continue;
+                        string vanTayMoi = TraoDoi.DauVanTayChuoi(kq.Value.Tin);
+                        if (vanTayMoi != tt.VanTayTin)
+                        {
+                            tt.VanTayTin = vanTayMoi;
+                            bool oCuoi = tt.Cuon.ScrollableHeight <= 0 || tt.Cuon.VerticalOffset >= tt.Cuon.ScrollableHeight - 24;
+                            bool laNguon = KenhChuyen()?.Nguon is HoiThoai ng && ng.ChannelId == tt.Chuoi.ChannelId && ng.TeamInternalId == tt.Chuoi.TeamInternalId;
+                            VeDanhSachTin(tt.DsTin, kq.Value.Tin, laNguon, donHien);
+                            if (oCuoi)
+                            {
+                                ScrollViewer sv = tt.Cuon;
+                                _ = Dispatcher.BeginInvoke(new Action(() => sv.ScrollToEnd()), System.Windows.Threading.DispatcherPriority.Loaded);
+                            }
+                            coDoi = true;
+                        }
+                    }
+                    else if (tt.Chuoi != null && tt.DsTin == null && (tt.DangSoan == null || !tt.DangSoan()))
+                    {
+                        await TaiChuoiVaoAsync(tt, phien, donHien);
+                    }
+                    else if (tt.Chuoi == null && (tt.DangSoan == null || !tt.DangSoan()))
+                    {
+                        HoiThoai chuoiMoi = TraoDoi.DocHoiThoai(donHien.HoiThoaiMeta).FirstOrDefault(h =>
+                            h.ChannelId == tt.Kenh.ChannelId
+                            && (string.IsNullOrEmpty(tt.Kenh.TeamInternalId) || h.TeamInternalId == tt.Kenh.TeamInternalId));
+                        if (chuoiMoi != null)
+                        {
+                            tt.Chuoi = chuoiMoi;
+                            await TaiChuoiVaoAsync(tt, phien, donHien);
+                            coDoi = true;
+                        }
+                    }
+                }
+
+                if ((DateTime.Now - _lanTaiDanhSachCuoi).TotalMinutes >= 3 && _tab?[6] == listId)
+                {
+                    var tho = await GraphTeams.TaiList(siteId, listId, CancellationToken.None);
+                    var moi = await Task.Run(() => PhanTichTeams.DocToanBo(tho));
+                    if (_tab?[6] == listId)
+                    {
+                        DatDon(tho, moi);
+                        _lanTaiDanhSachCuoi = DateTime.Now;
+                    }
+                }
+
+                if (phien == _phienChiTiet)
+                    BaoTrangThai((coDoi ? "Đã tự cập nhật đơn " : "Đã kiểm tra đơn ") + donHien.Title + " (" + DateTime.Now.ToString("HH:mm:ss") + ")" + _loiGhi);
+            }
+            catch (Exception ex)
+            {
+                if (!imLang && phien == _phienChiTiet) BaoTrangThai("Không làm mới được chi tiết đơn: " + ex.Message);
+            }
+            finally
+            {
+                _dangCapNhat = false;
+                if (!GraphTeams.DaCoDangNhap) CapNhatMan();
             }
         }
 
@@ -2523,6 +2843,8 @@ namespace TeamsTool.Views
                 }, chinh: false, coIcon: 13.5).Also(b => b.ToolTip = "Mở thư mục của đơn trong Explorer"));
             if (_cots.Any(c => c.SuaDuoc) && !string.IsNullOrEmpty(d.ETag))
                 nut.Children.Add(KieuTeams.NutIcon("Sửa nhiều ô", Ic.Edit, _mau, (s, e) => HienSua(d), chinh: false, coIcon: 13.5));
+            nut.Children.Add(KieuTeams.NutIcon("Làm mới", Ic.Refresh, _mau, (s, e) => CapNhatChiTietNen(imLang: false), chinh: false, coIcon: 13.5)
+                .Also(b => b.ToolTip = "Kiểm tra ngay thông tin đơn, tệp đính kèm và chat mới từ Teams"));
             if (!string.IsNullOrEmpty(d.WebUrl))
                 nut.Children.Add(KieuTeams.NutIcon("Mở trên Teams", Ic.External, _mau, async (s, e) =>
                 {

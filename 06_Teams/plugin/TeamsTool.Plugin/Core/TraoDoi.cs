@@ -401,5 +401,25 @@ namespace TeamsTool.Core
             if (tim.Length > 30 || tim.Contains('\n') || tim.Contains('\r')) return (-1, null);
             return (a, tim);
         }
+
+        /// <summary>Dấu vân tay danh sách tệp đính kèm của đơn để chỉ vẽ lại khung tệp khi có thêm/xoá.</summary>
+        public static string DauVanTayTep(IEnumerable<TepDinhKem> ds)
+        {
+            if (ds == null) return "";
+            return string.Join("\n", ds.Where(t => t != null).Select(t => (t.Ten ?? "") + "|" + (t.DuongDan ?? "")));
+        }
+
+        /// <summary>Dấu vân tay các tin nhắn trong chuỗi hội thoại Teams để chỉ cập nhật khung tin nhắn khi có thay đổi.</summary>
+        public static string DauVanTayChuoi(IEnumerable<TinNhan> ds)
+        {
+            if (ds == null) return "";
+            return string.Join("\n", ds.Where(t => t != null).Select(t => string.Join("|",
+                t.Id ?? "",
+                t.Luc?.Ticks.ToString() ?? "",
+                t.Nguoi ?? "",
+                t.Chu ?? "",
+                (t.Anh?.Count ?? 0).ToString(),
+                string.Join(",", (t.Tep ?? Enumerable.Empty<TepDinhKem>()).Select(f => f?.Ten ?? "")))));
+        }
     }
 }

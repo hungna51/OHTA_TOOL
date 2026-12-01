@@ -111,6 +111,20 @@ namespace TeamsTool.Services
             set => Ghi("don_chon", value);
         }
 
+        /// <summary>Tự động cập nhật danh sách đơn, tệp đính kèm và hội thoại Teams ở nền. Mặc định bật.</summary>
+        public static bool TuLamMoi
+        {
+            get => Doc("tu_lam_moi", "1") != "0";
+            set => Ghi("tu_lam_moi", value ? "1" : "0");
+        }
+
+        /// <summary>Chu kỳ tự cập nhật nền (giây, mặc định 30s, giới hạn 15..300s).</summary>
+        public static int ChuKyLamMoiGiay
+        {
+            get => int.TryParse(Doc("chu_ky_lam_moi", "30"), out int s) ? Math.Max(15, Math.Min(300, s)) : 30;
+            set => Ghi("chu_ky_lam_moi", Math.Max(15, Math.Min(300, value)).ToString());
+        }
+
         public static string FileDangLam => PhanTichDangLam.FileMacDinh;
 
         /// <summary>Ghi dang_lam.json: ghi file tạm rồi thay, CAD không bao giờ đọc phải file ghi dở.</summary>

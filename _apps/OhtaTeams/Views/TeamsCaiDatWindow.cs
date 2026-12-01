@@ -26,6 +26,9 @@ namespace TeamsTool.Views
         private readonly List<CheckBox> _nhanVien = new List<CheckBox>(); // ô "hiện" từng người — bỏ tích = ẩn khỏi ô chọn người
         private readonly CheckBox _tuChuyen = new CheckBox { Content = "Máy này tự chuyển tiếp chat OHTA-受注 → OHTA-日本 (5 phút một lần, khi OhtaTeams đang mở)",
                                                              Margin = new Thickness(0, 0, 0, 4) };
+        private readonly CheckBox _tuLamMoi = new CheckBox { Content = "Tự động cập nhật danh sách đơn, tệp đính kèm và hội thoại Teams ở nền",
+                                                             Margin = new Thickness(0, 0, 0, 6) };
+        private readonly ComboBox _chuKyLamMoi = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, DisplayMemberPath = "Value", SelectedValuePath = "Key" };
 
         /// <param name="danhBa">Tên mọi người (danh bạ công ty + người trong đơn) để chọn ẩn / hiện; rỗng = chưa mở danh sách đơn.</param>
         public TeamsCaiDatWindow(Brush mau, List<string> danhBa = null)
@@ -98,6 +101,30 @@ namespace TeamsTool.Views
                                             Foreground = KieuTeams.ChuPhu, FontSize = 10.5, TextWrapping = TextWrapping.Wrap });
             var tkMa = new StackPanel();
             tkMa.Children.Add(KieuTeams.The(ma));
+            var capNhat = new StackPanel();
+            capNhat.Children.Add(new TextBlock { Text = "Tự động cập nhật", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+            _tuLamMoi.IsChecked = CaiDatTeams.TuLamMoi;
+            capNhat.Children.Add(_tuLamMoi);
+            _chuKyLamMoi.ItemsSource = new[]
+            {
+                new KeyValuePair<int, string>(15, "15 giây"),
+                new KeyValuePair<int, string>(30, "30 giây (mặc định)"),
+                new KeyValuePair<int, string>(60, "60 giây"),
+                new KeyValuePair<int, string>(120, "120 giây"),
+            };
+            int chuKy = CaiDatTeams.ChuKyLamMoiGiay;
+            _chuKyLamMoi.SelectedValue = new[] { 15, 30, 60, 120 }.Contains(chuKy) ? chuKy : 30;
+            void BatTatChuKy() => _chuKyLamMoi.IsEnabled = _tuLamMoi.IsChecked == true;
+            _tuLamMoi.Checked += (s, e) => BatTatChuKy();
+            _tuLamMoi.Unchecked += (s, e) => BatTatChuKy();
+            BatTatChuKy();
+            var hangChuKy = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) };
+            hangChuKy.Children.Add(new TextBlock { Text = "Chu kỳ kiểm tra: ", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            hangChuKy.Children.Add(_chuKyLamMoi);
+            capNhat.Children.Add(hangChuKy);
+            capNhat.Children.Add(new TextBlock { Text = "Ngoài chu kỳ định kỳ, app cũng tự kiểm tra ngay khi bạn chuyển cửa sổ từ Teams quay lại OhtaTeams.",
+                                                  Foreground = KieuTeams.ChuPhu, FontSize = 10.5, TextWrapping = TextWrapping.Wrap });
+            tkMa.Children.Add(KieuTeams.The(capNhat));
             tkMa.Children.Add(KieuTeams.The(tk));
             Tab(tab, "Tài khoản", tkMa);
             Tab(tab, "Thư mục đơn", KieuTeams.The(tm));
@@ -344,6 +371,8 @@ namespace TeamsTool.Views
                 AiDon.NguonAi = _nguon.SelectedValue as string;
                 AiDon.ModelRieng = _model.SelectedValue as string;
                 AiDon.DaDongY = _dongY.IsChecked == true;
+                CaiDatTeams.TuLamMoi = _tuLamMoi.IsChecked == true;
+                if (_chuKyLamMoi.SelectedValue is int sGiay) CaiDatTeams.ChuKyLamMoiGiay = sGiay;
                 CaiDatTeams.TuChuyenTiep = _tuChuyen.IsChecked == true;
                 if (_nhanVien.Count > 0)
                     CaiDatTeams.NhanVienAn = new HashSet<string>(_nhanVien.Where(o => o.IsChecked != true).Select(o => (string)o.Content));

@@ -1167,6 +1167,30 @@ namespace TeamsTool.Tests
             Kiem("bang don khop loc nhanh",
                  BangDon.KhopLocNhanh(dCh, BangDon.LocTatCa, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocCauHoi, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocQuaHan, homNay),
                  "True|True|False");
+
+            // Dấu vân tay tự cập nhật nền
+            var donA1 = new DonTeams { Id = "1", ETag = "e1", Title = "130819", TrangThai = "Đang triển khai", Han = homNay, CoTep = false };
+            var donA2 = new DonTeams { Id = "1", ETag = "e1", Title = "130819", TrangThai = "Đang triển khai", Han = homNay, CoTep = false };
+            var donB = new DonTeams { Id = "1", ETag = "e2", Title = "130819", TrangThai = "Đang check", Han = homNay, CoTep = true };
+            Kiem("dau van tay danh sach",
+                 (BangDon.DauVanTayDanhSach(new[] { donA1 }) == BangDon.DauVanTayDanhSach(new[] { donA2 }))
+                 + "|" + (BangDon.DauVanTayDanhSach(new[] { donA1 }) == BangDon.DauVanTayDanhSach(new[] { donB }))
+                 + "|" + (BangDon.DauVanTayDanhSach(null) == ""),
+                 "True|False|True");
+
+            var tep1 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" } };
+            var tep2 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" } };
+            var tep3 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" }, new TepDinhKem { Ten = "b.dxf", DuongDan = "/s/b.dxf" } };
+            Kiem("dau van tay tep",
+                 (TraoDoi.DauVanTayTep(tep1) == TraoDoi.DauVanTayTep(tep2)) + "|" + (TraoDoi.DauVanTayTep(tep1) == TraoDoi.DauVanTayTep(tep3)),
+                 "True|False");
+
+            var tin1 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay } };
+            var tin2 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay } };
+            var tin3 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay }, new TinNhan { Id = "m2", Nguoi = "B", Chu = "y", Luc = homNay } };
+            Kiem("dau van tay chuoi chat",
+                 (TraoDoi.DauVanTayChuoi(tin1) == TraoDoi.DauVanTayChuoi(tin2)) + "|" + (TraoDoi.DauVanTayChuoi(tin1) == TraoDoi.DauVanTayChuoi(tin3)),
+                 "True|False");
         }
     }
 }

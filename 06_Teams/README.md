@@ -68,13 +68,13 @@ Thêm quyền mới sau khi đã đăng nhập → trong OhtaTeams bấm ⚙ →
 
 - Lần đầu mở một danh sách: tải cột + dòng song song, `$top=5000` (thường 1 lần gọi), nén gzip; tên người chỉ tra những người có trong các dòng (song song 8). Đo 11/2026: 3748 đơn ~4,7 s (trước ~25 s).
 - Lần sau: hiện ngay bản lưu tạm (~0,3 s) rồi tự cập nhật ở nền; trong lúc đó vẫn bấm xem / quay lại được. ⟳ Làm mới cũng tải ở nền.
+- **Tự cập nhật ngầm (mặc định bật)**: tự kiểm tra định kỳ (mặc định 30 giây, chọn `15s / 30s / 60s / 120s` trong `⚙ → Tài khoản`) và tự kiểm tra ngay khi chuyển cửa sổ từ Teams quay lại OhtaTeams (công tắc **Tự cập nhật** ngay trên thanh bảng đơn). Khi không có thay đổi thì không vẽ lại bảng; khi có đơn đổi thì giữ nguyên vị trí cuộn & ô tìm; trong chi tiết đơn tự làm mới trường đơn, tệp đính kèm và tin nhắn mới mà **không làm mất nội dung đang soạn** trong khung chat; đồng thời tự ghi `dang_lam.json` để tab CAD cập nhật theo.
 
 ## Giới hạn hiện tại
 
 - Tải hết các dòng (tối đa 10 × 5000) rồi lọc trên máy.
-- Tệp đính kèm đọc qua SharePoint REST (`/_api/web/lists(guid)/items(id)/AttachmentFiles`) vì Graph v1.0 không hỗ trợ; chưa thêm / xoá tệp từ ứng dụng.
+- Tệp đính kèm đọc và thêm qua SharePoint REST (`/_api/web/lists(guid)/items(id)/AttachmentFiles`) vì Graph v1.0 không hỗ trợ; chưa xoá tệp từ ứng dụng.
 - Tên người lấy từ *User Information List* của site; người đã xoá / không đọc được thì hiện `#id`.
-- Không tự làm mới theo giờ: mở danh sách hoặc bấm ⟳ để cập nhật.
 
 ## Test
 

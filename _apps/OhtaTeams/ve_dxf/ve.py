@@ -558,8 +558,16 @@ NGAN_DIM = 25.0  # mm: dim ngắn hơn ở ĐẦU / CUỐI chuỗi thì chữ ra
 
 
 def chu_ngoai(i, n, a, b, duong, doc, s=1.0):
-    """Chỗ đặt chữ dim thứ i / n của chuỗi: đoạn đầu / cuối ngắn hơn NGAN_DIM → ra ngoài (trước a / sau b); còn lại None (giữa đường dim)."""
-    if b - a >= NGAN_DIM * s or n < 2 or 0 < i < n - 1:
+    """Chỗ đặt chữ dim thứ i / n của chuỗi: đoạn đầu / cuối ngắn hơn NGAN_DIM → ra ngoài (trước a / sau b);
+    đoạn giữa quá hẹp (< 8*s) → lệch xuống dưới/phải đường dim để tránh đè chữ; còn lại None (giữa đường dim)."""
+    if n < 2:
+        return None
+    if 0 < i < n - 1:
+        if b - a < 8.0 * s:
+            m = (a + b) / 2.0
+            return (duong + 6.0 * s, m) if doc else (m, duong - 6.0 * s)
+        return None
+    if b - a >= NGAN_DIM * s:
         return None
     v = a - NGAN_DIM * s if i == 0 else b + NGAN_DIM * s
     return (duong, v) if doc else (v, duong)
