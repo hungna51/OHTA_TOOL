@@ -24,7 +24,7 @@ Hội thoại chính chỉ **điều phối**: gọi từng khối bằng Agent,
 | 6 | CAP + 番号 | ohta-cap + tem bango | subagent | haiku | medium |
 | 7 | Báo + gửi | báo lại, ohta-gui khi người dùng bảo gửi | hội thoại chính | giữ nguyên | giữ nguyên |
 
-Đổi model / mức: sửa bảng này, không ghi cứng trong skill con. Khối tự kiểm (5b, 6) không đạt 2 lần liên tiếp → chạy lại **một** lần với model lên một bậc (haiku → sonnet → opus), rồi mới báo người dùng.
+Đổi model / mức: sửa bảng này, không ghi cứng trong skill con. Khối tự kiểm (5b, 6) không đạt 2 lần liên tiếp → chạy lại **một** lần với model lên một bậc (haiku → sonnet → opus), trần là **opus, mức medium** (không lên cao hơn), rồi mới báo người dùng.
 
 ## Bàn giao giữa khối (thay cho context)
 
