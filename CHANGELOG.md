@@ -4,6 +4,7 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 
 ## Chưa phát hành
 
+- **Kiểm dim bắt được dim đặt sai chỗ**: `kiem_dim.py` của skill `ohta-ve` so thêm hướng đo, phía đặt đường dim, hai chân dim và tâm dim Ø / R theo từng tấm, báo `SAI VI TRI`; trước đây dim đúng số nhưng nằm sai phía vẫn qua.
 - **Gửi check trước khi CAP**: gói gửi check đơn mới chỉ còn `<mã>-s.dxf`, `<mã>-番号.pdf` và `<mã>.csv` (đơn repeat một phần thêm `-rp.csv` và `<mã>.pdf` tấm repeat; repeat hoàn toàn và GURO giữ nguyên). AI gửi thì thiếu tệp hoặc CSV cũ hơn `-s.dxf` bị chặn; người tự gửi trong ứng dụng không bị chặn vì tệp. `--text-file` giờ vẫn đóng gói tệp. CAP làm sau khi người check đồng ý; gửi hoàn thành không đổi.
 - **Công ty tính giá lấy từ cột Công ty (cấp 1)**: ô trống thì không xuất CSV khi gửi check; công ty chưa có trong database giá được báo lúc nhận đơn và `lamdon cap-csv` không ghi CSV cho tới khi thêm vào.
 - **`lamdon ref-build` đơn repeat một phần chạy được khi chưa CAP**: `<mã>.pdf` gồm các tấm repeat; CAP xong chạy lại thì gộp cả tấm mới.

@@ -37,7 +37,7 @@ Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên c
 1. **Khối A** → báo dòng `注意 (Chú ý) của đơn: …` nguyên văn và dòng `Công ty (cấp 1): …` (có cảnh báo công ty mới thì báo người dùng ngay), trả danh sách Q (kèm đáp án đề xuất). Không còn ô đoán mà chưa hỏi.
 2. **Khối 3** (hội thoại chính): hỏi theo vòng, ghi `hoi_dap.json`; nếu Q làm đổi dữ liệu thì gọi lại khối A với đáp án để chốt `chi_tiet.json`.
 3. 注意 nêu mã đơn cũ (参考…, … 図面参考, リピート…) → **khối 4** trước khối B. Đơn repeat hoàn toàn: xong khối 4 sang thẳng khối 7.
-4. **Khối B**: vẽ → tự kiểm (🔴 / `THIEU` / `DU` thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
+4. **Khối B**: vẽ → tự kiểm (🔴 / `SAI VI TRI` / `THIEU` / `DU` thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
    **Luôn tạo / đánh bango `<mã>-番号.pdf`** (nếu chưa có thì tạo từ PDF khách; đơn triển khai mới dùng **chữ đỏ, viền đỏ, nền trắng**, đóng ở dòng tấm trên đơn đặt hàng và cạnh từng tấm trên trang bản vẽ, chú ý xử lý đúng góc xoay trang PDF; **tuyệt đối không để tem bango che thông tin của tấm (vật liệu, chiều dày, số lượng, kích thước) hay chú thích của khách**, đặt xong phải mở ảnh/PDF kiểm tra lại; nếu tệp gốc đang mở bị khóa thì ghi bản `(2)`).
 5. **Khối 7** — báo lại: tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán, và **từng ý của 注意 đã áp ra sao**. **ohta-gui** chỉ khi người dùng bảo gửi.
 

@@ -15,7 +15,11 @@ Người check (Khải) đã bắt lỗi dim hai lần ở đơn 131465-1 (thi�
 
 ## Công cụ kiểm tự động
 
-`.agents\skills\ohta-ve\kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>` so tập giá trị dim của tấm mình với dim DXF khách trong khung tấm, in `khop` / `LAM TRON KHAC` / `THIEU` / `DU`; thoát mã 1 nếu còn thiếu hoặc dư.
+`.claude\skills\ohta-ve\kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>` so từng dim của tấm mình với dim DXF khách, theo gốc trái dưới của tấm: giá trị, hướng đo, phía đặt đường dim, hai chân dim (dim Ø / R so tâm). In `khop` / `LAM TRON KHAC` / `SAI VI TRI` / `THIEU` / `DU`.
 
-- Chạy cho từng tấm; `THIEU` → thêm dim, `DU` → xem lại (có thể dim chuỗi thừa).
+- Khung là **khung bao sát viền tấm** trên DXF khách, cùng cỡ với viền `0-KAKOU` (lệch ≤ 0.05). Dim khách được tính khi có điểm đo nằm trong khung.
+- Mã thoát: 0 đạt; 1 còn `SAI VI TRI` / `THIEU` / `DU`; 2 không kiểm được vị trí (khung lệch cỡ, hình khách xoay / trải phẳng khác) — lúc đó chỉ so giá trị.
+- Chưa kiểm: thứ tự hàng cùng một phía, vị trí dim góc, chữ gõ đè lên dim → vẫn xem bằng mắt.
+- `python -I kiem_dim.py --test` tự kiểm công cụ.
+- Chạy cho từng tấm; `SAI VI TRI` → dời dim (hoặc hình khách đang lật so với bản mình), `THIEU` → thêm dim, `DU` → xem lại (có thể dim chuỗi thừa).
 - DXF khách đôi khi ghi chữ dim đè số đo (ví dụ đo `220.39` nhưng chữ `220.44`): khi `THIEU` / `DU` chỉ lệch kiểu này thì đối chiếu bằng PDF khách, ghi lại và báo người dùng thay vì sửa mù.

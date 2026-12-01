@@ -21,7 +21,7 @@ Nếu phải thêm dim nhỏ bổ sung (như dim lỗ dài `< 8 mm`, `R`) lên D
 4. Tấm đối xứng (gương) vẫn phải dim lại theo bản khách của chính tấm đó, không copy nguyên từ tấm kia.
 5. Xuất PDF, xem lại ảnh từng tấm so với bản khách; đồng bộ cả `-s.dxf` (sửa `ai\ban_ve` xong phải gom lại vào `-s.dxf`, không để hai nơi lệch nhau).
 6. Báo người dùng bảng đối chiếu (khớp / làm tròn khác / khác biệt) trước khi gửi check.
-7. Chạy `kiem_dim.py` (trong `.claude/skills/ohta-ve/`) cho từng tấm: `python kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>`; còn `THIEU` / `DU` thì chưa được báo xong. Luật đầy đủ: `05_AI/rules/02-doi-chieu-dim.md`.
+7. Chạy `kiem_dim.py` (trong `.claude/skills/ohta-ve/`) cho từng tấm: `python -I kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>`; khung = **khung bao sát viền tấm** trên DXF khách (lấy từ toạ độ viền, cùng cỡ với viền `0-KAKOU`). Còn `SAI VI TRI` / `THIEU` / `DU` thì chưa được báo xong. Mã thoát 2 (`KHONG KIEM DUOC VI TRI`: khung lệch cỡ, hình khách xoay / trải phẳng khác) → sửa khung; không sửa được thì kiểm vị trí bằng mắt và ghi "chưa kiểm tự động vị trí dim: <lý do>" trong bảng báo. Công cụ không kiểm thứ tự hàng cùng một phía. Luật đầy đủ: `05_AI/rules/02-doi-chieu-dim.md`.
 `<mã>-s.dxf` đã sửa tay → bản gom mới nằm ở `(2)`; báo người dùng, không ghi đè.
 
 Xong khi: mọi tấm vẽ được (không dòng lỗi), mọi hình khớp bản vẽ khách, luật không còn vấn đề 🔴.
