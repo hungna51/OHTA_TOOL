@@ -37,4 +37,5 @@ Xong khi: `con_chan` là null.
 - Không tấm nào repeat: đi tiếp ohta-ve như đơn thường.
 Xem lại bằng Read: `<mã>-rp.csv` (tên tấm gốc, số lượng đơn mới, giá trống), `<mã>.pdf` (N giữ tên tấm gốc, Q mới), `<mã>-番号.PDF` (ô xanh đúng dòng, trang đơn được nêu có nhãn 参考).
 Báo lại `canh_bao` — nhất là ô mã đặt ở lề, cần người kéo về đúng dòng — và tệp ghi ra "(2)".
+Ô mã = tên tấm gốc (vd `128561-1`), xanh, trên dòng tấm của 注文書 (`vung_phieu`) và cạnh hình (`vung`). Cảnh báo "ở lề" / "chưa có vung_phieu" → ghi hai ô đó vào tấm trong `chi_tiet.json` (xem ohta-doc mục 2, mở ảnh trang để ước tỉ lệ) rồi chạy lại `ref-build`, không kéo tay.
 Xong khi: ba tệp có và đúng, người dùng đã nhận cảnh báo.

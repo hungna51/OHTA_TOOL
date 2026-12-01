@@ -15,6 +15,11 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 - Tải bản vẽ gốc (`files download <mã> --out-dir "<thư mục>\ai\goc" --json`) và đọc hội thoại (`chat read <mã> --json`).
 - Lấy gói check của người làm (từ thư mục đơn hoặc tệp `.zip` người dùng tải từ tin nhắn Teams), giải nén vào thư mục riêng (ví dụ `DTK\<mã>_tuan`) để không ghi đè bài cũ.
 
+### 1b. Phạm vi hàng (bắt buộc, làm TRƯỚC khi so hình học)
+- Đọc **toàn bộ** mail khách (mọi tin trong chuỗi, danh sách tệp đính kèm, câu hỏi chưa trả lời) và chạy `python -I "%USERPROFILE%\.claude\skills\ohta-check\kiem_pham_vi.py" <tệp text mail + bản vẽ>` (hoặc `--test` để tự kiểm). Mail ghi `切板注文` mà bản vẽ có thép hình / ống (`L75×…ヶ`, `FB…`, `STK…本`) → báo "nghi ngoài phạm vi" cho người dùng, **không** gộp vào kết luận "khớp".
+- Với từng tấm trong CSV hỏi: mail có đặt dòng này không? Tấm nào chưa chắc → liệt kê riêng, chờ xác nhận phụ trách.
+- Tệp gốc khách liệt kê mà không tải được (`.jww`, `.dwg`) → ghi "chưa đối chiếu bản gốc: <lý do>" trong bảng và tin Teams, không viết "OK" trọn vẹn.
+
 ### 2. Làm lại & đối chiếu
 - Đọc bản vẽ gốc (`131499.pdf` / `.dwg`), làm lại theo `ohta-doc` → `ohta-ve` → `ohta-cap` (hoặc `lamdon cap-csv`) vào thư mục riêng.
 - So sánh từng hạng mục giữa bài người làm và bản làm lại:

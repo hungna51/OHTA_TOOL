@@ -101,6 +101,8 @@ pub struct TamAi {
     pub slit_json: String,
     pub duong_tam_json: String,
     pub vung_json: String,
+    /// ô trống trên dòng tấm của tờ đặt hàng (注文書) để đặt ô mã -番号: {"tep","trang","x0","y0","x1","y1"} (tỉ lệ trang đang nhìn)
+    pub vung_phieu_json: String,
     pub dim_khach_json: String,
     pub dinh_json: String,
     pub chua_chac_json: String,
@@ -152,6 +154,7 @@ impl Default for TamAi {
             slit_json: "[]".into(),
             duong_tam_json: "[]".into(),
             vung_json: String::new(),
+            vung_phieu_json: String::new(),
             dim_khach_json: "[]".into(),
             dinh_json: "[]".into(),
             chua_chac_json: "[]".into(),
@@ -329,6 +332,9 @@ pub fn ghi_chi_tiet(ct: &ChiTiet) -> Result<String, String> {
             x.insert("ke_gaki".into(), safe_parse_array(&t.ke_gaki_json));
             if !t.vung_json.is_empty() {
                 x.insert("vung".into(), safe_parse_array(&t.vung_json));
+            }
+            if !t.vung_phieu_json.is_empty() {
+                x.insert("vung_phieu".into(), safe_parse_array(&t.vung_phieu_json));
             }
             x.insert("dim_khach".into(), safe_parse_array(&t.dim_khach_json));
             x.insert("dinh".into(), safe_parse_array(&t.dinh_json));
@@ -603,6 +609,9 @@ fn doc_tam_from_map(x: &Map<String, Value>) -> TamAi {
         }
     } else if let Some(vg) = x.get("vung").and_then(|v| v.as_object()) {
         t.vung_json = Value::Object(vg.clone()).to_string();
+    }
+    if let Some(vp) = x.get("vung_phieu").and_then(|v| v.as_object()).filter(|o| !o.is_empty()) {
+        t.vung_phieu_json = Value::Object(vp.clone()).to_string();
     }
 
     if let Some(ts_ai) = x.get("tham_so").and_then(|v| v.as_array()) {

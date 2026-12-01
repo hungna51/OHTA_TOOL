@@ -12,6 +12,9 @@ Mở thêm CHỈ khi cần: [cong-cu-lenh.md](cong-cu-lenh.md) (lệnh CLI / exe
 - **Rule riêng theo công ty khách**: [cong-ty.md](../ohta-lamdon/cong-ty.md) — biết tên công ty là mở đọc; công ty có mục thì theo mục đó, không hỏi lại.
 - **DWG gốc của khách bắt buộc đọc** (đọc / làm / check đơn): lấy toạ độ viền, lỗ, dim từ `<tên>.dxf` cạnh DWG trong `ai\goc` (phần mềm tự chuyển khi tải, ADR 0013). Chưa có DXF → chạy `cad to-dxf`. Vẫn không đọc được → ghi **"chưa đối chiếu DWG: <lý do>"** ngay trong bảng kết quả và trong tin Teams; không kết luận "khớp" / "check OK" khi còn thiếu bước này. Không bỏ cuộc sau một lần lỗi (đơn 131503, 30/11/2026).
 
+- **Phạm vi hàng trước hình học** (bài học đơn 130840, 1/12/2026): mail khách ghi `切板注文` thì hàng đặt = **tấm** (đơn vị `枚`, `PL-`, `t…`). Dòng **thép hình / ống** trong bản vẽ khách (`L75×75×6t ８ヶ`, `FB75×6t`, `山形鋼`, `平鋼`, `STK…本`, đơn vị `ヶ` / `本`) không phải 切板: **không tự coi là tấm bẻ rồi làm**, hỏi người phụ trách xác nhận trước (khách 三友鋼材 sau đó báo -6…-9 không cần). Khi check: mỗi tấm phải trả lời được "mail có đặt dòng này không?" — chỉ khớp hình học mà chưa trả lời câu đó thì **không kết luận "khớp / OK"**. Công cụ: `python -I %USERPROFILE%\.claude\skills\ohta-check\kiem_pham_vi.py <tệp text mail+bản vẽ>`.
+- **Đọc hết mail và tệp đính kèm khách liệt kê** (130840: `.jww` gốc không tải được → ghi rõ "chưa đối chiếu bản gốc"), kể cả câu hỏi khách chưa được trả lời (納期).
+
 ## Đã chốt với người dùng — không hỏi lại, không ghi vào "nhờ check kỹ"
 
 - **Dấu ケガキ / マーキング / 罫書き của khách luôn giữ**, vẽ đúng hình và vị trí trên `3-KEGAKI`. Chỉ bỏ khi 注意 hoặc khách ghi rõ. Câu trả lời "bỏ qua マーキング" ở đơn 131465-1 là nhầm, không lấy làm tiền lệ (30/11/2026).

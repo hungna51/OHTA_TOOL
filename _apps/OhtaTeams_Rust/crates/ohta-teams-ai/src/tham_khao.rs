@@ -550,12 +550,17 @@ pub fn tin(tm: &Path) -> String {
         .filter_map(|t| {
             let u = if t.quyet == REPEAT { t.ung_vien.iter().find(|u| u.ten == t.chon) } else { t.ung_vien.first() }?;
             let y: Vec<&str> = u.khac.iter().chain(&u.khong_ro).map(String::as_str).collect();
-            (!y.is_empty()).then(|| format!("{} so với {} ({})", t.ten, u.ten, y.join(", ")))
+            (!y.is_empty()).then(|| format!("{} so với {}: {}", t.ten, u.ten, y.join(", ")))
         })
         .collect();
-    kiem.extend(k.can_xem.iter().map(|c| format!("{c} — bỏ qua: {}", k.bo_qua)));
+    kiem.extend(k.can_xem.iter().cloned());
     if !kiem.is_empty() {
-        d.push(format!("Nhờ check kỹ (tham khảo): {}", kiem.join("; ")));
+        d.push(format!("Nhờ check kỹ (tham khảo):
+{}", kiem.iter().map(|x| format!("- {x}")).collect::<Vec<_>>().join("
+")));
+    }
+    if !k.can_xem.is_empty() && !k.bo_qua.trim().is_empty() {
+        d.push(format!("Cảnh báo đơn gốc đã bỏ qua vì: {}", k.bo_qua.trim()));
     }
     d.join("\n")
 }
@@ -578,7 +583,10 @@ pub fn viec_bango(tm: &Path, ct: &ChiTiet, tn: &TiepNhan, k: &ThamKhao, ra: &Pat
         .iter()
         .zip(&ct.tam)
         .filter(|(s, _)| s.quyet == REPEAT)
-        .map(|(s, t)| json!({"ten": s.chon, "tep": t.tep, "trang": t.trang, "vung": serde_json::from_str::<Value>(&t.vung_json).unwrap_or(json!({}))}))
+        .map(|(s, t)| {
+            let o = |j: &str| serde_json::from_str::<Value>(j).unwrap_or(json!({}));
+            json!({"ten": s.chon, "tep": t.tep, "trang": t.trang, "vung": o(&t.vung_json), "phieu": o(&t.vung_phieu_json)})
+        })
         .collect();
     let tk: Vec<Value> = k
         .don_neu

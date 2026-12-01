@@ -206,7 +206,8 @@ def dat_q(msp, q):
                 n += 1
         else:
             # mã định dạng MTEXT (\P xuống dòng, {…}) giữ nguyên, chỉ thay phần sau Q= tới hết dòng
-            moi, k = re.subn(r"(^|\\P|[{};\n])(Q=)[^\\{}\n]*", lambda m: m.group(1) + m.group(2) + q, e.text)
+            # ^J = xuống dòng kiểu cũ (file GRO đời cũ ghi MTEXT thô)
+            moi, k = re.subn(r"(^|\\P|\^J|[{};\n])(Q=)(?:(?!\^J)[^\\{}\n])*", lambda m: m.group(1) + m.group(2) + q, e.text)
             if k:
                 e.text = moi
                 n += k
@@ -390,7 +391,7 @@ def o_chu(fitz, p, r, s, co):
 
 
 def bango(tep_viec):
-    """{"ra", "trang_chinh": [pdf], "nhan": [{"ten", "tep", "trang", "vung"}], "tham_khao": [{"ma", "pdf"}]}"""
+    """{"ra", "trang_chinh": [pdf], "nhan": [{"ten", "tep", "trang", "vung", "phieu": {"tep", "trang", "x0".."y1"}}], "tham_khao": [{"ma", "pdf"}]}"""
     fitz = _fitz()
     with io.open(tep_viec, encoding="utf-8-sig") as o:
         v = json.load(o)
@@ -402,10 +403,26 @@ def bango(tep_viec):
     if not ra.page_count:
         raise LoiDon("Không có trang PDF nào của đơn mới (ai\\goc)")
     so_chinh, le = ra.page_count, 0
+
+    def trang(tep, so):
+        goc = dau.get((tep or "").lower())
+        so = re.match(r"\d+", str(so or "1"))
+        return goc, min((goc or 0) + (int(so.group()) if so else 1) - 1, so_chinh - 1)
+
     for n in v["nhan"]:
-        goc = dau.get((n.get("tep") or "").lower())
-        so = re.match(r"\d+", str(n.get("trang") or "1"))
-        i = min((goc or 0) + (int(so.group()) if so else 1) - 1, so_chinh - 1)
+        # tờ đặt hàng (注文書): ô mã vừa trong ô trống của dòng tấm (vung_phieu), không mũi tên
+        ph = n.get("phieu") or {}
+        goc, i = trang(ph.get("tep"), ph.get("trang"))
+        if goc is not None and all(k in ph for k in ("x0", "y0", "x1", "y1")):
+            p = ra[i]
+            W, H = p.rect.width, p.rect.height
+            x0, y0, x1, y1 = (float(ph[k]) * t for k, t in (("x0", W), ("y0", H), ("x1", W), ("y1", H)))
+            co = max(5.0, min(max(9.0, min(W, H) / 45), (y1 - y0) / 1.7, (x1 - x0) / (fitz.get_text_length(n["ten"], "helv", 1) + 1)))
+            w, h = fitz.get_text_length(n["ten"], "helv", co) + co, co * 1.7
+            o_chu(fitz, p, fitz.Rect((x0 + x1 - w) / 2, (y0 + y1 - h) / 2, (x0 + x1 + w) / 2, (y0 + y1 + h) / 2), n["ten"], co)
+        else:
+            bao.append("%s: chưa có vung_phieu — tờ đặt hàng chưa đặt ô mã, đặt tay vào dòng tấm" % n["ten"])
+        goc, i = trang(n.get("tep"), n.get("trang"))
         p = ra[i]
         W, H = p.rect.width, p.rect.height
         co = max(9.0, min(W, H) / 45)

@@ -70,7 +70,8 @@ pub fn can_check(ct: Option<&ChiTiet>) -> String {
     if !ct.can_check.trim().is_empty() {
         return ct.can_check.trim().to_string();
     }
-    ct.tam
+    let ds: Vec<String> = ct
+        .tam
         .iter()
         .filter(|t| !t.khong_chac.is_empty())
         .map(|t| {
@@ -78,8 +79,11 @@ pub fn can_check(ct: Option<&ChiTiet>) -> String {
             kc.sort();
             format!("{} ({})", t.ten, kc.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
         })
-        .collect::<Vec<_>>()
-        .join("; ")
+        .collect();
+    // nhiều tấm: mỗi tấm một dòng gạch đầu dòng cho người check dễ đọc
+    if ds.len() > 1 { format!("
+{}", ds.iter().map(|x| format!("- {x}")).collect::<Vec<_>>().join("
+")) } else { ds.join("") }
 }
 
 /// "Đã xác nhận:" (hoi_dap có trả lời) + "Cần hỏi khách:" (nghi_van còn mở); khối trống thì bỏ.
