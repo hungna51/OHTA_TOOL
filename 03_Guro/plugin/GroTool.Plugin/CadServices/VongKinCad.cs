@@ -14,11 +14,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 177 (GĐ 3c): phần CAD của dò vòng kín ở bước nhận Dim. Lisp gửi chính ss (thứ tự ssname),
-    /// lines-cont, arcs-cont; C# đọc điểm đầu / cuối (Curve.StartPoint / EndPoint = vlax-curve), dò vòng kín,
-    /// trả (vk-geo lines-cont arcs-cont) — hai danh sách sau đã bỏ nét thuộc vòng kín, giữ thứ tự.
-    /// </summary>
     public static class VongKinCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

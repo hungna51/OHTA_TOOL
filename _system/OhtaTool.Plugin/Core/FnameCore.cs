@@ -43,16 +43,10 @@ namespace OhtaTool.Plugin.Core
 
         public static FnameCatalogData LoadFromModuleDirectory(string moduleDirectory, string cacheDirectory = null)
         {
-            // Cộng thêm vật liệu máy này đã gửi bổ sung nhưng admin chưa duyệt (catalog_local.csv)
             string[] lines = FnameDataStore.ReadLines(moduleDirectory, "catalog", cacheDirectory);
             return Parse(FnameLocalAdditions.ApplyTo(lines, FnameLocalAdditions.Load(cacheDirectory)));
         }
 
-        /// <summary>
-        /// CSV cột M,Loai,Z,T_list (T_list cách nhau bằng dấu cách). Cột được tìm theo tên tiêu đề nên thứ tự cột
-        /// trên Google Sheet tùy ý; không có dòng tiêu đề thì hiểu theo bố cục cũ M,Z,T_list (không có Loai).
-        /// Dòng thiếu M bị bỏ qua.
-        /// </summary>
         public static FnameCatalogData Parse(string[] lines)
         {
             var data = new FnameCatalogData();
@@ -84,11 +78,6 @@ namespace OhtaTool.Plugin.Core
             return data;
         }
 
-        /// <summary>
-        /// Tách chuỗi độ dày người dùng nhập ("2.3 3.2; 6") thành danh sách chuẩn ("2.3", "3.2", "6.0").
-        /// Dấu phẩy, chấm phẩy, khoảng trắng đều là dấu ngăn cách; mỗi giá trị phải là số dương &lt;= 200.
-        /// Số nguyên được viết kèm ".0" giống catalog ("6" -> "6.0").
-        /// </summary>
         public static bool TryParseThicknessInput(string input, out List<string> thicknesses, out string error)
         {
             thicknesses = new List<string>();
@@ -110,7 +99,6 @@ namespace OhtaTool.Plugin.Core
             return error == null;
         }
 
-        /// <summary>Gộp độ dày mới vào danh sách cũ, bỏ trùng (so theo giá trị số), xếp tăng dần, giữ cách viết cũ.</summary>
         public static List<string> MergeThicknesses(IEnumerable<string> existing, IEnumerable<string> added)
         {
             var all = new List<string>(existing ?? Enumerable.Empty<string>());
@@ -125,10 +113,6 @@ namespace OhtaTool.Plugin.Core
             return FindCanonicalThickness(list, t) != null;
         }
 
-        /// <summary>
-        /// Độ dày ghi trên Fname luôn có ít nhất 1 chữ số sau dấu chấm: "6" -> "6.0", "3.2" giữ nguyên, "0.05" giữ nguyên.
-        /// Không phải số thì trả lại như nhập.
-        /// </summary>
         public static string FormatThickness(string t)
         {
             string trimmed = ToHalfWidth(t ?? string.Empty).Trim();
@@ -137,10 +121,6 @@ namespace OhtaTool.Plugin.Core
                 : trimmed;
         }
 
-        /// <summary>
-        /// Tìm chuỗi độ dày chuẩn trong danh sách ứng với giá trị nhập (VD: nhập "6" khớp với "6.0" trong danh sách).
-        /// Trả về null nếu không có trong danh sách.
-        /// </summary>
         public static string FindCanonicalThickness(IEnumerable<string> list, string t)
         {
             if (list == null || string.IsNullOrWhiteSpace(t))
@@ -161,10 +141,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        /// <summary>
-        /// Lọc danh sách tên vật liệu M= phù hợp theo chuỗi người dùng đang gõ (không phân biệt hoa thường).
-        /// Ưu tiên các mác bắt đầu bằng từ khóa lên trước, sau đó đến các mác có chứa từ khóa.
-        /// </summary>
         public List<string> GetMatchingMaterials(string query)
         {
             var all = new List<string>();
@@ -204,9 +180,6 @@ namespace OhtaTool.Plugin.Core
             return startsWith;
         }
 
-        /// <summary>
-        /// Lọc danh sách độ dày T= của vật liệu M= phù hợp theo chuỗi đang gõ trong ô T=.
-        /// </summary>
         public List<string> GetMatchingThicknesses(string mValue, string tQuery)
         {
             var result = new List<string>();
@@ -239,11 +212,6 @@ namespace OhtaTool.Plugin.Core
             return startsWith;
         }
 
-        /// <summary>
-        /// Thêm / cập nhật 1 vật liệu vào các dòng CSV catalog (cùng quy tắc với Apps Script ghi lên Google Sheet):
-        /// trùng M (không phân biệt hoa thường) thì gộp độ dày + ghi Loai (+ Z nếu có nhập); chưa có thì thêm dòng.
-        /// Thiếu cột Loai / Z thì thêm cột vào cuối tiêu đề.
-        /// </summary>
         public static string[] Upsert(string[] lines, string m, string loai, string z, IList<string> thicknesses)
         {
             var rows = (lines ?? new string[0]).Select(l => l.Split(',').ToList()).ToList();
@@ -337,9 +305,6 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "z", IsRequired = false)]
         public string Z { get; set; }
 
-        /// <summary>
-        /// Loại vật liệu (SS, SUS, AL, BON...) = mã cột Mat trong bảng TraV. Rỗng thì đoán từ tên mác M.
-        /// </summary>
         [DataMember(Name = "loai", IsRequired = false)]
         public string Loai { get; set; } = string.Empty;
 
@@ -347,9 +312,6 @@ namespace OhtaTool.Plugin.Core
         public List<string> Thicknesses { get; set; } = new List<string>();
     }
 
-    /// <summary>
-    /// Dữ liệu 5 trường cốt lõi N=, M=, T=, Q=, Z= kèm bộ nhớ giữ nguyên các dòng phụ (V=...) khi cập nhật.
-    /// </summary>
     public sealed class FnameRecord
     {
         public string N { get; set; } = string.Empty;
@@ -403,7 +365,6 @@ namespace OhtaTool.Plugin.Core
 
             lines.Add("Z=" + (Z ?? string.Empty).Trim());
 
-            // Với các tấm sima, dưới Z luôn có dòng 裏から見た図
             bool isSima = IsSimaMaterial(M) || IsSimaMaterial(Z);
             if (isSima)
             {
@@ -417,7 +378,6 @@ namespace OhtaTool.Plugin.Core
                     if (!string.IsNullOrWhiteSpace(extra))
                     {
                         string trimmed = extra.Trim();
-                        // Tránh trùng lặp nếu ExtraAfterZ đã có sẵn 裏から見た図
                         if (trimmed == "裏から見た図")
                             continue;
                         lines.Add(trimmed);
@@ -425,7 +385,6 @@ namespace OhtaTool.Plugin.Core
                 }
             }
 
-            // Dòng Nhấn 1 lần (PressLines) NẰM Ở DƯỚI CÙNG theo yêu cầu
             if (PressLines != null)
             {
                 foreach (string press in PressLines)
@@ -475,10 +434,6 @@ namespace OhtaTool.Plugin.Core
             return true;
         }
 
-        /// <summary>
-        /// Kiểm tra đầy đủ 5 trường cơ bản VÀ đối chiếu với dữ liệu chuẩn trong catalog.
-        /// Không cho xuất Fname nếu M=, T= hoặc Z= không có trong dữ liệu catalog, đồng thời gợi ý vào Cài đặt để thêm.
-        /// </summary>
         public bool ValidateAgainstCatalog(FnameCatalogData catalog, out string warning, out bool isMissingInCatalog)
         {
             isMissingInCatalog = false;
@@ -528,23 +483,18 @@ namespace OhtaTool.Plugin.Core
         private static readonly Regex FormatControlRegex =
             new Regex(@"\\([fFcChHwWqQtTaApP][^;]*;|[LlOoKk])", RegexOptions.Compiled);
 
-        /// <summary>
-        /// Gỡ sạch các mã định dạng MTEXT (\P, {\f...;}, \U+XXXX...) thành các dòng văn bản thuần.
-        /// </summary>
         public static List<string> SplitAndCleanMText(string raw)
         {
             var result = new List<string>();
             if (string.IsNullOrEmpty(raw))
                 return result;
 
-            // Giải mã \U+XXXX trước
             string text = UnicodeEscapeRegex.Replace(raw, match =>
             {
                 int code = int.Parse(match.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 return ((char)code).ToString();
             });
 
-            // Bảo vệ dấu ngoặc nhọn escape \{ \} và \\
             const string EscBackslash = "\uE000";
             const string EscOpenBrace = "\uE001";
             const string EscCloseBrace = "\uE002";
@@ -553,10 +503,8 @@ namespace OhtaTool.Plugin.Core
                        .Replace(@"\{", EscOpenBrace)
                        .Replace(@"\}", EscCloseBrace);
 
-            // Chuyển \P (in hoa - ngắt dòng MTEXT) thành \n
             text = text.Replace("\\P", "\n").Replace("\r\n", "\n").Replace('\r', '\n');
 
-            // Gỡ mã điều khiển font/màu/căn lề và dấu ngoặc nhọn bao khối MTEXT
             text = FormatControlRegex.Replace(text, string.Empty);
             text = text.Replace("{", string.Empty).Replace("}", string.Empty);
 
@@ -571,7 +519,6 @@ namespace OhtaTool.Plugin.Core
                 if (string.IsNullOrEmpty(trimmed))
                     continue;
 
-                // Nếu dòng là chuỗi gộp phân tách dấu phẩy kiểu N=...,M=...,T=...,Q=...,Z=...
                 if (LooksLikeCommaSeparatedFname(trimmed))
                 {
                     foreach (string part in trimmed.Split(','))
@@ -656,9 +603,6 @@ namespace OhtaTool.Plugin.Core
                    s.StartsWith("シマ目", StringComparison.Ordinal);
         }
 
-        /// <summary>
-        /// Kiểm tra một dòng TEXT đơn lẻ trên CAD có phải là một dòng thành phần của cụm F-NAME không.
-        /// </summary>
         public static bool IsFnameComponentLine(string rawText)
         {
             if (string.IsNullOrWhiteSpace(rawText))
@@ -685,9 +629,6 @@ namespace OhtaTool.Plugin.Core
                    s.StartsWith("内R", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>
-        /// N= mẫu theo tên bản vẽ: "47079-S.dwg" -> "47079-1" (bỏ đuôi -s / -a, không phân biệt hoa thường).
-        /// </summary>
         public static string DefaultPartNameFromDrawing(string drawingPath)
         {
             string name = Path.GetFileNameWithoutExtension(drawingPath ?? string.Empty).Trim();
@@ -696,10 +637,6 @@ namespace OhtaTool.Plugin.Core
             return name.Length == 0 ? string.Empty : name + "-1";
         }
 
-        /// <summary>
-        /// Kiểm tra xem tên bản vẽ hoặc đường dẫn có phải là tên tạm mặc định chưa lưu của CAD hay không
-        /// (VD: Drawing1, Drawing2, Drawing1.dwg, 図面1.dwg, banve1.dwg, New Drawing, Untitled...).
-        /// </summary>
         public static bool IsGenericDrawingName(string drawingPathOrName)
         {
             if (string.IsNullOrWhiteSpace(drawingPathOrName))
@@ -710,10 +647,6 @@ namespace OhtaTool.Plugin.Core
             return Regex.IsMatch(name, @"^(drawing|図面|banve|untitled|new(\s*drawing)?|document)(\s*\d+)?$", RegexOptions.IgnoreCase);
         }
 
-        /// <summary>
-        /// Kiểm tra xem tên chi tiết N= có phải là tên tạm sinh tự động từ bản vẽ chưa lưu hay không
-        /// (VD: Drawing1-1, Drawing2-1, Drawing-1, 図面1-1...).
-        /// </summary>
         public static bool IsGenericPartName(string partName)
         {
             if (string.IsNullOrWhiteSpace(partName))
@@ -722,9 +655,6 @@ namespace OhtaTool.Plugin.Core
             return Regex.IsMatch(trimmed, @"^(drawing|図面|banve|untitled|new(\s*drawing)?|document)(\s*\d+)?(-\d+)?$", RegexOptions.IgnoreCase);
         }
 
-        /// <summary>
-        /// Tăng tự động hậu tố số của N= (VD: "47079-1" -> "47079-2", "47079-09" -> "47079-10", "COVER" -> "COVER-1").
-        /// </summary>
         public static string IncrementPartName(string currentN)
         {
             if (string.IsNullOrWhiteSpace(currentN))
@@ -757,10 +687,6 @@ namespace OhtaTool.Plugin.Core
             return trimmed + "-1";
         }
 
-        /// <summary>
-        /// Tính chiều cao chữ F-NAME theo khoảng kéo chuột (deltaX, deltaY) tính từ điểm góc trên-trái (Click 1) tới con trỏ (Click 2).
-        /// Đảm bảo cạnh dưới của dòng cuối cùng (Z=...) bám sát vị trí chuột khi kéo xuống / kéo chéo.
-        /// </summary>
         public static double ComputeDraggedTextHeight(
             double deltaX,
             double deltaY,
@@ -771,9 +697,7 @@ namespace OhtaTool.Plugin.Core
             int safeLines = Math.Max(1, lineCount);
             int safeChars = Math.Max(6, maxLineCharLength);
 
-            // Tổng chiều cao khối chữ gồm safeLines dòng với bước giãn dòng = 5/3 * H
             double blockHeightFactor = (safeLines - 1) * (5.0 / 3.0) + 1.0;
-            // Bề rộng xấp xỉ của dòng dài nhất
             double blockWidthFactor = safeChars * 0.72;
 
             double hFromY = Math.Abs(deltaY) / blockHeightFactor;

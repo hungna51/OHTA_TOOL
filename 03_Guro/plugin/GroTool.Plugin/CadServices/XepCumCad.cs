@@ -16,13 +16,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 178 (GĐ 6a): phần CAD của xếp cụm sang cột phải. Lisp gửi ss-model (thứ tự ssname), các cụm
-    /// ((tid nhom mirror1 bb (ename...)) ...), bb-goc, es-khac, gro--ds-khung-bo, gro--hop-khung-bo,
-    /// khe / lề mirror. C# đọc hộp bao (GeometricExtents), gọi <see cref="XepCum.Chay"/>; chế độ "cs" áp
-    /// độ dời vào bản vẽ (TransformBy, mỗi entity một lần). Trả
-    /// (X_L da-ne ((dx dy (x1 y1 x2 y2)) ...) ((nhom x y) ...) n-sot (ename-sot ...) n-dim-theo).
-    /// </summary>
     public static class XepCumCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -110,7 +103,7 @@ namespace ZwCadPlugin.CadServices
                             en.TransformBy(Matrix3d.Displacement(new Vector3d(kv.Value[0], kv.Value[1], 0.0)));
                             nDoi++;
                         }
-                        catch { nLoi++; }   // lisp: vla-move loi (vd layer khoa) -> bo qua
+                        catch { nLoi++; }
                     }
                     tr.Commit();
                 }
@@ -170,7 +163,6 @@ namespace ZwCadPlugin.CadServices
             return null;
         }
 
-        /// <summary>Bản ghi so A/B — cùng khoá với gro--xep-cum-ab bên lisp.</summary>
         public static List<SoSanh.BanGhi> BanGhi(XepCum.KetQua kq, List<CumXc> cums)
         {
             var r = new List<SoSanh.BanGhi>

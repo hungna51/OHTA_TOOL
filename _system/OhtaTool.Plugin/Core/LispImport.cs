@@ -7,25 +7,17 @@ using System.Text.RegularExpressions;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Hỗ trợ nút ＋ thêm lisp: quét lệnh c:XXX trong file .lsp và chép file vào thư mục tab.
-    /// Chỉ đọc file để lấy tên lệnh (luôn là ASCII), không đổi encoding;
-    /// và được chép nguyên vẹn, không ghi lại nội dung.
-    /// </summary>
     public static class LispImport
     {
         private static readonly Regex DefunRegex =
             new Regex(@"\(\s*defun\s+c:([A-Za-z0-9_\-\.\$\*@]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        /// <summary>Danh sách lệnh (in hoa, không trùng, theo thứ tự xuất hiện) có trong file lisp.</summary>
         public static List<string> ScanCommands(byte[] lispBytes)
         {
             var result = new List<string>();
             if (lispBytes == null || lispBytes.Length == 0)
                 return result;
 
-            // File UTF-8 hợp lệ -> giải mã UTF-8. Còn lại coi là CP932: đọc Latin1 (1 byte = 1 ký tự, ASCII giữ nguyên)
-            // và nhảy qua byte đuôi của ký tự 2 byte (byte đuôi có thể là 0x5C dấu gạch chéo ngược, không được hiểu là ký tự thoát).
             string text;
             bool cp932;
             try
@@ -53,7 +45,6 @@ namespace OhtaTool.Plugin.Core
 
         private static bool IsCp932LeadByte(char c) => (c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC);
 
-        /// <summary>Thay chú thích ";...", ";| ... |;" và nội dung chuỗi "..." bằng khoảng trắng.</summary>
         private static string StripCommentsAndStrings(string s, bool cp932)
         {
             var sb = new StringBuilder(s.Length);
@@ -100,7 +91,6 @@ namespace OhtaTool.Plugin.Core
             return sb.ToString();
         }
 
-        /// <summary>Badge gợi ý từ tên lệnh: tối đa 4 ký tự chữ/số in hoa.</summary>
         public static string SuggestBadge(string command)
         {
             string clean = new string((command ?? string.Empty).Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
@@ -109,7 +99,6 @@ namespace OhtaTool.Plugin.Core
             return clean.Length > 4 ? clean.Substring(0, 4) : clean;
         }
 
-        /// <summary>File nguồn đã nằm sẵn trong thư mục đích thì không cần chép.</summary>
         public static bool IsInsideDirectory(string filePath, string directory)
         {
             if (string.IsNullOrWhiteSpace(filePath) || string.IsNullOrWhiteSpace(directory))
@@ -119,7 +108,6 @@ namespace OhtaTool.Plugin.Core
             return f.StartsWith(d, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Tên file chưa bị dùng trong thư mục: name.lsp, name_2.lsp, name_3.lsp...</summary>
         public static string NextFreeFileName(string directory, string fileName)
         {
             string stem = Path.GetFileNameWithoutExtension(fileName);
@@ -130,10 +118,6 @@ namespace OhtaTool.Plugin.Core
             return candidate;
         }
 
-        /// <summary>
-        /// Chép file vào &lt;moduleDir&gt;/&lt;subFolder&gt;/&lt;targetFileName&gt; (byte nguyên vẹn) và trả về đường dẫn tương đối
-        /// dạng "lisp/ten.lsp". Nếu file nguồn đã nằm trong thư mục tab thì không chép, chỉ trả đường dẫn tương đối.
-        /// </summary>
         public static string CopyIntoModule(string moduleDir, string sourcePath, string subFolder, string targetFileName, bool overwrite)
         {
             if (IsInsideDirectory(sourcePath, moduleDir))

@@ -6,10 +6,6 @@ using AiTool.Services;
 
 namespace AiTool.ViewModels
 {
-    /// <summary>
-    /// ViewModel cho Tab "AI" trên bảng OHTA TOOL: danh sách các tính năng AI (hiện tại là Photo to DXF),
-    /// đồng bộ live trạng thái hàng chờ từ PhotoToDxfViewModel.
-    /// </summary>
     public sealed class AiHubViewModel : INotifyPropertyChanged
     {
         public AiHubViewModel(string tieuDe, string moTa, string mauNhan, string thuMucModule)

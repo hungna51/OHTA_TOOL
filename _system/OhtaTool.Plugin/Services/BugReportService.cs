@@ -5,10 +5,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Liệt kê / đánh dấu đã xử lý báo lỗi (gửi: BugSender) qua Apps Script chung của Fname (ADR 0007).
-    /// Mọi hàm có gọi mạng: chỉ gọi từ luồng nền.
-    /// </summary>
     public static class BugReportService
     {
         public static string FnameDir => Path.Combine(CadCompat.GetRootDirectory() ?? "", "01_Fname");

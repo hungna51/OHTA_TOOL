@@ -27,7 +27,6 @@ pub struct TabDaChon {
     pub list_url: String,
 }
 
-/// Đi ngược từ thư mục exe / làm việc lên tới khi gặp thư mục con `06_Teams` (giống Program.TimThuMucTeams bên C#).
 pub fn tim_thu_muc_teams(bat_dau: &Path) -> Option<PathBuf> {
     let mut cur = Some(bat_dau);
     while let Some(dir) = cur {
@@ -139,15 +138,12 @@ fn chuoi_tab(t: &TabDaChon) -> String {
     .join("\n")
 }
 
-/// Số ô danh sách (ô 0 = danh sách đơn, là "tab đã chọn" cũ mà CLI / skill làm đơn dùng; ô 1 = danh sách báo giá).
 pub const SO_O_DS: usize = 2;
 
-/// Khoá registry riêng cho ô `o`: ô 0 giữ tên cũ (tương thích), ô khác thêm hậu tố.
 fn khoa_o(goc: &str, o: usize) -> String {
     if o == 0 { goc.to_string() } else { format!("{goc}_o{}", o + 1) }
 }
 
-/// Danh sách ở ô `o` và tên ngắn (mặc định tên tab).
 pub fn o_danh_sach(o: usize) -> Option<(TabDaChon, String)> {
     let t = if o == 0 { tab_chon() } else { doc_tab(&doc_reg(&khoa_o("tab_chon", o), "")) }?;
     let ten = doc_reg(&khoa_o("ds_ten", o), "");
@@ -155,7 +151,6 @@ pub fn o_danh_sach(o: usize) -> Option<(TabDaChon, String)> {
     Some((t, ten))
 }
 
-/// Ghi / bỏ danh sách ở ô `o` (ô 0 không bỏ được: CLI cần nó).
 pub fn ghi_o_danh_sach(o: usize, t: Option<&TabDaChon>) {
     match (o, t) {
         (0, Some(t)) => ghi_tab_chon(t),
@@ -168,7 +163,6 @@ pub fn ghi_ten_o(o: usize, ten: &str) {
     ghi_reg(&khoa_o("ds_ten", o), ten.trim());
 }
 
-/// Ô đang xem (nhớ qua lần mở app).
 pub fn o_dang_xem() -> usize {
     doc_reg("ds_xem", "0").parse::<usize>().unwrap_or(0).min(SO_O_DS - 1)
 }
@@ -177,7 +171,6 @@ pub fn set_o_dang_xem(o: usize) {
     ghi_reg("ds_xem", &o.to_string());
 }
 
-/// Bật thông báo cho danh sách ở ô `o` (mặc định bật).
 pub fn thong_bao_o(o: usize) -> bool {
     doc_reg(&khoa_o("tb_bat", o), "1") != "0"
 }
@@ -190,7 +183,6 @@ pub fn thu_muc_goc() -> String {
     doc_reg("thu_muc_goc", "")
 }
 
-/// Thư mục đơn hoàn thành (kho, chỉ đọc), nhiều đường dẫn cách nhau ";".
 pub fn thu_muc_hoan_thanh() -> String {
     doc_reg("thu_muc_hoan_thanh", "")
 }

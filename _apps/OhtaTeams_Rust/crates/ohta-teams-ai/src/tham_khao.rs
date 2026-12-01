@@ -1,6 +1,3 @@
-//! Đơn tham khảo (参考) — spec `_docs/specs/2026-11-30-don-tham-khao.md`: nhận mã trong 注意, truy đơn gốc trong kho
-//! "Thư mục đơn hoàn thành" (chỉ đọc), so từng tấm, người chốt repeat / làm mới. Trạng thái: `ai\tham_khao.json`.
-//! Đọc / đổi DXF và ghép PDF nằm ở `ve_dxf\tham_khao.py`.
 
 use crate::ai_don::{self, chay_lenh, doc_chi_tiet, doc_tiep_nhan, ghi_an_toan, ghi_chi_tiet_don, kiem_python, thu_muc_ve_dxf};
 use crate::intake::{thu_tu_bango, TiepNhan};
@@ -18,13 +15,11 @@ pub const GIONG: &str = "giong";
 pub const KHAC: &str = "khac";
 pub const KHONG_RO: &str = "khong_ro";
 
-/// Đơn được nêu trong 注意.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DonNeu {
     pub ma: String,
     pub thu_muc: Option<PathBuf>,
-    /// Đơn được nêu là đơn repeat (có -rp.csv)
     pub la_repeat: bool,
     pub loi: Vec<String>,
 }
@@ -39,7 +34,6 @@ pub struct UngVien {
     pub ket_qua: String,
     pub khac: Vec<String>,
     pub khong_ro: Vec<String>,
-    /// Thông số đơn mới không ghi → lấy theo đơn gốc, chờ người xác nhận
     pub de_xuat: Vec<String>,
 }
 
@@ -49,12 +43,9 @@ pub struct TamSo {
     pub khoa: String,
     pub ten: String,
     pub q: String,
-    /// Thông số đã so; đổi sau khi chốt thì phải chốt lại
     pub dau_van: String,
     pub ung_vien: Vec<UngVien>,
-    /// "" (chưa chốt) | repeat | moi
     pub quyet: String,
-    /// Tên tấm gốc khi repeat
     pub chon: String,
 }
 
@@ -64,11 +55,8 @@ pub struct ThamKhao {
     pub chu_y: String,
     pub don_neu: Vec<DonNeu>,
     pub tam: Vec<TamSo>,
-    /// Chuyện phải người xem: không thấy đơn gốc, có thể nhầm mã, dữ liệu đơn gốc lỗi
     pub can_xem: Vec<String>,
-    /// Lý do người bỏ qua `can_xem` (trống = chưa bỏ qua)
     pub bo_qua: String,
-    /// Mốc ghi các tệp đầu ra (ticks) — khác đi tức là người đã sửa, không ghi đè
     pub moc: std::collections::BTreeMap<String, i64>,
 }
 
@@ -76,7 +64,6 @@ fn rx(o: &'static OnceLock<Regex>, s: &str) -> &'static Regex {
     o.get_or_init(|| Regex::new(s).unwrap())
 }
 
-/// Mã đơn được nêu trong 注意, theo thứ tự, không lặp. Số sau 見積 / 前回 không phải đơn tham khảo.
 pub fn ma_tham_khao(chu_y: &str) -> Vec<String> {
     static BO: OnceLock<Regex> = OnceLock::new();
     static TRUOC: OnceLock<Regex> = OnceLock::new();
@@ -84,7 +71,6 @@ pub fn ma_tham_khao(chu_y: &str) -> Vec<String> {
     static MA: OnceLock<Regex> = OnceLock::new();
     const M: &str = r"[A-Z]?[0-9]{5,6}(?:-[0-9]+)?";
     const CACH: &str = r"[ \t\u{3000}、,・/]";
-    // chữ toàn dạng (０-９ Ａ-Ｚ －) về ASCII
     let s: String = chu_y
         .chars()
         .map(|c| match c {
@@ -112,7 +98,6 @@ pub fn ma_tham_khao(chu_y: &str) -> Vec<String> {
     ra
 }
 
-/// Thư mục tên đúng `ma` dưới các gốc, tối đa 3 cấp.
 pub fn tim_thu_muc(goc: &[PathBuf], ma: &str) -> Option<PathBuf> {
     let mut muc: Vec<PathBuf> = goc.to_vec();
     for _ in 0..3 {
@@ -130,13 +115,10 @@ pub fn tim_thu_muc(goc: &[PathBuf], ma: &str) -> Option<PathBuf> {
     None
 }
 
-/// Mã đơn của tên tấm: `121703-1` → `121703`, `131304-1-2` → `131304-1`.
 fn don_cua_tam(ten: &str) -> &str {
     ten.rsplit_once('-').map(|x| x.0).unwrap_or(ten)
 }
 
-/// Thư mục có thể là đơn gốc của tấm `ten`: theo mã đơn trong tên (121703-1 → 121703). Mã đời cũ không có "-"
-/// (X1016097) mà không có thư mục cùng tên → mọi đơn trong kho có `<mã>-S.dxf` và `<mã>.csv` ghi tấm đó.
 pub fn tim_don_goc(kho: &[PathBuf], ten: &str) -> Vec<PathBuf> {
     if let Some(p) = tim_thu_muc(kho, don_cua_tam(ten)) {
         return vec![p];
@@ -174,7 +156,6 @@ pub fn ghi(tm: &Path, t: &ThamKhao) -> Result<(), String> {
     ghi_an_toan(&file_tham_khao(tm), serde_json::to_string_pretty(t).map_err(|e| e.to_string())?.as_bytes())
 }
 
-/// Chạy `tham_khao.py`, trả JSON dòng cuối; {"loi"} → Err.
 pub fn py(goc: &Path, ts: &[&str]) -> Result<Value, String> {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
@@ -210,7 +191,6 @@ fn bang(a: &str, b: &str) -> bool {
     }
 }
 
-/// Kích thước phẳng của tấm mới: td_x / td_y là số đơn thì lấy, không thì `kich_thuoc`.
 fn kich_moi(t: &TamAi) -> Vec<f64> {
     let mut k = match (t.td_x.trim().parse::<f64>(), t.td_y.trim().parse::<f64>()) {
         (Ok(x), Ok(y)) => vec![x, y],
@@ -220,7 +200,6 @@ fn kich_moi(t: &TamAi) -> Vec<f64> {
     k
 }
 
-/// Ø từng lỗ của tấm mới; None = có lỗ không phải lỗ tròn thường (dài, khoá, sara, ren) hoặc thiếu số.
 fn lo_moi(t: &TamAi) -> Option<Vec<f64>> {
     let l: Vec<Value> = serde_json::from_str(if t.lo_json.trim().is_empty() { "[]" } else { &t.lo_json }).ok()?;
     let mut ra = Vec::new();
@@ -239,7 +218,6 @@ fn mang_rong(s: &str) -> bool {
     matches!(s.trim(), "" | "[]" | "{}")
 }
 
-/// So tấm mới với một tấm gốc (JSON của `tham_khao.py --doc`). "giống" chỉ khi mọi thứ code so được đều khớp và không còn gì phải nhìn.
 pub fn so_tam(t: &TamAi, g: &Value) -> UngVien {
     let mut u = UngVien { ten: chuoi(g, "ten"), ..Default::default() };
     for (ten, moi, cu) in [("M", &t.m, chuoi(g, "M")), ("T", &t.t, chuoi(g, "T")), ("Z", &t.z, chuoi(g, "Z"))] {
@@ -300,7 +278,6 @@ fn dau_van(t: &TamAi) -> String {
     [&t.m, &t.t, &t.z, &t.q, &t.kich_thuoc, &t.td_x, &t.td_y, &t.lo_json, &t.goc, &t.khoet, &t.bien_dang].map(|s| s.trim()).join("|")
 }
 
-/// Đối chiếu đơn (chỉ đọc kho). Giữ quyết định cũ của tấm không đổi thông số. `chu_y` trống → lấy 注意 trong tiep_nhan.json.
 pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<ThamKhao, String> {
     let cu = doc(tm).unwrap_or_default();
     let tn = doc_tiep_nhan(tm).unwrap_or_default();
@@ -313,14 +290,11 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
         return Err("Chưa đặt Thư mục đơn hoàn thành (⚙ → Thư mục đơn).".into());
     }
     let mut ct = doc_chi_tiet(tm).ok_or("Chưa có ai\\chi_tiet.json — đọc bản vẽ trước rồi mới đối chiếu.")?;
-    // chuẩn hoá M / Z trước khi so: vẽ lại cũng chuẩn hoá, để sau thì dấu vân bảng tấm đổi và phải chốt lại
     ai_don::kiem_luat(goc, &mut ct, tm, &ai_don::ma_don_cua(tm))?;
     let mut kq = ThamKhao { chu_y, moc: cu.moc.clone(), ..Default::default() };
-    // (đơn được nêu, đơn gốc, thư mục gốc, JSON tấm)
     let mut nguon: Vec<(String, String, PathBuf, Value)> = Vec::new();
     for m in &ma {
         let mut d = DonNeu { ma: m.clone(), ..Default::default() };
-        // 130566-5: thư mục 130566-5, không có thì tấm -5 của 130566
         let mut chi_tam: Option<&str> = None;
         d.thu_muc = tim_thu_muc(kho, m).or_else(|| {
             let (g, _) = m.rsplit_once('-')?;
@@ -342,7 +316,6 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
         };
         let ds_loi = |j: &Value| j.get("loi").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>();
         d.loi = ds_loi(&j);
-        // công ty hai đơn đều biết mà khác → có thể người tạo đơn ghi nhầm mã
         let nghi_cong_ty = |j: &Value, can_xem: &mut Vec<String>| {
             let c = chuoi(j, "cong_ty");
             if !c.is_empty() && !tn.cong_ty_gia.trim().is_empty() && !bang(&c, &tn.cong_ty_gia) {
@@ -359,7 +332,6 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
             n
         };
         them(&mut nguon, &j, &tmd, &|ten| chi_tam.is_none_or(|c| c == ten));
-        // đơn repeat: nhảy thẳng theo tên tấm tới đơn gốc, không lần từng đời
         for r in j.get("rp").and_then(Value::as_array).into_iter().flatten() {
             d.la_repeat = true;
             let ten = chuoi(r, "ten");
@@ -417,19 +389,16 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
         kq.can_xem.push("Có thể nhầm mã: không tấm nào của đơn này giống tấm của đơn được nêu — hỏi lại người tạo đơn".into());
     }
     kq.can_xem.dedup();
-    // chuyện phải xem đổi thì lý do bỏ qua cũ không còn giá trị
     kq.bo_qua = if cu.can_xem == kq.can_xem { cu.bo_qua } else { String::new() };
     dong_bo_moi(tm, &kq)?;
     ghi(tm, &kq)?;
     Ok(kq)
 }
 
-/// Cờ `moi` của chi_tiet.json theo quyết định: repeat → không đánh số, không vẽ.
 fn dong_bo_moi(tm: &Path, k: &ThamKhao) -> Result<(), String> {
     let Some(mut ct) = doc_chi_tiet(tm) else { return Ok(()) };
     let mut doi = false;
     for (t, s) in ct.tam.iter_mut().zip(&k.tam) {
-        // chưa chốt: giữ cờ người đã đặt ở bảng tấm; chốt rồi (kể cả mở lại từ repeat) thì theo quyết định
         let moi = match s.quyet.as_str() {
             REPEAT => false,
             MOI => true,
@@ -446,7 +415,6 @@ fn dong_bo_moi(tm: &Path, k: &ThamKhao) -> Result<(), String> {
     Ok(())
 }
 
-/// Người chốt một tấm (`i` từ 0). Repeat phải chọn đúng một tấm gốc trong danh sách và số lượng hợp lệ.
 pub fn chot(tm: &Path, i: usize, quyet: &str, chon: &str) -> Result<ThamKhao, String> {
     let mut k = doc(tm).ok_or("Chưa đối chiếu đơn tham khảo.")?;
     let n = k.tam.len();
@@ -468,7 +436,6 @@ pub fn chot(tm: &Path, i: usize, quyet: &str, chon: &str) -> Result<ThamKhao, St
     Ok(k)
 }
 
-/// Người bỏ qua các mục `can_xem`, bắt buộc có lý do.
 pub fn bo_qua(tm: &Path, ly_do: &str) -> Result<ThamKhao, String> {
     if ly_do.trim().is_empty() {
         return Err("Ghi lý do bỏ qua.".into());
@@ -479,7 +446,6 @@ pub fn bo_qua(tm: &Path, ly_do: &str) -> Result<ThamKhao, String> {
     Ok(k)
 }
 
-/// Lý do chưa được vẽ / CAP / gửi; None = đơn không tham khảo gì hoặc đã chốt xong.
 pub fn chan(tm: &Path) -> Option<String> {
     let tn = doc_tiep_nhan(tm).unwrap_or_default();
     let k = doc(tm);
@@ -501,12 +467,10 @@ pub fn chan(tm: &Path) -> Option<String> {
     if !k.can_xem.is_empty() && k.bo_qua.is_empty() {
         return Some(format!("🔴 Đơn tham khảo {ds}: {} (xem rồi bỏ qua kèm lý do).", k.can_xem.join("; ")));
     }
-    // không có tấm gốc để so (đã bỏ qua) thì là tấm mới, khỏi chốt
     let con: Vec<String> = k.tam.iter().enumerate().filter(|(_, t)| t.quyet.is_empty() && !t.ung_vien.is_empty()).map(|(i, t)| format!("{}. {}", i + 1, t.ten)).collect();
     (!con.is_empty()).then(|| format!("Đơn tham khảo {ds}: chưa chốt repeat / làm mới cho {}.", con.join(", ")))
 }
 
-/// Dòng repeat của đơn: (tên tấm, số lượng, chỉ số tấm). Cùng tấm gốc, cùng 品番, cùng ghi chú (ngày giao…) thì cộng lại.
 pub fn dong_rp(ct: &ChiTiet, k: &ThamKhao) -> Vec<(String, u32, Vec<usize>)> {
     let mut ra: Vec<(String, u32, Vec<usize>)> = Vec::new();
     for (i, s) in k.tam.iter().enumerate().filter(|(_, s)| s.quyet == REPEAT) {
@@ -523,22 +487,18 @@ pub fn dong_rp(ct: &ChiTiet, k: &ThamKhao) -> Vec<(String, u32, Vec<usize>)> {
     ra
 }
 
-/// `<mã>-rp.csv`: UTF-8 BOM, không tiêu đề, giá trống (= lấy giá đơn gần nhất).
 pub fn csv_rp(dong: &[(String, u32, Vec<usize>)]) -> String {
     format!("\u{feff}{}", dong.iter().map(|d| format!("{},{},", d.0, d.1)).collect::<Vec<_>>().join("\r\n"))
 }
 
-/// Mọi tấm đều repeat (và có tấm).
 pub fn repeat_het(tm: &Path) -> bool {
     doc(tm).is_some_and(|k| !k.tam.is_empty() && k.tam.iter().all(|t| t.quyet == REPEAT))
 }
 
-/// Có tấm chốt repeat (một phần hoặc hoàn toàn).
 pub fn co_repeat(tm: &Path) -> bool {
     doc(tm).is_some_and(|k| k.tam.iter().any(|t| t.quyet == REPEAT))
 }
 
-/// Dòng thêm vào tin gửi check; không phải đơn tham khảo → "".
 pub fn tin(tm: &Path) -> String {
     let Some(k) = doc(tm) else { return String::new() };
     let mut d = Vec::new();
@@ -570,7 +530,6 @@ pub fn tin(tm: &Path) -> String {
     d.join("\n")
 }
 
-/// Các PDF phiếu / bản vẽ của đơn mới ở ai\goc, thứ tự như -番号.
 pub fn pdf_chinh(tm: &Path, tn: &TiepNhan) -> Vec<PathBuf> {
     let dir = ai_don::thu_muc_tep(tm);
     let mut ds: Vec<PathBuf> = thu_tu_bango(&tn.tep).iter().map(|t| dir.join(crate::intake::ten_an_toan(&t.ten))).filter(|p| p.is_file()).collect();
@@ -581,7 +540,6 @@ pub fn pdf_chinh(tm: &Path, tn: &TiepNhan) -> Vec<PathBuf> {
     ds
 }
 
-/// Việc cho `tham_khao.py --bango`.
 pub fn viec_bango(tm: &Path, ct: &ChiTiet, tn: &TiepNhan, k: &ThamKhao, ra: &Path) -> Value {
     let nhan: Vec<Value> = k
         .tam
@@ -608,7 +566,6 @@ pub fn viec_bango(tm: &Path, ct: &ChiTiet, tn: &TiepNhan, k: &ThamKhao, ra: &Pat
     json!({"ra": ra, "trang_chinh": pdf_chinh(tm, tn), "nhan": nhan, "tham_khao": tk})
 }
 
-/// Chỗ ghi `f` mà không đè bản người: chưa có / còn đúng mốc lần ghi trước → `f`, không thì "<tên> (2)".
 pub fn cho_ghi(f: &Path, moc: i64) -> PathBuf {
     if !f.exists() || moc_tep(f) == moc {
         return f.to_path_buf();
@@ -641,7 +598,6 @@ mod tests {
         assert_eq!(m("参考124899　現場：12mmは材料をひっくり返して切断。"), "124899");
         assert_eq!(m("見積No,081117-20\n110900 図面参考"), "110900");
         assert_eq!(m("見積No,081022-8　参考111885"), "111885");
-        // không phải đơn tham khảo
         assert_eq!(m("前回113832で貼り付けされていなかったとご指摘がありました\n120177 図面参考"), "120177");
         assert_eq!(m("見積No,081112-17"), "");
         assert_eq!(m("参考見積No,080526-16"), "");
@@ -673,7 +629,6 @@ mod tests {
         assert_eq!(khac(&|t| t.q = String::new()), KHONG_RO);
         assert_eq!(khac(&|t| { t.khong_chac.insert("M".into()); }), KHONG_RO);
         assert_eq!(khac(&|t| t.td_x = "100-V-50".into()), KHONG_RO);
-        // Q không tham gia so sánh
         assert_eq!(khac(&|t| t.q = "3".into()), GIONG);
     }
 
@@ -692,7 +647,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ohta_tk_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("ai")).unwrap();
-        assert!(chan(&dir).is_none()); // đơn thường
+        assert!(chan(&dir).is_none());
         ai_don::ghi_tiep_nhan_don(&dir, &TiepNhan { chu_y: "参考128125".into(), ..Default::default() }).unwrap();
         ghi_chi_tiet_don(&dir, &ChiTiet { tam: vec![tam()], ..Default::default() }).unwrap();
         assert!(chan(&dir).unwrap().contains("chưa đối chiếu"));
@@ -709,10 +664,8 @@ mod tests {
         assert!(chan(&dir).is_none() && repeat_het(&dir));
         assert!(!doc_chi_tiet(&dir).unwrap().tam[0].moi);
         assert!(tin(&dir).contains("Repeat: 121703-1 ×10"));
-        // đổi lại làm mới → được đánh số, vẽ lại
         chot(&dir, 0, MOI, "").unwrap();
         assert!(doc_chi_tiet(&dir).unwrap().tam[0].moi && !repeat_het(&dir));
-        // bảng tấm đổi / 注意 đổi → chặn lại
         ghi_chi_tiet_don(&dir, &ChiTiet { tam: vec![TamAi { q: "3".into(), ..tam() }], ..Default::default() }).unwrap();
         assert!(chan(&dir).unwrap().contains("Bảng tấm đã đổi"));
         ai_don::ghi_tiep_nhan_don(&dir, &TiepNhan { chu_y: "参考1234567".into(), ..Default::default() }).unwrap();
@@ -735,15 +688,15 @@ mod tests {
             d
         };
         let goc = don("90770-2", "X1016097", true);
-        don("131000", "X1016097", false); // không có bản vẽ S: không phải đơn gốc
+        don("131000", "X1016097", false);
         don("131001", "X10160970", true);
         let k = [kho.clone()];
         assert_eq!(tim_don_goc(&k, "X1016097"), vec![goc.clone()]);
         assert!(tim_don_goc(&k, "49636").is_empty());
-        assert!(tim_don_goc(&k, "99999-1").is_empty()); // tên có mã đơn: chỉ tìm đúng thư mục đó
+        assert!(tim_don_goc(&k, "99999-1").is_empty());
         assert_eq!(tim_don_goc(&k, "90770-2-1"), vec![goc.clone()]);
         don("131002", "X1016097", true);
-        assert_eq!(tim_don_goc(&k, "X1016097").len(), 2); // hai đơn cùng nhận → người xem, không đoán
+        assert_eq!(tim_don_goc(&k, "X1016097").len(), 2);
         std::fs::remove_dir_all(&kho).unwrap();
     }
 

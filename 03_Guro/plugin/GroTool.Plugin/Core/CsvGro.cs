@@ -6,26 +6,16 @@ using System.Text;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Một lần sửa một dòng CSV. Trường null = GIỮ NGUYÊN ô cũ.</summary>
     public sealed class SuaCsv
     {
-        /// <summary>Bango lúc quét — dùng để TÌM dòng (trước khi đổi số).</summary>
         public string GocBango { get; set; }
         public string BangoMoi { get; set; }
         public string Q { get; set; }
         public string M { get; set; }
         public string T { get; set; }
-        /// <summary>Cột V (GC). "" = tấm đơn (xoá cột V); null = giữ nguyên.</summary>
         public string GC { get; set; }
     }
 
-    /// <summary>
-    /// File CSV mà GRO ghi ra: mỗi dòng
-    ///     &lt;tên&gt;-&lt;bango&gt;,Q,M,T,&lt;tên&gt;-[,V]
-    /// V = "m" (bẻ) / "k" (vát) / "*" (từ 2 loại gia công khác nhau trở lên), tấm đơn thì không có cột V.
-    /// Ghi lại đúng kiểu GRO ghi (gro--csv-ghi-de): UTF-8 có BOM, mỗi dòng kết thúc CRLF.
-    /// Không phụ thuộc ZWCAD.
-    /// </summary>
     public sealed class CsvGro
     {
         public const int CotN = 0, CotQ = 1, CotM = 2, CotT = 3, CotX = 4, CotV = 5;
@@ -38,16 +28,11 @@ namespace ZwCadPlugin.Core
             string s = GiaiMa(data ?? new byte[0]);
             foreach (string d in s.Replace("\r\n", "\n").Split('\n'))
                 csv.Dong.Add(d);
-            // dong rong cuoi do CRLF cuoi file sinh ra
             while (csv.Dong.Count > 0 && csv.Dong[csv.Dong.Count - 1].Length == 0)
                 csv.Dong.RemoveAt(csv.Dong.Count - 1);
             return csv;
         }
 
-        /// <summary>
-        /// GRO/BG ghi UTF-8 có BOM (mục 7). File rất cũ ghi bằng write-line theo codepage
-        /// máy (CP932) — không phải UTF-8 hợp lệ thì đọc theo CP932.
-        /// </summary>
         private static string GiaiMa(byte[] b)
         {
             if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF)
@@ -75,14 +60,12 @@ namespace ZwCadPlugin.Core
 
         public static string[] Tach(string dong) => (dong ?? string.Empty).Split(',');
 
-        /// <summary>Bango của một dòng = đoạn số cuối của cột N; không đọc được thì null.</summary>
         public static string BangoCua(string dong)
         {
             string n = Tach(dong)[CotN].Trim();
             return GroText.TryDocBangoCuoi(n, out string b) ? b : null;
         }
 
-        /// <summary>Chỉ số dòng có bango này, -1 nếu không có.</summary>
         public int TimDong(string bango)
         {
             if (string.IsNullOrWhiteSpace(bango)) return -1;
@@ -92,11 +75,6 @@ namespace ZwCadPlugin.Core
             return -1;
         }
 
-        /// <summary>
-        /// Chỉ số các dòng có bango KHÔNG còn trong <paramref name="bangoTrenBanVe"/> — tấm đã
-        /// xoá khỏi bản vẽ mà CSV vẫn giữ dòng (mục 106). Dòng không đọc được bango (trống,
-        /// dòng lạ) KHÔNG bao giờ bị coi là thừa.
-        /// </summary>
         public List<int> DongThua(IEnumerable<string> bangoTrenBanVe)
         {
             var co = new HashSet<string>((bangoTrenBanVe ?? Enumerable.Empty<string>())
@@ -111,11 +89,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>
-        /// Dòng CSV mới ĐÚNG kiểu c:gro ghi (mục 107):
-        ///     &lt;don&gt;-&lt;bango&gt;,Q,M,T,&lt;don&gt;-[,V]
-        /// don = TenDon(DWGNAME). V chỉ thêm khi có gia công (tấm đơn: 5 cột, không dấu phẩy cuối).
-        /// </summary>
         public static string TaoDong(string don, string bango, string q, string m, string t, string gc)
         {
             var f = new List<string>
@@ -129,11 +102,6 @@ namespace ZwCadPlugin.Core
             return string.Join(",", f);
         }
 
-        /// <summary>
-        /// Cột M của CSV theo quy tắc gro--fields: T &gt; 3.2 -&gt; SS400, còn lại SPHC.
-        /// KHÁC F-name (ngưỡng &gt;= 4.5 của lệnh FN) nên KHÔNG chép M của F-name khi nó là
-        /// SS400 / SPHC. M của F-name là vật liệu khác (tấm CPL "ムキ 縞板", SUS...) thì giữ.
-        /// </summary>
         public static string VatLieuCsv(string t, string mFname)
         {
             string m = (mFname ?? string.Empty).Trim();
@@ -146,10 +114,6 @@ namespace ZwCadPlugin.Core
             return v > 3.2 + 1e-9 ? "SS400" : "SPHC";
         }
 
-        /// <summary>
-        /// Định dạng T mẫu của file: T của dòng đầu tiên có số (lisp ghi (rtos v 2 2): "6.00"
-        /// hoặc "6" tuỳ DIMZIN của máy). File chưa có dòng nào thì "0.00".
-        /// </summary>
         public string MauT()
         {
             foreach (string d in Dong)
@@ -162,10 +126,6 @@ namespace ZwCadPlugin.Core
             return "0.00";
         }
 
-        /// <summary>
-        /// Chèn dòng theo thứ tự bango TĂNG DẦN (GRO ghi CSV theo thứ tự bango): đặt trước dòng
-        /// đầu tiên có bango lớn hơn; không có thì nối cuối. Trả về chỉ số đã chèn.
-        /// </summary>
         public int ChenTheoBango(string dong)
         {
             int moi = int.TryParse(BangoCua(dong), out int n) ? n : int.MaxValue;
@@ -181,7 +141,6 @@ namespace ZwCadPlugin.Core
             return Dong.Count - 1;
         }
 
-        /// <summary>Xoá các dòng theo chỉ số (thứ tự / trùng lặp không quan trọng). Thứ tự các dòng còn lại giữ nguyên.</summary>
         public void XoaDong(IEnumerable<int> chiSo)
         {
             foreach (int i in (chiSo ?? Enumerable.Empty<int>()).Distinct().OrderByDescending(x => x))
@@ -190,7 +149,6 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>Cột V (gia công) của dòng; tấm đơn / không có cột thì "".</summary>
         public string LayGC(int i)
         {
             string[] f = Tach(Dong[i]);
@@ -209,11 +167,6 @@ namespace ZwCadPlugin.Core
             return f.Length > CotT ? f[CotT].Trim() : string.Empty;
         }
 
-        /// <summary>
-        /// Áp một loạt sửa. TÌM TẤT CẢ các dòng theo bango GỐC trước rồi mới sửa — nên đổi
-        /// chéo số (3 &lt;-&gt; 5) vẫn đúng. Thứ tự dòng trong file giữ nguyên.
-        /// </summary>
-        /// <returns>Số dòng đã sửa.</returns>
         public int ApDung(IList<SuaCsv> ds, List<string> canhBao)
         {
             var viTri = new List<KeyValuePair<int, SuaCsv>>();
@@ -237,7 +190,6 @@ namespace ZwCadPlugin.Core
                 Dong[kv.Key] = string.Join(",", f);
             }
 
-            // Doi so co the dung mot dong CSV KHONG co tren ban ve (tam da xoa) cung so.
             foreach (var g in Dong.Select((d, i) => new { b = BangoCua(d), i })
                                   .Where(x => x.b != null)
                                   .GroupBy(x => x.b)
@@ -247,10 +199,6 @@ namespace ZwCadPlugin.Core
             return viTri.Count;
         }
 
-        /// <summary>
-        /// Các mã gia công (cột V / GC), theo thứ tự hiển thị. Trống = tấm đơn.
-        /// m, k, * do GRO tự ghi; s, t, r người dùng ghi tay trong bảng DST.
-        /// </summary>
         public static readonly string[] MaGC = { "m", "k", "*", "s", "t", "r" };
 
         public static string TenGC(string ma)
@@ -268,22 +216,15 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>Gợi ý ngắn cho ô nhập GC.</summary>
         public static string GoiYGC => "để trống = tấm đơn; " +
             string.Join(", ", MaGC.Select(m => m + " = " + TenGC(m)));
 
-        /// <summary>GC hợp lệ: trống hoặc MỘT mã trong MaGC. Không phân biệt hoa thường.</summary>
         public static bool LaGCHopLe(string gc)
         {
             string v = ChuanHoaGC(gc);
             return v.Length == 0 || MaGC.Contains(v);
         }
 
-        /// <summary>
-        /// Dòng thống kê MỘT DÒNG cho thanh dưới bảng: "Tổng 81 │ Đơn 60 │ m 10 · k 5 │ Lỗi 3 │ Cô đơn 0".
-        /// Chỉ liệt kê mã gia công có ít nhất 1 tấm để dòng luôn ngắn. chiTiet = bản đầy đủ
-        /// nhiều dòng (tên từng loại) để làm tooltip.
-        /// </summary>
         public static string ThongKe(IEnumerable<string> gcs, int loi, int coDon, out string chiTiet)
         {
             var ds = gcs.Select(ChuanHoaGC).ToList();
@@ -309,10 +250,6 @@ namespace ZwCadPlugin.Core
 
         public static string ChuanHoaGC(string gc) => (gc ?? string.Empty).Trim().ToLowerInvariant();
 
-        /// <summary>
-        /// Đặt cột V đúng kiểu GRO ghi: tấm đơn thì dòng KHÔNG có cột V (5 cột, không có dấu
-        /// phẩy cuối), có gia công thì thêm cột thứ 6.
-        /// </summary>
         private static string[] DatGC(string[] f, string v, int dong, List<string> canhBao)
         {
             var ds = f.ToList();
@@ -331,11 +268,6 @@ namespace ZwCadPlugin.Core
             return ds.ToArray();
         }
 
-        /// <summary>
-        /// Ghi T theo ĐÚNG kiểu của ô cũ: lisp ghi bằng (rtos v 2 2) nên ra "6.00" hoặc "6"
-        /// tuỳ biến DIMZIN của máy. Ô cũ có N chữ số lẻ thì giữ N; không có dấu chấm thì
-        /// ghi gọn nhất (bỏ số 0 thừa, tối đa 2 số lẻ).
-        /// </summary>
         public static string DinhDangT(string tMoi, string tCu)
         {
             string s = (tMoi ?? string.Empty).Trim().Replace(',', '.');
@@ -348,12 +280,6 @@ namespace ZwCadPlugin.Core
             return v.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>
-        /// Tên "đơn" của bản vẽ, y như lisp:
-        ///     (vl-string-right-trim "- S A s a . d f x g w" (getvar "DWGNAME"))
-        /// tức là cắt khỏi ĐUÔI mọi ký tự thuộc tập {- space S A s a . d f x g w}.
-        /// File CSV = DWGPREFIX + tên đơn + ".csv".
-        /// </summary>
         public static string TenDon(string dwgName)
         {
             return (dwgName ?? string.Empty).TrimEnd("- SAsa.dfxgw".ToCharArray());

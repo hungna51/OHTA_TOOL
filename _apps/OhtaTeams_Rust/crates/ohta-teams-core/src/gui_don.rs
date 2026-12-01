@@ -1,5 +1,3 @@
-//! Gửi đơn: người phụ trách được tag, đếm tấm theo CSV, cột đổi khi gửi hoàn thành.
-//! Bảng người phụ trách dùng chung mọi máy ở 06_Teams\data\nguoi_phu_trach.json — tên người thật, không lên git.
 
 use crate::edit_order::{gia_tri_form, giong_nhau, GiaTriSua};
 use crate::models::{CotList, DonTeams};
@@ -8,7 +6,6 @@ use chrono::{DateTime, Local, TimeZone};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Khoá của dòng "Công ty GURO" trong bảng (các khoá khác là lựa chọn của cột 担当者).
 pub const KHOA_GURO: &str = "@GURO";
 pub const COT_SO_LUONG: &str = "SỐ LƯỢNG BẢN VẼ";
 pub const COT_TAM_DON: &str = "GURO - TẤM ĐƠN";
@@ -42,7 +39,6 @@ pub fn la_guro(cots: &[CotList], d: &DonTeams) -> bool {
     chu_cot(cots.iter().find(|c| c.tieu_de == "CÔNG TY"), d).eq_ignore_ascii_case("GURO")
 }
 
-/// Người tag khi gửi hoàn thành: theo 担当者, đơn GURO cộng thêm dòng GURO; ai trùng chỉ một lần.
 pub fn nguoi_hoan_thanh(b: &BangPhuTrach, cots: &[CotList], d: &DonTeams) -> Vec<String> {
     let guro = if la_guro(cots, d) { b.get(KHOA_GURO) } else { None };
     let mut ra: Vec<String> = Vec::new();
@@ -66,8 +62,6 @@ impl DemTam {
     }
 }
 
-/// Đếm dòng tấm của `<mã>.csv`: cột 6 có mã gia công → tấm gia công. CSV Guro không có dòng tiêu đề nên nhận
-/// tiêu đề bằng cột số lượng không phải số.
 /// shortcut: không đọc ô có dấu ngoặc kép, hai loại CSV của OHTA không dùng.
 pub fn dem_tam(csv: &[u8]) -> DemTam {
     let mut k = DemTam::default();
@@ -117,7 +111,6 @@ fn hien(v: &GiaTriSua) -> String {
     }
 }
 
-/// Cột đổi khi gửi hoàn thành (bỏ qua cột đã đúng) và dòng "cột: cũ → mới" cùng thứ tự.
 pub fn tinh_hoan_thanh(cots: &[CotList], d: &DonTeams, dem: Option<DemTam>, ngay: DateTime<Local>) -> (Vec<(CotList, GiaTriSua)>, Vec<String>) {
     let mut muon: Vec<(&CotList, GiaTriSua)> = Vec::new();
     let cot = |t: &str| cots.iter().find(|c| c.tieu_de == t);
@@ -192,7 +185,6 @@ mod tests {
     fn dem_hai_loai_csv() {
         let co_tieu_de = "\u{feff}エクスポート用,数量,材質,板厚,noと安全,曲げ,X\r\n1-1,5,SUS,6.0,1-,,88\r\n1-2,5,SUS,6.0,1-,r,9\r\n\r\n";
         assert_eq!(dem_tam(co_tieu_de.as_bytes()), DemTam { tam_don: 1, gia_cong: 1 });
-        // Guro: không tiêu đề, dòng đầu cũng là tấm; tấm đơn có thể chỉ 5 cột
         assert_eq!(dem_tam(b"2-1,1,SS400,6,2-,m\r\n2-2,2,SS400,6,2-\r\n2-3,2,SS400,6,2-,\r\n"), DemTam { tam_don: 2, gia_cong: 1 });
         assert_eq!(dem_tam(b""), DemTam::default());
     }
@@ -214,9 +206,8 @@ mod tests {
         assert_eq!(lay("tt").unwrap(), "Câu hỏi - xác nhận, Đã hoàn thành");
         assert_eq!(lay("ng").unwrap(), "30/11/2026");
         assert_eq!((lay("hoa"), lay("td"), lay("gc")), (Some("85".into()), Some("76".into()), Some("9".into())));
-        assert_eq!(lay("thuong"), None); // cột trùng tên chữ thường: không đụng
+        assert_eq!(lay("thuong"), None);
         assert_eq!(doi.len(), bao.len());
-        // không phải GURO: không ghi tấm đơn / gia công; cột đã đúng thì bỏ qua
         let mut d = don("OTK", &["Đã hoàn thành"]);
         d.tho.insert("hoa".into(), json!(85.0));
         let (doi, _) = tinh_hoan_thanh(&cots(), &d, dem, ngay);

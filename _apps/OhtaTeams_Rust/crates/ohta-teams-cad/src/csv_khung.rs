@@ -1,6 +1,3 @@
-//! Port 1:1 phần quét khung của CSVTOOL (07_CSV): `QuetKhungCad` (đọc bản vẽ — ở đây qua CadCraft),
-//! `PhanTichKhung.DocFnameDim` / `Rtos` / `ExportA2b` và `ThongTinTamParser` (bóc MTEXT).
-//! Kết quả N, M, T, Q, X, Y phải giống bản C# (so golden với data\<đơn>-data.csv).
 
 use cadcraft_doc::{entity_bounds, DimKind, Drawing, EntityKind};
 
@@ -54,7 +51,6 @@ fn cung_lop(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
-// ---------- Đọc bản vẽ (QuetKhungCad) ----------
 
 fn dinh_khung(k: &EntityKind) -> Option<(Vec<(f64, f64)>, bool)> {
     match k {
@@ -64,7 +60,6 @@ fn dinh_khung(k: &EntityKind) -> Option<(Vec<(f64, f64)>, bool)> {
     }
 }
 
-/// TatCaKhung: polyline trên lớp khung, ≥ 4 đỉnh, kín hoặc đỉnh đầu ≈ đỉnh cuối.
 pub fn tat_ca_khung(d: &Drawing, lop_khung: &str) -> Vec<u64> {
     d.model
         .iter()
@@ -80,7 +75,6 @@ pub fn tat_ca_khung(d: &Drawing, lop_khung: &str) -> Vec<u64> {
         .collect()
 }
 
-/// DIMDEC thực của dim: override trên dim → kiểu dim → 4 (mặc định AutoCAD).
 fn dimdec(d: &Drawing, dim: &cadcraft_doc::Dimension) -> i32 {
     if let Some(v) = dim.overrides.get("decimals").and_then(|v| v.as_i64()) {
         return v as i32;
@@ -88,7 +82,6 @@ fn dimdec(d: &Drawing, dim: &cadcraft_doc::Dimension) -> i32 {
     d.dim_style(&dim.style).map(|s| s.decimals as i32).unwrap_or(4)
 }
 
-/// DoDaiDim: số đo -1 (bản vẽ chưa regen) hoặc thiếu nhóm 42 (DXF do ve.py ghi → đọc ra 0) → dim thẳng tự tính từ 2 điểm gốc.
 fn do_dai_dim(dim: &cadcraft_doc::Dimension) -> f64 {
     let m = dim.measurement;
     if m > 0.0 {
@@ -102,8 +95,6 @@ fn do_dai_dim(dim: &cadcraft_doc::Dimension) -> f64 {
     }
 }
 
-/// Hộp bao như GeometricExtents của CAD. Chữ đo bằng font thật (entity_bounds của doc chỉ ước lượng bề rộng);
-/// dim = hợp các đối tượng trong khối *D của nó (entity_bounds của dim cộng thêm lề, làm dim "lọt" ra ngoài khung).
 pub(crate) fn hop(d: &Drawing, e: &cadcraft_doc::Entity) -> cadcraft_doc::geom::Bounds2 {
     match &e.kind {
         EntityKind::Text(t) => cadcraft_render::place_text_entity(d, t, &t.value).1,
@@ -128,7 +119,6 @@ pub(crate) fn hop(d: &Drawing, e: &cadcraft_doc::Entity) -> cadcraft_doc::geom::
     }
 }
 
-/// Quet: mỗi khung + mọi TEXT/MTEXT/DIMENSION nằm trọn trong hộp khung; kèm $DIMZIN của bản vẽ.
 pub fn quet(d: &Drawing, khung: &[u64]) -> (Vec<KhungTho>, i32) {
     let dimzin = d.header.i64("DIMZIN", 8) as i32;
     let mut doi_tuong: Vec<((f64, f64, f64, f64), Result<TextTho, DimTho>)> = Vec::new();
@@ -155,7 +145,6 @@ pub fn quet(d: &Drawing, khung: &[u64]) -> (Vec<KhungTho>, i32) {
             }
             _ => continue,
         };
-        // hộp chữ đo bằng font thật như GeometricExtents của CAD; entity_bounds của doc chỉ ước lượng bề rộng chữ
         let b = hop(d, e);
         if !b.min.x.is_finite() || !b.max.x.is_finite() {
             continue;
@@ -191,9 +180,7 @@ pub fn quet(d: &Drawing, khung: &[u64]) -> (Vec<KhungTho>, i32) {
     (ra, dimzin)
 }
 
-// ---------- Bóc MTEXT (ThongTinTamParser) ----------
 
-/// MtextPhang: bỏ mã định dạng giữa dòng và ngoặc nhóm, chỉ giữ font đầu tiên cho cả khối.
 pub fn mtext_phang(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut sb = String::new();
@@ -251,7 +238,6 @@ pub fn mtext_phang(s: &str) -> String {
     }
 }
 
-/// BoBocMtext: \P → xuống dòng, bỏ khối "{\...;" đầu và "}" cuối.
 pub fn bo_boc_mtext(txt: &str) -> String {
     let mut t = txt.replace("\\P", "\n");
     if t.chars().count() > 2 && t.starts_with("{\\") {
@@ -265,13 +251,11 @@ pub fn bo_boc_mtext(txt: &str) -> String {
     t
 }
 
-/// TachDong: nội dung thô của 1 TEXT/MTEXT → các dòng đã trim (' ', '\r').
 pub fn tach_dong(noi_dung: &str, la_mtext: bool) -> Vec<String> {
     let txt = if la_mtext { bo_boc_mtext(&mtext_phang(noi_dung)) } else { noi_dung.to_string() };
     txt.replace("\\P", "\n").split('\n').map(|p| p.trim_matches([' ', '\r']).to_string()).collect()
 }
 
-// ---------- PhanTichKhung ----------
 
 pub fn co_fname(k: &KhungTho) -> bool {
     k.text.iter().any(|t| cung_lop(&t.lop, LOP_FNAME))
@@ -291,7 +275,6 @@ pub fn so_dong_n(k: &KhungTho) -> usize {
         .sum()
 }
 
-/// DongFname: mọi dòng F-name của khung (MTEXT tách theo dòng, đã bỏ mã định dạng).
 pub fn dong_fname(k: &KhungTho) -> Vec<String> {
     k.text
         .iter()
@@ -304,11 +287,9 @@ pub fn la_khung_chu_thich(k: &KhungTho) -> bool {
     so_dong_n(k) >= 2
 }
 
-/// Rtos mode 2: soLe chữ số, làm tròn ra xa 0; DIMZIN bit 8 bỏ 0 cuối, bit 4 bỏ 0 đầu.
 pub fn rtos(v: f64, so_le: i32, dimzin: i32) -> String {
     let so_le = so_le.max(0);
     let p = 10f64.powi(so_le);
-    // Math.Round(v, n, AwayFromZero) của .NET: nhân, làm tròn nửa ra xa 0, chia
     let r = (v * p).round() / p;
     let mut s = format!("{r:.prec$}", prec = so_le as usize);
     if s == "-0" || s.starts_with("-0.") && s[1..].chars().all(|c| c == '0' || c == '.') {
@@ -327,7 +308,6 @@ pub fn rtos(v: f64, so_le: i32, dimzin: i32) -> String {
     s
 }
 
-/// export-string-a2b: chuỗi giữa lần gặp đầu của a và lần gặp b kế tiếp (tìm b từ sau ký tự đầu của a).
 pub fn export_a2b(s: &str, a: &str, b: &str) -> Option<String> {
     let i = if a.is_empty() { 0 } else { s.find(a)? };
     let bat_dau = i + a.len();
@@ -346,7 +326,6 @@ pub const LOI_KHONG_FNAME: &str = "Không tìm thấy F-name.";
 const LOI_ALIGNED_XIEN: &str = "2 dim Aligned không theo phương X và Y (cần 1 dim ngang, 1 dim đứng).";
 const LOI_SO_DIM: &str = "Sai số dim tổng (cần 2 dim, hoặc 1 dim phi).";
 
-/// DocFnameDim: F-name (N, M, T, Q) + dim tổng (X ≥ Y) của khung.
 pub fn doc_fname_dim(k: &KhungTho, lop_dim: &str, dimzin: i32) -> Result<TamXuat, String> {
     let fn_mtext: Vec<&TextTho> = k.text.iter().filter(|t| cung_lop(&t.lop, LOP_FNAME) && t.la_mtext).collect();
     let fn_text: Vec<&TextTho> = k.text.iter().filter(|t| cung_lop(&t.lop, LOP_FNAME) && !t.la_mtext).collect();
@@ -379,7 +358,6 @@ pub fn doc_fname_dim(k: &KhungTho, lop_dim: &str, dimzin: i32) -> Result<TamXuat
     } else if fn_text.len() >= 4 {
         for x in &fn_text {
             let s = x.noi_dung.as_str();
-            // vl-string-left-trim cắt theo tập ký tự
             let cat = |c1: char| s.trim_start_matches([c1, '=']).to_string();
             if s.starts_with("N=") {
                 n = Some(cat('N'));
@@ -439,7 +417,6 @@ pub fn doc_fname_dim(k: &KhungTho, lop_dim: &str, dimzin: i32) -> Result<TamXuat
     Ok(TamXuat { n, m, t, q, x: gx, y: gy, diem_x: k.min_x, diem_y: k.max_y, handle_khung: k.handle })
 }
 
-/// Mã đơn: tên file bỏ đuôi và đúng 1 hậu tố -a / -s (MaDon.TuTenFile).
 pub fn ma_don(ten_file: &str) -> String {
     let s = std::path::Path::new(ten_file).file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
     let l = s.to_lowercase();
@@ -480,7 +457,7 @@ mod tests {
         let dm = |l: f64| DimTho { lop: "1-xy".into(), co70: 32, do_dai: l, dimdec: 1, dx: 0.0, dy: 0.0 };
         let k = KhungTho { text: vec![tx("N=NN-1"), tx("M=SPHC"), tx("T=2.3"), tx("Q=10")], dim: vec![dm(700.0), dm(2260.04)], ..Default::default() };
         let t = doc_fname_dim(&k, LOP_DIM_MAC_DINH, 8).unwrap();
-        assert_eq!((t.n.as_str(), t.x.as_str(), t.y.as_str()), ("-1", "2260", "700")); // cắt theo tập ký tự như lisp
+        assert_eq!((t.n.as_str(), t.x.as_str(), t.y.as_str()), ("-1", "2260", "700"));
         assert_eq!(ma_don("131474-S.dxf"), "131474");
     }
 }

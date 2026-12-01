@@ -6,10 +6,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Đọc bản phát hành mới nhất trên GitHub và tải gói zip về (ADR 0004). Repo public nên không cần token.
-    /// Mọi hàm gọi mạng -> chạy ở luồng nền.
-    /// </summary>
     public static class GitHubReleaseClient
     {
         public const string Repo = "hungna51/OHTA_TOOL";
@@ -19,12 +15,10 @@ namespace OhtaTool.Plugin.Services
         {
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(timeoutSeconds) };
-            // GitHub API bắt buộc có User-Agent
             http.DefaultRequestHeaders.UserAgent.ParseAdd("OHTA_TOOL-Updater");
             return http;
         }
 
-        /// <summary>Bản mới nhất; null nếu repo chưa có Release nào hợp lệ. Lỗi mạng thì ném ngoại lệ.</summary>
         public static ReleaseInfo FetchLatest()
         {
             using (HttpClient http = NewClient(15))
@@ -39,10 +33,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Tải zip về %TEMP%, kiểm tra sha256 (nếu GitHub có cấp), giải nén ra thư mục tạm. Trả về thư mục đã giải nén.
-        /// Người gọi xoá thư mục cha (workDir) khi xong.
-        /// </summary>
         public static string DownloadAndExtract(ReleaseInfo release, string workDir)
         {
             if (string.IsNullOrWhiteSpace(release?.AssetUrl))
@@ -77,7 +67,6 @@ namespace OhtaTool.Plugin.Services
                 }
             }
 
-            // Zip đóng gói trong thư mục OHTA_TOOL/ (để cài tay giải nén cho gọn)
             string inner = Path.Combine(outDir, "OHTA_TOOL");
             return File.Exists(Path.Combine(inner, ReleaseManifest.RelativePath)) ? inner : outDir;
         }

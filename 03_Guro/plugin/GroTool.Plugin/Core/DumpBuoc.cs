@@ -5,12 +5,6 @@ using System.Text;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 171 (GĐ 0): file dump chung cho mọi bước — tổng quát hoá cơ chế đã cứu mục 170.
-    /// Mỗi bước ghi <c>%TEMP%\gro_&lt;buoc&gt;_dump.txt</c> (ghi đè mỗi lần chạy): các DÒNG,
-    /// mỗi dòng = loại (1 chữ / 1 từ) + TAB + các trường cách TAB. Phát lại ngoài CAD:
-    /// <c>dotnet run --project ZwCadPlugin.Tests -- phatlai &lt;buoc&gt; &lt;file&gt; [tham so]</c>.
-    /// </summary>
     public sealed class DumpBuoc
     {
         public string Buoc { get; }
@@ -29,7 +23,6 @@ namespace ZwCadPlugin.Core
             return this;
         }
 
-        /// <summary>Ghi file; trả đường dẫn hoặc null nếu lỗi (không được làm hỏng lệnh).</summary>
         public string Ghi(string duongDan = null)
         {
             try
@@ -41,7 +34,6 @@ namespace ZwCadPlugin.Core
             catch { return null; }
         }
 
-        /// <summary>Đọc file dump: danh sách mảng trường (phần tử 0 = loại). Bỏ dòng "#".</summary>
         public static List<string[]> Doc(string duongDan)
         {
             var ds = new List<string[]>();

@@ -7,9 +7,6 @@ using System.Windows.Media;
 
 namespace TeamsTool.Views
 {
-    /// <summary>
-    /// Bộ vector SVG nét phác tay kiểu Koboyo (viewBox="0 0 24 24", rules/05-icon-va-ui.md) — dùng chung cho OhtaTeams và tab CAD.
-    /// </summary>
     internal static class Ic
     {
         public const string Refresh = "M19.5,11.5 C19.3,7.3 15.9,4.2 11.7,4.3 C8.7,4.4 6.1,6.1 4.9,8.7 M4.5,4.9 L4.7,9.0 L8.8,8.7 M4.6,12.8 C5.0,16.9 8.4,19.8 12.5,19.7 C15.5,19.6 18.1,17.8 19.2,15.1 M19.5,19.1 L19.3,15.0 L15.2,15.3";
@@ -39,7 +36,6 @@ namespace TeamsTool.Views
         public const string Play = "M7.2,5.3 L18.4,12.0 L7.2,18.7 Z";
     }
 
-    /// <summary>Hệ thống thiết kế chung cho OhtaTeams và tab Teams CAD: bảng màu thoáng, nút viền sắc nét, icon vector Koboyo.</summary>
     internal static class KieuTeams
     {
         public static readonly Brush Nen = Mau("#F4F6F9");
@@ -53,7 +49,6 @@ namespace TeamsTool.Views
 
         public static Brush Mau(string hex) => (Brush)new BrushConverter().ConvertFromString(hex);
 
-        /// <summary>Icon vector đơn sắc theo khung 24x24, bo tròn đầu nét.</summary>
         public static UIElement Icon(string pathData, Brush stroke, double size = 14, double day = 1.8)
         {
             if (!_geo.TryGetValue(pathData, out Geometry g))
@@ -111,7 +106,6 @@ namespace TeamsTool.Views
             return t;
         }
 
-        /// <summary>Nút bo góc: chính = nền màu nhấn chữ trắng; phụ = nền trắng viền mảnh.</summary>
         public static Button Nut(string chu, Brush nen, RoutedEventHandler bam, bool chinh = true)
         {
             var b = new Button
@@ -132,7 +126,6 @@ namespace TeamsTool.Views
             return b;
         }
 
-        /// <summary>Nút bo góc kèm icon SVG nét mảnh Koboyo tự ăn màu chữ.</summary>
         public static Button NutIcon(string chu, string iconData, Brush nen, RoutedEventHandler bam, bool chinh = true, double coIcon = 14)
         {
             Brush mauChu = chinh ? Brushes.White : Mau("#243B53");
@@ -150,7 +143,6 @@ namespace TeamsTool.Views
             return b;
         }
 
-        /// <summary>Nút bán trong suốt trên thanh Header màu chàm (#22FFFFFF → hover #38FFFFFF).</summary>
         public static Button NutHeader(string chu, string iconData, RoutedEventHandler bam, string goiY = null)
         {
             var bd = new FrameworkElementFactory(typeof(Border), "Bd");
@@ -203,7 +195,6 @@ namespace TeamsTool.Views
             Margin = new Thickness(0, 0, 0, 10),
         };
 
-        /// <summary>Nút bánh răng trắng trên header, dùng vector Koboyo sắc nét ở mọi DPI.</summary>
         public static Button NutCaiDat(Brush mau, RoutedEventHandler bam)
         {
             var bd = new FrameworkElementFactory(typeof(Border), "Bd");

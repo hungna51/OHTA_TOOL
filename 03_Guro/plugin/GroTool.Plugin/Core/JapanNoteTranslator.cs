@@ -11,28 +11,13 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Từ điển tra cứu và dịch thuật ghi chú tiếng Nhật sang tiếng Việt trong thông tin tấm gia công.
-    /// Hỗ trợ cả ký tự Katakana nửa độ rộng (half-width, vd: ｹｶﾞｷ線), đủ độ rộng (full-width, vd: ケガキ線)
-    /// và mã thoát Unicode DXF (vd: \U+FF79\U+FF9E\U+FF7F\U+7DDA).
-    /// Có thể lưu trữ qua Windows Registry HKCU\Software\OFT_Lisp\JapanNoteDictionary
-    /// và đồng bộ trực tuyến từ Google Sheet công khai (Cột 1: Tiếng Nhật, Cột 2: Tiếng Việt).
-    /// Hỗ trợ đồng bộ 2 chiều (tải về từ Sheet và đẩy lên Sheet qua Apps Script Web App).
-    /// </summary>
     public static class JapanNoteTranslator
     {
-        /// <summary>
-        /// Khoá registry của từ điển + cài đặt đồng bộ. Mục 158: KHÔNG còn là const — bộ test
-        /// (ZwCadPlugin.Tests) đổi sang khoá riêng "..._Test" trước khi chạy, vì ResetToDefaults /
-        /// SyncFromGoogleSheet / SetAutoUpload / SetScriptUrl trong test từng XOÁ từ điển thật và
-        /// ghi đè cài đặt của người dùng.
-        /// </summary>
         public static string RegSubKey { get; set; } = @"Software\OFT_Lisp\JapanNoteDictionary";
         public const string RegKeySheetUrl = "__SheetUrl";
         public const string RegKeyScriptUrl = "__ScriptUrl";
         public const string RegKeyAutoSync = "__AutoSync";
         public const string RegKeyAutoUpload = "__AutoUpload";
-        /// <summary>Mục 197: ngày tải Google Sheet thành công gần nhất (yyyy-MM-dd).</summary>
         public const string RegKeyLastSync = "__LastSync";
 
         private static bool _daThuTuCapNhat;
@@ -118,9 +103,6 @@ function doPost(e) {
             }
         }
 
-        /// <summary>
-        /// Nạp các từ khóa bổ sung đã lưu trong Windows Registry.
-        /// </summary>
         public static void LoadFromRegistry()
         {
             try
@@ -131,7 +113,7 @@ function doPost(e) {
                     {
                         foreach (string valName in root.GetValueNames())
                         {
-                            if (valName.StartsWith("__")) continue; // Bỏ qua khóa cấu hình
+                            if (valName.StartsWith("__")) continue;
                             object val = root.GetValue(valName);
                             if (val != null && !string.IsNullOrWhiteSpace(valName))
                             {
@@ -143,13 +125,9 @@ function doPost(e) {
             }
             catch
             {
-                // Môi trường không có quyền Registry thì giữ nguyên in-memory
             }
         }
 
-        /// <summary>
-        /// Lấy URL Google Sheet đã lưu, nếu chưa có thì trả về URL mặc định.
-        /// </summary>
         public static string GetSheetUrl()
         {
             try
@@ -172,9 +150,6 @@ function doPost(e) {
             return DefaultGoogleScriptUrl;
         }
 
-        /// <summary>
-        /// Lưu URL Google Sheet vào Registry.
-        /// </summary>
         public static void SetSheetUrl(string url)
         {
             try
@@ -195,9 +170,6 @@ function doPost(e) {
             catch { }
         }
 
-        /// <summary>
-        /// Kiểm tra cờ tự động đồng bộ khi mở.
-        /// </summary>
         public static bool GetAutoSync()
         {
             try
@@ -216,9 +188,6 @@ function doPost(e) {
             return false;
         }
 
-        /// <summary>
-        /// Bật/tắt cờ tự động đồng bộ trong Registry.
-        /// </summary>
         public static void SetAutoSync(bool enable)
         {
             try
@@ -234,9 +203,6 @@ function doPost(e) {
             catch { }
         }
 
-        /// <summary>
-        /// Lấy URL Google Apps Script Web App để đẩy dữ liệu lên.
-        /// </summary>
         public static string GetScriptUrl()
         {
             try
@@ -255,9 +221,6 @@ function doPost(e) {
             return DefaultGoogleScriptUrl;
         }
 
-        /// <summary>
-        /// Lưu URL Google Apps Script Web App vào Registry.
-        /// </summary>
         public static void SetScriptUrl(string url)
         {
             try
@@ -273,9 +236,6 @@ function doPost(e) {
             catch { }
         }
 
-        /// <summary>
-        /// Kiểm tra cờ tự động đẩy lên Google Sheet khi Lưu.
-        /// </summary>
         public static bool GetAutoUpload()
         {
             try
@@ -294,9 +254,6 @@ function doPost(e) {
             return false;
         }
 
-        /// <summary>
-        /// Bật/tắt cờ tự động đẩy lên Google Sheet trong Registry.
-        /// </summary>
         public static void SetAutoUpload(bool enable)
         {
             try
@@ -312,23 +269,17 @@ function doPost(e) {
             catch { }
         }
 
-        /// <summary>
-        /// Chuyển đổi link Google Sheet thông thường (link share, edit, pubhtml) thành link xuất CSV trực tiếp.
-        /// </summary>
         public static string ChuyenDoiUrlGoogleSheet(string rawUrl)
         {
             if (string.IsNullOrWhiteSpace(rawUrl)) return string.Empty;
             rawUrl = rawUrl.Trim();
 
-            // Đã là link CSV trực tiếp
             if (rawUrl.Contains("format=csv") || rawUrl.Contains("output=csv"))
                 return rawUrl;
 
-            // Link publish to web
             if (rawUrl.Contains("/pubhtml"))
                 return rawUrl.Replace("/pubhtml", "/pub?output=csv");
 
-            // Link Google Sheets chuẩn: /spreadsheets/d/{ID}/edit...
             var match = Regex.Match(rawUrl, @"/spreadsheets/d/([a-zA-Z0-9-_]+)");
             if (match.Success)
             {
@@ -343,9 +294,6 @@ function doPost(e) {
             return rawUrl;
         }
 
-        /// <summary>
-        /// Tách nội dung CSV từ Google Sheet thành danh sách mục từ điển.
-        /// </summary>
         public static List<NoteDictionaryItem> ParseCsv(string csvContent)
         {
             var list = new List<NoteDictionaryItem>();
@@ -363,7 +311,6 @@ function doPost(e) {
                     string col1 = cols[0].Trim();
                     string col2 = cols[1].Trim();
 
-                    // Bỏ qua dòng tiêu đề nếu có
                     if (isFirstLine && IsHeaderRow(col1, col2))
                     {
                         isFirstLine = false;
@@ -407,9 +354,6 @@ function doPost(e) {
                    c2.Contains("tiếng việt") || c2.Contains("vietnamese") || c2.Contains("ý nghĩa") || c2.Contains("cot 2") || c2.Contains("cột 2") || c2 == "vn";
         }
 
-        /// <summary>
-        /// Parse 1 dòng CSV hỗ trợ trường bọc dấu ngoặc kép chứa dấu phẩy.
-        /// </summary>
         public static List<string> ParseCsvLine(string line)
         {
             var result = new List<string>();
@@ -426,7 +370,7 @@ function doPost(e) {
                     if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
                     {
                         sb.Append('"');
-                        i++; // Bỏ qua quote kép
+                        i++;
                     }
                     else
                     {
@@ -447,9 +391,6 @@ function doPost(e) {
             return result;
         }
 
-        /// <summary>
-        /// Đồng bộ từ điển từ link Google Sheet (Cột 1: Tiếng Nhật, Cột 2: Tiếng Việt).
-        /// </summary>
         public static (bool Success, string Message, int Count) SyncFromGoogleSheet(string rawUrl = null)
         {
             string urlToUse = !string.IsNullOrWhiteSpace(rawUrl) ? rawUrl.Trim() : GetSheetUrl();
@@ -476,7 +417,6 @@ function doPost(e) {
                     return (false, "Không tìm thấy dữ liệu từ khóa nào trong file Google Sheet!", 0);
                 }
 
-                // Lưu vào từ điển và Registry
                 SaveItems(items);
                 SetSheetUrl(urlToUse);
                 GhiNgayCapNhat(DateTime.Today);
@@ -489,7 +429,6 @@ function doPost(e) {
             }
         }
 
-        /// <summary>Ngày tải Google Sheet thành công gần nhất (yyyy-MM-dd), rỗng nếu chưa từng tải.</summary>
         public static string NgayCapNhat()
         {
             try
@@ -510,10 +449,6 @@ function doPost(e) {
             catch { }
         }
 
-        /// <summary>
-        /// Mục 197 (giống Fname): lần mở tab Guro đầu tiên trong ngày thì tự tải từ điển từ
-        /// Google Sheet. Mỗi phiên CAD chỉ thử 1 lần — lỗi mạng thì để hôm sau / bấm ⬇ Tải.
-        /// </summary>
         public static bool NenTuCapNhat(DateTime homNay)
         {
             if (_daThuTuCapNhat) return false;
@@ -521,17 +456,11 @@ function doPost(e) {
             return NgayCapNhat() != homNay.ToString("yyyy-MM-dd");
         }
 
-        /// <summary>
-        /// Phiên bản bất đồng bộ của SyncFromGoogleSheet cho giao diện WPF.
-        /// </summary>
         public static Task<(bool Success, string Message, int Count)> SyncFromGoogleSheetAsync(string rawUrl = null)
         {
             return Task.Run(() => SyncFromGoogleSheet(rawUrl));
         }
 
-        /// <summary>
-        /// Parse danh sách mục từ chuỗi tải về (tự nhận diện định dạng CSV hay JSON từ Google Apps Script).
-        /// </summary>
         public static List<NoteDictionaryItem> ParseResponse(string content)
         {
             if (string.IsNullOrWhiteSpace(content)) return new List<NoteDictionaryItem>();
@@ -544,9 +473,6 @@ function doPost(e) {
             return ParseCsv(content);
         }
 
-        /// <summary>
-        /// Parse mảng JSON [{"Japanese":"...", "Vietnamese":"..."}, ...] mà không cần thư viện bên ngoài.
-        /// </summary>
         public static List<NoteDictionaryItem> ParseJsonArray(string json)
         {
             var list = new List<NoteDictionaryItem>();
@@ -575,9 +501,6 @@ function doPost(e) {
             return Regex.Unescape(s);
         }
 
-        /// <summary>
-        /// Chuyển đổi danh sách từ khóa sang chuỗi JSON để gửi cho Google Apps Script.
-        /// </summary>
         public static string ToJson(IEnumerable<NoteDictionaryItem> items)
         {
             var sb = new StringBuilder();
@@ -601,9 +524,6 @@ function doPost(e) {
             return sb.ToString();
         }
 
-        /// <summary>
-        /// Chuyển đổi danh sách sang dạng Tab-Separated Values (TSV) để sao chép vào Clipboard và dán vào Google Sheet.
-        /// </summary>
         public static string ToTsv(IEnumerable<NoteDictionaryItem> items)
         {
             var sb = new StringBuilder();
@@ -652,10 +572,6 @@ function doPost(e) {
             return sb.ToString();
         }
 
-        /// <summary>
-        /// Đẩy danh sách từ khóa lên Google Sheet qua Apps Script Web App.
-        /// Nếu chưa cấu hình Apps Script, trả về kết quả yêu cầu cấu hình ("NEED_SETUP").
-        /// </summary>
         public static async Task<(bool Success, string Message, int Count)> UploadToGoogleSheetAsync(
             IEnumerable<NoteDictionaryItem> items,
             string targetUrl = null)
@@ -687,7 +603,7 @@ function doPost(e) {
                     req.Method = "POST";
                     req.ContentType = "application/json; charset=utf-8";
                     req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZWCAD-Plugin";
-                    req.AllowAutoRedirect = false; // Xử lý redirect thủ công để tránh lỗi 302 trên POST và phát hiện chặn quyền
+                    req.AllowAutoRedirect = false;
                     req.Timeout = 45000;
 
                     byte[] data = Encoding.UTF8.GetBytes(json);
@@ -719,7 +635,6 @@ function doPost(e) {
                                 return (false, "Máy chủ trả về chuyển hướng nhưng thiếu địa chỉ chuyển hướng (Location)!", 0);
                             }
 
-                            // Phát hiện trường hợp Web App chưa mở quyền 'Bất kỳ ai' (Anyone)
                             if (redirectUrl.Contains("accounts.google.com"))
                             {
                                 return (false,
@@ -733,7 +648,6 @@ function doPost(e) {
                                     "5. Bấm 'Triển khai' (Deploy) là xong!", 0);
                             }
 
-                            // Chuyển hướng hợp lệ của Google Apps Script sang script.googleusercontent.com:
                             var getReq = (HttpWebRequest)WebRequest.Create(redirectUrl);
                             getReq.Method = "GET";
                             getReq.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZWCAD-Plugin";
@@ -789,9 +703,6 @@ function doPost(e) {
             });
         }
 
-        /// <summary>
-        /// Lấy toàn bộ danh sách từ điển hiện hành phục vụ giao diện cài đặt (ẩn các mã \U+ kỹ thuật).
-        /// </summary>
         public static List<NoteDictionaryItem> GetItems()
         {
             EnsureInitialized();
@@ -811,9 +722,6 @@ function doPost(e) {
             }
         }
 
-        /// <summary>
-        /// Lưu danh mục từ điển mới từ giao diện vào bộ nhớ và Windows Registry.
-        /// </summary>
         public static void SaveItems(IEnumerable<NoteDictionaryItem> items)
         {
             lock (_lock)
@@ -826,7 +734,6 @@ function doPost(e) {
                     {
                         if (root != null)
                         {
-                            // Xóa sạch các key từ điển cũ để hỗ trợ xóa (giữ lại các key cấu hình __)
                             foreach (string name in root.GetValueNames())
                             {
                                 if (!name.StartsWith("__"))
@@ -861,9 +768,6 @@ function doPost(e) {
             }
         }
 
-        /// <summary>
-        /// Đăng ký thêm hoặc ghi đè một cặp từ khóa Nhật -> Việt.
-        /// </summary>
         public static void Register(string jp, string vn)
         {
             if (string.IsNullOrWhiteSpace(jp)) return;
@@ -874,9 +778,6 @@ function doPost(e) {
             }
         }
 
-        /// <summary>
-        /// Giải mã chuỗi chứa mã thoát AutoCAD \U+XXXX về ký tự Unicode tương ứng.
-        /// </summary>
         public static string DecodeUnicodeEscapes(string input)
         {
             if (string.IsNullOrEmpty(input)) return input;
@@ -896,10 +797,6 @@ function doPost(e) {
             });
         }
 
-        /// <summary>
-        /// Dịch văn bản ghi chú tiếng Nhật sang tiếng Việt.
-        /// Duyệt qua các từ khóa trong từ điển và thay thế; nếu không khớp từ khóa nào thì giữ nguyên văn.
-        /// </summary>
         public static string Translate(string jpText)
         {
             if (string.IsNullOrWhiteSpace(jpText)) return string.Empty;
@@ -907,8 +804,6 @@ function doPost(e) {
             string result = jpText;
             lock (_lock)
             {
-                // Mục 154: khoá DÀI trước — "文字ｹｶﾞｷ線" (khắc chữ) phải thay trước "ｹｶﾞｷ線" (khắc kegaki),
-                // nếu không khoá ngắn ăn mất phần đuôi và ra "文字khắc kegaki".
                 foreach (var kvp in _dictionary.OrderByDescending(k => k.Key.Length).ToList())
                 {
                     if (string.IsNullOrWhiteSpace(kvp.Key)) continue;
@@ -921,16 +816,6 @@ function doPost(e) {
             return result.Trim();
         }
 
-        /// <summary>
-        /// Trích xuất và dịch ghi chú từ text thô trên bản vẽ (ví dụ text trong phạm vi tấm).
-        /// Nếu text có chứa bất kỳ từ khóa tiếng Nhật nào trong từ điển thì trả về ý nghĩa tiếng Việt tương ứng.
-        /// Nếu không chứa từ khóa tiếng Nhật nào thì trả về string.Empty (để không nhận nhầm kích thước/vật liệu).
-        /// </summary>
-        /// <summary>
-        /// Chuẩn hoá ghi chú GRO ghi trong XData bango (trường thứ 3) trước khi dịch (mục 126):
-        /// giải mã \U+XXXX (lisp ghi chuỗi mã, XData không tự giải mã) và sửa chuỗi lisp CŨ gõ
-        /// nhầm "ｹﾞｿ線" (FF79 FF9E FF7F 7DDA) thành "ｹｶﾞｷ線" — các bản vẽ đã chạy GRO trước bản sửa vẫn mang chuỗi sai.
-        /// </summary>
         public static string ChuanHoaGhiChuGro(string note)
         {
             if (string.IsNullOrEmpty(note)) return string.Empty;
@@ -938,17 +823,12 @@ function doPost(e) {
             return s.Replace("ｹﾞｿ線", "ｹｶﾞｷ線");
         }
 
-        /// <summary>Ký tự tiếng Nhật: kana, kanji (CJK), katakana nửa độ rộng (mục 160).</summary>
         public static bool LaChuNhat(char c)
         {
             return (c >= '぀' && c <= 'ヿ') || (c >= 'ㇰ' && c <= 'ㇿ')
                 || (c >= '㐀' && c <= '鿿') || (c >= 'ｦ' && c <= 'ﾟ');
         }
 
-        /// <summary>
-        /// Mục 160: các đoạn tiếng Nhật CÒN SÓT trong ghi chú ĐÃ DỊCH = chưa có trong từ điển
-        /// (vd "スリット" → ["スリット"]; "khắc chữ" → []). Không trùng, giữ thứ tự xuất hiện.
-        /// </summary>
         public static List<string> DoanChuaDich(string ghiChuDaDich)
         {
             var kq = new List<string>();
@@ -965,15 +845,8 @@ function doPost(e) {
             return kq;
         }
 
-        /// <summary>Cụm nghĩa tiếng Việt đánh dấu tấm "khắc chữ" trong từ điển ghi chú (mục 157).</summary>
         public const string NghiaKhacChu = "khắc chữ";
 
-        /// <summary>
-        /// Mục 157: ghi chú GRO (chuỗi XData bango, có thể chứa \U+XXXX) có NGHĨA "khắc chữ" không —
-        /// dịch y hệt cột Ghi chú của Danh Sách Tấm (ChuanHoaGhiChuGro → Translate), rồi tìm cụm
-        /// <see cref="NghiaKhacChu"/> (không phân biệt hoa thường, chuẩn hoá Unicode NFC).
-        /// Lisp gọi qua (gro_net_khac_chu "ghi chu") để chuyển text trong hình sang 3-KEGAKI.
-        /// </summary>
         public static bool LaKhacChu(string ghiChuGro)
         {
             if (string.IsNullOrWhiteSpace(ghiChuGro)) return false;
@@ -983,16 +856,9 @@ function doPost(e) {
                      .IndexOf(NghiaKhacChu.Normalize(System.Text.NormalizationForm.FormC), StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>Cụm nghĩa tiếng Việt đánh dấu tấm cần xử lý đổi nét sang 4-SHT trong từ điển ghi chú.</summary>
         public const string NghiaXuLyShtCoDau = "xử lý sht";
         public const string NghiaXuLyShtKhongDau = "xu ly sht";
 
-        /// <summary>
-        /// Kiểm tra ghi chú GRO (chuỗi XData bango hoặc chuỗi đã dịch) có NGHĨA "xử lý SHT" không —
-        /// dịch y hệt cột Ghi chú của Danh Sách Tấm (ChuanHoaGhiChuGro → Translate), rồi tìm cụm
-        /// "xử lý SHT" hoặc "xu ly SHT" (không phân biệt hoa thường, chuẩn hoá Unicode NFC).
-        /// Lisp gọi qua (gro_net_xu_ly_sht "ghi chu") để cảnh báo tấm cần đổi nét sang 4-SHT.
-        /// </summary>
         public static bool LaXuLySht(string ghiChuGro)
         {
             if (string.IsNullOrWhiteSpace(ghiChuGro)) return false;
@@ -1017,7 +883,6 @@ function doPost(e) {
             string decoded = DecodeUnicodeEscapes(rawText);
             lock (_lock)
             {
-                // Ưu tiên từ khóa dài hơn trước để khớp chính xác
                 var ordered = _dictionary.OrderByDescending(k => k.Key.Length);
                 foreach (var kvp in ordered)
                 {
@@ -1033,9 +898,6 @@ function doPost(e) {
             return string.Empty;
         }
 
-        /// <summary>
-        /// Khôi phục từ điển về danh mục mặc định ban đầu (dùng cho test hoặc reset).
-        /// </summary>
         public static void ResetToDefaults()
         {
             lock (_lock)

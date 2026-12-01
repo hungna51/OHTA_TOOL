@@ -2,7 +2,6 @@ using System;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Kết quả bố cục một trang PDF khi chèn ô 材料寸法チェック ở góc trên-trái.</summary>
     public sealed class CheckBoxPageLayout
     {
         public double PageWidthPt;
@@ -19,10 +18,6 @@ namespace OhtaTool.Plugin.Core
         public double ContentScale;
     }
 
-    /// <summary>
-    /// Tính vị trí và tỷ lệ ô 材料寸法チェック theo kích thước từng khung CAD (Khung_IN)
-    /// và thu nhỏ đồng dạng nội dung bản in gốc xuống dưới để không bao giờ bị đè.
-    /// </summary>
     public static class PrintCheckBoxLayout
     {
         public const double MmToPt = 72.0 / 25.4;
@@ -59,14 +54,12 @@ namespace OhtaTool.Plugin.Core
             double w = boxWidthCad * cadToPdfScale;
             double h = boxHeightCad * cadToPdfScale;
 
-            // Kẹp tối thiểu trên giấy để đọc rõ khi khung CAD quá lớn
             double minW = MinWidthMm * MmToPt;
             double minH = MinHeightMm * MmToPt;
             double upScale = Math.Max(1.0, Math.Max(minW / w, minH / h));
             w *= upScale;
             h *= upScale;
 
-            // Kẹp tối đa theo trang PDF để không tràn trang khi khung CAD quá nhỏ
             double maxW = pageWidthPt * MaxWidthRatio;
             double maxH = pageHeightPt * MaxHeightRatio;
             double downScale = Math.Min(1.0, Math.Min(maxW / w, maxH / h));

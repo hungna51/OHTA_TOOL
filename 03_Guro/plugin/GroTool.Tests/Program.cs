@@ -8,10 +8,6 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.Tests
 {
-    /// <summary>
-    /// Test logic thuần của ZwCadPlugin. In OK / FAIL từng ca rồi tổng kết, cùng kiểu
-    /// với các bộ mô phỏng Python của dự án lisp. Mã thoát 1 nếu có ca hỏng.
-    /// </summary>
     internal static class Program
     {
         private static int _ok, _fail;
@@ -27,14 +23,8 @@ namespace ZwCadPlugin.Tests
         private static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            // Muc 170/171: phat lai dump ghi tu ZWCAD ngoai CAD.
-            //   phatlai <buoc> <file> [tham so]   (vd: phatlai datmk %TEMP%\gro_dat_mk_dump.txt 13)
-            //   phatlai <file> [bango]            (cu phap cu muc 170 = datmk)
             if (args != null && args.Length >= 2 && args[0] == "phatlai") return PhatLai(args);
-            // .NET (khong phai Framework) can dang ky moi co CP932; ZWCAD chay net48 thi co san.
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            // Muc 158: test KHONG duoc dung vao tu dien that cua nguoi dung (ResetToDefaults / Sync /
-            // SetAutoUpload / SetScriptUrl ghi registry) -> dung khoa rieng, xoa khi chay xong.
             JapanNoteTranslator.RegSubKey = KhoaTest;
 
             Console.WriteLine("=== Thay bango trong ma khac / F-name N= (doan so CUOI) ===");
@@ -47,7 +37,6 @@ namespace ZwCadPlugin.Tests
             Kiem("chuoi null -> null", GroText.ThayBangoCuoi(null, "5"), null);
             Kiem("doan so cuoi co khoang trang  I-1- 3", GroText.ThayBangoCuoi("I-1- 3", "7"), "I-1- 7");
 
-            // Tai hien LOI cua palette cu de chung minh no that su hong.
             string cuMaKhac = Regex.Replace("I-1-3", @"(-\s*)\d+", "${1}5");
             Kiem("[LOI CU] Regex.Replace moi '-so' bien I-1-3 thanh", cuMaKhac, "I-5-5");
             string cuN = Regex.Replace("N=26015-1-3", @"^(N=)(\d+)(.*)$", "${1}05${3}");
@@ -189,7 +178,6 @@ namespace ZwCadPlugin.Tests
             Kiem("ten don  '26015-1-S.dwg' -> 26015-1", CsvGro.TenDon("26015-1-S.dwg"), "26015-1");
             Kiem("ten don  'test.dwg' -> test", CsvGro.TenDon("test.dwg"), "test");
             Kiem("ten don  'plan-a.dwg' -> plan (giong lisp, cat ca chu a)", CsvGro.TenDon("plan-a.dwg"), "plan");
-            // Dung dung dinh dang file mau tren may: BOM + CRLF, T ghi gon "9"
             string goc = "test-1,1,SS400,9,test-\r\ntest-2,2,SS400,9,test-,m\r\ntest-3,1,SPHC,3.20,test-,k\r\n";
             byte[] bom = new byte[] { 0xEF, 0xBB, 0xBF };
             byte[] du = bom.Concat(Encoding.UTF8.GetBytes(goc)).ToArray();
@@ -207,7 +195,6 @@ namespace ZwCadPlugin.Tests
             var cb = new List<string>();
             int nSua = csv.ApDung(new List<SuaCsv>
             {
-                // doi CHEO so 1 <-> 2, va sua Q cua tam 1
                 new SuaCsv { GocBango = "1", BangoMoi = "2", Q = "5" },
                 new SuaCsv { GocBango = "2", BangoMoi = "1" },
                 new SuaCsv { GocBango = "3", T = "4.5" },
@@ -249,13 +236,13 @@ namespace ZwCadPlugin.Tests
 
             Console.WriteLine();
             Console.WriteLine("=== Sua GC (chi ghi CSV) ===");
-            var csvGc = CsvGro.Doc(du);   // test-1 don, test-2 m, test-3 k
+            var csvGc = CsvGro.Doc(du);
             var cbGc = new List<string>();
             csvGc.ApDung(new List<SuaCsv>
             {
-                new SuaCsv { GocBango = "1", GC = "m" },   // don -> be: THEM cot 6
-                new SuaCsv { GocBango = "2", GC = "" },    // be -> don: BO cot 6, khong de dau phay cuoi
-                new SuaCsv { GocBango = "3", GC = "*" },   // vat -> tu 2 loai gia cong tro len
+                new SuaCsv { GocBango = "1", GC = "m" },
+                new SuaCsv { GocBango = "2", GC = "" },
+                new SuaCsv { GocBango = "3", GC = "*" },
             }, cbGc);
             Kiem("don -> m: them cot V", csvGc.Dong[0], "test-1,1,SS400,9,test-,m");
             Kiem("m -> don: bo cot V (giong GRO ghi tam don)", csvGc.Dong[1], "test-2,2,SS400,9,test-");
@@ -283,7 +270,7 @@ namespace ZwCadPlugin.Tests
             var rawNet = new List<RawLineItem>
             {
                 new RawLineItem { Linetype = "Dashed", ColorIndex = 7, EntityId = 101, MinX = 10, MinY = 20, MaxX = 100, MaxY = 200 },
-                new RawLineItem { Linetype = "Dashed", ColorIndex = 1, EntityId = 102, MinX = 5, MinY = 15, MaxX = 120, MaxY = 220 }, // Khác màu nhưng cùng linetype
+                new RawLineItem { Linetype = "Dashed", ColorIndex = 1, EntityId = 102, MinX = 5, MinY = 15, MaxX = 120, MaxY = 220 },
                 new RawLineItem { Linetype = "Hidden", ColorIndex = 4, EntityId = 103, MinX = 30, MinY = 40, MaxX = 50, MaxY = 60 }
             };
             var nhomNet = LineClassifier.GomNhom(rawNet);
@@ -310,11 +297,9 @@ namespace ZwCadPlugin.Tests
             var items = JapanNoteTranslator.GetItems();
             Kiem("GetItems co chua tu kegaki", items.Any(x => x.Japanese == "ｹｶﾞｷ線"), true);
 
-            // Test Google Sheet URL conversion
             string convertedUrl = JapanNoteTranslator.ChuyenDoiUrlGoogleSheet("https://docs.google.com/spreadsheets/d/1gmtbKIS56uaLkMNMWybrds9uJhyz3wIBuVrEbZWMtOw/edit?gid=0#gid=0");
             Kiem("ChuyenDoiUrlGoogleSheet sinh dung link export CSV", convertedUrl.Contains("export?format=csv&gid=0"), true);
 
-            // Test ParseCsv
             string sampleCsv = "Tiếng Nhật,Ý nghĩa\nケガキ線,Khắc kegaki\n裏面CPL,Mặt sau CPL\n\"Có dấu phẩy, từ khóa\",Ý nghĩa đặc biệt";
             var parsedItems = JapanNoteTranslator.ParseCsv(sampleCsv);
             Kiem("ParseCsv bo qua header va dem dung 3 dong", parsedItems.Count, 3);
@@ -322,12 +307,10 @@ namespace ZwCadPlugin.Tests
             Kiem("ParseCsv dong 2: Mặt sau CPL", parsedItems[1].Vietnamese, "Mặt sau CPL");
             Kiem("ParseCsv dong 3 xu ly quote phay: Có dấu phẩy, từ khóa", parsedItems[2].Japanese, "Có dấu phẩy, từ khóa");
 
-            // Test SyncFromGoogleSheet voi sheet mau that cua nguoi dung
             var syncKq = JapanNoteTranslator.SyncFromGoogleSheet("https://docs.google.com/spreadsheets/d/1gmtbKIS56uaLkMNMWybrds9uJhyz3wIBuVrEbZWMtOw/edit?gid=0#gid=0");
             Kiem("SyncFromGoogleSheet that thanh cong", syncKq.Success, true);
             Kiem("SyncFromGoogleSheet co it nhat 2 tu khoa", syncKq.Count >= 2, true);
 
-            // Tests đồng bộ ngược (2-way sync & serialization)
             Console.WriteLine();
             Console.WriteLine("=== Dong bo nguoc len Google Sheet (2-way sync) ===");
             var testItems = new List<NoteDictionaryItem>
@@ -410,7 +393,6 @@ namespace ZwCadPlugin.Tests
 
             Console.WriteLine();
             Console.WriteLine("=== Tab Thong Tin: phan loai dong bao cao cuoi lenh GRO (muc 105) ===");
-            // Bao cao THAT tu anh nguoi dung gui (lisp ghep bang "\n", ASCII thuan).
             string baoCao = "20 ghi chu -> 28 tam:\n  28 bango (layer 0), kieu chu guro\n  28 ma khac I-1- (layer 3-KEGAKI)"
                           + "\nDa danh so tu 1 den 28\n\n*** CANH BAO: CO 1 HINH CO DON!\n"
                           + "  + Khong thuoc bat ky text thong tin nao hoac nam ngoai vung.\n"
@@ -470,7 +452,6 @@ namespace ZwCadPlugin.Tests
 
             Console.WriteLine();
             Console.WriteLine("=== Tab Thong Tin: dich sang tieng Viet co dau (muc 107) ===");
-            // Tung dong THAT trong anh bao cao nguoi dung gui + cac dong canh bao khac.
             var mauDich = new[]
             {
                 new[] { "20 ghi chu -> 28 tam:", "20 ghi chú → 28 tấm:" },
@@ -532,8 +513,6 @@ namespace ZwCadPlugin.Tests
 
             Console.WriteLine();
             Console.WriteLine("=== Tab Thong Tin dang BANG DIEU KHIEN: doc bao cao thanh so lieu (muc 108) ===");
-            // Dung DUNG thu tu lisp ghep: bao cao tong + "\n\n" + canh bao gom (msg-tt) + File PDF.
-            // So lieu lay tu anh mau nguoi dung gui.
             string bcDay =
                 "24 ghi chu -> 33 tam:\n  33 bango (layer 0), kieu chu guro\n  33 ma khac I-1- (layer 3-KEGAKI)\n" +
                 "  33 F-name (layer 2-F-NAME)\n  33 dong CSV (GHI DE) -> C:\\Users\\oftby\\OneDrive - OFT\\Desktop\\test.csv\n" +
@@ -580,7 +559,6 @@ namespace ZwCadPlugin.Tests
             Kiem("chi tiet da dich 'tại X='", bc.CanhBao[2].ChiTiet[0], "Text #5 [t=6mm 2枚]  tại X=120.5 Y=-30.0");
             Kiem("khoi Error T: la LOI, 1 dong", bc.CanhBao[3].Loai + "/" + bc.CanhBao[3].LaLoi + "/" + bc.CanhBao[3].ChiTiet.Count,
                  "LoiT/True/1");
-            // Tam thieu ma khac -> dong do khong dat
             var bcThieu = BaoCaoGro.Doc("3 ghi chu -> 4 tam:\n  4 bango (layer 0), kieu chu guro *** 1 CAI DAT KHONG DUOC ***\n  3 ma khac I- (layer 3-KEGAKI)");
             Kiem("bango loi kieu chu -> khong dat", bcThieu.DongGhiChu()[0].Dat, false);
             Kiem("ma khac 3/4 tam -> khong dat", bcThieu.DongGhiChu()[1].Dat, false);
@@ -632,7 +610,6 @@ namespace ZwCadPlugin.Tests
 
             Console.WriteLine();
             Console.WriteLine("=== Tach cap mirror Honzu/Gyakuzu thanh 2 tam (muc 112) ===");
-            // Dung thu tu lisp ghep: 6e (xep cum) -> 6e2 (tach mirror) -> 6f (tach va cham)
             var bcMir = BaoCaoGro.Doc("24 ghi chu -> 33 tam:\n  33 bango (layer 0), kieu chu guro\n"
                                     + "Xep cum sang phai: 5 cum (mirror 2, vat 1, be+vat 1, be 1) - cot X=2500.0\n"
                                     + "Tach cap mirror: 2 cap -> 4 tam (ban nghich dat ben phai, khe 100mm)\n"
@@ -663,8 +640,8 @@ namespace ZwCadPlugin.Tests
             {
                 new KeyValuePair<string, int>("Continuous", 3),
                 new KeyValuePair<string, int>("CENTER1", 2),
-                new KeyValuePair<string, int>("continuous", 4),   // cung linetype, khac mau -> gop
-                new KeyValuePair<string, int>("HIDDEN", 0),       // nhom rong -> bo
+                new KeyValuePair<string, int>("continuous", 4),
+                new KeyValuePair<string, int>("HIDDEN", 0),
             });
             Kiem("gop nhom net: 2 linetype", gop.Count, 2);
             Kiem("gop nhom net: Continuous 7 dung dau", gop[0].Linetype + "/" + gop[0].SoLuong, "Continuous/7");
@@ -688,13 +665,11 @@ namespace ZwCadPlugin.Tests
             Kiem("chuoi dung giu nguyen",
                  JapanNoteTranslator.ChuanHoaGhiChuGro("\\U+FF79\\U+FF76\\U+FF9E\\U+FF77\\U+7DDA"), "ｹｶﾞｷ線");
             Kiem("rong -> rong", JapanNoteTranslator.ChuanHoaGhiChuGro(null), "");
-            // muc 153: lisp ghi kegaki + ghi chu tach roi (\U+XXXX) noi bang "; "
             Kiem("kegaki + ghi chu tach roi (muc 153)",
                  JapanNoteTranslator.ChuanHoaGhiChuGro("\\U+FF79\\U+FF76\\U+FF9E\\U+FF77\\U+7DDA; \\U+7A74\\U+30CE\\U+30B3\\U+30B7"),
                  "ｹｶﾞｷ線; 穴ノコシ");
             Kiem("chi ghi chu tach roi (muc 153)",
                  JapanNoteTranslator.ChuanHoaGhiChuGro("\\U+7A74\\U+30CE\\U+30B3\\U+30B7"), "穴ノコシ");
-            // muc 154: khoa DAI truoc - "文字ｹｶﾞｷ線" khong bi "ｹｶﾞｷ線" an mat
             JapanNoteTranslator.Register("文字ｹｶﾞｷ線", "khắc chữ");
             Kiem("文字ｹｶﾞｷ線 -> khac chu (muc 154)", JapanNoteTranslator.Translate("文字ｹｶﾞｷ線"), "khắc chữ");
             Kiem("2 ghi chu: kegaki + khac chu (muc 154)",
@@ -702,7 +677,6 @@ namespace ZwCadPlugin.Tests
                      "\\U+FF79\\U+FF76\\U+FF9E\\U+FF77\\U+7DDA; \\U+6587\\U+5B57\\U+FF79\\U+FF76\\U+FF9E\\U+FF77\\U+7DDA")),
                  "khắc kegaki; khắc chữ");
             Kiem("ExtractAndTranslate cung uu tien khoa dai", JapanNoteTranslator.ExtractAndTranslate("文字ｹｶﾞｷ線 t=9mm"), "khắc chữ");
-            // muc 157: tam khac chu theo BAN DICH (khong theo chu 文字)
             Kiem("LaKhacChu: 文字ｹｶﾞｷ線 (escape) -> co", JapanNoteTranslator.LaKhacChu("\\U+6587\\U+5B57\\U+FF79\\U+FF76\\U+FF9E\\U+FF77\\U+7DDA"), true);
             Kiem("LaKhacChu: chi ｹｶﾞｷ線 -> khong", JapanNoteTranslator.LaKhacChu("ｹｶﾞｷ線"), false);
             Kiem("LaKhacChu: kegaki + khac chu -> co", JapanNoteTranslator.LaKhacChu("ｹｶﾞｷ線; 文字ｹｶﾞｷ線"), true);
@@ -773,20 +747,17 @@ namespace ZwCadPlugin.Tests
                  bcMkHet.DongGhiChu().First(d => d.Nhan == "Mã khắc vào hình").GiaTri + "/" +
                  bcMkHet.DongGhiChu().First(d => d.Nhan == "Mã khắc vào hình").Dat, "1/1 tấm/True");
 
-            // Gom cot F-name theo he truc dong N= (cum xoay)
             Func<double, List<BangSoLieu.DongChu>> cotXoay = gx =>
             {
                 var ds = new List<BangSoLieu.DongChu>();
                 double cs = Math.Cos(gx), sn = Math.Sin(gx);
                 for (int i = 0; i < 5; i++)
                 {
-                    double lx = 0, ly = -1.6667 * i;   // cot doc o he truc rieng: N= tren cung
+                    double lx = 0, ly = -1.6667 * i;
                     ds.Add(new BangSoLieu.DongChu { X = 100 + lx * cs - ly * sn, Y = 50 + lx * sn + ly * cs, Cao = 1.0, LaN = i == 0 });
                 }
-                // dong N= cua tam KHAC dat ngay ben duoi cot -> phai dung lai
                 double l2 = -1.6667 * 5;
                 ds.Add(new BangSoLieu.DongChu { X = 100 - l2 * sn, Y = 50 + l2 * cs, Cao = 1.0, LaN = true });
-                // chu lech cot (x' = 3) -> khong gom
                 ds.Add(new BangSoLieu.DongChu { X = 100 + 3 * cs - (-2.0) * sn, Y = 50 + 3 * sn + (-2.0) * cs, Cao = 1.0 });
                 return ds;
             };
@@ -805,7 +776,6 @@ namespace ZwCadPlugin.Tests
             Kiem("co ma khac: thu nho tuy chinh 0.3", string.Join("|", gcMk), "Mã khắc thu nhỏ 0.3");
             BangSoLieu.DocCoMaKhac("MK_CHUA_DAT", out cbMk, out gcMk);
             Kiem("co ma khac: chua dat", string.Join("|", cbMk), "[!] Mã khắc chưa vào hình — move thủ công");
-            // muc 190: co chu khac -> cot Ghi chu
             BangSoLieu.DocCoMaKhac("KC_NGOAI_HINH;KC_CHAM_NET", out cbMk, out gcMk);
             Kiem("co khac chu: ngoai hinh + cham net", string.Join("|", cbMk),
                  "Chữ khắc nằm một phần ngoài hình — kiểm tra|Chữ khắc chạm nét cắt 0-KAKOU — kiểm tra");
@@ -869,11 +839,9 @@ namespace ZwCadPlugin.Tests
             Kiem("LaXuLySht: 'khac kegaki' -> false", JapanNoteTranslator.LaXuLySht("khắc kegaki"), false);
             Kiem("LaXuLySht: null/empty -> false", JapanNoteTranslator.LaXuLySht(""), false);
 
-            // Dang ky tu dien thu nghiem
             JapanNoteTranslator.Register("SHT処理", "xử lý SHT");
             Kiem("LaXuLySht: qua tu dien 'SHT処理' -> true", JapanNoteTranslator.LaXuLySht("SHT処理"), true);
 
-            // Test PlateItem LaXuLySht va TinhGhiChu
             var plateSht = new PlateItem
             {
                 Bango = "5",
@@ -886,7 +854,6 @@ namespace ZwCadPlugin.Tests
             Kiem("PlateItem.MucDo khi la SHT -> 1 (canh bao)", plateSht.MucDo, 1);
             Kiem("PlateItem.Note co chua canh bao 4-SHT", plateSht.Note.Contains("4-SHT"), true);
 
-            // Test KhoiCanhBaoSht song
             var dsTamSht = new[]
             {
                 new KeyValuePair<string, string>("1", "khắc chữ"),
@@ -899,7 +866,6 @@ namespace ZwCadPlugin.Tests
             Kiem("KhoiCanhBaoSht: chi tiet chua bango 3, 7", khoiSht != null && khoiSht.ChiTiet.Count > 0 && khoiSht.ChiTiet[0].Contains("3, 7"), true);
             Kiem("KhoiCanhBaoSht: CoNutDanhSach", khoiSht?.CoNutDanhSach, true);
 
-            // Test doc dong canh bao tu chuoi bao cao GRO
             string groReport = "10 ghi chu -> 10 tam:\n  10 bango (layer 0), kieu chu Standard\n*** CANH BAO: Co 2 tam can xu ly doi net sang 4-SHT (ghi chu co \"xu ly SHT\") - bango: 3, 7\nDa danh so tu 1 den 10";
             var bcDoc = BaoCaoGro.Doc(groReport);
             var kShtDoc = bcDoc.CanhBao.FirstOrDefault(k => k.Loai == LoaiCanhBao.XuLySht);
@@ -907,7 +873,6 @@ namespace ZwCadPlugin.Tests
             Kiem("BaoCaoGro.Doc: CoNutDanhSach", kShtDoc?.CoNutDanhSach, true);
             Kiem("BaoCaoGro.Doc: ChiTiet chua bango", kShtDoc != null && kShtDoc.ChiTiet.Count > 0 && kShtDoc.ChiTiet[0].Contains("3, 7"), true);
 
-            // Test dich dong bao cao SHT
             string dongGocSht = "*** CANH BAO: Co 2 tam can xu ly doi net sang 4-SHT (ghi chu co \"xu ly SHT\") - bango: 3, 7";
             string dongDichSht = ThongTinGro.Dich(dongGocSht);
             Kiem("ThongTinGro.Dich dong canh bao SHT", dongDichSht.Contains("4-SHT"), true);
@@ -972,9 +937,6 @@ namespace ZwCadPlugin.Tests
 
         private const string KhoaTest = @"Software\OFT_Lisp\JapanNoteDictionary_Test";
 
-        // ------------------------------------------------------------------
-        // Muc 170: dat ma khac + F-name vao hinh (che do 2, ban C#)
-        // ------------------------------------------------------------------
 
         private static NetMau Net(string lay, bool kin, params double[] xy)
         {
@@ -992,9 +954,6 @@ namespace ZwCadPlugin.Tests
 
         private static string S(double v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
-        /// <summary>
-        /// Muc 171: bo chon phat lai theo ma buoc. Them buoc moi = them mot nhanh o day.
-        /// </summary>
         private static int PhatLai(string[] args)
         {
             string buoc = args[1], file, thamSo;
@@ -1042,9 +1001,6 @@ namespace ZwCadPlugin.Tests
             return 0;
         }
 
-        // ------------------------------------------------------------------
-        // Muc 173: GD3a phan loai net cho nhan Dim
-        // ------------------------------------------------------------------
         private static NetVao NV(string h, string loai, string lay, string lt, double x = 0, double y = 0, double r = 0) =>
             new NetVao { Handle = h, Loai = loai, Layer = lay, Linetype = lt, X = x, Y = y, R = r, CoTam = loai == "CIRCLE" };
 
@@ -1058,21 +1014,21 @@ namespace ZwCadPlugin.Tests
             var ss = new List<NetVao>
             {
                 NV("1", "LINE", "goc", "ByLayer"),
-                NV("2", "LINE", "GOC", "Continuous"),          // layer khac hoa/thuong van nhan
-                NV("3", "LINE", "goc", "CENTER1"),             // khong Continuous -> bo
-                NV("4", "ARC", "goc", ""),                      // rong = ByLayer
-                NV("5", "LINE", "khac", "Continuous"),          // khac layer -> bo
-                NV("6", "CIRCLE", "goc", "DASHED", 10, 10, 1.5),// CIRCLE moi linetype; r<=1.5 -> rat nho
+                NV("2", "LINE", "GOC", "Continuous"),
+                NV("3", "LINE", "goc", "CENTER1"),
+                NV("4", "ARC", "goc", ""),
+                NV("5", "LINE", "khac", "Continuous"),
+                NV("6", "CIRCLE", "goc", "DASHED", 10, 10, 1.5),
                 NV("7", "CIRCLE", "goc", "ByLayer", 50, 50, 5),
                 NV("8", "LWPOLYLINE", "goc", "ByLayer"),
-                NV("9", "ARC", "goc", "BYBLOCK"),               // BYBLOCK != Continuous -> bo (nhu lisp)
+                NV("9", "ARC", "goc", "BYBLOCK"),
             };
             var cir = new List<NetVao>
             {
-                ss[5],                                          // chinh no -> trung
-                NV("C1", "CIRCLE", "0", "ByLayer", 50.3, 50.3, 2),   // cach 7 0.42 -> trung
+                ss[5],
+                NV("C1", "CIRCLE", "0", "ByLayer", 50.3, 50.3, 2),
                 NV("C2", "CIRCLE", "0", "ByLayer", 100, 100, 3),
-                NV("C3", "CIRCLE", "0", "ByLayer", 100.4, 100, 3),   // trung C2 vua them
+                NV("C3", "CIRCLE", "0", "ByLayer", 100.4, 100, 3),
             };
             var arc = new List<NetVao> { ss[3], NV("A1", "ARC", "0", "HIDDEN") };
             var kq = PhanLoaiNet.Chay("goc", "Continuous", ss, cir, arc);
@@ -1083,7 +1039,6 @@ namespace ZwCadPlugin.Tests
             var kq2 = PhanLoaiNet.Chay("goc", "DASHED", ss, null, null);
             Kiem("layer goc DASHED: LINE ByLayer bo, LINE Continuous giu", Hs(kq2.Lines), "2");
             Kiem("layer goc khong co linetype -> Continuous", Hs(PhanLoaiNet.Chay("goc", null, ss, null, null).Lines), "2,1");
-            // gioi han 500 phan tu
             var nhieu = new List<NetVao>();
             for (int i = 0; i < 600; i++) nhieu.Add(NV("N" + i, "CIRCLE", "0", "", i * 10, 0, 1));
             Kiem("chi xet 500 CIRCLE dau", PhanLoaiNet.Chay("goc", null, null, nhieu, null).Circles.Count, 500);
@@ -1113,22 +1068,19 @@ namespace ZwCadPlugin.Tests
             return 0;
         }
 
-        // ------------------------------------------------------------------
-        // Muc 174: GD5c-a khop Dim dai khi thu thap Dim
-        // ------------------------------------------------------------------
         private static string Hs(IEnumerable<DoanThang> ds) => string.Join(",", ds.Select(n => n.Handle));
 
         private static void TestDimDai()
         {
             Console.WriteLine();
             Console.WriteLine("=== GD5c-a khop Dim dai (muc 174) ===");
-            var A = new DoanThang("A", 0, 0, 100, 0);          // duong dim chu "100"
-            var D = new DoanThang("D", 0, 50, 100, 50);        // song song nhung xa chu
-            var T1 = new DoanThang("T1", 0, 1, 0, -20);        // chan dim trai
-            var T2 = new DoanThang("T2", 100, 1, 100, -20);    // chan dim phai
-            var L1 = new DoanThang("L1", 200, 0, 300, 0);      // duong dim "200" bi tach 2 doan (muc 169)
+            var A = new DoanThang("A", 0, 0, 100, 0);
+            var D = new DoanThang("D", 0, 50, 100, 50);
+            var T1 = new DoanThang("T1", 0, 1, 0, -20);
+            var T2 = new DoanThang("T2", 100, 1, 100, -20);
+            var L1 = new DoanThang("L1", 200, 0, 300, 0);
             var L2 = new DoanThang("L2", 300, 0, 400, 0);
-            var LG = new DoanThang("LG", -100, 4, 200, 4);     // cham hop chu "100" nhung dai 300
+            var LG = new DoanThang("LG", -100, 4, 200, 4);
             var lines = new List<DoanThang> { A, D, T1, T2, L1, L2, LG };
             var t1 = new TextDim { Handle = "t1", V = 100, Px = 50, Py = 2, Rot = 0, H = 3.5, Bb = new Hop(45, 1, 55, 4) };
             var t2 = new TextDim { Handle = "t2", V = 200, Px = 300, Py = 2, Rot = 0, H = 3.5, Bb = new Hop(295, 1, 305, 4) };
@@ -1178,9 +1130,6 @@ namespace ZwCadPlugin.Tests
             return 0;
         }
 
-        // ------------------------------------------------------------------
-        // Muc 175: GD3b khop Dim dai khi xu ly net (gro--geom-match-linear-dims)
-        // ------------------------------------------------------------------
         private static void TestDimDai3b()
         {
             Console.WriteLine();
@@ -1192,10 +1141,10 @@ namespace ZwCadPlugin.Tests
             var L1 = new DoanThang("L1", 200, 0, 300, 0);
             var L2 = new DoanThang("L2", 300, 0, 400, 0);
             var LG = new DoanThang("LG", -100, 4, 200, 4);
-            var T1b = new DoanThang("T1b", 0, -20.5, 0, -40);   // noi thang hang voi chan dim T1
-            var K1 = new DoanThang("K1", 585, 0, 585, 10);      // cap tick cua "30" (khong co duong dim ~V)
+            var T1b = new DoanThang("T1b", 0, -20.5, 0, -40);
+            var K1 = new DoanThang("K1", 585, 0, 585, 10);
             var K2 = new DoanThang("K2", 615, 0, 615, 10);
-            var M = new DoanThang("M", 587, 5, 613, 5);         // manh duong dim giua 2 tick
+            var M = new DoanThang("M", 587, 5, 613, 5);
             var lines = new List<DoanThang> { A, D, T1, T2, L1, L2, LG, T1b, K1, K2, M };
             var texts = new List<TextDim>
             {
@@ -1207,14 +1156,10 @@ namespace ZwCadPlugin.Tests
             var kq = DimDai3b.Chay(texts, lines);
             Kiem("res-dim-ents dung thu tu cons (gom ca chuoi + cap tick)", Hs(kq.Net), "M,K1,K2,L1,L2,T2,T1b,T1,A");
             Kiem("chu so dung chuoi muc 169: chu #1, 2 LINE", string.Join(";", kq.Chuoi.Select(c => c[0] + "," + c[1])), "1,2");
-            // trang thai tich luy: chu sau khong them lai net da co
             var kq2 = DimDai3b.Chay(new List<TextDim> { texts[0], texts[0] }, lines);
             Kiem("2 lan cung chu -> khong trung", Hs(kq2.Net), "T2,T1b,T1,A");
         }
 
-        // ------------------------------------------------------------------
-        // Muc 176: GD5c-b vong loc dau thu thap Dim
-        // ------------------------------------------------------------------
         private static DimNetVao DN(string h, string loai, string lay, double x1, double y1, double x2, double y2, bool giay = false, bool khoi = false) =>
             new DimNetVao { Handle = h, Loai = loai, Layer = lay, Giay = giay, LaKhoi = khoi, Bb = new Hop(x1, y1, x2, y2) };
 
@@ -1228,16 +1173,16 @@ namespace ZwCadPlugin.Tests
             var ss = new List<DimNetVao>
             {
                 DN("L1", "LINE", "1-SUNPOU", 0, 0, 100, 0),
-                DN("L2", "LINE", "0-KAKOU-X", 0, 0, 100, 0),          // chua 0-KAKOU -> bo
-                DN("L3", "LINE", "1-SUNPOU", 0, 0, 100, 0, giay: true), // khong gian giay -> bo
-                DN("L4", "LINE", "1-SUNPOU", 0, 0, 100, 0, khoi: true), // cum bango -> bo
-                DN("L5", "LINE", "1-SUNPOU", 540, 505, 560, 515),     // tam trong hop ghi chu -> bo
-                DN("L6", "LINE", "1-SUNPOU", 0, 0, 2500, 0),          // qua dai -> bo
-                new DimNetVao { Handle = "L7", Loai = "LINE", Layer = "1-SUNPOU" },  // khong co hop -> bo
+                DN("L2", "LINE", "0-KAKOU-X", 0, 0, 100, 0),
+                DN("L3", "LINE", "1-SUNPOU", 0, 0, 100, 0, giay: true),
+                DN("L4", "LINE", "1-SUNPOU", 0, 0, 100, 0, khoi: true),
+                DN("L5", "LINE", "1-SUNPOU", 540, 505, 560, 515),
+                DN("L6", "LINE", "1-SUNPOU", 0, 0, 2500, 0),
+                new DimNetVao { Handle = "L7", Loai = "LINE", Layer = "1-SUNPOU" },
                 DN("A1", "ARC", "dim", 0, 0, 10, 10),
                 DN("D1", "DIMENSION", "DIM", 0, 0, 50, 10),
-                DN("T1", "TEXT", "1-SUNPOU", 0, 0, 10, 3),            // TEXT khong gom
-                DN("L8", "LINE", "khung_in2", 0, 0, 100, 0),          // strcase -> KHUNG_IN -> bo
+                DN("T1", "TEXT", "1-SUNPOU", 0, 0, 10, 3),
+                DN("L8", "LINE", "khung_in2", 0, 0, 100, 0),
                 DN("L9", "LINE", "MY_DIM", 0, 0, 100, 0),
                 DN("L10", "LINE", "1-SUNPOU", 0, 0, 100, 0),
             };
@@ -1249,9 +1194,6 @@ namespace ZwCadPlugin.Tests
             Kiem("tam ngoai hop ghi chu 1.5 -> ngoai", LocDimNet.TrongGhiChu(new Hop(601, 510, 602, 510), new List<Hop> { note }), false);
         }
 
-        // ------------------------------------------------------------------
-        // Muc 177: GD3c do vong kin bien dang khi nhan Dim
-        // ------------------------------------------------------------------
         private static NetVk VK(string h, string loai, string lay, double x1, double y1, double x2, double y2, bool kin = false) =>
             new NetVk { Handle = h, Loai = loai, Layer = lay, Kin = kin, CoDau = true, X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 };
 
@@ -1263,14 +1205,14 @@ namespace ZwCadPlugin.Tests
             {
                 VK("R1", "LINE", "goc", 0, 0, 10, 0),
                 VK("R2", "ARC", "goc", 10, 0, 10, 10),
-                VK("R3", "LINE", "GOC", 10, 10, 0.00000001, 10),   // lech 1e-8 -> cung khoa
+                VK("R3", "LINE", "GOC", 10, 10, 0.00000001, 10),
                 VK("R4", "LINE", "goc", 0, 10, 0, 0),
-                VK("B", "LINE", "goc", 10, 10, 20, 20),            // nhanh treo 2 doan
+                VK("B", "LINE", "goc", 10, 10, 20, 20),
                 VK("B2", "LINE", "goc", 20, 20, 30, 20),
-                VK("X", "LINE", "goc", 100, 0, 110, 0),            // net le
-                VK("P", "LWPOLYLINE", "goc", 0, 0, 0, 0, kin: true),// polyline kin -> khong xet
-                VK("K", "LINE", "khac", 0, 0, 10, 10),             // khac layer
-                VK("C", "CIRCLE", "goc", 0, 0, 0, 0),              // khong phai loai xet
+                VK("X", "LINE", "goc", 100, 0, 110, 0),
+                VK("P", "LWPOLYLINE", "goc", 0, 0, 0, 0, kin: true),
+                VK("K", "LINE", "khac", 0, 0, 10, 10),
+                VK("C", "CIRCLE", "goc", 0, 0, 0, 0),
             };
             var vk = VongKin.TrenLayer("goc", ss);
             Kiem("vong kin = 4 net, thu tu sau 3 luot tia (dao moi luot)", string.Join(",", vk.Select(n => n.Handle)), "R4,R3,R2,R1");
@@ -1280,9 +1222,6 @@ namespace ZwCadPlugin.Tests
             Kiem("khoa diem am: -12.36 -> -12.4", VongKin.Tron1(-12.36), "-12.4");
         }
 
-        // ------------------------------------------------------------------
-        // Muc 178: GD6a xep cum sang cot phai
-        // ------------------------------------------------------------------
         private static EntXc EX(string h, string lay, double x1, double y1, double x2, double y2, bool chup = false, bool poly = false) =>
             new EntXc { H = h, Layer = lay, ChupCopy = chup, LaPoly = poly, Bb = new Hop(x1, y1, x2, y2) };
 
@@ -1295,19 +1234,19 @@ namespace ZwCadPlugin.Tests
             var c3 = new CumXc { Tid = 9, Nhom = 1, Bb = new Hop(100, 100, 200, 200), Ents = new List<string> { "c1" } };
             var ss = new List<EntXc>
             {
-                EX("O", "0", 2100, 900, 2500, 950),              // vat can trong vung cot -> X_L = 3500
-                EX("O2", "0", 3600, 0, 3700, 10),                // chi vuong SAU khi X_L da doi -> 4700
-                EX("CP", "0", 4800, 0, 9000, 10, chup: true),    // ban chup -> khong tinh
-                EX("CL", "X_CHUP", 4800, 0, 9000, 10),           // layer *_CHUP -> khong tinh
+                EX("O", "0", 2100, 900, 2500, 950),
+                EX("O2", "0", 3600, 0, 3700, 10),
+                EX("CP", "0", 4800, 0, 9000, 10, chup: true),
+                EX("CL", "X_CHUP", 4800, 0, 9000, 10),
                 EX("a1", "0-KAKOU", 110, 810, 150, 850),
                 EX("a2", "0", 120, 820, 130, 830),
                 EX("b1", "0", 410, 810, 420, 820),
                 EX("c1", "0", 110, 110, 120, 120),
-                EX("s1", "0", 200, 850, 210, 860),               // con sot o cho cum 1
-                EX("d1", "1-SUNPOU", 150, 820, 160, 830),        // dim chua gan nam tron trong hop cu -> doi theo
-                EX("k1", "0", 250, 850, 260, 860),               // cua tam khong xep (es-khac) -> bo
-                EX("f1", "KHUNG", 0, 0, 1000, 1000, poly: true), // khung pham vi -> bo
-                EX("s2", "0", 440, 815, 460, 825),               // con sot o cho cum 2
+                EX("s1", "0", 200, 850, 210, 860),
+                EX("d1", "1-SUNPOU", 150, 820, 160, 830),
+                EX("k1", "0", 250, 850, 260, 860),
+                EX("f1", "KHUNG", 0, 0, 1000, 1000, poly: true),
+                EX("s2", "0", 440, 815, 460, 825),
             };
             var kq = XepCum.Chay(ss, new List<CumXc> { c1, c2, c3 }, new Hop(0, 0, 1000, 1000),
                                  new HashSet<string> { "k1" }, new HashSet<string> { "f1" }, new List<Hop>(), 100, 15);
@@ -1322,9 +1261,6 @@ namespace ZwCadPlugin.Tests
             Kiem("khung pham vi theo hop (dung sai 0.5)", XepCum.LaKhungPhamVi(EX("p", "0", 0, 0, 10, 10, poly: true), new Hop(0.3, 0, 10, 10), null, new List<Hop> { new Hop(0, 0, 10, 10) }), true);
         }
 
-        // ------------------------------------------------------------------
-        // Muc 180: GD6f tach va cham khung in
-        // ------------------------------------------------------------------
         private static KhungTg KT(int tid, double x1, double y1, double x2, double y2) => new KhungTg { Tid = tid, Bb = new Hop(x1, y1, x2, y2) };
 
         private static void TestTachVaCham()
@@ -1345,14 +1281,10 @@ namespace ZwCadPlugin.Tests
             Kiem("giao phai rong hon 0.1", TachVaCham.HcnGiao(new Hop(0, 0, 10, 10), new Hop(9.95, 0, 20, 10)) == null, true);
         }
 
-        // ------------------------------------------------------------------
-        // Muc 218: GD3d cung bo goc
-        // ------------------------------------------------------------------
         private static void TestCungBoGoc()
         {
             Console.WriteLine();
             Console.WriteLine("=== GD3d cung bo goc (muc 218) ===");
-            // cung tam (0,0) r 10, tu 0 den 90 do: dau (10,0) tiep tuyen huong +Y; dau (0,10) tiep tuyen huong -X
             var a = new CungBoGoc.Cung { Id = "A", Cx = 0, Cy = 0, R = 10, A0 = 0, A1 = Math.PI / 2 };
             var gan = new List<CungBoGoc.TextSo> { new CungBoGoc.TextSo { X = 30, Y = 0, Nguong = 65 } };
             var xa = new List<CungBoGoc.TextSo> { new CungBoGoc.TextSo { X = 500, Y = 0, Nguong = 65 } };
@@ -1372,9 +1304,6 @@ namespace ZwCadPlugin.Tests
                 new List<CungBoGoc.TextSo> { new CungBoGoc.TextSo { X = -20, Y = -40, Nguong = 65 } })), "B");
         }
 
-        // ------------------------------------------------------------------
-        // Muc 225: GD3e doc text so + khop dim 3b + tien do GRO
-        // ------------------------------------------------------------------
         private static string PL(string s)
         {
             DocText3b.KetQua k = DocText3b.PhanLoai(s);
@@ -1417,9 +1346,9 @@ namespace ZwCadPlugin.Tests
             var arc = new DimKhop3b.Cung { Handle = "A", Cx = 0, Cy = 0, R = 50, A0 = 0, A1 = Math.PI / 4 };
             var arcs = new List<DimKhop3b.Cung> { arc };
             var t45 = new DimKhop3b.TextSo { Handle = "T", Txt = "45", V = 45, Px = 60, Py = 25, H = 3.5 };
-            DoanThang chanNgan = DT("L1", 50, 0, 80, 0);                                   // 30 mm, theo ban kinh
-            DoanThang chanDai = DT("L2", 50 * c45, 50 * s45, 100 * c45, 100 * s45);        // 50 mm <= R+10
-            DoanThang lech = DT("X", 50, 0, 50, 30);                                        // cham dau cung nhung vuong goc
+            DoanThang chanNgan = DT("L1", 50, 0, 80, 0);
+            DoanThang chanDai = DT("L2", 50 * c45, 50 * s45, 100 * c45, 100 * s45);
+            DoanThang lech = DT("X", 50, 0, 50, 30);
             var lines = new List<DoanThang> { chanNgan, chanDai, lech };
             var rong = new List<DimKhop3b.TextSo>();
             var khongTron = new List<DimKhop3b.TronNho>();
@@ -1428,13 +1357,11 @@ namespace ZwCadPlugin.Tests
             Kiem("chan dai co net noi dau xa -> canh hinh, bo", Tap(DimKhop3b.Chay(rong, rong, new List<DimKhop3b.TextSo> { t45 }, chan, arcs, khongTron)), "A,L1");
             Kiem("ChanTuDo: dau xa tu do", DimKhop3b.ChanTuDo(chanDai, 50, 0, 50 * c45, 50 * s45, lines, arcs), true);
 
-            // leader: thanh do chu S duoi chu, net xien C dai = V noi dau S, mui ten ngan o dau kia
             var tPhi = new DimKhop3b.TextSo { Handle = "P", Txt = "%%c10", V = 10, Px = 0, Py = 5, H = 4, Bb = new Hop(-5, 3, 5, 7), LaPhi = true };
             double ox = 6 + 10 * c45, oy = 2 + 10 * s45;
             var lLeader = new List<DoanThang> { DT("S", -6, 2, 6, 2), DT("C", 6, 2, ox, oy), DT("M", ox, oy, ox + 2, oy - 1), DT("Z", 200, 200, 210, 200) };
             Kiem("leader: thanh do + net xien + mui ten", string.Join(",", DimKhop3b.Leader(tPhi, lLeader).Select(d => d.Handle).OrderBy(x => x)), "C,M,S");
 
-            // nang dim goc: chu so 45 nam trong texts-lin, co tron nho ky hieu do canh ben -> khop nhu dim goc
             var tron = new List<DimKhop3b.TronNho> { new DimKhop3b.TronNho { Handle = "O", X = 62, Y = 27 } };
             var kq = DimKhop3b.Chay(new List<DimKhop3b.TextSo> { t45 }, rong, rong, lines, arcs, tron);
             Kiem("nang dim goc nho tron nho", kq.SoNang, 1);
@@ -1455,9 +1382,6 @@ namespace ZwCadPlugin.Tests
             Kiem("tang dan: chon doi tuong < tach cap mirror", TienDoGro.PhanTram("chon doi tuong") < TienDoGro.PhanTram("tach cap mirror"), true);
         }
 
-        // ------------------------------------------------------------------
-        // Muc 215: GD5b-a ghep hinh chieu (Hungarian 3A + chieu tia 3B)
-        // ------------------------------------------------------------------
         private static GhepHinhChieu.Hinh HC(int id, double x1, double y1, double x2, double y2, int? v = null) =>
             new GhepHinhChieu.Hinh { Id = id, X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Vung = v };
 
@@ -1487,9 +1411,6 @@ namespace ZwCadPlugin.Tests
             Kiem("cum dau vao khong bi doi", cum[0].HinhIds.Count, 1);
         }
 
-        // ------------------------------------------------------------------
-        // Muc 181: GD5d-a chia net cat / kegaki vao danh sach chi tiet
-        // ------------------------------------------------------------------
         private static NetCat NC(string h, double cx, double cy, bool bo = false) =>
             new NetCat { H = h, Bo = bo, Bb = new Hop(cx - 1, cy - 1, cx + 1, cy + 1) };
 
@@ -1501,12 +1422,12 @@ namespace ZwCadPlugin.Tests
             var m2 = new MucCt { Tid = 2, BbF = new Hop(90, 0, 200, 100), BbC = new Hop(110, 10, 190, 90) };
             var ss = new List<NetCat>
             {
-                NC("n1", 50, 50),            // chi trong khung 1
-                NC("n2", 95, 50),            // trong ca 2 khung -> gan vung net cat 1 hon (5 < 15)
-                NC("n3", 250, 50),           // ngoai moi khung, cach vung net cat 2 la 60 > 30 -> bo
-                NC("n4", 215, 50),           // ngoai khung, cach vung net cat 2 la 25 -> tam 2
-                NC("n5", 50, 50, bo: true),  // ban chup / giay -> bo
-                NC("p1", 40, 40),            // da co trong pt9 -> khong trung
+                NC("n1", 50, 50),
+                NC("n2", 95, 50),
+                NC("n3", 250, 50),
+                NC("n4", 215, 50),
+                NC("n5", 50, 50, bo: true),
+                NC("p1", 40, 40),
             };
             var kq = ChiaNetCat.Chay(ss, new List<MucCt> { m1, m2 });
             Kiem("so net xet (bo net bi loai)", kq.SoNet, 5);
@@ -1516,9 +1437,6 @@ namespace ZwCadPlugin.Tests
             Kiem("khong co net nao -> pt9 giu nguyen (ke ca trung)", string.Join(",", kq0.Pt9[0]), "a,a");
         }
 
-        // ------------------------------------------------------------------
-        // Muc 183: GD5d-b dong khung + ve Khung_IN
-        // ------------------------------------------------------------------
         private static string H4(Hop b) => S(b.X1) + "," + S(b.Y1) + "," + S(b.X2) + "," + S(b.Y2);
 
         private static void TestDongKhung()
@@ -1527,8 +1445,8 @@ namespace ZwCadPlugin.Tests
             Console.WriteLine("=== GD5d-b dong khung + ve Khung_IN (muc 183) ===");
             var t1 = new TamDk { Tid = 1, TBb = new Hop(0, 0, 100, 20), CoKhoi = true, KhoiBb = new Hop(0, -30, 40, -10) };
             t1.HinhBb.Add(new Hop(0, 30, 100, 130));
-            t1.Dims.Add(new DimDk { Bb = new Hop(110, 10, 120, 130) });                  // cham ghi chu tam 2 -> bo
-            t1.Dims.Add(new DimDk { Bb = new Hop(-20, 30, -10, 130), ChacChan = true }); // gan chac -> giu
+            t1.Dims.Add(new DimDk { Bb = new Hop(110, 10, 120, 130) });
+            t1.Dims.Add(new DimDk { Bb = new Hop(-20, 30, -10, 130), ChacChan = true });
             var t2 = new TamDk { Tid = 2, TBb = new Hop(115, 0, 200, 20) };
             t2.HinhBb.Add(new Hop(130, 30, 200, 130));
             var kq = DongKhung.Chay(new List<TamDk> { t1, t2 });
@@ -1543,14 +1461,13 @@ namespace ZwCadPlugin.Tests
         {
             Console.WriteLine();
             Console.WriteLine("=== GD5a quet + gom hinh 0-KAKOU (muc 172) ===");
-            // tam A: 4 LINE chu nhat 0..100 x 0..50 + 1 lo tron trong; tam B: 4 LINE 200..260 x 0..40; net le cach B 2mm
             var nets = new List<NetKakou>();
             int Them(double x1, double y1, double x2, double y2) { nets.Add(new NetKakou(nets.Count, new Hop(x1, y1, x2, y2))); return nets.Count - 1; }
             Them(0, 0, 100, 0); Them(100, 0, 100, 50); Them(0, 50, 100, 50); Them(0, 0, 0, 50);
             int lo = Them(40, 20, 50, 30);
             Them(200, 0, 260, 0); Them(260, 0, 260, 40); Them(200, 40, 260, 40); Them(200, 0, 200, 40);
-            int le = Them(262, 10, 270, 10);           // cach B 2mm -> gop vao B
-            int xa = Them(400, 0, 401, 1);             // hinh 1x1 -> qua nho, bo
+            int le = Them(262, 10, 270, 10);
+            int xa = Them(400, 0, 401, 1);
             var kq = QuetHinh.Gom(nets, null, null);
             Kiem("2 hinh (lo gop vao phoi, net 1x1 bo)", kq.Hinh.Count, 2);
             Kiem("hinh #1 = dien tich lon nhat (tam A 100x50)", kq.Hinh[0].Bb.W + "x" + kq.Hinh[0].Bb.H, "100x50");
@@ -1558,53 +1475,44 @@ namespace ZwCadPlugin.Tests
             Kiem("net cach 2mm gop vao tam B (khe <= 2.5)", kq.Hinh[1].ThanhVien.Contains(le), true);
             Kiem("  hop tam B mo rong toi 270", kq.Hinh[1].Bb.X2, 270.0);
             Kiem("net 1x1 bi bo", kq.Hinh.Any(h => h.ThanhVien.Contains(xa)), false);
-            // khe 3mm -> khong gop
             var n2 = new List<NetKakou> { new NetKakou(0, new Hop(0, 0, 10, 10)), new NetKakou(1, new Hop(13, 0, 23, 10)) };
             Kiem("khe 3mm -> 2 hinh rieng", QuetHinh.Gom(n2, null, null).Hinh.Count, 2);
-            // khung pham vi: bo net ngoai khung, bo chinh khung, bo 4 net mep khung
             var kb = new List<Hop> { new Hop(-20, -20, 300, 100) };
             var n3 = new List<NetKakou>(nets)
             {
-                new NetKakou(100, new Hop(-20, -20, 300, 100)),   // chinh khung (polyline)
-                new NetKakou(101, new Hop(-20, 100, 300, 100)),   // mep tren khung (LINE)
-                new NetKakou(102, new Hop(500, 0, 600, 50)),      // ngoai khung
+                new NetKakou(100, new Hop(-20, -20, 300, 100)),
+                new NetKakou(101, new Hop(-20, 100, 300, 100)),
+                new NetKakou(102, new Hop(500, 0, 600, 50)),
             };
             var kq3 = QuetHinh.Gom(n3, kb, null);
             Kiem("khung pham vi: van 2 hinh (bo khung, mep khung, net ngoai)", kq3.Hinh.Count, 2);
             Kiem("  so net sau loc = 10 (11 + 3, bo khung + mep + 2 net ngoai khung)", kq3.SoNetSauLoc, 10);
-            // hinh chua >= 2 diem ghi chu -> khung ve nham, bao loi
             var kq4 = QuetHinh.Gom(nets, null, new List<Diem> { new Diem(10, 10), new Diem(90, 40) });
-            // bo khung nham TRUOC buoc gop lo (nhu lisp) -> lo cua tam A thanh hinh rieng
             Kiem("hinh chua 2 ghi chu -> bao khung nham; lo ben trong thanh hinh rieng", kq4.LoiKhung.Count + "/" + kq4.Hinh.Count, "1/2");
-            // muc 222: tam gop thanh mong 0..300 x 0..20 + dau cao 290..300 len 100; 2 ghi chu PHIA TREN thanh (trong hop bao)
             var gop = new List<NetKakou>();
             int G(double x1, double y1, double x2, double y2) { gop.Add(new NetKakou(gop.Count, new Hop(x1, y1, x2, y2))); return gop.Count - 1; }
             G(0, 0, 300, 0); G(0, 0, 0, 20); G(0, 20, 290, 20); G(290, 20, 290, 100); G(290, 100, 300, 100); G(300, 0, 300, 100);
             var kq7 = QuetHinh.Gom(gop, null, new List<Diem> { new Diem(50, 40), new Diem(200, 40) });
             Kiem("muc 222: 2 ghi chu tren thanh, trong hop bao nhung khong bi bao quanh -> KHONG phai khung nham", kq7.LoiKhung.Count + "/" + kq7.Hinh.Count, "0/1");
-            // thu tu dau vao khong doi nhom
             var dao = new List<NetKakou>(nets); dao.Reverse();
             var kq5 = QuetHinh.Gom(dao, null, null);
             Kiem("dao thu tu dau vao -> cung nhom", string.Join("|", kq5.Hinh.Select(h => string.Join(",", h.ThanhVien.OrderBy(i => i)))),
                  string.Join("|", kq.Hinh.Select(h => string.Join(",", h.ThanhVien.OrderBy(i => i)))));
-            // hai hinh CUNG dien tich: sap ON DINH (nhu vl-sort lisp) - muc 172 so A/B that
             var hoa = new List<NetKakou>
             {
-                new NetKakou(0, new Hop(0, 0, 50, 20)),      // gap truoc
-                new NetKakou(1, new Hop(100, 0, 150, 20)),   // gap sau, cung dien tich
+                new NetKakou(0, new Hop(0, 0, 50, 20)),
+                new NetKakou(1, new Hop(100, 0, 150, 20)),
             };
             var kqHoa = QuetHinh.Gom(hoa, null, null);
             Kiem("hoa dien tich: hinh gap TRUOC duoc id 1 (sap on dinh)", kqHoa.Hinh[0].ThanhVien[0], 0);
-            // nhom xep theo net DAU TIEN cua nhom (hat giong lisp) - net xen ke giua 2 nhom
             var xen = new List<NetKakou>
             {
-                new NetKakou(0, new Hop(100, 0, 110, 20)),   // nhom B (gap truoc)
-                new NetKakou(1, new Hop(0, 0, 10, 20)),      // nhom A
-                new NetKakou(2, new Hop(110, 0, 150, 20)),   // nhom B (noi tiep 0)
-                new NetKakou(3, new Hop(10, 0, 50, 20)),     // nhom A
+                new NetKakou(0, new Hop(100, 0, 110, 20)),
+                new NetKakou(1, new Hop(0, 0, 10, 20)),
+                new NetKakou(2, new Hop(110, 0, 150, 20)),
+                new NetKakou(3, new Hop(10, 0, 50, 20)),
             };
             Kiem("2 nhom cung dien tich, nhom co net gap truoc -> id 1", QuetHinh.Gom(xen, null, null).Hinh[0].ThanhVien.Min(), 0);
-            // chuoi 1000 net lien nhau -> 1 hinh (kiem toc do + lien thong bac cau)
             var chuoi = new List<NetKakou>();
             for (int i = 0; i < 1000; i++) chuoi.Add(new NetKakou(i, new Hop(i * 10, 0, i * 10 + 9, 5)));
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -1661,10 +1569,6 @@ namespace ZwCadPlugin.Tests
             try { System.IO.File.Delete(f); } catch { }
         }
 
-        /// <summary>
-        /// Phat lai file dump: chay DatMaKhac.ChayHet, in dong [MK] tung tam + chan doan bien ngoai.
-        /// bango != null -> chi in chi tiet tam do.
-        /// </summary>
         private static int PhatLaiDatMk(string file, string bango)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -1713,8 +1617,6 @@ namespace ZwCadPlugin.Tests
             Console.WriteLine();
             Console.WriteLine("=== Dat ma khac vao hinh - che do 2 (muc 170, C#) ===");
 
-            // 1. Tam chu nhat 200x100, cum 40x20: buoc = 100/80 = 1.25, khe c = 1.
-            //    x0 = 0+20+1 = 21 cham canh trai (khe c tinh ca CHAM) -> 22.25; hang dau y=89 cham canh tren -> 87.75
             var hinh = new Hop(0, 0, 200, 100);
             var net1 = new List<NetMau> { ChuNhat(0, 0, 200, 100) };
             KetQuaTam r1 = DatMaKhac.DatMotTam(net1, hinh, 40, 20, new List<Doan>());
@@ -1723,17 +1625,14 @@ namespace ZwCadPlugin.Tests
             Kiem("  goc 0, ti le 1, khong bo KEGAKI", r1.Th + "/" + r1.TiLe + "/" + r1.BoKeg, "0/1/False");
             Kiem("  nua canh vat can da cong khe c=1", S(r1.Hw) + "x" + S(r1.Hh), "21.00x11.00");
 
-            // 2. Lo (vung cam) o goc tren-trai -> cum truot sang phai lo
             var net2 = new List<NetMau> { ChuNhat(0, 0, 200, 100), ChuNhat(10, 60, 60, 95) };
             KetQuaTam r2 = DatMaKhac.DatMotTam(net2, hinh, 40, 20, new List<Doan>());
             Kiem("lo o goc tren-trai -> cum khong chong len lo",
                  r2.Dat && (r2.Cx - r2.Hw >= 60 || r2.Cy + r2.Hh <= 60), true);
 
-            // 3. Tam hep 30x200, cum 60x20 -> phai XOAY 90 do
             var hinh3 = new Hop(0, 0, 30, 200);
             KetQuaTam r3 = DatMaKhac.DatMotTam(new List<NetMau> { ChuNhat(0, 0, 30, 200) }, hinh3, 60, 20, new List<Doan>());
             Kiem("tam hep 30x200 cum 60x20 -> xoay 90 do", r3.Dat ? S(r3.Th * 180 / Math.PI) : "khong dat", "90.00");
-            // muc 187: le mep 0.1 chi khi CA HAI canh < 50 (truoc: chi can 1 canh < 100)
             Kiem("le mep: tam 40x1000 -> 1.0 (truoc 0.1)", S(DatMaKhac.LeMep(new Hop(0, 0, 40, 1000))), "1.00");
             Kiem("le mep: tam 1000x40 -> 1.0", S(DatMaKhac.LeMep(new Hop(0, 0, 1000, 40))), "1.00");
             Kiem("le mep: tam 40x45 (ca 2 canh < 50) -> 0.1", S(DatMaKhac.LeMep(new Hop(0, 0, 40, 45))), "0.10");
@@ -1741,7 +1640,6 @@ namespace ZwCadPlugin.Tests
             Kiem("le mep: tam 50x40 (canh = 50 khong < 50) -> 1.0", S(DatMaKhac.LeMep(new Hop(0, 0, 50, 40))), "1.00");
             Kiem("  tam hep 30x200: nua canh vat can cong khe 1.0", S(r3.Hw) + "x" + S(r3.Hh), "31.00x11.00");
 
-            // 4. Tam qua nho -> khong dat, bao CUM QUA LON (0 vi tri)
             var hinh4 = new Hop(0, 0, 30, 30);
             var r4t = DatMaKhac.ChayHet(new List<TamCanDat> { Tam("7", hinh4, 100, 40) },
                                          new List<NetMau> { ChuNhat(0, 0, 30, 30) }, null);
@@ -1752,24 +1650,20 @@ namespace ZwCadPlugin.Tests
                  "Dat ma khac vao hinh: 0/1 tam (thu nho 1/2: 0, de KEGAKI: 0)\n" +
                  "!!! Chua dat duoc ma khac vao hinh (1 tam) - move thu cong: bango 7");
 
-            // 5. KEGAKI ke ngang day dac -> chi dat duoc khi BO QUA KEGAKI
             var net5 = new List<NetMau> { ChuNhat(0, 0, 200, 100) };
             for (int y = 5; y < 100; y += 8) net5.Add(Net("3-KEGAKI", false, 0, y, 200, y));
             KetQuaTam r5 = DatMaKhac.DatMotTam(net5, hinh, 40, 20, new List<Doan>());
             Kiem("KEGAKI day dac -> dat, BO KEGAKI", r5.Dat + "/" + r5.BoKeg, "True/True");
 
-            // 6. Cum 210x60 khong vua tam 200x100 o ca 3 goc -> thu nho 1/2
             KetQuaTam r6 = DatMaKhac.DatMotTam(net1, hinh, 210, 60, new List<Doan>());
             Kiem("cum 210x60 trong tam 200x100 -> thu nho 1/2", r6.Dat + "/" + r6.TiLe, "True/0.5");
 
-            // 7. Ca luot: 2 tam chung mot hinh -> tam sau bao chung hinh
             var kq7 = DatMaKhac.ChayHet(new List<TamCanDat> { Tam("3", hinh, 40, 20), Tam("4", new Hop(0.5, 0, 200, 100.4), 40, 20) },
                                          net1, null);
             Kiem("2 tam chung hinh -> tam 4 khong dat", kq7.Tams[1].Dat, false);
             Kiem("  dong chan doan 'chung hinh voi bango 3'", kq7.Tams[1].DongChanDoan.EndsWith("KHONG - chung hinh voi bango 3"), true);
             Kiem("  bao cao ghi ly do", kq7.ThongBao.EndsWith("bango 4 (chung hinh voi bango 3)"), true);
 
-            // 8. Text khac chu (muc 156) la vat can
             var net8 = new List<NetMau> { ChuNhat(0, 0, 200, 100), ChuNhat(300, 0, 500, 100) };
             var kq8 = DatMaKhac.ChayHet(new List<TamCanDat> { Tam("1", hinh, 40, 20), Tam("2", new Hop(300, 0, 500, 100), 40, 20) },
                                          net8, new List<Hop> { new Hop(310, 70, 380, 98) });
@@ -1777,7 +1671,6 @@ namespace ZwCadPlugin.Tests
                  kq8.Tams[1].Dat && kq8.Tams[1].Cx - kq8.Tams[1].Hw >= 380, true);
             Kiem("bao cao dung mau BaoCaoGro (2/2)", kq8.ThongBao, "Dat ma khac vao hinh: 2/2 tam (thu nho 1/2: 0, de KEGAKI: 0)");
 
-            // 9. Bien ngoai ve bang 4 LINE + 1 net CHIA NGAN o giua (muc 119)
             var net9 = new List<NetMau>
             {
                 Net("0-KAKOU", false, 0, 0, 200, 0), Net("0-KAKOU", false, 200, 0, 200, 100),
@@ -1791,7 +1684,6 @@ namespace ZwCadPlugin.Tests
             KetQuaTam r9 = DatMaKhac.DatMotTam(net9, hinh, 40, 20, new List<Doan>());
             Kiem("  dat duoc trong ngan trai (khong cat net chia)", r9.Dat && r9.Cx + r9.Hw <= 100, true);
 
-            // 10. Noi chu T: net doc cham GIUA canh tren -> canh tren bi cat lam 2
             var t10 = DatMaKhac.TachT(new List<List<Diem>>
             {
                 new List<Diem> { new Diem(0, 100), new Diem(200, 100) },
@@ -1799,11 +1691,9 @@ namespace ZwCadPlugin.Tests
             }, 0.5);
             Kiem("tach T: 2 net -> 3 net (canh tren cat tai x=80)", t10.Count, 3);
 
-            // 11. Vong lon nhat lech hop hinh > 3mm -> khong co bien ngoai
             var b11 = DatMaKhac.BienTam(new List<NetMau> { ChuNhat(0, 0, 150, 100) }, hinh);
             Kiem("vong lech hop hinh -> khong co bien ngoai", b11.ngoai == null, true);
 
-            // 12. Doc du lieu lisp
             var ds = new List<DatMaKhac.DongTam>();
             var vc = new List<Hop>();
             DatMaKhac.DocDuLieu(new[] { "T|12|0,0,200,100|10.5,20,50.5,40|2A1|2A2;2A3", "V|1,2,3,4", "rac", "T|1|x|y|z|" },
@@ -1812,14 +1702,12 @@ namespace ZwCadPlugin.Tests
             Kiem("  bango / handle bango / so handle cum", ds[0].Tam.Bango + "/" + ds[0].HandleBango + "/" + ds[0].HandleCum.Count, "12/2A1/2");
             Kiem("  hop cum doc dung", S(ds[0].Tam.BbCum.X1) + "," + S(ds[0].Tam.BbCum.Y2), "10.50,40.00");
 
-            // 13. Co XData + noi danh sach
             Kiem("them co vao flags rong", DatMaKhac.ThemCo("", "MK_THU_NHO"), "MK_THU_NHO");
             Kiem("them co noi bang ;", DatMaKhac.ThemCo("A", "MK_THU_NHO"), "A;MK_THU_NHO");
             Kiem("co da co -> giu nguyen", DatMaKhac.ThemCo("MK_THU_NHO", "MK_THU_NHO"), "MK_THU_NHO");
             Kiem("xoa co MK_CHUA_DAT", DatMaKhac.XoaCo("A;MK_CHUA_DAT;MK_THU_NHO", "MK_CHUA_DAT"), "A;MK_THU_NHO");
             Kiem("noi ds toi da 2 + ...", DatMaKhac.NoiDs(new List<string> { "1", "2", "3" }, 2), "1, 2, ...");
 
-            // 14. Cum 210x60 khong vua o 0.5 trong tam nho 90x40 -> thu lai voi ti le 0.3
             Hop hopNho = new Hop(0, 0, 90, 40);
             var netNho = new List<NetMau> { ChuNhat(0, 0, 90, 40) };
             KetQuaTam r05 = DatMaKhac.DatMotTamVoiTiLe(netNho, hopNho, 210, 60, new List<Doan>(), 0.5);
@@ -1878,13 +1766,11 @@ namespace ZwCadPlugin.Tests
                 Doan(h0 + 3, x1, y2, x1 + ho, y1 + ho)
             };
 
-            // 1. Sai so
             Kiem("ChuanHoaSaiSo '0.0001' -> true", KiemTraKinHo.ChuanHoaSaiSo("0.0001", out double tol1) && Math.Abs(tol1 - 0.0001) < 1e-9, true);
             Kiem("ChuanHoaSaiSo '0,005' -> 0.005", KiemTraKinHo.ChuanHoaSaiSo("0,005", out double tol2) && Math.Abs(tol2 - 0.005) < 1e-9, true);
             Kiem("ChuanHoaSaiSo '-1' -> false", KiemTraKinHo.ChuanHoaSaiSo("-1", out _), false);
             Kiem("DinhDangSaiSo 0.0001", KiemTraKinHo.DinhDangSaiSo(0.0001), "0.0001");
 
-            // 2. ByLayer tren 4 layer + bo qua layer 0 + giu linetype DASHED cho LINE 0-KAKOU
             Kiem("ByLayer 0-KAKOU dung -> true", KiemTraKinHo.LaDungByLayer("0-KAKOU", "LINE", true, "ByLayer", true), true);
             Kiem("ByLayer 0-KAKOU LINE DASHED2 -> true", KiemTraKinHo.LaDungByLayer("0-KAKOU", "LINE", true, "DASHED2", true), true);
             Kiem("ByLayer 0-KAKOU LINE DASHED2 sai mau -> false", KiemTraKinHo.LaDungByLayer("0-KAKOU", "LINE", false, "DASHED2", true), false);
@@ -1893,7 +1779,6 @@ namespace ZwCadPlugin.Tests
             Kiem("ByLayer 2-F-NAME sai mau -> false", KiemTraKinHo.LaDungByLayer("2-F-NAME", "TEXT", false, "ByLayer", true), false);
             Kiem("Layer 0 khong bi bat ByLayer", KiemTraKinHo.LaDungByLayer("0", "LINE", false, "Continuous", false), true);
 
-            // 3. Kiem tra 1 tam kin + lo ben trong -> 0 loi
             var tamKin = new DuLieuTamKiem { Bango = "1", NetKakou = HinhChuNhat(1, 0, 0, 100, 50) };
             tamKin.NetKakou.AddRange(HinhChuNhat(10, 20, 10, 40, 30));
             tamKin.NetPhu.Add(new NetPhuKiem
@@ -1904,14 +1789,12 @@ namespace ZwCadPlugin.Tests
             });
             Kiem("Tam kin + lo + KEGAKI ben trong -> 0 loi", KiemTraKinHo.KiemTraTamKhung(tamKin, KiemTraKinHo.SaiSoMacDinh).Count, 0);
 
-            // 4. Ho 0.002mm: voi tol=0.0001 bao HO_NET, voi tol=0.005 khong bao
             var tamHo = new DuLieuTamKiem { Bango = "2", NetKakou = HinhChuNhat(20, 0, 0, 100, 50, 0.002) };
             var loiHoNho = KiemTraKinHo.KiemTraTamKhung(tamHo, 0.0001);
             var loiHoLon = KiemTraKinHo.KiemTraTamKhung(tamHo, 0.005);
             Kiem("Ho 0.002mm voi tol=0.0001 -> bao ho", loiHoNho.Any(l => l.Ma == "HO_NET" || l.Ma == "HO_VONG"), true);
             Kiem("Ho 0.002mm voi tol=0.005 -> hop le", loiHoLon.Count, 0);
 
-            // 5. Net dai 0 & tu cat
             var tam0 = new DuLieuTamKiem { Bango = "3", NetKakou = HinhChuNhat(30, 0, 0, 100, 50) };
             tam0.NetKakou.Add(Doan(39, 50, 25, 50, 25));
             Kiem("Net dai 0 -> bao NET_0", KiemTraKinHo.KiemTraTamKhung(tam0, 0.0001).Any(l => l.Ma == "NET_0"), true);
@@ -1929,7 +1812,6 @@ namespace ZwCadPlugin.Tests
             };
             Kiem("Hinh no -> bao TU_CAT", KiemTraKinHo.KiemTraTamKhung(tamTuCat, 0.0001).Any(l => l.Ma == "TU_CAT"), true);
 
-            // 6. Net 3-KEGAKI / 4-SHT nam ngoai hinh chinh
             var tamNgoai = new DuLieuTamKiem { Bango = "5", NetKakou = HinhChuNhat(50, 0, 0, 100, 50) };
             tamNgoai.NetPhu.Add(new NetPhuKiem
             {
@@ -1939,7 +1821,6 @@ namespace ZwCadPlugin.Tests
             });
             Kiem("4-SHT ngoai hinh -> bao NGOAI_HINH_4-SHT", KiemTraKinHo.KiemTraTamKhung(tamNgoai, 0.0001).Any(l => l.Ma == "NGOAI_HINH_4-SHT"), true);
 
-            // 7. KiemTraToanBanVe (KT): 2 tam tach roi OK; 2 vong giao nhau bao GIAO_NHAU
             var ktOk = new List<NetKiem>();
             ktOk.AddRange(HinhChuNhat(60, 0, 0, 100, 50));
             ktOk.AddRange(HinhChuNhat(70, 200, 0, 300, 50));
@@ -1951,7 +1832,6 @@ namespace ZwCadPlugin.Tests
             Kiem("Toan ban ve 2 vong giao nhau -> bao GIAO_NHAU",
                  KiemTraKinHo.KiemTraToanBanVe(ktGiao, null, 0.0001).Any(l => l.Ma == "GIAO_NHAU"), true);
 
-            // 8. TaoCloud gop 2 hop gan nhau thanh 1 cloud co bulge
             var clouds = KiemTraKinHo.TaoCloud(new[] { (0.0, 0.0, 1.0, 1.0), (1.5, 0.0, 2.5, 1.0) }, 100.0);
             Kiem("TaoCloud 2 hop gan nhau gop thanh 1", clouds.Count == 1 && clouds[0].Count >= 4 && clouds[0].All(pt => Math.Abs(pt.Bulge) > 0), true);
         }

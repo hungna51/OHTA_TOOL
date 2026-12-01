@@ -72,7 +72,6 @@ pub struct TiepNhan {
     pub cong_ty_cot: String,
     #[serde(default)]
     pub cong_ty_gia: String,
-    /// Chữ ở cột 注意 (Chú Ý) của đơn trên Teams.
     #[serde(default)]
     pub chu_y: String,
     #[serde(default)]
@@ -101,7 +100,6 @@ fn co_tu_khoa(da_bo_dau: &str, khoa: &[&str]) -> bool {
     khoa.iter().any(|k| da_bo_dau.contains(&bo_dau(k)))
 }
 
-/// Xếp loại tệp theo đuôi + tên (tương đương `PhongTiepNhan.XepLoai`).
 pub fn xep_loai(ten: &str) -> &'static str {
     let p = Path::new(ten);
     let ext = p
@@ -194,7 +192,6 @@ pub fn cot_cong_ty(cot: &[(String, String)]) -> String {
         .unwrap_or_default()
 }
 
-/// Công ty tính giá của đơn: cột `Công ty (cấp 1)`; chưa ghi → "".
 pub fn cot_cong_ty_cap1(cot: &[(String, String)]) -> String {
     cot.iter()
         .find(|(k, _)| bo_dau(k) == "cong ty (cap 1)")
@@ -202,7 +199,6 @@ pub fn cot_cong_ty_cap1(cot: &[(String, String)]) -> String {
         .unwrap_or_default()
 }
 
-/// Chữ ở cột 注意 (Chú Ý) của đơn; nhiều cột khớp thì ghép, không có → "".
 pub fn cot_chu_y(cot: &[(String, String)]) -> String {
     cot.iter()
         .filter(|(k, _)| k.contains("注意") || bo_dau(k).contains("chu y"))
@@ -212,7 +208,6 @@ pub fn cot_chu_y(cot: &[(String, String)]) -> String {
         .join("\n")
 }
 
-/// Đoạn 注意 ghép vào đầu vào của mọi lượt gọi AI; trống → "".
 pub fn khoi_chu_y(chu_y: &str) -> String {
     if chu_y.trim().is_empty() {
         return String::new();
@@ -258,7 +253,6 @@ pub fn ten_bango(title: &str) -> String {
     format!("{}-番号.PDF", ten_an_toan(title))
 }
 
-/// Tìm thư mục của đơn dưới gốc `<= 3` cấp (khớp `ten_khop`), chưa có thì `<goc>\<Title>`.
 pub fn thu_muc_don(goc: &str, title: &str) -> Option<PathBuf> {
     if goc.trim().is_empty() || bo_dau(title).chars().count() < TITLE_TOI_THIEU {
         return None;
@@ -293,7 +287,6 @@ pub fn thu_muc_don(goc: &str, title: &str) -> Option<PathBuf> {
     Some(root.join(ten_an_toan(title)))
 }
 
-/// SHA-256 (hex) của một chuỗi chữ.
 pub fn ma_bam_chu(s: &str) -> String {
     Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -354,7 +347,7 @@ mod tests {
         assert!(khoi_chu_y("参考130852-1").contains("参考130852-1"));
         let tn = TiepNhan { chu_y: "参考130852-1".into(), ..Default::default() };
         assert_eq!(doc_tiep_nhan(&ghi_tiep_nhan(&tn).unwrap()).unwrap(), tn);
-        assert_eq!(doc_tiep_nhan("{}").unwrap().chu_y, ""); // tiep_nhan.json cũ
+        assert_eq!(doc_tiep_nhan("{}").unwrap().chu_y, "");
     }
 
     #[test]

@@ -2,7 +2,6 @@ using System.Windows;
 
 namespace ZwCadPlugin.Views
 {
-    /// <summary>Thêm / sửa / xóa một từ khóa ghi chú (mục 196). Kết quả đọc ở KetQua.</summary>
     public partial class NoteTuWindow : Window
     {
         public enum KetThuc { Huy, Luu, Xoa }
@@ -11,7 +10,6 @@ namespace ZwCadPlugin.Views
         public string Japanese => TxtJapanese.Text?.Trim();
         public string Vietnamese => TxtVietnamese.Text?.Trim();
 
-        /// <param name="sua">true = sửa dòng có sẵn (hiện nút Xóa).</param>
         public NoteTuWindow(string japanese, string vietnamese, bool sua)
         {
             InitializeComponent();

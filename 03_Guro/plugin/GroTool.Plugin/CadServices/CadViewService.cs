@@ -18,7 +18,6 @@ namespace ZwCadPlugin.CadServices
 {
     public static class CadViewService
     {
-        /// <summary>In một dòng ra dòng lệnh CAD (ASCII thuần — dòng lệnh ZWCAD không chắc hiện được dấu).</summary>
         public static void GhiDongLenh(string dong)
         {
             try
@@ -27,11 +26,9 @@ namespace ZwCadPlugin.CadServices
             }
             catch
             {
-                // Chi la thong bao phu - khong de loi o day lam hong thao tac chinh
             }
         }
 
-        /// <summary>Đường dẫn đầy đủ bản vẽ hiện hành (khoá phân biệt bản vẽ của palette, mục 114). Lỗi -> null.</summary>
         public static string TenBanVeHienHanh()
         {
             try
@@ -44,18 +41,6 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>
-        /// Zoom tới một hộp (toạ độ WCS). lePhan = phần nới thêm so với kích thước hộp
-        /// (2.0 = khung nhìn rộng gấp 3 lần hộp).
-        ///
-        /// Bản cũ đặt thẳng CenterPoint = tâm hộp theo WCS, nhưng CenterPoint của
-        /// ViewTableRecord tính trong hệ MÀN HÌNH (DCS) — lệch đúng bằng Target của khung nhìn
-        /// (và xoay theo ViewTwist). Bản vẽ nào có Target khác gốc là zoom trượt chỗ khác.
-        /// Nay đổi hộp sang DCS bằng ma trận chuẩn trước khi đặt.
-        ///
-        /// Sau khi đặt thì ĐỌC LẠI khung nhìn: không đổi (ZWCAD bỏ qua SetCurrentView khi gọi
-        /// từ palette) thì dùng lệnh ZOOM Window làm dự phòng.
-        /// </summary>
         public static void ZoomToExtents(Extents3d ext, double lePhan = 0.15)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
@@ -74,7 +59,6 @@ namespace ZwCadPlugin.CadServices
                 using (doc.LockDocument())
                 using (ViewTableRecord view = ed.GetCurrentView())
                 {
-                    // WCS -> DCS (cong thuc chuan: PlaneToWorld(huong nhin), dich theo Target, xoay ViewTwist)
                     Matrix3d dcsToWcs = Matrix3d.PlaneToWorld(view.ViewDirection);
                     dcsToWcs = Matrix3d.Displacement(view.Target - Point3d.Origin) * dcsToWcs;
                     dcsToWcs = Matrix3d.Rotation(-view.ViewTwist, view.ViewDirection, view.Target) * dcsToWcs;
@@ -115,10 +99,6 @@ namespace ZwCadPlugin.CadServices
             if (!daDoi) ZoomBangLenh(doc, ext, lePhan);
         }
 
-        /// <summary>
-        /// Dự phòng: lệnh ZOOM Window qua dòng lệnh. Dấu ' = lệnh trong suốt (chạy được cả khi
-        /// đang có lệnh khác). Điểm gõ vào hiểu theo UCS nên phải đổi WCS -> UCS trước.
-        /// </summary>
         private static void ZoomBangLenh(Document doc, Extents3d ext, double lePhan)
         {
             try
@@ -139,10 +119,6 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>
-        /// Mục 134: chọn (bật grip) + zoom tới các thực thể theo handle (chuỗi hex lisp ghi trong
-        /// báo cáo GRO). Bỏ qua handle không còn / đã xoá. Trả về số thực thể tìm thấy.
-        /// </summary>
         public static int ChonVaZoomTheoHandle(IEnumerable<string> handles, double lePhan = 0.5)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
@@ -170,7 +146,6 @@ namespace ZwCadPlugin.CadServices
                         }
                         catch
                         {
-                            // Thuc the khong co extents (vd text rong) -> van chon, chi khong tinh vao hop zoom
                         }
                     }
                     tr.Commit();
@@ -187,9 +162,6 @@ namespace ZwCadPlugin.CadServices
             return ids.Count;
         }
 
-        /// <summary>
-        /// Bật sáng Grips (SetImpliedSelection) cho các thực thể để người dùng nhận diện ngay trên CAD
-        /// </summary>
         public static void HighlightEntities(IEnumerable<ObjectId> ids)
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
@@ -206,7 +178,6 @@ namespace ZwCadPlugin.CadServices
             }
             catch
             {
-                // Bỏ qua lỗi selection nếu CAD đang ở trạng thái command khác
             }
         }
     }

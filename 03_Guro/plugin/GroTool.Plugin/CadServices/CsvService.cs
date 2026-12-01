@@ -9,27 +9,20 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>Vị trí và đọc file CSV của bản vẽ hiện hành — cùng file mà lệnh GRO ghi.</summary>
     public static class CsvService
     {
-        /// <summary>DWGPREFIX + tên đơn + ".csv", y như c:gro.</summary>
         public static string DuongDan()
         {
             string thuMuc = Application.GetSystemVariable("DWGPREFIX") as string ?? string.Empty;
             return Path.Combine(thuMuc, TenDonBanVe() + ".csv");
         }
 
-        /// <summary>Tên đơn của bản vẽ hiện hành (biến `don` của c:gro) — tiền tố cột N / X của CSV.</summary>
         public static string TenDonBanVe()
         {
             string ten = Application.GetSystemVariable("DWGNAME") as string ?? string.Empty;
             return CsvGro.TenDon(ten);
         }
 
-        /// <summary>
-        /// Đọc để HIỂN THỊ (cột GC, đối chiếu Q). Cho phép người khác đang mở file
-        /// (FileShare.ReadWrite) — Excel mở CSV vẫn đọc được nếu Excel không khoá đọc.
-        /// </summary>
         public static CsvGro TryDoc(string duongDan, out string loi)
         {
             loi = null;
@@ -55,10 +48,6 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>
-        /// Mở CSV ĐỘC QUYỀN để ghi. Mở TRƯỚC khi sửa bản vẽ: Excel đang giữ file thì báo
-        /// ngay và không sửa gì — tránh cảnh bản vẽ đã đổi mà CSV thì không (mục 27).
-        /// </summary>
         public static FileStream MoDeGhi(string duongDan)
         {
             return new FileStream(duongDan, FileMode.Open, FileAccess.ReadWrite, FileShare.None);

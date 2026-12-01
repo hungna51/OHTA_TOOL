@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-import tham_khao as tk  # noqa: E402
+import tham_khao as tk
 
 fitz = tk._fitz()
 
@@ -30,15 +30,14 @@ def phieu(tep, nhan, xoay):
     return tep
 
 
-# (đơn được nêu, nhãn từng trang, số trang của chính đơn)
 MAU = [
     ("129231", ["129231", "128462 ー参考", "127877-参考"], 1),
     ("129231", ["129231", "127877-参考"], 1),
     ("129231", ["129231", "127877－参考"], 1),
     ("128125", [None, "125057 参考"], 1),
     ("128125", [None, "参考125057"], 1),
-    ("129231", ["129231", None], 2),              # trang 2 của chính đơn
-    ("129231", ["129231", "129231 ー参考"], 2),   # nhãn mang mã của chính đơn
+    ("129231", ["129231", None], 2),
+    ("129231", ["129231", "129231 ー参考"], 2),
 ]
 
 
@@ -60,7 +59,6 @@ def main():
         if ra != 2:
             hong += 1
             print("FAIL bango: %d trang, cần 2 (đơn mới + 1 trang của 129231)" % ra)
-        # đơn 131520: phiếu 2 trang xoay 270 (注文書 + FAX); ô mã phải nằm trong vung_phieu (trang 1) và cạnh vung (trang 2), không ở lề
         moi = phieu(os.path.join(tm, "moi2.pdf"), [None, None], 270)
         vp = {"tep": "moi2.pdf", "trang": "1", "x0": 0.1, "y0": 0.45, "x1": 0.3, "y1": 0.5}
         with open(viec, "w", encoding="utf-8") as o:

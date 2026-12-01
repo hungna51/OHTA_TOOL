@@ -34,21 +34,17 @@ def ly_do(tb, sb, xd, t1=None, t2=None):
         return "doan < 200"
     if d1 > 800.0:
         return "xa > 800"
-    if d1 > d2 + 0.5:  # muc 210b: bang nhau (text lan qua vach) van cat
+    if d1 > d2 + 0.5:
         return "khong gan hon"
     return None
 
 
 CAT = None
-# (ten, hop text thieu hinh, hop hinh gop, X vach chia, t text, t text chu, ket qua mong doi)
 CA = [
-    # muc 210b - so THAT lan chay 05/11 17:47 (gro_xepcum_dump): ghi chu 67 rong 555 tren doan 390
     ("67 tren 390|840 (that)", (9487.34, 8745.92, 10042.34, 8883.88),
      (9477.65, 8603.63, 10707.65, 8693.63), 9867.65, 9, 9, CAT),
-    # muc 210 - uoc tu anh: ghi chu 92 (~330) lan ~30 qua vach, thanh 570|240
     ("92 tren 570|240 (anh)", (540, 60, 870, 120), (0, 0, 810, 30), 570, 6, 6, CAT),
     ("text gon tren doan", (600, 60, 750, 120), (0, 0, 810, 30), 570, 6, 6, CAT),
-    # muc 186b - cac phep kiem phai van chan
     ("khong co vach chia", (600, 60, 750, 120), (0, 0, 810, 30), None, 6, 6, "khong co vach chia"),
     ("khac do day t=", (600, 60, 750, 120), (0, 0, 810, 30), 570, 6, 9, "do day khac"),
     ("doan cat ra < 200", (650, 60, 780, 120), (0, 0, 810, 30), 700, 6, 6, "doan < 200"),

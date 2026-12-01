@@ -4,7 +4,6 @@ using CsvTool.Core;
 
 namespace CsvTool.ViewModels
 {
-    /// <summary>Một dòng tab Giá VL: chỉ nhập giá vật liệu, thông số gia công luôn lấy từ database.</summary>
     public sealed class DongGiaVl : INotifyPropertyChanged
     {
         private readonly CsvTabViewModel _vm;
@@ -23,7 +22,6 @@ namespace CsvTool.ViewModels
 
         public bool SuaDuoc => true;
         public string Ten => VatLieu + " " + DoDay.ToString("0.0#####", CultureInfo.InvariantCulture);
-        /// <summary>Không có trong database: thiếu thông số gia công nên chưa tính được, phải bổ sung.</summary>
         public bool ChuaCoDb => _vm.DaCoBangGia && Bang == null;
         public bool Thieu => ChuaCoDb || (_vm.DaCoBangGia && Tam == null && _vm.VlThieuGia(VatLieu, DoDay));
         public bool HienNhap => _vm.DaCoBangGia && Bang != null && (Tam != null || Bang.DonGia == 0);

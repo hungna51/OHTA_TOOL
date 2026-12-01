@@ -1,6 +1,5 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Bo icon net phac tay vector theo chuan koboyo.com (rules/05-icon-va-ui.md) -->
     <Geometry x:Key="IconPaste">M8.5,4.2 C8.5,3.3 9.3,2.6 10.2,2.6 L13.8,2.6 C14.7,2.6 15.5,3.3 15.5,4.2 M9,4.5 L6.8,4.7 C5.8,4.8 5.2,5.6 5.3,6.6 L5.6,19.4 C5.7,20.4 6.5,21.1 7.5,21.1 L16.6,20.9 C17.6,20.9 18.3,20.1 18.4,19.1 L18.7,6.5 C18.7,5.5 18,4.7 17,4.6 L15,4.5 M9.2,11.2 L14.8,11.1 M9.2,15.1 L13.2,15.0</Geometry>
     <Geometry x:Key="IconFolder">M3.4,7.2 C3.4,5.9 4.3,5.1 5.6,5.1 L9.3,5.1 C10,5.1 10.6,5.5 11.1,6.1 L12.3,7.4 L18.6,7.5 C19.8,7.5 20.6,8.4 20.6,9.6 L20.4,17.5 C20.4,18.7 19.5,19.5 18.3,19.5 L5.6,19.6 C4.3,19.6 3.5,18.7 3.5,17.5 Z</Geometry>
     <Geometry x:Key="IconInsert">M12.1,3.5 C12.0,7.8 12.1,11.5 12.0,15.2 M8.4,11.7 C9.8,13.1 11.0,14.5 12.0,15.6 C13.1,14.4 14.4,13.1 15.7,11.8 M4.5,16.2 L4.7,18.6 C4.8,19.6 5.6,20.3 6.6,20.3 L17.4,20.2 C18.4,20.2 19.2,19.5 19.3,18.5 L19.5,16.1</Geometry>

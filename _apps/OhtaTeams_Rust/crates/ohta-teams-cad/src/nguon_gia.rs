@@ -1,6 +1,3 @@
-//! Nguồn bảng giá cho CAP trên CadCraft (port NguonGiaCoDem + NguonPostgres + CaiDatRegistry của 07_CSV):
-//! chuỗi kết nối (DPAPI) trong HKCU\Software\OFT_Lisp\CSV\KetNoiBangGia → Postgres của web price-calc (bắt buộc TLS,
-//! tài khoản chỉ đọc, giao dịch READ ONLY). Đọc được thì lưu bản sao DPAPI; mất mạng thì dùng bản sao.
 
 use std::path::PathBuf;
 
@@ -10,14 +7,12 @@ const KHOA: &str = r"Software\OFT_Lisp\CSV";
 const MUOI_KET_NOI: &[u8] = b"OHTA-CSV-KETNOI";
 const MUOI_BANG_GIA: &[u8] = b"OHTA-CSV-BANGGIA";
 
-/// Cài đặt trên máy của tab CSV cần cho CAP: (cách sắp xếp, chế độ tính, không áp tối thiểu cho tấm tính theo kg).
 pub fn cai_dat_may() -> (i64, i64, bool) {
     let k = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(KHOA).ok();
     let so = |ten: &str, md: u32| k.as_ref().and_then(|k| k.get_value::<u32, _>(ten).ok()).unwrap_or(md) as i64;
     (so("SapXep", 1), so("CheDoTinh", 0), so("KhongToiThieuKg", 0) == 1)
 }
 
-/// Chuỗi kết nối đã giải mã; chưa cài → None.
 pub fn chuoi_ket_noi() -> Option<String> {
     use base64::Engine;
     let k = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(KHOA).ok()?;
@@ -36,7 +31,6 @@ pub struct KetNoiDb {
     pub kiem_chung_chi: bool,
 }
 
-/// KetNoiDb.Phan: postgresql://tài-khoản:mật-khẩu@máy-chủ:cổng/tên-database. Lỗi không chứa chuỗi (có mật khẩu).
 pub fn phan_ket_noi(chuoi: &str) -> Result<KetNoiDb, String> {
     const SAI: &str = "Chuỗi kết nối không đúng dạng postgresql://tài-khoản:mật-khẩu@máy-chủ:cổng/tên-database";
     let c = chuoi.trim();
@@ -67,7 +61,6 @@ pub fn phan_ket_noi(chuoi: &str) -> Result<KetNoiDb, String> {
     Ok(k)
 }
 
-/// NguonPostgres.DocBang: dựng bảng giá từ các câu truy vấn (tách khỏi kết nối để test).
 pub fn doc_bang(hoi: &mut dyn FnMut(&str) -> Result<Vec<Vec<Option<String>>>, String>) -> Result<BangGia, String> {
     let s = |x: &Option<String>| x.as_deref().map_or(0.0, |v| v.parse::<f64>().unwrap_or(0.0));
     let t = |x: &Option<String>| x.clone().unwrap_or_default();
@@ -85,7 +78,6 @@ pub fn doc_bang(hoi: &mut dyn FnMut(&str) -> Result<Vec<Vec<Option<String>>>, St
             ty_trong: s(&r[8]),
         });
     }
-    // web dùng find(): tên trùng thì lấy dòng đầu
     for r in hoi(r#"SELECT "tenCongTy","isUuDai","tiengNhat" FROM "CongTy" ORDER BY id"#)? {
         let ten = t(&r[0]);
         if !b.cong_ty_uu_dai.contains_key(&ten) {
@@ -100,7 +92,6 @@ pub fn doc_bang(hoi: &mut dyn FnMut(&str) -> Result<Vec<Vec<Option<String>>>, St
         b.he_so_vl.entry(t(&r[0])).or_insert(s(&r[1]));
     }
     for r in hoi(r#"SELECT "tenLoai","heSo" FROM "HeSoGiaCong" ORDER BY id"#)? {
-        // "Nón lệch" gõ trên web có thể ở dạng dấu tổ hợp
         use unicode_normalization::UnicodeNormalization;
         let ten: String = t(&r[0]).trim().nfc().collect();
         b.he_so_gia_cong.entry(ten).or_insert(s(&r[1]));
@@ -118,7 +109,6 @@ pub fn doc_bang(hoi: &mut dyn FnMut(&str) -> Result<Vec<Vec<Option<String>>>, St
     if b.dong.is_empty() {
         return Err("Bảng giá trên database đang trống.".into());
     }
-    // không có số mặc định: thiếu bảng / thiếu số thì báo, không tính giá
     let cd = hoi(r#"SELECT "giaToiThieu","buToiDa" FROM "CaiDatGia" ORDER BY id LIMIT 1"#).map_err(|_| LOI_THIEU_CAI_DAT.to_string())?;
     match cd.first() {
         Some(r) if r[0].is_some() && r[1].is_some() && s(&r[0]) > 0.0 && s(&r[1]) > 0.0 => {
@@ -130,7 +120,6 @@ pub fn doc_bang(hoi: &mut dyn FnMut(&str) -> Result<Vec<Vec<Option<String>>>, St
     Ok(b)
 }
 
-/// Lỗi đọc database: mạng (được lùi về bản sao) hay lỗi khác (báo luôn).
 enum LoiDb {
     Mang(String),
     Khac(String),
@@ -153,7 +142,6 @@ fn doc_postgres(k: &KetNoiDb) -> Result<BangGia, LoiDb> {
             .ssl_mode(tokio_postgres::config::SslMode::Require)
             .connect_timeout(std::time::Duration::from_secs(15));
         let (client, conn) = cfg.connect(postgres_native_tls::MakeTlsConnector::new(tls)).await.map_err(|e| {
-            // không lộ chuỗi kết nối trong lỗi
             if e.as_db_error().is_some() {
                 LoiDb::Khac(format!("Database từ chối kết nối: {}", e.as_db_error().map(|d| d.message()).unwrap_or("")))
             } else {
@@ -178,7 +166,6 @@ fn doc_postgres(k: &KetNoiDb) -> Result<BangGia, LoiDb> {
                 .map_err(|e| format!("Database báo lỗi: {}", e.as_db_error().map(|d| d.message().to_string()).unwrap_or_else(|| e.to_string()))),
             ));
             if ra.last().is_some_and(|x| x.1.is_err()) {
-                // lỗi SQL giữa giao dịch: các câu sau đều hỏng, dừng ở đây
                 break;
             }
         }
@@ -205,7 +192,6 @@ fn thu_muc() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("OHTA_TOOL"))
 }
 
-/// Bản sao do Rust ghi (JSON thường); bản của C# (csv_bang_gia.bin, DateTime dạng "\/Date()\/") chỉ đọc, không ghi đè.
 fn doc_ban_sao() -> Option<BangGia> {
     let d = thu_muc()?;
     ["csv_bang_gia.rs.bin", "csv_bang_gia.bin"].iter().find_map(|f| {
@@ -225,7 +211,6 @@ fn luu_ban_sao(b: &BangGia) {
     }
 }
 
-/// NguonGiaCoDem.Doc: (bảng giá, ghi chú khi phải dùng bản sao). Chưa cài chuỗi kết nối → Ok(None).
 pub fn doc_bang_gia() -> Result<Option<(BangGia, Option<String>)>, String> {
     let Some(chuoi) = chuoi_ket_noi() else { return Ok(None) };
     let k = phan_ket_noi(&chuoi)?;

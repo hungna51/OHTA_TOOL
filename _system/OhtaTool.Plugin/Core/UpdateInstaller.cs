@@ -7,11 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Gộp module.json khi cập nhật (ADR 0004): bản phát hành thắng ở nút nó có; nút máy tự thêm (nút ＋)
-    /// được giữ; nút máy đã gỡ không hiện lại; groups và startupLisp lấy hợp; tiêu đề / màu tab máy đã đổi thì giữ.
-    /// baseJson = module.json của bản phát hành lần cài trước (null nếu chưa có).
-    /// </summary>
     public static class ModuleJsonMerge
     {
         private static readonly string[] HeaderKeys = { "tabTitle", "title", "description", "accentColor" };
@@ -40,11 +35,9 @@ namespace OhtaTool.Plugin.Core
             var localIds = IdSet(local);
             List<object> tools = ModuleJsonEditor.GetList(result, "tools");
 
-            // Nút có ở bản trước + bản mới nhưng máy đã gỡ -> không hiện lại (trừ nút locked)
             tools.RemoveAll(o => o is JsonObject t && baseIds.Contains(Id(t)) && !localIds.Contains(Id(t)) &&
                                  !(t.Get("locked") is bool b && b));
 
-            // Nút máy tự thêm (không có ở bản trước lẫn bản mới) -> giữ, nối cuối theo thứ tự trên máy
             foreach (JsonObject t in ModuleJsonEditor.Tools(local))
             {
                 string id = Id(t);
@@ -84,29 +77,21 @@ namespace OhtaTool.Plugin.Core
         private static T Clone<T>(T value) => value == null ? value : (T)JsonLite.Parse(JsonLite.Serialize(value));
     }
 
-    /// <summary>Kết quả một lần cài cập nhật / quay lại.</summary>
     public sealed class UpdateReport
     {
         public int Written { get; set; }
         public int Deleted { get; set; }
         public int Merged { get; set; }
-        /// <summary>Số file đang bị CAD khoá (DLL) đã đổi tên .old_* rồi đặt bản mới vào -> cần khởi động lại CAD.</summary>
         public int RenamedLocked { get; set; }
     }
 
-    /// <summary>
-    /// Cài bản phát hành đã giải nén vào thư mục gốc OHTA_TOOL (ADR 0004). Không gọi mạng, không đụng CAD.
-    /// Thứ tự: kiểm tra hash từng file → sao lưu các file sắp bị đụng → ghi / gộp / xoá → ghi manifest + VERSION sau cùng.
-    /// </summary>
     public static class UpdateInstaller
     {
         public const string BackupAddedEntry = "__ohta_added.txt";
         public const string BackupVersionEntry = "__ohta_version.txt";
 
-        /// <summary>Thư mục giữ module.json của bản phát hành lần cài trước (làm gốc để gộp).</summary>
         public static string BaseStoreDirectory(string stateDir) => Path.Combine(stateDir, "base");
 
-        /// <summary>Kiểm tra mọi file trong manifest của bản giải nén khớp sha256. Trả về manifest; sai thì ném lỗi.</summary>
         public static ReleaseManifest VerifyExtracted(string extractedDir)
         {
             string mPath = Path.Combine(extractedDir, ReleaseManifest.RelativePath);
@@ -133,7 +118,6 @@ namespace OhtaTool.Plugin.Core
             ReleaseManifest oldM = ReleaseManifest.LoadFrom(rootDir);
             string oldVersion = UpdateVersion.ReadInstalled(rootDir);
 
-            // File bản cũ có mà bản mới bỏ: chỉ xoá khi máy chưa sửa
             var toDelete = oldM.Files
                 .Where(kv => !newM.Files.ContainsKey(kv.Key))
                 .Where(kv => File.Exists(Path.Combine(rootDir, kv.Key)) &&
@@ -141,7 +125,6 @@ namespace OhtaTool.Plugin.Core
                 .Select(kv => kv.Key)
                 .ToList();
 
-            // manifest + VERSION ghi sau cùng: hỏng giữa chừng thì máy vẫn nhận là bản cũ
             var last = new[] { ReleaseManifest.RelativePath, UpdateVersion.FileName };
             List<string> toWrite = newM.Files.Keys
                 .Where(p => !last.Contains(p, StringComparer.OrdinalIgnoreCase))
@@ -193,13 +176,11 @@ namespace OhtaTool.Plugin.Core
                 }
                 catch
                 {
-                    // File đang khoá: để lại, lần sau không còn trong manifest nên không ai đụng
                 }
             }
             return report;
         }
 
-        /// <summary>Quay lại bản trước từ file sao lưu: chép lại các file cũ, xoá file mà lần cập nhật đã thêm.</summary>
         public static UpdateReport Rollback(string rootDir, string backupZipPath)
         {
             var report = new UpdateReport();
@@ -231,7 +212,6 @@ namespace OhtaTool.Plugin.Core
                     }
                 }
 
-                // VERSION + manifest chép sau cùng (giống lúc cài)
                 foreach (string rel in restore.OrderBy(r => IsLast(r) ? 1 : 0))
                 {
                     string dst = Path.Combine(rootDir, rel);
@@ -263,7 +243,6 @@ namespace OhtaTool.Plugin.Core
             return report;
         }
 
-        /// <summary>Đọc phiên bản ghi trong file sao lưu; không đọc được thì null.</summary>
         public static string ReadBackupVersion(string backupZipPath)
         {
             try
@@ -283,7 +262,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>Xoá các file *.old_* do lần cập nhật trước đổi tên (CAD đã đóng thì xoá được).</summary>
         public static int CleanupOldFiles(string rootDir)
         {
             int n = 0;
@@ -300,10 +278,6 @@ namespace OhtaTool.Plugin.Core
             return n;
         }
 
-        /// <summary>
-        /// Chép đè src lên dst. dst đang bị khoá (DLL CAD đang dùng) thì đổi tên dst thành *.old_&lt;giờ&gt; rồi chép.
-        /// Trả về true nếu phải đổi tên.
-        /// </summary>
         public static bool ReplaceFile(string src, string dst)
         {
             try
@@ -356,7 +330,6 @@ namespace OhtaTool.Plugin.Core
                 w.Write(text);
         }
 
-        /// <summary>"03_Guro/module.json" -> "03_Guro"; file khác -> null.</summary>
         private static string ModuleJsonFolder(string rel)
         {
             string[] parts = rel.Split('/');

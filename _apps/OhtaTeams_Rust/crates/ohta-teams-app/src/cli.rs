@@ -34,7 +34,6 @@ use std::path::PathBuf;
     about = "Agent-Native CLI Harness (HKUDS/CLI-Anything) cho OHTA Teams (Microsoft Lists, Tệp & Hội thoại Teams)"
 )]
 pub struct CliRoot {
-    /// Xuất kết quả dạng JSON chuẩn máy đọc {"ok": true, "data": ...}
     #[arg(long, global = true)]
     pub json: bool,
 
@@ -44,28 +43,17 @@ pub struct CliRoot {
 
 #[derive(Subcommand, Debug)]
 pub enum Cmd {
-    /// Kiểm tra môi trường, cấu hình teams.json, phiên đăng nhập và dang_lam.json
     Status,
-    /// Quản lý xác thực Microsoft 365 (Device Code + DPAPI)
     Auth(AuthArgs),
-    /// Điều hướng Nhóm → Kênh → Tab Lists
     Nav(NavArgs),
-    /// Duyệt, tìm kiếm, xem chi tiết, sửa trường và ghim 📌 Đang làm cho đơn
     Orders(OrdersArgs),
-    /// Xem, tải xuống và đính kèm tệp trực tiếp lên dòng Microsoft Lists
     Files(FilesArgs),
-    /// Đọc, trả lời, tạo mới và chuyển tiếp hội thoại Teams kèm @tag, ảnh và tệp
     Chat(ChatArgs),
-    /// Phòng AI đọc bản vẽ, kiểm tra QC, triển khai TraV, vẽ DXF và đóng gói
     Ai(AiArgs),
-    /// Thử nhanh 1 bản vẽ (Quick Lab) không cần gắn vào đơn Teams
     Lab(LabArgs),
-    /// Quản lý thư viện mẫu biên dạng Python (`ve_dxf`), kiểm tra Python/ezdxf và vẽ thử mẫu
     Templates(TemplatesArgs),
-    /// Làm đơn (skill ohta-lamdon): start → redraw → cap → send-check, qua OhtaTeams.exe
     #[command(name = "lamdon")]
     LamDon(crate::lam_don::OrderArgs),
-    /// Công cụ tệp CAD bằng CadCraft (không cần ZWCAD / AutoCAD, không cần đăng nhập)
     Cad(CadArgs),
 }
 
@@ -77,13 +65,10 @@ pub struct AiArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum AiAction {
-    /// Kiểm tra môi trường AI, key, CLI, Python/ezdxf và số lượng mẫu vẽ
     Status,
-    /// Cập nhật cấu hình nguồn AI, model, suy nghĩ, thư mục bài học trong Registry
     ConfigSet {
         #[arg(long)]
         source: Option<String>,
-        /// Nhà cung cấp khi source=api: claude | openai | gemini | deepseek | grok | mistral | qwen
         #[arg(long)]
         provider: Option<String>,
         #[arg(long)]
@@ -95,13 +80,11 @@ pub enum AiAction {
         #[arg(long)]
         consent: Option<bool>,
     },
-    /// Tạo thư mục môi trường ai/{goc,ho_so,ban_ve} cho đơn hoặc đường dẫn chỉ định
     Init {
         id_or_title_or_dir: String,
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Phòng 1: Tải tệp từ Teams (nếu có) & phân loại tiếp nhận vào ai/ho_so/tiep_nhan.json
     Intake {
         id_or_title: String,
         #[arg(long)]
@@ -109,7 +92,6 @@ pub enum AiAction {
         #[arg(long)]
         merge_bango: bool,
     },
-    /// Phòng 2: AI đọc bản vẽ gốc tạo chi_tiet.json và chạy kiểm luật QC
     Read {
         id_or_title: String,
         #[arg(long)]
@@ -117,25 +99,21 @@ pub enum AiAction {
         #[arg(long)]
         company: Option<String>,
     },
-    /// Chạy lại bộ kiểm luật QC thuần Rust trên chi_tiet.json hiện có
     Rules {
         id_or_title: String,
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Phòng 3: Tính triển khai TraV / F-name lưu vào trien_khai.json
     Unfold {
         id_or_title: String,
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Sinh VIEC.json + CSV + chạy ve.py tạo DXF, PNG và <bango>.py
     Draw {
         id_or_title: String,
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Tinh chỉnh mã <bango>.py bằng AI theo yêu cầu cụ thể
     Refine {
         id_or_title: String,
         #[arg(long)]
@@ -145,7 +123,6 @@ pub enum AiAction {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Hoàn tác mã <bango>.py về bản sao lưu (.bak)
     Undo {
         id_or_title: String,
         #[arg(long)]
@@ -153,13 +130,11 @@ pub enum AiAction {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Xem tổng hợp hồ sơ AI hiện có của đơn (tiep_nhan, chi_tiet, kiem_tra, trien_khai)
     Dossier {
         id_or_title: String,
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Đóng gói tệp DXF/CSV/PDF/PNG trong ai/ban_ve thành file ZIP
     Pack {
         id_or_title: String,
         #[arg(long)]
@@ -175,24 +150,19 @@ pub struct LabArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum LabAction {
-    /// Liệt kê các lần thử nhanh trong 05_AI/thu_nhanh
     List,
-    /// Tạo thư mục thử nhanh mới (có thể kèm ảnh/PDF/DXF gốc)
     New {
         #[arg(long)]
         name: Option<String>,
         #[arg(long)]
         file: Option<PathBuf>,
     },
-    /// Đọc bản vẽ trong lần thử nhanh
     Read {
         name_or_dir: String,
         #[arg(long)]
         company: Option<String>,
     },
-    /// Triển khai và vẽ DXF cho lần thử nhanh
     Draw { name_or_dir: String },
-    /// Tinh chỉnh AI cho một bango trong lần thử nhanh
     Refine {
         name_or_dir: String,
         #[arg(long)]
@@ -200,7 +170,6 @@ pub enum LabAction {
         #[arg(long)]
         prompt: String,
     },
-    /// Hoàn tác mã <bango>.py trong lần thử nhanh
     Undo {
         name_or_dir: String,
         #[arg(long)]
@@ -216,13 +185,9 @@ pub struct TemplatesArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum TemplatesAction {
-    /// Liệt kê các mẫu biên dạng có sẵn trong _apps/OhtaTeams/ve_dxf
     List,
-    /// Kiểm tra Python và thư viện ezdxf
     CheckPython,
-    /// Cài đặt tự động ezdxf & matplotlib vào Python của máy
     InstallEzdxf,
-    /// Vẽ thử một mẫu biên dạng ra DXF + PNG
     Test {
         mau: String,
         #[arg(long)]
@@ -310,7 +275,6 @@ pub enum OrdersAction {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Giao đơn: chỉ đổi Người triển khai (--do) và / hoặc Người check (--check); tên gọi, biệt danh hay tên đầy đủ đều được
     Assign {
         #[arg(required = true)]
         ids: Vec<String>,
@@ -365,12 +329,9 @@ pub struct CadArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum CadAction {
-    /// Chuyển DWG → DXF bằng CadCraft; không ghi đè (trùng tên thành "(2)"), không đụng tệp DWG
     ToDxf {
-        /// Tệp .dwg hoặc thư mục (lấy mọi .dwg ngay trong thư mục)
         #[arg(required = true)]
         paths: Vec<PathBuf>,
-        /// Thư mục ghi DXF (bỏ trống = cạnh tệp DWG)
         #[arg(long)]
         out_dir: Option<PathBuf>,
     },
@@ -379,19 +340,14 @@ pub enum CadAction {
 #[derive(Subcommand, Debug)]
 pub enum ChatAction {
     Read { id_or_title: String },
-    /// Tải tin được chỉ định (nội dung, ảnh dán, tệp) về ai\goc của đơn; không chỉ định thì liệt kê tin có ảnh / tệp
     Download {
         id_or_title: String,
-        /// Mã tin (chat read), lặp lại được
         #[arg(long = "message")]
         messages: Vec<String>,
-        /// Tin mới nhất có ảnh / tệp
         #[arg(long, conflicts_with = "messages")]
         latest: bool,
-        /// Đọc cả chuỗi ở kênh khác (vd OHTA-受注); mặc định chỉ kênh đơn
         #[arg(long)]
         all_channels: bool,
-        /// Thư mục lưu (bỏ trống = ai\goc của thư mục đơn)
         #[arg(long)]
         out_dir: Option<PathBuf>,
     },
@@ -556,8 +512,6 @@ fn chon_tag_theo_ten(danh_ba: &[NguoiTag], names: &[String]) -> Result<Vec<Nguoi
     Ok(out)
 }
 
-/// `--tag` chỉ biến chữ `@<tên>` có sẵn trong tin thành tag → người được tag mà tin thiếu `@<tên>` thì thêm vào đầu tin
-/// (đơn 131498: tin lên mà không ai bị tag).
 pub(crate) fn them_at_thieu(text: &str, tags: &[NguoiTag]) -> String {
     let thieu: Vec<String> = tags.iter().map(|t| format!("@{}", t.ten)).filter(|a| !text.contains(a.as_str())).collect();
     if thieu.is_empty() {
@@ -567,7 +521,6 @@ pub(crate) fn them_at_thieu(text: &str, tags: &[NguoiTag]) -> String {
     }
 }
 
-/// Lệnh chỉ đọc (không ghi lên Teams / không chạy AI tốn tiền). Mọi lệnh khác coi là lệnh sửa.
 fn la_lenh_xem(c: &Cmd) -> bool {
     matches!(
         c,
@@ -627,11 +580,8 @@ fn chay_cad(c: CadArgs) -> Result<(Value, String), String> {
 }
 
 pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
-    // Trợ lý trong app chạy Claude Code với OHTA_CHI_XEM=1 cho tới khi người dùng bấm "Thực hiện"
-    // OHTA_CHI_XEM=giao (chế độ Hỏi trước): riêng giao đơn được chạy ngay; =1 (chế độ Kế hoạch): chỉ xem
     let chi_xem = std::env::var("OHTA_CHI_XEM").ok();
     let duoc_giao = chi_xem.as_deref() == Some("giao") && matches!(&cmd, Cmd::Orders(OrdersArgs { action: OrdersAction::Assign { .. } }));
-    // chế độ Kế hoạch không xin duyệt gửi; còn lại: lệnh gửi lên Teams phải được người dùng duyệt đúng lệnh đó
     let da_duyet = chi_xem.as_deref() != Some("1") && crate::duyet_gui::kiem(&cmd)?;
     if chi_xem.is_some() && !duoc_giao && !da_duyet && !la_lenh_xem(&cmd) {
         return Err("Chế độ chỉ xem: lệnh này sửa dữ liệu nên chưa được chạy. Hãy ghi nó vào khối ke_hoach để người dùng bấm Thực hiện.".into());
@@ -871,7 +821,6 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         let (cot, val) = phan_tich_lenh_set(&cots, &danh_ba_du, expr)?;
                         pairs.push((cot, val));
                     }
-                    // Giải mã người chưa có mã trên site (ensureuser)
                     let mut resolved = Vec::new();
                     for (cot, val) in pairs {
                         if let ohta_teams_core::edit_order::GiaTriSua::Nguoi(ids) = val {
@@ -967,7 +916,6 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         saved.push(json!({ "ten": t.ten, "path": p.display().to_string() }));
                     }
                     let mut human = saved.iter().map(|x| x["path"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join("\n");
-                    // tải vào thư mục (thường ai\goc) → DWG tự có DXF cạnh nó (ADR 0013); tải tạm để xem thì thôi
                     let (dxf, canh_bao) = if out_dir.is_some() { tu_chuyen_dwg(saved.iter().filter_map(|x| x["path"].as_str()).map(PathBuf::from)) } else { (Vec::new(), Vec::new()) };
                     for l in dxf.iter().map(|p| format!("→ DXF: {}", p.display())).chain(canh_bao.iter().cloned()) {
                         human.push_str(&format!("\n{l}"));
@@ -1692,7 +1640,6 @@ fn chay_templates(args: TemplatesArgs) -> Result<(Value, String), String> {
     }
 }
 
-/// DWG vừa tải → DXF cạnh nó (ADR 0013). Bản build không có CadCraft thì không làm gì.
 pub(crate) fn tu_chuyen_dwg(tep: impl IntoIterator<Item = PathBuf>) -> (Vec<PathBuf>, Vec<String>) {
     #[cfg(feature = "cadcraft")]
     return ohta_teams_cad::chuyen_dxf::tu_chuyen(tep);

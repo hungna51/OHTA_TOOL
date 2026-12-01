@@ -23,7 +23,6 @@ namespace OhtaTool.Plugin.Views
             MainScroller.ScrollToVerticalOffset(MainScroller.VerticalOffset - step);
         }
 
-        /// <summary>Dựng menu chuột phải của thẻ lệnh: Sửa / Chuyển nhóm / Lên / Xuống / Xoá.</summary>
         private void OnCardContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             var element = sender as FrameworkElement;

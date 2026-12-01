@@ -7,7 +7,6 @@ using TeamsTool.Core;
 
 namespace TeamsTool.Tests
 {
-    /// <summary>Test MocDon (cột đơn tự đổi theo mốc làm đơn). Chạy trước Main (ModuleInitializer), hỏng thì thoát mã 1.</summary>
     internal static class TestMocDon
     {
         private static int _hong;

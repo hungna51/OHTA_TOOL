@@ -1,5 +1,3 @@
-//! Port 1:1 `06_Teams/plugin/TeamsTool.Plugin/Core/TinChuoiDon.cs`: câu hỏi xác nhận `hoi_dap` của chi_tiet.json,
-//! tin trả lời vào chuỗi đơn theo `_apps/OhtaTeams/data/mau_tin_don.txt`, đóng gói `<mã>.zip`, phát hiện `-s.dxf` đã sửa tay.
 
 use crate::plate_spec::ChiTiet;
 use serde_json::{Map, Value};
@@ -7,7 +5,6 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// Một câu hỏi xác nhận đã hỏi người dùng khi làm đơn (Q1, Q2…) — chi_tiet.json "hoi_dap".
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct HoiDap {
@@ -37,10 +34,8 @@ impl HoiDap {
 
 const O: [&str; 5] = ["{nhan_ai}", "{ma}", "{sua_tay}", "{can_check}", "{hoi_dap}"];
 
-/// Dùng khi thiếu tệp mẫu — giống bản gốc của mau_tin_don.txt.
 pub const MAU_MAC_DINH: &str = "{nhan_ai}\nĐơn {ma} đã triển khai xong, nhờ anh check.\nVẽ DXF trải phẳng + gom {ma}-s.dxf{sua_tay}.\nNhờ check kỹ: {can_check}\n{hoi_dap}\n";
 
-/// Thay ô trống trong mẫu; dòng có ô trống mà giá trị rỗng thì bỏ cả dòng ({sua_tay} rỗng thì giữ dòng).
 pub fn ghep(mau: &str, ma: &str, nhan_ai: &str, sua_tay: bool, ct: Option<&ChiTiet>) -> String {
     let gt: [(&str, String); 5] = [
         ("{nhan_ai}", if nhan_ai.trim().is_empty() { String::new() } else { format!("[AI-{}]", nhan_ai.trim()) }),
@@ -64,7 +59,6 @@ pub fn ghep(mau: &str, ma: &str, nhan_ai: &str, sua_tay: bool, ct: Option<&ChiTi
     ra.join("\n").trim().to_string()
 }
 
-/// Ô can_check AI ghi; trống thì ghép từ các tấm có ô không chắc.
 pub fn can_check(ct: Option<&ChiTiet>) -> String {
     let Some(ct) = ct else { return String::new() };
     if !ct.can_check.trim().is_empty() {
@@ -80,13 +74,11 @@ pub fn can_check(ct: Option<&ChiTiet>) -> String {
             format!("{} ({})", t.ten, kc.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
         })
         .collect();
-    // nhiều tấm: mỗi tấm một dòng gạch đầu dòng cho người check dễ đọc
     if ds.len() > 1 { format!("
 {}", ds.iter().map(|x| format!("- {x}")).collect::<Vec<_>>().join("
 ")) } else { ds.join("") }
 }
 
-/// "Đã xác nhận:" (hoi_dap có trả lời) + "Cần hỏi khách:" (nghi_van còn mở); khối trống thì bỏ.
 pub fn khoi_hoi_dap(ct: Option<&ChiTiet>) -> String {
     let Some(ct) = ct else { return String::new() };
     let mut k: Vec<String> = Vec::new();
@@ -121,12 +113,10 @@ fn moi_tep(dir: &Path, ra: &mut Vec<PathBuf>) {
     }
 }
 
-/// Tệp vào zip: mọi tệp của thư mục đơn trừ ai\, bản "(2)" và zip cũ.
 pub fn tep_dong_goi(tm: &Path) -> Vec<PathBuf> {
     let mut tat_ca = Vec::new();
     moi_tep(tm, &mut tat_ca);
     if crate::tham_khao::repeat_het(tm) {
-        // đơn repeat hoàn toàn chỉ gửi -番号.PDF, .pdf, -rp.csv
         let ma = crate::intake::ten_an_toan(&crate::ai_don::ma_don_cua(tm)).to_lowercase();
         let chi = [format!("{ma}-番号.pdf"), format!("{ma}.pdf"), format!("{ma}-rp.csv")];
         tat_ca.retain(|f| f.parent() == Some(tm) && f.file_name().is_some_and(|n| chi.contains(&n.to_string_lossy().to_lowercase())));
@@ -143,8 +133,6 @@ pub fn tep_dong_goi(tm: &Path) -> Vec<PathBuf> {
     ra
 }
 
-/// Tệp gói gửi check (trước CAP): file S, -番号, CSV; repeat một phần thêm -rp.csv và PDF tấm repeat.
-/// GURO và repeat hoàn toàn giữ nguyên như `tep_dong_goi`. Thiếu tệp nào thì gói không có tệp đó.
 pub fn tep_gui_check(tm: &Path, ma: &str, guro: bool) -> Vec<PathBuf> {
     let mut ra = tep_dong_goi(tm);
     if guro || crate::tham_khao::repeat_het(tm) {
@@ -160,12 +148,10 @@ pub fn tep_gui_check(tm: &Path, ma: &str, guro: bool) -> Vec<PathBuf> {
     ra
 }
 
-/// Gói gửi hoàn thành: mọi tệp đơn (`tep_dong_goi`).
 pub fn dong_goi(tm: &Path, ma: &str) -> Result<PathBuf, String> {
     dong_goi_tep(tm, ma, &tep_dong_goi(tm))
 }
 
-/// Ghi `<tm>\<mã>.zip` (đè zip cũ) gồm `tep`; tên tệp không phải ASCII (番号) lưu UTF-8.
 pub fn dong_goi_tep(tm: &Path, ma: &str, tep: &[PathBuf]) -> Result<PathBuf, String> {
     let ra = tm.join(format!("{ma}.zip"));
     let tam = tm.join(format!("{ma}.zip.tmp"));
@@ -191,8 +177,6 @@ pub fn dong_goi_tep(tm: &Path, ma: &str, tep: &[PathBuf]) -> Result<PathBuf, Str
     Ok(ra)
 }
 
-/// `-s.dxf` khác lần gom gần nhất (`ai\gom_s.moc` = st_mtime_ns gom_s.py ghi) → người đã sửa tay.
-/// Cùng luật tep_ra của gom_s.py: có -s.dxf mà không có mốc cũng tính là sửa tay.
 pub fn s_da_sua_tay(file_s: &Path, f_moc: &Path) -> bool {
     let Ok(md) = fs::metadata(file_s) else { return false };
     let Ok(moc) = fs::read_to_string(f_moc) else { return true };
@@ -222,9 +206,7 @@ mod tests {
             fs::write(f, "x").unwrap();
         }
         let ten = |ds: Vec<PathBuf>| ds.iter().map(|f| f.strip_prefix(&tm).unwrap().to_string_lossy().replace('\\', "/")).collect::<Vec<_>>();
-        // đơn mới: không file A, PDF, data, plot.log
         assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-s.dxf", "7-番号.PDF", "7.csv"]);
-        // GURO giữ nguyên: mọi tệp đơn
         assert_eq!(tep_gui_check(&tm, "7", true), tep_dong_goi(&tm));
         let tk = |a: &str, b: &str| {
             let t = |q: &str| TamSo { quyet: q.into(), ..Default::default() };
@@ -234,7 +216,6 @@ mod tests {
         assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-rp.csv", "7-s.dxf", "7-番号.PDF", "7.csv", "7.pdf"]);
         tk(REPEAT, REPEAT);
         assert_eq!(ten(tep_gui_check(&tm, "7", false)), ["7-rp.csv", "7-番号.PDF", "7.pdf"]);
-        // zip đúng các tệp đưa vào; không có tệp nào thì báo lỗi
         let zip = dong_goi_tep(&tm, "7", &tep_gui_check(&tm, "7", false)).unwrap();
         assert_eq!(zip::ZipArchive::new(fs::File::open(zip).unwrap()).unwrap().len(), 3);
         assert!(dong_goi_tep(&tm, "7", &[]).is_err());
@@ -256,7 +237,6 @@ mod tests {
             chu,
             "[AI-Opus 5.5(high)]\nĐơn 130819 đã triển khai xong, nhờ anh check.\nVẽ DXF trải phẳng + gom 130819-s.dxf.\nNhờ check kỹ: Tấm 1 (M, T)\nĐã xác nhận:\nQ1 (A). Lỗ M5? → Taro M5\nCần hỏi khách:\n- Tấm 1: Hỏi bán kính"
         );
-        // không nhãn AI, không câu hỏi → bỏ dòng {nhan_ai}, {hoi_dap}, {can_check}
         let rong = ghep(MAU_MAC_DINH, "1", "", true, None);
         assert_eq!(rong, "Đơn 1 đã triển khai xong, nhờ anh check.\nVẽ DXF trải phẳng + gom 1-s.dxf (người đã sửa tay -s.dxf).");
     }

@@ -9,10 +9,6 @@ namespace AiTool.Core
 {
     public enum LoaiDong { TienDo, ThuMuc, KetQua, Loi, Khac }
 
-    /// <summary>
-    /// Một dòng OhtaTeams_Rust.exe --thu-nhanh-* in ra (giao thức ở _apps\OhtaTeams_Rust\crates\ohta-teams-app\src\cs_cli.rs):
-    /// "@ chữ" tiến độ · "#TM thư mục" · "#KQ json" · "#LOI chữ"; dòng khác (python in ra…) là Khac.
-    /// </summary>
     public static class DongExe
     {
         public static (LoaiDong Loai, string Chu) Doc(string dong)
@@ -26,25 +22,20 @@ namespace AiTool.Core
         }
     }
 
-    /// <summary>Một lần thử (thư mục trong %LOCALAPPDATA%\OHTA_TOOL\thu_nhanh, dùng chung với cửa sổ Thử nhanh của OhtaTeams).</summary>
     public sealed class LanThu
     {
         public string ThuMuc, Gio = "", MoTa = "", ChiTiet = "", Anh, Xem, Dxf, ChiTietJson, Loi;
         public string MaPy, NhatKyTinhChinh = "";
         public bool CoHoanTac;
         public List<string> CanhBao = new List<string>();
-        /// <summary>Hình chưa có mẫu biên dạng (chua_co / mẫu không có trong thư viện) → hiện nút AI viết mẫu.</summary>
         public bool CanMau;
-        /// <summary>Giá trị AI tự suy vì khách không ghi số — phần vẽ từ đó tô vàng trong DXF, người dùng xác nhận.</summary>
         public List<string> CanXacNhan = new List<string>();
-        /// <summary>Thông tin bổ sung người dùng gửi kèm ảnh (thắng hình) và chỗ AI thấy ghi chú khác hình.</summary>
         public string GhiChuNguoi = "";
         public List<string> MauThuan = new List<string>();
 
         public bool CoDxf => Dxf != null && File.Exists(Dxf);
         public bool CoMaPy => MaPy != null && File.Exists(MaPy);
 
-        /// <summary>JSON sau "#KQ": một lần thử hoặc mảng (--thu-nhanh-ds). Hỏng → danh sách rỗng.</summary>
         public static List<LanThu> TuJson(string json)
         {
             object goc;
@@ -78,7 +69,6 @@ namespace AiTool.Core
 
     public enum TrangThaiViec { DangCho, DangChay }
 
-    /// <summary>Một mục trong hàng chờ AI (logic thuần, dùng chung cho ViewModel và Unit Tests).</summary>
     public sealed class MucHangChoCore
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -92,7 +82,6 @@ namespace AiTool.Core
         public TrangThaiViec TrangThai { get; set; } = TrangThaiViec.DangCho;
     }
 
-    /// <summary>Quản lý hàng chờ tuần tự 1 việc chạy tại một thời điểm (thêm / huỷ / đổi thứ tự mục đang chờ).</summary>
     public sealed class HangChoCore
     {
         private readonly List<MucHangChoCore> _ds = new List<MucHangChoCore>();
@@ -110,7 +99,6 @@ namespace AiTool.Core
             return m;
         }
 
-        /// <summary>Chuyển mục DangCho đầu tiên sang DangChay nếu hiện chưa có mục nào đang chạy.</summary>
         public MucHangChoCore LayKeTiep()
         {
             if (DangChay != null) return null;
@@ -125,7 +113,6 @@ namespace AiTool.Core
 
         public int XoaTatCaCho() => _ds.RemoveAll(x => x.TrangThai == TrangThaiViec.DangCho);
 
-        /// <summary>Đổi vị trí mục đang chờ (-1 = lên, +1 = xuống); không bao giờ vượt qua mục đang chạy.</summary>
         public bool DoiViTri(string id, int buoc)
         {
             int idx = _ds.FindIndex(x => x.Id == id);
@@ -142,16 +129,12 @@ namespace AiTool.Core
 
     public static class DuongDan
     {
-        /// <summary>
-        /// Ứng dụng OHTA: &lt;OHTA_TOOL&gt;\_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe (ADR 0011, nhận các cờ --thu-nhanh-*).
-        /// </summary>
         public static string Exe(string thuMucModuleAi)
         {
             string goc = Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName;
             return Path.Combine(goc, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
         }
 
-        /// <summary>Ghép tham số dòng lệnh Windows: có khoảng trắng / ngoặc kép thì bọc "…", \ cuối nhân đôi để không nuốt ngoặc kép.</summary>
         public static string ThamSo(params string[] ts) => string.Join(" ", ts.Select(Boc));
 
         private static string Boc(string s)

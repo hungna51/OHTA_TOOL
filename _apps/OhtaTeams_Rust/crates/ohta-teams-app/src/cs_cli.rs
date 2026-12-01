@@ -1,11 +1,3 @@
-//! Port 1:1 `_apps/OhtaTeams/Services/ThuNhanhCli.cs`: các cờ dòng lệnh của OhtaTeams.exe mà tab CAD (05_AI Photo-to-DXF),
-//! xuất đơn và skill ohta-lamdon gọi. Giao thức stdout UTF-8, mỗi dòng:
-//!   "@ chữ" tiến độ · "#TM thư mục" lần thử vừa tạo · "#KQ json" kết quả · "#LOI chữ" lỗi (mã thoát 1).
-//! Lệnh: --thu-nhanh-moi TEP [--ghi-chu-tep F] [--tu-kiem] · --thu-nhanh-doc-lai TM [--ghi-chu-tep F] · --thu-nhanh-ve TM ·
-//!       --thu-nhanh-dung-lai TM · --thu-nhanh-viet-mau TM · --thu-nhanh-tinh-chinh TM [--ghi-chu-tep F] · --thu-nhanh-hoan-tac TM ·
-//!       --thu-nhanh-ds · --ve-lai TM · --xuat-don TM [công ty] · --nhan-don MÃ [--nguoi TÊN] [--thu] ·
-//!       --gui-chuoi-don MÃ [--chu-tep F | --ai "<model>(<mức>)" [--tm TM]] [--tag TÊN]… [--tep TỆP]… [--thu] ·
-//!       --gui-hoan-thanh MÃ [--tm TM] [--tag TÊN]… [--chu-tep F] [--da-tra-loi] [--thu]
 
 use ohta_teams_ai::ai_don::{self, KetQuaVe, TEN_THU_NHANH};
 use ohta_teams_ai::ai_don_ai;
@@ -22,7 +14,6 @@ use serde_json::{json, Map, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// Cờ của bản C# mà exe này nhận thay (`--thu-nhanh` không có hậu tố là mở cửa sổ, không thuộc đây).
 pub fn la_lenh(args: &[String]) -> bool {
     args.first().is_some_and(|a| {
         a.starts_with("--thu-nhanh-") || matches!(a.as_str(), "--xuat-don" | "--ve-lai" | "--gui-chuoi-don" | "--gui-hoan-thanh" | "--nhan-don")
@@ -48,7 +39,6 @@ fn can_ts(ts: Option<&str>) -> Result<&str, String> {
     ts.filter(|s| !s.trim().is_empty()).ok_or_else(|| "Thiếu tham số (tệp / thư mục lần thử).".into())
 }
 
-/// Gốc OHTA_TOOL: thư mục cha của 06_Teams tìm ngược từ exe (giống AiDon.Goc), dự phòng thư mục hiện tại.
 pub(crate) fn goc() -> PathBuf {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_else(|| PathBuf::from("."));
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -58,7 +48,6 @@ pub(crate) fn goc() -> PathBuf {
         .unwrap_or(cwd)
 }
 
-/// Chạy một lệnh, in giao thức, trả mã thoát.
 pub fn chay(args: &[String]) -> i32 {
     match chay_lenh(args) {
         Ok(ma) => ma,
@@ -83,7 +72,7 @@ fn chay_lenh(args: &[String]) -> Result<i32, String> {
     let ts = args.get(1).map(String::as_str);
     let ghi_chu = match tham_so(args, "--ghi-chu-tep") {
         Some(f) => Some(std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?),
-        None => None, // giữ ghi chú đã lưu
+        None => None,
     };
     let tu_kiem = args.iter().skip(1).any(|a| a == "--tu-kiem");
     let g = goc();
@@ -138,7 +127,6 @@ fn chay_lenh(args: &[String]) -> Result<i32, String> {
     }
 }
 
-/// Ảnh khác PNG / PDF / DXF → %TEMP%\OHTA_TOOL\thu_nhanh_anh.png (như ThuNhanhWindow.VePng).
 fn ve_png(f: &Path) -> Result<PathBuf, String> {
     let ext = f.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if matches!(ext.as_str(), "png" | "pdf" | "dxf") {
@@ -176,7 +164,6 @@ fn tao_ket_qua_ve(g: &Path, tm: &Path, ds: &[(usize, TamTrienKhai)], ve: &[KetQu
     kq
 }
 
-/// Biên dạng của tấm chưa có mẫu vẽ: chua_co, trống, hoặc tên không có trong thư viện chung lẫn mẫu thử của lần thử.
 fn can_mau(g: &Path, tm: &Path, t: Option<&TamAi>) -> bool {
     let Some(t) = t.filter(|t| t.da_phong_to) else { return false };
     let bd = t.bien_dang.as_str();
@@ -187,16 +174,15 @@ fn duong_dan(p: Option<PathBuf>) -> Value {
     p.filter(|p| p.is_file()).map(|p| json!(p.to_string_lossy())).unwrap_or(Value::Null)
 }
 
-/// Một lần thử dạng JSON cho CAD: thư mục, giờ, mô tả, ảnh gửi vào, ảnh hình vẽ, DXF, file .py riêng, lỗi / cảnh báo.
 pub fn mo_ta(g: &Path, tm: &Path, kv: Option<&KetQuaVe>) -> Value {
-    let ct = ai_don::doc_chi_tiet(tm); // tệp hỏng: vẫn liệt kê để xoá được
+    let ct = ai_don::doc_chi_tiet(tm);
     let t = ct.as_ref().and_then(|c| c.tam.first());
     let ten = tm.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let gio = chrono::NaiveDateTime::parse_from_str(&ten, "%y%m%d-%H%M%S").map(|l| l.format("%d/%m %H:%M").to_string()).unwrap_or_else(|_| ten.clone());
     let bg = bango(TEN_THU_NHANH, 1);
     let mut anh = ai_don::tep_ho_so(tm, &bg, ".png");
     if !anh.is_file() {
-        anh = ai_don::thu_muc_ho_so(tm).join(format!("{bg}.png")); // lần thử trước 18/11
+        anh = ai_don::thu_muc_ho_so(tm).join(format!("{bg}.png"));
     }
     let dxf: Option<PathBuf> = kv.and_then(|k| k.tep.as_ref().map(PathBuf::from)).or_else(|| {
         std::fs::read_dir(ai_don::thu_muc_ban_ve(tm))
@@ -239,13 +225,12 @@ pub fn mo_ta(g: &Path, tm: &Path, kv: Option<&KetQuaVe>) -> Value {
     o.insert("nhat_ky_tinh_chinh".into(), json!(t.map(|t| t.nhat_ky_tinh_chinh.clone()).unwrap_or_default()));
     o.insert("ghi_chu_nguoi".into(), json!(t.map(|t| t.ghi_chu_nguoi.clone()).unwrap_or_default()));
     o.insert("mau_thuan".into(), json!(t.map(mau_thuan).unwrap_or_default()));
-    o.insert("can_xac_nhan".into(), json!(t.map(can_xac_nhan).unwrap_or_default())); // phần vẽ vàng
+    o.insert("can_xac_nhan".into(), json!(t.map(can_xac_nhan).unwrap_or_default()));
     let cm = can_mau(g, tm, t);
     o.insert("can_mau".into(), json!(cm));
     if let Some(l) = kv.and_then(|k| k.loi.clone()) {
         o.insert("loi".into(), json!(l));
     } else if o["dxf"].is_null() && cm {
-        // danh sách (chưa vẽ lần này) vẫn phải nói vì sao không có hình
         o.insert("loi".into(), json!("Chưa có mẫu biên dạng cho hình này — bấm AI viết mẫu (hoặc Sửa thông số: bien_dang)."));
     }
     let mut cb: Vec<String> = kv.map(|k| k.thieu_dim.iter().map(|s| format!("Thiếu dim khách: {s}")).collect()).unwrap_or_default();
@@ -254,7 +239,6 @@ pub fn mo_ta(g: &Path, tm: &Path, kv: Option<&KetQuaVe>) -> Value {
     Value::Object(o)
 }
 
-/// --ve-lai <thư mục đơn>: luật (chuẩn hoá M / Z theo bảng Fname), trải phẳng, vẽ ai\ban_ve, gom <đơn>-s.dxf. Không gọi AI.
 fn ve_lai(g: &Path, tm: &Path) -> Result<i32, String> {
     let tm = std::path::absolute(tm).map_err(|e| e.to_string())?;
     let title = ai_don::ma_don_cua(&tm);
@@ -279,14 +263,12 @@ fn ve_lai(g: &Path, tm: &Path) -> Result<i32, String> {
     Ok(if ve.iter().all(|k| k.loi.is_none()) { 0 } else { 1 })
 }
 
-/// --xuat-don <thư mục đơn> [công ty]: gom ai\ban_ve → <đơn>-s.dxf (nếu có DXF) rồi CAD riêng xuất CSV có giá + file A + PDF.
 fn xuat_don(g: &Path, tm: &Path, cong_ty: &str) -> Result<i32, String> {
     let tm = std::path::absolute(tm).map_err(|e| e.to_string())?;
     let title = ai_don::ma_don_cua(&tm);
     let gom = std::fs::read_dir(ai_don::thu_muc_ban_ve(&tm))
         .map(|rd| rd.flatten().any(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("dxf"))))
         .unwrap_or(false);
-    // công ty người đã xác nhận ở phòng 1
     let cty = if cong_ty.trim().is_empty() { ai_don::doc_tiep_nhan(&tm).map(|tn| tn.cong_ty_gia).unwrap_or_default() } else { cong_ty.to_string() };
     let (kq, ghi_chu) = ai_don::xuat_don(g, &tm, &title, &cty, gom, &mut |s: &str| bao(s))?;
     if let Some(gc) = ghi_chu {
@@ -297,15 +279,11 @@ fn xuat_don(g: &Path, tm: &Path, cong_ty: &str) -> Result<i32, String> {
     Ok(if kq.thanh_cong { 0 } else { 1 })
 }
 
-// ---------- Teams: nhận đơn, gửi check ----------
 
 fn graph() -> Result<GraphClient, String> {
     crate::cli::tao_graph_client()
 }
 
-/// Đơn tên đúng mã trong danh sách đang chọn trên app (cần đúng 1). Trả (tab, cột, cả danh sách, đơn).
-/// Mã gõ sai → " Mã gần giống: …" (đơn con `ma-…`, đảo chữ số, sai 1 chữ số) để người chọn lại, không tự đoán
-/// (đơn 131498 bị gõ thành 131489 → AI tự lấy nhầm 131489-A).
 pub(crate) fn goi_y_ma(ds: &[DonTeams], ma: &str) -> String {
     let ma = ma.trim();
     let sap = |s: &str| {
@@ -343,7 +321,6 @@ pub(crate) async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Ve
     Ok((tab, cots, ds, d))
 }
 
-/// Cập nhật cột đơn theo mốc, in từng dòng cũ → mới. Lỗi chỉ báo (tin đã gửi thì không tính là hỏng).
 async fn cot_don(gc: &GraphClient, tab: &TabDaChon, d: &DonTeams, moc: &str, ten_nguoi: Option<&str>, thu: bool) -> bool {
     match cap_nhat_moc_don(gc, tab, &d.id, moc, ten_nguoi, thu, None).await {
         Ok(ds) => {
@@ -362,7 +339,6 @@ async fn cot_don(gc: &GraphClient, tab: &TabDaChon, d: &DonTeams, moc: &str, ten
     }
 }
 
-/// --nhan-don <mã> [--nguoi <tên>] [--thu]: mốc bắt đầu làm — Người triển khai = người đăng nhập (hoặc --nguoi), Đang triển khai.
 async fn nhan_don(args: &[String]) -> Result<i32, String> {
     let gc = graph()?;
     let (tab, _, _, d) = tim_don(&gc, can_ts(args.get(1).map(String::as_str))?).await?;
@@ -377,7 +353,6 @@ async fn nhan_don(args: &[String]) -> Result<i32, String> {
     Ok(if cot_don(&gc, &tab, &d, BAT_DAU, tham_so(args, "--nguoi"), thu).await { 0 } else { 1 })
 }
 
-/// Tag theo tên: khớp bỏ dấu (cả tên hoặc một từ của tên), phải ra đúng 1 người.
 pub(crate) fn chon_tag(danh_ba: &[NguoiTag], ten: &[String]) -> Result<Vec<NguoiTag>, String> {
     let mut ra = Vec::new();
     for t in ten {
@@ -398,8 +373,6 @@ pub(crate) fn chon_tag(danh_ba: &[NguoiTag], ten: &[String]) -> Result<Vec<Nguoi
     Ok(ra)
 }
 
-/// --gui-chuoi-don: tin theo mau_tin_don.txt + <mã>.zip vào chuỗi đơn ở kênh đơn (chưa có chuỗi thì mở trao đổi mới
-/// và gắn vào đơn — không bao giờ lấy chuỗi ở kênh nhận đơn); gửi thật xong: Người check = người tag đầu, Đang check.
 async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
     crate::duyet_gui::chan_goi_thang(args.iter().any(|a| a == "--thu"))?;
     let ma = can_ts(args.get(1).map(String::as_str))?.to_string();
@@ -425,7 +398,6 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         }
     }
     let thu = args.iter().any(|a| a == "--thu");
-    // không --tep thì kiểm tệp và tự đóng gói <mã>.zip (kể cả khi --chu-tep thay nội dung tin)
     let tu_goi = tep.is_empty();
     let tm = if tu_goi || f_chu.is_none() {
         let tm = tham_so(args, "--tm").map(PathBuf::from).or_else(|| ohta_teams_ai::intake::thu_muc_don(&config::thu_muc_goc(), &ma));
@@ -470,7 +442,6 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         }
         tep.push(zip);
     }
-    // chỉ chuỗi ở kênh đơn (kênh có tab danh sách) — không lấy chuỗi ở kênh nhận đơn
     let chuoi: Option<HoiThoai> = doc_hoi_thoai(&d.hoi_thoai_meta).into_iter().find(|h| h.channel_id == tab.kenh_id);
     let mut nhom: (String, String) = (tab.nhom_id.clone(), tab.nhom_ten.clone());
     if let Some(c) = chuoi.as_ref().filter(|c| !c.team_internal_id.is_empty()) {
@@ -501,11 +472,10 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         return Ok(0);
     }
     bao(&crate::gui_don::gui_chuoi(&gc, &tab, &cots, &ds, &d, &noi_dung, &tags, &tep).await?);
-    cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), false).await; // Người check = người tag đầu, Trạng thái → Đang check
+    cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), false).await;
     Ok(0)
 }
 
-/// --gui-hoan-thanh: đính <mã>.zip vào đơn rồi gửi tin tag người phụ trách; xong thì Đã hoàn thành, ngày, số tấm.
 async fn gui_hoan_thanh(g: &Path, args: &[String]) -> Result<i32, String> {
     crate::duyet_gui::chan_goi_thang(args.iter().any(|a| a == "--thu"))?;
     let ma = can_ts(args.get(1).map(String::as_str))?;
@@ -568,7 +538,7 @@ mod tests {
         let g = goi_y_ma(&ds, "131489");
         assert!(g.contains("131498") && g.contains("131489-A") && g.contains("131488") && !g.contains("130000"), "{g}");
         assert_eq!(goi_y_ma(&ds, "999999"), "");
-        assert_eq!(goi_y_ma(&ds, "ベ"), ""); // tên không phải ASCII không panic
+        assert_eq!(goi_y_ma(&ds, "ベ"), "");
     }
 
     #[test]
@@ -583,7 +553,7 @@ mod tests {
         let n = |id: &str, ten: &str| NguoiTag { id: id.into(), ten: ten.into(), ..Default::default() };
         let db = vec![n("1", "Lê Gia Vinh"), n("2", "Lê Hoàng Nam"), n("2", "Lê Hoàng Nam")];
         assert_eq!(chon_tag(&db, &["Vinh".into()]).unwrap()[0].id, "1");
-        assert_eq!(chon_tag(&db, &["nam".into()]).unwrap()[0].id, "2"); // trùng id đếm 1
+        assert_eq!(chon_tag(&db, &["nam".into()]).unwrap()[0].id, "2");
         assert!(chon_tag(&db, &["Lê".into()]).unwrap_err().contains("khớp 2 người"));
         assert!(chon_tag(&db, &["An".into()]).unwrap_err().contains("khớp 0 người"));
     }

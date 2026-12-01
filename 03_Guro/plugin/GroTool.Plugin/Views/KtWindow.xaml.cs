@@ -69,14 +69,13 @@ namespace ZwCadPlugin.Views
                 Guid iid = typeof(IPropertyStore).GUID;
                 if (SHGetPropertyStoreForWindow(hwnd, ref iid, out store) != 0 || store == null) return;
                 var key = new PropertyKey(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
-                pv.vt = 31; // VT_LPWSTR
+                pv.vt = 31;
                 pv.pwszVal = Marshal.StringToCoTaskMemUni(appId);
                 store.SetValue(ref key, ref pv);
                 store.Commit();
             }
             catch
             {
-                // Fallback neu he dieu hanh khong ho tro AppUserModelID theo cua so
             }
             finally
             {

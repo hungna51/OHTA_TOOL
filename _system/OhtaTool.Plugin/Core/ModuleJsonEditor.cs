@@ -7,20 +7,12 @@ using System.Text.RegularExpressions;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Sửa module.json từ giao diện (ADR 0002): luôn đọc lại file mới nhất, chỉ chèn phần thay đổi,
-    /// giữ nguyên trường lạ, ghi qua file tạm và giữ module.json.bak.
-    /// Các hàm thao tác trên JsonObject thuần, không đụng đĩa, để kiểm thử độc lập.
-    /// </summary>
     public static class ModuleJsonEditor
     {
         public const string FileName = "module.json";
 
         public static string ManifestPath(string moduleDir) => Path.Combine(moduleDir, FileName);
 
-        // ------------------------------------------------------------------
-        // Đọc / ghi đĩa
-        // ------------------------------------------------------------------
 
         public static JsonObject Load(string moduleDir)
         {
@@ -58,14 +50,12 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // File.Replace có thể lỗi trên OneDrive/ổ mạng -> sao lưu rồi chép đè
                 File.Copy(path, bak, true);
                 File.Copy(tmp, path, true);
                 File.Delete(tmp);
             }
         }
 
-        /// <summary>Đọc lại module.json mới nhất, áp thay đổi, ghi lại. Trả về kết quả của mutate.</summary>
         public static T Update<T>(string moduleDir, Func<JsonObject, T> mutate)
         {
             JsonObject root = Load(moduleDir);
@@ -74,9 +64,6 @@ namespace OhtaTool.Plugin.Core
             return result;
         }
 
-        // ------------------------------------------------------------------
-        // Nút lệnh
-        // ------------------------------------------------------------------
 
         public static List<object> GetList(JsonObject root, string key)
         {
@@ -102,7 +89,6 @@ namespace OhtaTool.Plugin.Core
             return id;
         }
 
-        /// <summary>Thêm nút mới vào cuối danh sách; tự sinh id nếu trống. Trả về id.</summary>
         public static string AddTool(JsonObject root, ToolItem tool)
         {
             if (string.IsNullOrWhiteSpace(tool.Id))
@@ -116,7 +102,6 @@ namespace OhtaTool.Plugin.Core
             return tool.Id;
         }
 
-        /// <summary>Sửa các trường của nút (giữ nguyên trường lạ và cờ locked).</summary>
         public static bool UpdateTool(JsonObject root, string toolId, ToolItem values)
         {
             JsonObject obj = FindTool(root, toolId);
@@ -127,7 +112,6 @@ namespace OhtaTool.Plugin.Core
             return true;
         }
 
-        /// <summary>Gỡ nút khỏi module.json (không xoá file lisp). Nút locked không gỡ được.</summary>
         public static bool RemoveTool(JsonObject root, string toolId)
         {
             JsonObject obj = FindTool(root, toolId);
@@ -146,7 +130,6 @@ namespace OhtaTool.Plugin.Core
             return true;
         }
 
-        /// <summary>Đổi chỗ nút với nút liền trước (delta=-1) hoặc liền sau (+1) trong cùng nhóm.</summary>
         public static bool MoveToolInGroup(JsonObject root, string toolId, int delta)
         {
             List<object> list = GetList(root, "tools");
@@ -181,9 +164,6 @@ namespace OhtaTool.Plugin.Core
                 list.Add(relPath);
         }
 
-        // ------------------------------------------------------------------
-        // Nhóm & header
-        // ------------------------------------------------------------------
 
         public static List<string> GetGroups(JsonObject root) =>
             root.Get("groups") is List<object> l ? l.OfType<string>().ToList() : new List<string>();
@@ -200,7 +180,6 @@ namespace OhtaTool.Plugin.Core
             root.SetAfter("groups", list, "startupLisp");
         }
 
-        /// <summary>Đổi tên nhóm: sửa cả danh sách groups và category của các nút.</summary>
         public static void RenameGroup(JsonObject root, string oldName, string newName)
         {
             string from = NormalizeCategory(oldName);
@@ -216,7 +195,6 @@ namespace OhtaTool.Plugin.Core
             SetGroups(root, GetGroups(root).Select(g => string.Equals(g, from, StringComparison.OrdinalIgnoreCase) ? to : g));
         }
 
-        /// <summary>Xoá nhóm: các nút trong nhóm chuyển về "Khác" (bỏ category).</summary>
         public static void DeleteGroup(JsonObject root, string name)
         {
             string target = NormalizeCategory(name);
@@ -235,14 +213,7 @@ namespace OhtaTool.Plugin.Core
             if (accentColor != null) root.Set("accentColor", accentColor.Trim());
         }
 
-        // ------------------------------------------------------------------
-        // Trùng lệnh
-        // ------------------------------------------------------------------
 
-        /// <summary>
-        /// Tìm tab đang dùng lệnh này (trên mọi tab). Bỏ qua chính nút đang sửa (exceptModuleDir + exceptToolId).
-        /// Trả về tên tab, hoặc null nếu không trùng.
-        /// </summary>
         public static string FindCommandOwner(IEnumerable<ModuleManifest> modules, string command, string exceptModuleDir = null, string exceptToolId = null)
         {
             string cmd = (command ?? string.Empty).Trim();
@@ -265,9 +236,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        // ------------------------------------------------------------------
-        // Nội bộ
-        // ------------------------------------------------------------------
 
         private static void WriteToolFields(JsonObject obj, ToolItem tool)
         {
@@ -296,7 +264,6 @@ namespace OhtaTool.Plugin.Core
             List<string> groups = GetGroups(root);
             if (groups.Contains(name, StringComparer.OrdinalIgnoreCase))
                 return;
-            // Lần đầu có danh sách groups: giữ thứ tự các nhóm đang hiện
             if (!root.ContainsKey("groups"))
                 groups = ModuleGrouping.GroupNames(ToolItemsOf(root), null).Where(g => !string.Equals(g, name, StringComparison.OrdinalIgnoreCase)).ToList();
             groups.Add(name);

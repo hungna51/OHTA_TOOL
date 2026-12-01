@@ -7,7 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Số phiên bản dạng 1.2.3 (chấp nhận tiền tố v). So sánh từng số, thiếu số coi là 0.</summary>
     public static class UpdateVersion
     {
         public const string FileName = "VERSION";
@@ -32,7 +31,6 @@ namespace OhtaTool.Plugin.Core
 
         public static bool IsValid(string text) => Parse(text) != null;
 
-        /// <summary>Âm nếu a cũ hơn b, 0 nếu bằng, dương nếu a mới hơn. Chuỗi sai định dạng coi là cũ nhất.</summary>
         public static int Compare(string a, string b)
         {
             int[] x = Parse(a);
@@ -51,7 +49,6 @@ namespace OhtaTool.Plugin.Core
 
         public static bool IsNewer(string candidate, string current) => IsValid(candidate) && Compare(candidate, current) > 0;
 
-        /// <summary>Đọc file VERSION ở thư mục gốc; không có / sai thì "0".</summary>
         public static string ReadInstalled(string rootDir)
         {
             try
@@ -71,10 +68,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Danh sách file của một bản phát hành (_system/manifest.txt): mỗi dòng "sha256  đường/dẫn/tương/đối".
-    /// Trình cập nhật chỉ xoá file có trong manifest bản cũ mà bản mới đã bỏ.
-    /// </summary>
     public sealed class ReleaseManifest
     {
         public const string RelativePath = "_system/manifest.txt";
@@ -101,7 +94,6 @@ namespace OhtaTool.Plugin.Core
             return m;
         }
 
-        /// <summary>Đọc manifest trong thư mục gốc; không có thì trả manifest rỗng (máy cài tay bản cũ).</summary>
         public static ReleaseManifest LoadFrom(string rootDir)
         {
             string path = Path.Combine(rootDir, RelativePath);
@@ -116,10 +108,6 @@ namespace OhtaTool.Plugin.Core
             return sb.ToString();
         }
 
-        /// <summary>
-        /// Chuẩn hoá đường dẫn tương đối dùng dấu /. Trả null nếu tuyệt đối, có "..", hoặc rỗng
-        /// (chặn zip / manifest ghi ra ngoài thư mục gốc).
-        /// </summary>
         public static string NormalizePath(string path)
         {
             string p = (path ?? string.Empty).Replace('\\', '/').Trim();
@@ -149,17 +137,14 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>Thông tin bản phát hành mới nhất đọc từ GitHub API releases/latest.</summary>
     public sealed class ReleaseInfo
     {
         public string Version { get; set; }
         public string Notes { get; set; }
         public string AssetName { get; set; }
         public string AssetUrl { get; set; }
-        /// <summary>sha256 hex của file zip (trường "digest" GitHub cấp), có thể trống.</summary>
         public string AssetSha256 { get; set; }
 
-        /// <summary>Đọc JSON của releases/latest. Chọn asset OHTA_TOOL_v*.zip; không có thì null.</summary>
         public static ReleaseInfo ParseGitHub(string json)
         {
             if (!(JsonLite.Parse(json) is JsonObject root))
@@ -194,10 +179,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Trạng thái kiểm tra cập nhật của máy (%LOCALAPPDATA%\OHTA_TOOL\update\state.json):
-    /// ngày kiểm tra gần nhất và bản mới nhất đã thấy, để các lần mở bản vẽ nhắc mà không gọi mạng.
-    /// </summary>
     public sealed class UpdateState
     {
         public static string DefaultDirectory =>
@@ -230,7 +211,6 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // File hỏng -> coi như chưa kiểm tra
             }
             return s;
         }

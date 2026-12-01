@@ -7,21 +7,14 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>Trạng thái gửi báo lỗi cho khung BÁO LỖI trên tab Info.</summary>
     public sealed class BugSendStatus
     {
         public bool Busy { get; set; }
-        /// <summary>0–100 khi đang tải lên; null = không đo được (đang chờ máy chủ) — thanh chạy qua lại.</summary>
         public double? Percent { get; set; }
         public string Text { get; set; } = "";
         public bool Error { get; set; }
     }
 
-    /// <summary>
-    /// Gửi báo lỗi ở nền để người dùng làm việc tiếp (ADR 0007). Báo lỗi vào hàng chờ TRƯỚC khi gửi — đóng CAD giữa chừng
-    /// thì lần mở bảng OHTA sau gửi lại (máy chủ bỏ qua ID đã có). Một luồng gửi lần lượt; trạng thái phát qua Changed
-    /// trên luồng CAD.
-    /// </summary>
     public static class BugSender
     {
         public static event Action<BugSendStatus> Changed;
@@ -35,10 +28,8 @@ namespace OhtaTool.Plugin.Services
         private static int _cancelled;
         private static DateTime _lastKick = DateTime.MinValue;
 
-        /// <summary>Gọi 1 lần trên luồng CAD (Initialize).</summary>
         public static void Init() => _cad = Dispatcher.CurrentDispatcher;
 
-        /// <summary>Form báo lỗi gọi khi đã nén xong: vào hàng chờ rồi gửi ở nền.</summary>
         public static void Send(BugReport r)
         {
             BugQueue.Enqueue(r);
@@ -48,7 +39,6 @@ namespace OhtaTool.Plugin.Services
             Start();
         }
 
-        /// <summary>Mở bảng OHTA: gửi lại hàng chờ còn sót, tối đa 10 phút/lần (bảng mở rất thường xuyên).</summary>
         public static void Kick()
         {
             if (_running != 0 || DateTime.Now - _lastKick < TimeSpan.FromMinutes(10) || !BugQueue.HasPending())
@@ -57,7 +47,6 @@ namespace OhtaTool.Plugin.Services
             Start();
         }
 
-        /// <summary>Huỷ = bỏ hẳn báo lỗi đang gửi (đã hỏi lại ở tab Info).</summary>
         public static void CancelCurrent()
         {
             string id = _currentId;
@@ -125,7 +114,7 @@ namespace OhtaTool.Plugin.Services
             {
                 _currentId = null;
                 Interlocked.Exchange(ref _running, 0);
-                if (_dirty) // Send() gọi đúng lúc vòng gửi vừa kết thúc
+                if (_dirty)
                     Start();
             }
         }
@@ -143,7 +132,7 @@ namespace OhtaTool.Plugin.Services
                 {
                     int pct = all == 0 ? 100 : (int)(done * 100 / all);
                     if (pct == lastPct)
-                        return; // tối đa ~100 lần cập nhật giao diện
+                        return;
                     lastPct = pct;
                     if (done >= all)
                         Publish(true, null, prefix + "đã tải lên, máy chủ đang lưu…", false);
@@ -152,7 +141,7 @@ namespace OhtaTool.Plugin.Services
                 },
                 _cts.Token);
             if (_cts.IsCancellationRequested)
-                return BugSendResult.NetworkError("đã huỷ"); // file hàng chờ đã xoá ở CancelCurrent
+                return BugSendResult.NetworkError("đã huỷ");
             return BugSendResult.FromReply(reply, error);
         }
 

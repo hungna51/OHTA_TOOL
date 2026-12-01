@@ -1,7 +1,3 @@
-//! Thông báo Windows mang tên "OHTA Teams"; bấm vào thì mở đúng đơn trong app.
-//! Cách chạy: registry HKCU đăng ký tên hiển thị (AppUserModelId) và giao thức `ohtateams://` trỏ về exe này.
-//! Bấm thông báo → Windows chạy exe với `ohtateams://don/<mã>` → exe ghi yêu cầu vào mo_don.txt;
-//! nếu đã có app đang chạy (giữ khoá dang_chay.lock) thì exe mới thoát ngay, app đang chạy đọc tệp và mở đơn.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -9,7 +5,6 @@ use std::sync::OnceLock;
 const AUMID: &str = "OFT.OhtaTeams";
 const GIAO_THUC: &str = "ohtateams";
 
-/// Ghi registry (HKCU, không cần quyền quản trị). Gọi mỗi lần mở app để luôn trỏ đúng exe đang dùng.
 pub fn dang_ky() {
     #[cfg(windows)]
     {
@@ -33,7 +28,6 @@ fn tep(ten: &str) -> Option<PathBuf> {
     ohta_teams_core::config::thu_muc_local_teams().map(|d| d.join(ten))
 }
 
-/// Giữ khoá "app đang chạy" tới hết tiến trình. false = đã có app khác giữ.
 pub fn giu_khoa() -> bool {
     static KHOA: OnceLock<std::fs::File> = OnceLock::new();
     if KHOA.get().is_some() {
@@ -59,7 +53,6 @@ pub fn giu_khoa() -> bool {
     }
 }
 
-/// Gọi đầu `main`. Có tham số `ohtateams://…` thì ghi yêu cầu mở; trả true nếu app khác đang chạy (exe này nên thoát).
 pub fn xu_ly_tham_so(args: &[String]) -> bool {
     let Some(a) = args.iter().find(|a| a.starts_with("ohtateams:")) else {
         giu_khoa();
@@ -73,7 +66,6 @@ pub fn xu_ly_tham_so(args: &[String]) -> bool {
     !giu_khoa()
 }
 
-/// Yêu cầu mở đang chờ: Some("") = chỉ đưa app lên trước, Some(mã) = mở đơn đó.
 pub fn lay_yeu_cau_mo() -> Option<String> {
     let f = tep("mo_don.txt")?;
     let s = std::fs::read_to_string(&f).ok()?;
@@ -81,8 +73,6 @@ pub fn lay_yeu_cau_mo() -> Option<String> {
     Some(s.trim().to_string())
 }
 
-/// Hiện thông báo góc màn hình qua PowerShell ẩn (không thêm thư viện). Chữ đi qua biến môi trường và được
-/// escape XML nên không chèn được lệnh. `don_id` rỗng = bấm vào chỉ mở app.
 pub fn hien(tieu_de: &str, than: &str, don_id: &str) {
     #[cfg(windows)]
     {
@@ -95,7 +85,6 @@ $x.LoadXml('<toast launch="'+$e::Escape($env:OT_TB_MO)+'" activationType="protoc
 $m::CreateToastNotifier($env:OT_TB_AUMID).Show([Windows.UI.Notifications.ToastNotification]::new($x))"#;
         let mo = if don_id.is_empty() { format!("{GIAO_THUC}://mo") } else { format!("{GIAO_THUC}://don/{don_id}") };
         use base64::Engine as _;
-        // -EncodedCommand (UTF-16LE base64): truyền -Command thì PowerShell 5.1 làm rơi dấu nháy kép trong XML
         let ma: Vec<u8> = PS.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let ma = base64::engine::general_purpose::STANDARD.encode(ma);
         let _ = std::process::Command::new("powershell")

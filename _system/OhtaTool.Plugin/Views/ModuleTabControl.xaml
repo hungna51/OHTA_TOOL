@@ -6,7 +6,6 @@
              UseLayoutRounding="True"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
-        <!-- Nút bấm trên thanh tác vụ nhỏ gọn -->
         <Style x:Key="ToolbarActionBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="Foreground" Value="#37474F"/>
@@ -41,7 +40,6 @@
             </Setter>
         </Style>
 
-        <!-- Thẻ nút công cụ kiểu Tool Palette hiện đại -->
         <Style x:Key="ToolCardButtonStyle" TargetType="Button">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Margin" Value="0,0,0,7"/>
@@ -82,13 +80,11 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 1. Header nhận diện theo màu nhóm -->
         <Border Grid.Row="0"
                 Background="{Binding AccentBrush}"
                 Padding="12,10">
             <StackPanel>
                 <DockPanel LastChildFill="True">
-                    <!-- Nền trắng như nút cài đặt Fname; bánh răng tô theo màu tab (logo làm mặt nạ) -->
                     <Button DockPanel.Dock="Right"
                             Style="{StaticResource ToolbarActionBtnStyle}"
                             Command="{Binding OpenSettingsCommand}"
@@ -140,7 +136,6 @@
             </StackPanel>
         </Border>
 
-        <!-- 2. Thanh tìm kiếm & Thao tác nhanh của nhóm -->
         <Border Grid.Row="1"
                 Background="#FFFFFF"
                 BorderBrush="#E0E6ED"
@@ -152,7 +147,6 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Ô lọc nhanh lệnh trong Tab -->
                 <Border Grid.Column="0"
                         Background="#F8FAFC"
                         BorderBrush="#CFD8DC"
@@ -193,7 +187,6 @@
                     </Grid>
                 </Border>
 
-                <!-- Thêm lisp & làm mới tab (MD / Rules bỏ, thư mục chuyển vào cài đặt — ADR 0002) -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <Button Style="{StaticResource ToolbarActionBtnStyle}"
                             Content="＋"
@@ -211,7 +204,6 @@
             </Grid>
         </Border>
 
-        <!-- 3. Cảnh báo lỗi module.json (nếu có) -->
         <Border Grid.Row="2"
                 Visibility="{Binding WarningVisibility}"
                 Background="#FFF3E0"
@@ -224,19 +216,16 @@
                        TextWrapping="Wrap"/>
         </Border>
 
-        <!-- 4. Vùng cuộn danh sách nút công cụ của mục con -->
         <ScrollViewer x:Name="MainScroller"
                       Grid.Row="3"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="10,10,10,6">
             <StackPanel>
-                <!-- Danh sách nút lệnh theo nhóm (category / groups) -->
                 <ItemsControl ItemsSource="{Binding Groups}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="0,0,0,4">
-                                <!-- Tiêu đề nhóm: bấm để thu gọn / mở -->
                                 <Button Visibility="{Binding HeaderVisibility}"
                                         Command="{Binding ToggleCommand}"
                                         Cursor="Hand"
@@ -300,7 +289,6 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
 
-                                                    <!-- Icon Badge vuông bo góc -->
                                                     <Border Grid.Column="0"
                                                             Width="36"
                                                             Height="36"
@@ -325,7 +313,6 @@
                                                            VerticalAlignment="Center"
                                                            Margin="0,0,10,0"/>
 
-                                                    <!-- Tên & mô tả ngắn -->
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Name}"
                                                                    Foreground="#1F2933"
@@ -339,7 +326,6 @@
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
 
-                                                    <!-- Nhãn lệnh tắt bên phải -->
                                                     <Border Grid.Column="2"
                                                             Background="#EEF2F6"
                                                             BorderBrush="#CBD2D9"
@@ -364,7 +350,6 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Trạng thái rỗng khi mục con mới tạo chưa có công cụ -->
                 <Border Visibility="{Binding EmptyStateVisibility}"
                         Background="#FFFFFF"
                         BorderBrush="#CBD2D9"
@@ -396,7 +381,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Trạng thái không khớp từ khóa tìm kiếm -->
                 <Border Visibility="{Binding NoFilterMatchVisibility}"
                         Padding="12,18">
                     <TextBlock Text="Không tìm thấy công cụ nào khớp từ khóa lọc."
@@ -407,7 +391,6 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- 5. Thanh trạng thái chân Tab -->
         <Border Grid.Row="4"
                 Background="#ECEFF1"
                 BorderBrush="#CFD8DC"

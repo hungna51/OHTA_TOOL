@@ -14,7 +14,6 @@ fn is_non_spacing_mark(c: char) -> bool {
         || ('\u{FE20}'..='\u{FE2F}').contains(&c)
 }
 
-/// Chữ thường, bỏ dấu tiếng Việt (đ → d) để so tên cột / tìm đơn.
 pub fn bo_dau(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.nfd() {
@@ -53,7 +52,6 @@ pub fn html_decode(s: &str) -> String {
     out
 }
 
-/// HTML (cột chữ nhiều dòng / chat) → chữ thường (bỏ thẻ, giải mã &amp;, gộp khoảng trắng).
 pub fn bo_html(html: &str) -> String {
     if html.is_empty() {
         return String::new();

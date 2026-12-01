@@ -43,7 +43,6 @@ pub struct KetQuaCapNhat {
     pub tom_tat: String,
 }
 
-/// Lấy danh sách nghi vấn đã có câu trả lời hoặc đã đánh dấu xong từ UI.
 pub fn cau_da_tra_loi(ct: &ChiTiet) -> Vec<VanDe> {
     ct.nghi_van
         .iter()
@@ -134,7 +133,6 @@ pub fn doc_phan_hoi_cap_nhat(phan_hoi_json: &str) -> (Result<KetQuaCapNhat, Stri
     (Ok(KetQuaCapNhat { cap_nhat, tom_tat }), usage)
 }
 
-/// Áp dụng kết quả cập nhật vào `ChiTiet`, đồng thời đánh dấu nghi vấn đã trả lời là `xong`.
 pub fn ap_dung_cap_nhat(ct: &mut ChiTiet, kq: &KetQuaCapNhat) -> usize {
     let mut by_bango: HashMap<String, &TamCapNhat> = HashMap::new();
     for item in &kq.cap_nhat {

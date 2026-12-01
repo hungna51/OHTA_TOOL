@@ -6,15 +6,10 @@ using System.IO.Compression;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Nén file đính kèm báo lỗi (dwg, CSV, gro_thong_tin.txt) thành 1 zip, chặn khi quá 25 MB.</summary>
     public static class BugAttachments
     {
         public const long MaxZipBytes = 25L * 1024 * 1024;
 
-        /// <summary>
-        /// (zip, null) khi được; (null, câu lỗi) khi quá giới hạn hoặc không đọc được; (null, null) khi không có file nào.
-        /// File không tồn tại bị bỏ qua. Đọc chung với CAD (bản vẽ đang mở) bằng FileShare.ReadWrite.
-        /// </summary>
         public static (byte[] zip, string error) Zip(IList<string> paths, long maxBytes = MaxZipBytes)
         {
             var files = new List<string>();
@@ -67,7 +62,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>Hàng chờ báo lỗi chưa gửi được (%LOCALAPPDATA%\OHTA_TOOL\bug_queue\&lt;id&gt;.json).</summary>
     public static class BugQueue
     {
         public static string Directory { get; set; } = Path.Combine(
@@ -83,7 +77,6 @@ namespace OhtaTool.Plugin.Core
             File.WriteAllText(PathOf(r.Id), r.ToJson(), System.Text.Encoding.UTF8);
         }
 
-        /// <summary>Có file chờ không — chỉ liệt kê tên, không đọc (gọi được trên luồng CAD).</summary>
         public static bool HasPending()
         {
             try

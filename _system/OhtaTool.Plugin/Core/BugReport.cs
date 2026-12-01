@@ -4,10 +4,6 @@ using System.Globalization;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Một báo lỗi người dùng gửi cho admin (spec _docs/specs/2026-11-05-bug-report.md).
-    /// Id do máy sinh để gửi lại từ hàng chờ không tạo dòng trùng trên Sheet.
-    /// </summary>
     public sealed class BugReport
     {
         public static readonly string[] MucDoList = { "Chặn việc", "Phiền", "Nhỏ" };
@@ -20,9 +16,7 @@ namespace OhtaTool.Plugin.Core
         public string TabLenh { get; set; }
         public string MoTa { get; set; }
         public string PhienBan { get; set; }
-        /// <summary>Tóm tắt lỗi (1 dòng, ≤ 1000 ký tự) — ghi vào ô Sheet.</summary>
         public string Loi { get; set; }
-        /// <summary>Thông tin phiên bản + stack trace + nhật ký — lưu thành file .txt trên Drive (ô Sheet giới hạn 50.000 ký tự).</summary>
         public string ChiTiet { get; set; }
         public byte[] AnhJpeg { get; set; }
         public byte[] DinhKemZip { get; set; }
@@ -36,7 +30,6 @@ namespace OhtaTool.Plugin.Core
             MucDo = "Phiền",
         };
 
-        /// <summary>null nếu hợp lệ; ngược lại câu lỗi hiện cho người dùng.</summary>
         public string Validate()
         {
             if (string.IsNullOrWhiteSpace(MoTa))
@@ -46,7 +39,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        /// <summary>Dòng đầu tiên, cắt còn tối đa 1000 ký tự.</summary>
         public static string ShortError(string s)
         {
             if (string.IsNullOrEmpty(s))
@@ -56,8 +48,6 @@ namespace OhtaTool.Plugin.Core
             return first.Length > 1000 ? first.Substring(0, 1000) : first;
         }
 
-        /// <summary>Các trường gửi cho Apps Script (action submit_bug).</summary>
-        /// <summary>Ô Sheet tối đa 50.000 ký tự: mô tả dài hơn (người dùng dán cả stack trace) thì cắt, bản đầy đủ vào chi_tiet.</summary>
         public const int MaxMoTa = 20000;
         private const int MaxShort = 200;
 
@@ -113,7 +103,6 @@ namespace OhtaTool.Plugin.Core
             return JsonLite.Serialize(o);
         }
 
-        /// <summary>Đọc lại từ hàng chờ; JSON hỏng hoặc thiếu Id thì trả null.</summary>
         public static BugReport FromJson(string json)
         {
             try
@@ -146,10 +135,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Chống hỏi "Gửi báo lỗi?" nhiều lần: cùng nguồn + kiểu + dòng đầu thông báo chỉ hỏi 1 lần mỗi phiên CAD,
-    /// và không hỏi lồng khi đang ở trong luồng báo lỗi (InReport).
-    /// </summary>
     public static class BugDedup
     {
         private static readonly HashSet<string> Asked = new HashSet<string>(StringComparer.Ordinal);

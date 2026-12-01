@@ -28,11 +28,9 @@ pub fn OrderListView() -> Element {
     let mut drag_col = use_signal(|| None::<String>);
     let mut bulk_cot = use_signal(String::new);
     let mut bulk_val = use_signal(String::new);
-    // bộ lọc kiểu Teams của danh sách đang xem: (list_id, bộ lọc); đổi danh sách thì nạp bộ lọc đã lưu của nó
     let mut loc_tc = use_signal(|| (String::new(), BoLoc::default()));
     let mut hien_loc = use_signal(|| false);
 
-    // thứ tự / cột hiển thị nằm trong registry (không phải tín hiệu) → theo dõi detail_tick để vẽ lại khi đổi cột
     let _ = (state.detail_tick)();
     let don_all = (state.don)();
     let cots = state.cot_hien();
@@ -62,7 +60,6 @@ pub fn OrderListView() -> Element {
         .filter(|d| khop_tim(d, &kw))
         .filter(|d| nv_id.is_empty() || ohta_teams_core::edit_order::co_nguoi(d, &all_cots, &nv_id))
         .collect();
-    // số dòng theo từng giá trị, đếm trên các dòng trước khi áp bảng lọc
     let dem_cot: Vec<Vec<(String, usize)>> = if hien_loc() { cots.iter().map(|c| bo_loc::dem(&nen, c)).collect() } else { Vec::new() };
     let co_ban: Vec<&DonTeams> = nen.iter().copied().filter(|d| bl.khop(d, &all_cots, &toi)).collect();
 
@@ -128,7 +125,6 @@ pub fn OrderListView() -> Element {
                     select {
                         class: "select-ui",
                         value: if nv_id.is_empty() { "*".to_string() } else { nv_id.clone() },
-                        // giá trị rỗng bị Dioxus bỏ khỏi <option> → trình duyệt trả chữ "(Mọi nhân viên)" và lọc ra 0 đơn; dùng "*"
                         onchange: move |e| { let v = e.value(); nv_chon.set(if v == "*" { String::new() } else { v }); },
                         option { value: "*", "(Mọi nhân viên)" }
                         for (id, ten) in danh_ba {
@@ -330,8 +326,6 @@ pub fn OrderListView() -> Element {
                     }
                 }
                 tbody {
-                    // một danh sách phẳng, mỗi dòng có key: vòng lặp lồng không key làm Dioxus ghép nhầm dòng khi danh sách
-                    // tự cập nhật (nhóm hiện số đơn nhưng dòng lạc chỗ / mất)
                     for h in hang {
                         match h {
                             Hang::Nhom { khoa, tieu_de, so, dong } => {
@@ -405,7 +399,6 @@ pub fn OrderListView() -> Element {
     }
 }
 
-/// Bảng lọc trượt bên phải: mỗi cột một mục; cột ngày lọc theo khoảng, cột khác tích giá trị.
 #[component]
 fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usize, loc: Signal<(String, BoLoc)>, hien: Signal<bool>) -> Element {
     let mut hien = hien;
@@ -414,7 +407,6 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
     let bl = loc().1;
     let st = use_context::<GuiState>();
     let lech = if (st.show_tro_ly)() { (st.tro_ly_rong)() } else { 0 } + if (st.show_cay)() { (st.cay_rong)() } else { 0 };
-    // ghi bộ lọc mới vào tín hiệu + tệp (closure chỉ chứa Signal nên Copy, dùng được ở nhiều nút)
     let mut dat = move |b: BoLoc| {
         let id = loc.peek().0.clone();
         let _ = bo_loc::ghi(&id, &b);
@@ -546,7 +538,6 @@ fn BangLoc(cots: Vec<CotList>, dem_cot: Vec<Vec<(String, usize)>>, so_dong: usiz
     }
 }
 
-/// Một dòng của bảng: tiêu đề nhóm hạn hoặc một đơn.
 enum Hang<'a> {
     Nhom { khoa: String, tieu_de: String, so: usize, dong: bool },
     Don(&'a DonTeams),
@@ -604,7 +595,6 @@ fn render_cell(d: &DonTeams, c: &CotList, pin_id: &str) -> Element {
                         }
                     } else {
                         {
-                            // màu chung với chi tiết đơn (người dùng tự chỉnh bằng nút 🎨)
                             let (bg, fg) = ohta_teams_core::mau_lua_chon::mau(&c.ten, &item);
                             rsx! {
                                 span { class: "pill", style: "background:{bg};color:{fg};", "{item}" }

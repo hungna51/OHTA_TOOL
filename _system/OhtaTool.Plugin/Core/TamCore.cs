@@ -7,11 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// 1 dòng bảng "tam" trên Google Sheet: thông số thuộc về tấm (không phụ thuộc dao), khoá = Loai + T.
-    /// T_hienthi = T thực để người dùng xem / tính toán (khác T_thuc của trav_90 — số dùng trong công thức denta góc tù).
-    /// SIMA ghi 1 dòng chung không kèm chiều ("SS SIMA"), dùng cho cả "SS SIMA Trong" lẫn "SS SIMA Ngoài".
-    /// </summary>
     public sealed class TamRecord
     {
         public const string NguonOft = "OFT";
@@ -28,12 +23,10 @@ namespace OhtaTool.Plugin.Core
 
         public double TValue => TraVThuData.ParseNumber(T) ?? 0.0;
 
-        /// <summary>Dòng máy này đã gửi bổ sung nhưng admin chưa duyệt (đọc từ tam_local.csv, không có trên Sheet).</summary>
         public bool ChoDuyet { get; set; }
 
         public bool IsBoSung => TraVThuData.Fold(Nguon).StartsWith("BO SUNG", StringComparison.Ordinal);
 
-        /// <summary>Link ảnh bằng chứng (cột Anh: nhiều link cách nhau dấu cách / ;).</summary>
         public List<string> AnhLinks => TamData.SplitLinks(Anh);
 
         public static TamRecord FromParams(IDictionary<string, string> p)
@@ -57,7 +50,6 @@ namespace OhtaTool.Plugin.Core
     {
         public const string Header = "Loai,T,T_hienthi,Nguon,Nguoi_xac_nhan,Ghi_chu,Anh,Ngay";
 
-        /// <summary>Đọc CSV bảng tam theo tên cột (thứ tự cột tùy ý). Dòng thiếu Loai hoặc T không phải số thì bỏ.</summary>
         public static List<TamRecord> Parse(string[] lines)
         {
             var list = new List<TamRecord>();
@@ -73,7 +65,7 @@ namespace OhtaTool.Plugin.Core
                     continue;
                 }
                 if (col.Count == 0)
-                    continue; // chưa gặp dòng tiêu đề -> không đoán vị trí cột
+                    continue;
 
                 string Cell(string name) => col.TryGetValue(name, out int i) && i < p.Length ? p[i].Trim() : string.Empty;
                 if (Cell("LOAI").Length == 0 || !TraVThuData.ParseNumber(Cell("T")).HasValue)
@@ -102,10 +94,6 @@ namespace OhtaTool.Plugin.Core
             return keys.Contains("LOAI") && keys.Contains("THIENTHI");
         }
 
-        /// <summary>
-        /// Tách 1 dòng CSV có hỗ trợ ô trong ngoặc kép ("a, b" và "" bên trong) — cột Ghi_chu do người gõ có thể có dấu phẩy / ngoặc kép,
-        /// Google Sheet xuất CSV sẽ bọc ô đó trong ngoặc kép.
-        /// </summary>
         public static string[] SplitCsvLine(string line)
         {
             var cells = new List<string>();
@@ -133,7 +121,6 @@ namespace OhtaTool.Plugin.Core
             (anh ?? string.Empty).Split(new[] { ' ', ';', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(x => x.StartsWith("http", StringComparison.OrdinalIgnoreCase)).ToList();
 
-        /// <summary>Thêm hoặc thay dòng cùng khoá Loai (bỏ chiều SIMA) + T — cùng quy tắc applyTam_ của Apps Script.</summary>
         public static void Upsert(List<TamRecord> list, TamRecord record)
         {
             int i = list.FindIndex(x => SameLoai(x.Loai, record.Loai) && Math.Abs(x.TValue - record.TValue) < 0.05);
@@ -151,16 +138,11 @@ namespace OhtaTool.Plugin.Core
         public static string[] ToCsvLines(IEnumerable<TamRecord> rows) =>
             new[] { Header }.Concat(rows.Select(ToCsvLine)).ToArray();
 
-        /// <summary>Bỏ ký tự phân cách CSV khỏi giá trị (dấu phẩy, ngoặc kép, xuống dòng) — cùng cleanText_ của Apps Script.</summary>
         public static string Clean(string v) =>
             (v ?? string.Empty).Replace(',', ' ').Replace('"', '\'').Replace('\r', ' ').Replace('\n', ' ').Trim();
 
         private static string Key(string h) => TraVThuData.Fold(h).Replace("_", string.Empty).Replace(" ", string.Empty);
 
-        /// <summary>
-        /// Loại dùng làm khoá bảng tam: chuẩn hoá (bỏ dấu, viết hoa) và bỏ chiều của SIMA —
-        /// "SUS SIMA Ngoài" / "sus sima trong" / "SUS SIMA" -> "SUS SIMA".
-        /// </summary>
         public static string BaseLoai(string loai)
         {
             string n = TraVThuData.NormalizeLoai(loai);
@@ -171,14 +153,10 @@ namespace OhtaTool.Plugin.Core
 
         public static bool SameLoai(string a, string b) => string.Equals(BaseLoai(a), BaseLoai(b), StringComparison.Ordinal);
 
-        /// <summary>Dòng tam của loại (tên trav_90, có thể kèm chiều SIMA) + độ dày; không có T_hienthi thì coi như chưa có.</summary>
         public static TamRecord Find(IEnumerable<TamRecord> rows, string loai, double t) =>
             rows?.FirstOrDefault(r => SameLoai(r.Loai, loai) && Math.Abs(r.TValue - t) < 0.05 && r.THienThi.Length > 0);
     }
 
-    /// <summary>
-    /// Tab "cau_hinh" trên Google Sheet: cặp Khoa / Gia_tri do admin sửa tay (vd phien_ban_toi_thieu = 1.3.0).
-    /// </summary>
     public static class FnameSheetConfig
     {
         public const string MinVersionKey = "phien_ban_toi_thieu";
@@ -204,10 +182,8 @@ namespace OhtaTool.Plugin.Core
             p.Length > 1 && TraVThuData.Fold(p[0]) == "KHOA" && TraVThuData.Fold(p[1]).Replace("_", string.Empty) == "GIATRI";
     }
 
-    /// <summary>Kiểm tra liên kết giữa các bảng sau khi tải (chỉ cảnh báo, không chặn).</summary>
     public static class FnameDataCheck
     {
-        /// <param name="table90Loai">Các giá trị Mat của trav_90.</param>
         public static List<string> Check(FnameCatalogData catalog, IEnumerable<string> table90Loai, IEnumerable<TamRecord> tam)
         {
             var warnings = new List<string>();
@@ -233,10 +209,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Thông số tấm máy này đã gửi bổ sung nhưng admin chưa duyệt: lưu tam_local.csv trong cache máy, luôn cộng lên bảng tam
-    /// tải từ Sheet (dòng đánh dấu ChoDuyet). Đồng bộ Sheet thì bỏ dòng đã duyệt (Sheet có cùng khoá) hoặc bị từ chối.
-    /// </summary>
     public static class TamLocalAdditions
     {
         public const string FileName = "tam_local.csv";
@@ -275,10 +247,6 @@ namespace OhtaTool.Plugin.Core
             Save(cacheDirectory, list);
         }
 
-        /// <summary>
-        /// Sheet đã có dòng cùng khoá có T_hienthi (admin đã duyệt) -> bỏ; stillPending khác null mà không còn dòng cùng khoá -> bị từ chối -> bỏ;
-        /// stillPending = null (không đọc được hàng chờ) -> giữ. Trả về số dòng đã bỏ.
-        /// </summary>
         public static int Prune(string cacheDirectory, IList<TamRecord> sheetRows, ICollection<TamRecord> stillPending = null)
         {
             List<TamRecord> list = Load(cacheDirectory);

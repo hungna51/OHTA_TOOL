@@ -10,7 +10,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Tests
 {
-    /// <summary>Client Postgres: véc-tơ chuẩn RFC 7677 + máy chủ giả nói đúng giao thức v3 trên loopback (không cần database thật).</summary>
     internal static partial class Program
     {
         private enum KieuGia { DungChuan, SaiChuKy, KhongHoiMatKhau, ChiMd5, SaiMatKhau }
@@ -106,7 +105,7 @@ namespace CsvTool.Tests
                 byte[] U(string x) => Encoding.UTF8.GetBytes(x);
                 byte[] DocGoi() { Doc(1); return Doc(Int(Doc(4), 0) - 4); }
 
-                Doc(Int(Doc(4), 0) - 4);   // startup
+                Doc(Int(Doc(4), 0) - 4);
                 if (kieu == KieuGia.KhongHoiMatKhau) { Gui('R', BE(0)); Gui('Z', U("I")); DocGoi(); return; }
                 if (kieu == KieuGia.ChiMd5) { Gui('R', BE(5), new byte[] { 1, 2, 3, 4 }); DocGoi(); return; }
                 Gui('R', BE(10), U("SCRAM-SHA-256\0\0"));
@@ -129,7 +128,7 @@ namespace CsvTool.Tests
                 Gui('R', BE(0));
                 Gui('S', U("server_version\0" + "16\0"));
                 Gui('Z', U("I"));
-                DocGoi();   // truy vấn
+                DocGoi();
                 byte[] O(string x) => x == null ? BE(-1) : BE(U(x).Length).Concat(U(x)).ToArray();
                 Gui('D', new byte[] { 0, 2 }, O("SS400"), O(null));
                 Gui('D', new byte[] { 0, 2 }, O("株式会社"), O("x"));

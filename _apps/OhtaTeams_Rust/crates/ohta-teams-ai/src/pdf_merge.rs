@@ -2,8 +2,6 @@ use lopdf::{Bookmark, Document, Object, ObjectId};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Gộp nhiều tệp PDF thành một tệp (`<Title>-番号.PDF`) thuần Rust bằng `lopdf`;
-/// nếu gặp PDF khách đặc biệt làm `lopdf` lỗi và máy có Python + `fitz` (PyMuPDF), tự động thử dự phòng bằng `fitz`.
 pub fn gop_pdf(vao: &[PathBuf], ra: &Path, python_exe: Option<&str>) -> Result<(), String> {
     if vao.is_empty() {
         return Err("Không có tệp PDF đầu vào để gộp.".into());

@@ -70,7 +70,6 @@ struct NoiBo {
     suy_nghi: String,
 }
 
-/// Hàng đợi 3 phòng AI độc lập (`Phòng 1`, `Phòng 2`, `Phòng 3`), không chặn luồng UI Dioxus.
 #[derive(Clone)]
 pub struct HangAiQueue {
     state: Arc<Mutex<NoiBo>>,

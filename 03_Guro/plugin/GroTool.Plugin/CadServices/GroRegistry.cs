@@ -4,11 +4,6 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Cài đặt chung của lệnh GRO trong HKCU\Software\OFT_Lisp\GRO — đúng khóa, định dạng
-    /// ("1"/"0") và mặc định như gro--reg-read-* của lisp. Cửa sổ ⚙ Cài đặt GURO ghi khi bấm
-    /// OK; c:grochay đọc lại mỗi lần chạy.
-    /// </summary>
     public static class GroRegistry
     {
         public const string Khoa = @"Software\OFT_Lisp\GRO";
@@ -41,7 +36,6 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>Lưu cài đặt của cửa sổ ⚙ (không gồm use_vung — ô đó ghi ngay trên tab).</summary>
         public static void GhiCaiDat(GroSettings s)
         {
             Ghi("use_tao_khung", s.UseTaoKhung);
@@ -53,7 +47,6 @@ namespace ZwCadPlugin.CadServices
             Ghi("auto_dim", s.AutoDim);
         }
 
-        /// <summary>Tên layer khung tấm (mục 194), mặc định Khung_IN.</summary>
         public static string LayerKhungTam()
         {
             try { return Doc().LayerKhungTam; }

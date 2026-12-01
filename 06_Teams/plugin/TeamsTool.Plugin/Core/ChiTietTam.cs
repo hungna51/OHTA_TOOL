@@ -6,7 +6,6 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Một tấm (phòng 2). Thuộc tính chữ để DataGrid sửa thẳng; Canh / Lo giữ JSON gốc của AI cho phòng 3–4.</summary>
     public sealed class TamAi
     {
         public string Tep { get; set; } = "";
@@ -22,57 +21,35 @@ namespace TeamsTool.Core
         public string DungSai { get; set; } = "";
         public string GhiChuJp { get; set; } = "";
         public string GhiChuVi { get; set; } = "";
-        /// <summary>Mô tả chi tiết hình tấm (AI viết lúc đọc) — vào hồ sơ md, phòng 3 dùng khi AI viết mẫu vẽ.</summary>
         public string MoTa { get; set; } = "";
-        /// <summary>Đơn nửa repeat: tấm mới (phòng 3–4 chỉ chạy tấm được tích).</summary>
         public bool Moi { get; set; } = true;
-        /// <summary>Tiết diện (đọc cùng lượt đọc bản vẽ): phang / be / lam_tay; "" = tấm đọc bằng bản cũ, chưa có tiết diện.</summary>
         public string KieuTd { get; set; } = "";
-        /// <summary>Tiết diện X / Y dạng chữ PhongTrienKhai.ChuTd ("50 b90 100 b90 50") — người sửa thẳng trên bảng.</summary>
         public string TdX { get; set; } = "";
         public string TdY { get; set; } = "";
         public string GhiChuTd { get; set; } = "";
-        /// <summary>Lý do người sửa (không bắt buộc) — gửi kèm khi AI rút bài học.</summary>
         public string LyDoSua { get; set; } = "";
-        /// <summary>Mẫu biên dạng ve_dxf AI chọn (chua_co = chưa có mẫu) + mô tả khi chưa có.</summary>
         public string BienDang = "", MoTaBienDang = "";
-        /// <summary>Thông số riêng của mẫu vẽ dạng chữ "r1=45; r2=38" (tên theo THAM_SO của mẫu) — AI đọc, người sửa ở ✎.</summary>
         public string ThamSo = "";
-        /// <summary>Góc vát / bo dạng chữ gọn "1 C10; trai_tren R5; 120,40 C5" (PhongGocKhoet) — chung mọi mẫu.</summary>
         public string Goc = "";
-        /// <summary>Khoét trong dạng chữ gọn "□40x60 R5 @ 100,50 | [0,0 40,0 40,20] @ 10,10" (PhongGocKhoet) — chung mọi mẫu.</summary>
         public string Khoet = "";
         public string CanhJson = "[]", LoJson = "[]";
-        /// <summary>Dấu khắc vạch ケガキ / マーキング: [{x, y}] mm trên hình trải phẳng, gốc góc trái dưới; dấu tam giác thêm canh (cạnh) + goc (hướng mũi °).</summary>
         public string KeGakiJson = "[]";
-        /// <summary>スリット (25/11): [[x1, y1, x2, y2]…] — nét cắt đơn (4-SHT) trên hình trải phẳng, gốc trái dưới.</summary>
         public string SlitJson = "[]";
-        /// <summary>Đường tâm khách dim từ đó (25/11, Drawing7): [[x1, y1, x2, y2]…] — vd đường tâm xiên 45° làm gốc dim góc / dim tới cạnh song song.</summary>
         public string DuongTamJson = "[]";
-        /// <summary>Vùng của tấm trên trang (tỉ lệ 0–1, gốc trái trên): {"x0","y0","x1","y1"} — cắt ảnh tấm; "" = chưa có.</summary>
         public string VungJson = "";
-        /// <summary>Kích thước khách ghi trên bản vẽ còn đúng trên hình trải phẳng: [{loai, gia_tri, tu, den}] — bản vẽ phải dim đủ.</summary>
         public string DimKhachJson = "[]";
-        /// <summary>Mẫu da_giac (25/11): đỉnh viền ngoài [[x, y] | [x, y, R]…] mm, gốc góc trái dưới khung bao; R = cạnh tới đỉnh kế là cung (+ lồi / − lõm).</summary>
         public string DinhJson = "[]";
-        /// <summary>Giá trị AI TỰ SUY vì khách không ghi số (25/11): [{o, so, noi_dung}] — vẽ vàng + hỏi xác nhận; mục của ô người đã sửa coi là đã xác nhận.</summary>
         public string ChuaChacJson = "[]";
-        /// <summary>Thông tin bổ sung người dùng gõ gửi kèm ảnh (25/11) — đúng hơn hình, AI làm theo.</summary>
         public string GhiChuNguoi = "";
-        /// <summary>Chỗ ghi chú người dùng khác hình mà AI đã làm theo ghi chú: ["câu"…].</summary>
         public string MauThuanJson = "[]";
-        /// <summary>Tóm tắt lượt AI đối chiếu &amp; tinh chỉnh code .py gần nhất của tấm.</summary>
         public string NhatKyTinhChinh = "";
-        public HashSet<string> KhongChac = new HashSet<string>(); // ô AI không chắc / AI tự chọn
-        public HashSet<string> DaSua = new HashSet<string>();     // ô người dùng đã sửa — chạy lại không ghi đè
-        /// <summary>Đã qua lượt AI đọc phóng to ảnh cắt vùng tấm (đọc lại bản vẽ → tấm mới → phóng to lại).</summary>
+        public HashSet<string> KhongChac = new HashSet<string>();
+        public HashSet<string> DaSua = new HashSet<string>();
         public bool DaPhongTo;
-        /// <summary>Ô đổi theo câu trả lời của khách / quản lý (🔄 Cập nhật theo câu trả lời) — giữ như ô người sửa, nhưng không rút bài học.</summary>
         public HashSet<string> TheoTraLoi = new HashSet<string>();
-        /// <summary>Ô → giá trị AI đọc trước khi người sửa (để AI rút bài học).</summary>
         public Dictionary<string, string> GiaTriAi = new Dictionary<string, string>();
 
-        public string TomTatCanh => KieuTd.Length > 0 ? DemUon() : TomTat(CanhJson, "chỗ bẻ"); // bản mới: chỗ bẻ nằm trong tiết diện
+        public string TomTatCanh => KieuTd.Length > 0 ? DemUon() : TomTat(CanhJson, "chỗ bẻ");
 
         private string DemUon()
         {
@@ -91,38 +68,27 @@ namespace TeamsTool.Core
             return n == 0 ? "" : n + " " + ten;
         }
 
-        /// <summary>Khoá ghép tấm giữa 2 lần chạy: tệp + số bản vẽ + tên.</summary>
         public string Khoa => (Tep + "|" + SoBanVe + "|" + Ten).ToLowerInvariant();
     }
 
-    /// <summary>Kết quả phòng 2, lưu &lt;thư mục đơn&gt;\ai\chi_tiet.json.</summary>
     public sealed class ChiTiet
     {
         public List<TamAi> Tam = new List<TamAi>();
-        public Dictionary<string, string> MaBamDaDoc = new Dictionary<string, string>(); // tên tệp → mã băm lúc AI đọc
+        public Dictionary<string, string> MaBamDaDoc = new Dictionary<string, string>();
         public long TokenVao, TokenRa;
         public decimal Tien;
-        /// <summary>Lúc bấm ✓ Xác nhận ở phòng Kiểm tra & Hỏi → sang Triển khai ("yyyy-MM-dd HH:mm"); "" = chưa xác nhận.</summary>
         public string XacNhan = "";
-        /// <summary>Nghi vấn AI thấy khi đọc bản vẽ (Nguon = "doc") — phòng Kiểm tra gộp với luật.</summary>
         public List<VanDe> NghiVan = new List<VanDe>();
-        /// <summary>Tệp bản vẽ → ghi chú chung cả đơn AI đọc được trên tệp đó (lời nhắn, yêu cầu chung) — ho_so\_don.md.</summary>
         public Dictionary<string, string> GhiChuDon = new Dictionary<string, string>();
-        /// <summary>Bài học AI đề xuất từ chỗ người sửa (chờ Admin duyệt) + chữ ký các chỗ sửa đã gửi rút bài học.</summary>
         public List<DeXuatBaiHoc> BaiHoc = new List<DeXuatBaiHoc>();
         public HashSet<string> DaRutBaiHoc = new HashSet<string>();
-        /// <summary>Câu hỏi xác nhận đã hỏi người dùng (Q1, Q2…) + câu trả lời — gửi kèm tin chuỗi đơn.</summary>
         public List<HoiDap> HoiDap = new List<HoiDap>();
-        /// <summary>Chỗ nhờ người check xem kỹ (dòng "Nhờ check kỹ:" của tin chuỗi đơn).</summary>
         public string CanCheck = "";
     }
 
-    /// <summary>Phòng 2 — Đọc bản vẽ: model + JSON + dựng yêu cầu Claude + đọc phản hồi (logic thuần).</summary>
     public static class PhongDocBanVe
     {
-        /// <summary>Các ô chữ (tên JSON ↔ thuộc tính).</summary>
         public static readonly string[] O = { "so_ban_ve", "ten", "M", "Z", "T", "Q", "mat", "kich_thuoc", "dung_sai", "ghi_chu_jp", "ghi_chu_vi", "mo_ta" };
-        /// <summary>Ô chữ của tiết diện (lưu chi_tiet.json; AI trả dạng cấu trúc x / y, đổi sang chữ khi đọc).</summary>
         public static readonly string[] OTd = { "kieu_td", "td_x", "td_y", "ghi_chu_td", "bien_dang", "mo_ta_bien_dang", "tham_so", "goc", "khoet" };
 
         public static string Lay(TamAi t, string o)
@@ -131,7 +97,7 @@ namespace TeamsTool.Core
             {
                 case "kieu_td": return t.KieuTd; case "td_x": return t.TdX; case "td_y": return t.TdY; case "ghi_chu_td": return t.GhiChuTd;
                 case "bien_dang": return t.BienDang; case "mo_ta_bien_dang": return t.MoTaBienDang; case "tham_so": return t.ThamSo; case "goc": return t.Goc; case "khoet": return t.Khoet;
-                case "lo": return t.LoJson; case "ke_gaki": return t.KeGakiJson; // JSON — sửa ở khung ✎ (không gửi AI dạng ô chữ)
+                case "lo": return t.LoJson; case "ke_gaki": return t.KeGakiJson;
                 case "so_ban_ve": return t.SoBanVe; case "ten": return t.Ten; case "M": return t.M; case "Z": return t.Z;
                 case "T": return t.T; case "Q": return t.Q; case "mat": return t.Mat; case "kich_thuoc": return t.KichThuoc;
                 case "dung_sai": return t.DungSai; case "ghi_chu_jp": return t.GhiChuJp; case "ghi_chu_vi": return t.GhiChuVi; case "mo_ta": return t.MoTa;
@@ -153,10 +119,6 @@ namespace TeamsTool.Core
             }
         }
 
-        /// <summary>
-        /// Ghép lần chạy mới vào kết quả cũ: tấm cùng khoá giữ các ô người dùng đã sửa (+ ô tích Mới);
-        /// tấm của tệp không đọc lại (keepTep) giữ nguyên; tấm cũ của tệp vừa đọc lại mà không còn → bỏ.
-        /// </summary>
         public static List<TamAi> Gop(List<TamAi> cu, List<TamAi> moi, ISet<string> tepDocLai)
         {
             var kq = cu.Where(t => !tepDocLai.Contains(t.Tep)).ToList();
@@ -177,7 +139,6 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        // ---------- chi_tiet.json ----------
 
         public static string Ghi(ChiTiet ct)
         {
@@ -258,22 +219,16 @@ namespace TeamsTool.Core
             return ct;
         }
 
-        // ---------- Yêu cầu Claude ----------
 
         public const string Url = "https://api.anthropic.com/v1/messages";
         public const string PhienBanApi = "2026-10-21";
         public const string BetaFallback = "server-side-fallback-2026-07-01";
         public const string ModelMacDinh = "claude-opus-5-5";
         public const int MaxTokens = 32000;
-        /// <summary>Giới hạn request 32 MB; base64 tăng ~4/3 → PDF trên ~22 MB thì báo.</summary>
         public const long PdfToiDa = 22L * 1024 * 1024;
 
         public static bool CoFallback(string model) => model == "claude-sonnet-5-5" || model == "claude-opus-5-5";
 
-        /// <summary>
-        /// Body POST /v1/messages: system = lời dặn + quy chuẩn (đánh dấu cache — đơn nhiều tệp gọi nhiều lần),
-        /// user = PDF (document base64) hoặc tóm tắt DXF (chữ). Trả JSON theo Schema().
-        /// </summary>
         public static string Body(string model, string loiDan, string quyChuan, string tenTep, string pdfBase64, string tomTatDxf, string them = null)
         {
             var body = new JsonObject();
@@ -284,7 +239,7 @@ namespace TeamsTool.Core
             format.Set("type", "json_schema");
             format.Set("schema", Schema());
             var oc = new JsonObject();
-            oc.Set("effort", "high"); // đọc bản vẽ cần kỹ; Opus 5.5 mặc định medium
+            oc.Set("effort", "high");
             oc.Set("format", format);
             body.Set("output_config", oc);
 
@@ -355,7 +310,6 @@ NGHI VẤN (van_de, cho cả tệp): vấn đề có thật trên bản vẽ c�
 Mỗi vấn đề: tam (số bản vẽ hoặc tên tấm, rỗng nếu chung), muc (do = chặn triển khai; vang = cần xác nhận; info = chỉ ghi chú), nhom (tu_xu_ly = làm theo QC không cần hỏi; noi_bo = hỏi quản lý; khach = hỏi khách), muc_qc (vd B-6-1), lien_lac (true nếu là báo slit / phần thừa — bản 連絡します; false nếu là câu hỏi お問い合わせ).
 noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: chỗ nào + thiếu / sai gì (+ số). Nhóm khach / noi_bo viết thành câu hỏi trực tiếp (vd ""Vị trí lỗ M5 cách mép trái bao nhiêu?""). Không giải thích lý do, không lặp ý. Không có vấn đề → van_de rỗng.";
 
-        /// <summary>Phần chữ thêm sau tên tệp: công ty đặc biệt (mẫu vẽ chọn ở bước 2 — PhongPhongTo).</summary>
         public static string DauVao(string congTy) => "Công ty đặc biệt: " + (string.IsNullOrWhiteSpace(congTy) ? "(không)" : congTy);
 
         private static JsonObject Khoi(string text, JsonObject cache)
@@ -398,20 +352,16 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             var tt = new List<(string, JsonObject)>();
             foreach (string o in O) tt.Add((o, s));
             tt.Add(("trang", s));
-            // Giữ schema GỌN (12/11: API báo "compiled grammar is too large"): tiết diện / thông số mẫu là chữ, toạ độ là mảng số,
-            // không dùng enum — giá trị lạ chương trình tự kiểm khi đọc (luật, Mot()).
             JsonObject cap = Mang(Mang(n));
-            // chỗ bẻ (canh) không hỏi riêng — luật suy từ td_x / td_y; lỗ dài / 皿 gom vào ô chữ "kieu" (tách lại khi đọc)
             tt.Add(("lo", Mang(Obj(("d", n), ("so_luong", n), ("taro", s), ("kieu", s), ("ghi_chu", s), ("cach_duong_be", n), ("vi_tri", cap), ("noi_tam", Kieu("boolean"))))));
             tt.Add(("khong_chac", Mang(s)));
-            foreach (string o in OTd.Except(new[] { "bien_dang", "mo_ta_bien_dang", "tham_so" })) tt.Add((o, s)); // mẫu vẽ + thông số mẫu: bước 2
+            foreach (string o in OTd.Except(new[] { "bien_dang", "mo_ta_bien_dang", "tham_so" })) tt.Add((o, s));
             tt.Add(("ke_gaki", cap));
             tt.Add(("vung", Mang(n)));
-            tt.Add(("dim_khach", Mang(Obj(("loai", s), ("gia_tri", n), ("tu", n), ("den", n), ("tai", n), ("diem", cap))))); // tai: chỗ đặt đường dim (18/11); diem: xiên / góc (25/11)
+            tt.Add(("dim_khach", Mang(Obj(("loai", s), ("gia_tri", n), ("tu", n), ("den", n), ("tai", n), ("diem", cap)))));
             return Obj(("tam", Mang(Obj(tt.ToArray()))), ("van_de", Mang(PhongKiemTra.SchemaVanDe())), ("ghi_chu_don", s));
         }
 
-        /// <summary>Kết quả đọc phản hồi: tấm (Tep gán bên ngoài), nghi vấn, token, lỗi (null = được).</summary>
         public sealed class PhanHoi
         {
             public List<TamAi> Tam = new List<TamAi>();
@@ -421,7 +371,6 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             public string Loi;
         }
 
-        /// <param name="tenTep">Tên tệp đang đọc — làm mã cho nghi vấn (giữ trạng thái khi đọc lại).</param>
         public static PhanHoi DocPhanHoi(string json, string tenTep = "")
         {
             var kq = new PhanHoi();
@@ -458,7 +407,6 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             return kq;
         }
 
-        /// <summary>Giá USD / 1 triệu token (10/2026, như 05_AI BangGia). Ghi cache = 1.25 × giá vào.</summary>
         public static decimal Tien(string model, long vao, long ghiCache, long docCache, long ra)
         {
             (decimal Vao, decimal Ra, decimal Doc) g;
@@ -472,17 +420,14 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             return (vao * g.Vao + ghiCache * g.Vao * 1.25m + docCache * g.Doc + ra * g.Ra) / 1000000m;
         }
 
-        // ---------- tiện ích ----------
 
         private static TamAi DocTam(JsonObject x)
         {
             var t = new TamAi { Trang = Chu(x.Get("trang")) };
             foreach (string o in O.Concat(OTd)) Dat(t, o, Chu(x.Get(o)));
-            // AI trả tiết diện dạng cấu trúc x / y → chữ; chi_tiet.json đã lưu dạng chữ td_x / td_y
             if (x.Get("x") is JsonObject tx) t.TdX = PhongTrienKhai.ChuTd(PhongTrienKhai.DocTd(tx));
             if (x.Get("y") is JsonObject ty) t.TdY = PhongTrienKhai.ChuTd(PhongTrienKhai.DocTd(ty));
             t.CanhJson = JsonLite.Serialize(x.Get("canh") as List<object> ?? new List<object>());
-            // AI trả toạ độ dạng cặp [x, y] (schema gọn) → lưu dạng {x, y} như trước; dạng {x, y} cũ giữ nguyên
             var lo = x.Get("lo") as List<object> ?? new List<object>();
             foreach (JsonObject l in lo.OfType<JsonObject>())
             {
@@ -499,7 +444,7 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
                 t.VungJson = JsonLite.Serialize(vg4);
             }
             else t.VungJson = x.Get("vung") is JsonObject vg ? JsonLite.Serialize(vg) : "";
-            if (x.Get("tham_so") is List<object> tsAi) // AI trả mảng {ten, gia_tri} → chữ "r1=45; r2=38"
+            if (x.Get("tham_so") is List<object> tsAi)
                 t.ThamSo = string.Join("; ", tsAi.OfType<JsonObject>().Where(o => (o.GetString("ten") ?? "").Trim().Length > 0).Select(o => o.GetString("ten").Trim() + "=" + Chu(o.Get("gia_tri"))));
             t.DimKhachJson = JsonLite.Serialize(x.Get("dim_khach") as List<object> ?? new List<object>());
             t.DinhJson = JsonLite.Serialize(x.Get("dinh") as List<object> ?? new List<object>());
@@ -509,18 +454,17 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             t.GhiChuNguoi = x.Get("ghi_chu_nguoi") as string ?? "";
             t.MauThuanJson = JsonLite.Serialize(x.Get("mau_thuan") as List<object> ?? new List<object>());
             t.NhatKyTinhChinh = x.Get("nhat_ky_tinh_chinh") as string ?? "";
-            if (t.KieuTd.Length > 0 && t.KieuTd != "phang" && t.KieuTd != "be" && t.KieuTd != "lam_tay") // schema không còn enum
+            if (t.KieuTd.Length > 0 && t.KieuTd != "phang" && t.KieuTd != "be" && t.KieuTd != "lam_tay")
             {
                 t.KieuTd = (t.TdX + t.TdY).Any(char.IsLetter) ? "be" : "phang";
                 t.KhongChac.Add("tiet_dien");
             }
             t.KhongChac.UnionWith(DsChu(x.Get("khong_chac")));
-            PhongGocKhoet.DoiGocCu(t); // c1…c4 / r1…r4 cũ của mẫu phang → ô Góc chung
-            if (t.BienDang == "phang") t.BienDang = "4canh"; // 13/11: mẫu tấm phẳng chữ nhật đổi tên phang → 4canh (đơn cũ)
+            PhongGocKhoet.DoiGocCu(t);
+            if (t.BienDang == "phang") t.BienDang = "4canh";
             return t;
         }
 
-        /// <summary>Ô chữ "kieu" của lỗ (schema gọn) → các trường ve.py / luật dùng: "sara 12" → sara, d_sara; "dai 10x30 0" → loai dai, rong, dai, goc.</summary>
         public static void TachKieuLo(JsonObject l)
         {
             string k = (l.GetString("kieu") ?? "").Trim().ToLowerInvariant();
@@ -532,14 +476,14 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
                 l.Set("sara", true);
                 if (so.Count > 0) l.Set("d_sara", new JsonNumber(so[0]));
             }
-            else if (k.StartsWith("khoa", StringComparison.Ordinal) && so.Count >= 3) // 18/11: lỗ khoá / 変形孔 "khoa D d k [G] [nho|lon]"
+            else if (k.StartsWith("khoa", StringComparison.Ordinal) && so.Count >= 3)
             {
                 l.Set("loai", "khoa");
                 l.Set("d", new JsonNumber(so[0]));
                 l.Set("d_nho", new JsonNumber(so[1]));
                 l.Set("lech", new JsonNumber(so[2]));
-                if (so.Count > 3) l.Set("goc", new JsonNumber(so[3])); // hướng từ tâm vi_tri sang tâm kia; thiếu → Ø nhỏ bên trái
-                l.Set("tam", k.Contains("lon") ? "lon" : "nho");        // vi_tri là tâm khách dim tới: Ø nhỏ (mặc định) hay Ø lớn
+                if (so.Count > 3) l.Set("goc", new JsonNumber(so[3]));
+                l.Set("tam", k.Contains("lon") ? "lon" : "nho");
             }
             else if (k.StartsWith("dai", StringComparison.Ordinal) && so.Count >= 2)
             {
@@ -550,7 +494,6 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
             }
         }
 
-        /// <summary>[[x, y], …] → [{x, y}, …]; phần tử đã là {x, y} giữ nguyên, phần tử hỏng bỏ.</summary>
         internal static List<object> Diem(List<object> ds)
         {
             var kq = new List<object>();
@@ -560,7 +503,7 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
                 if (!(p is List<object> c) || c.Count < 2) continue;
                 var d = new JsonObject();
                 d.Set("x", c[0]); d.Set("y", c[1]);
-                if (c.Count >= 3) d.Set("canh", c[2]); // ケガキ tam giác: cạnh + hướng mũi
+                if (c.Count >= 3) d.Set("canh", c[2]);
                 if (c.Count >= 4) d.Set("goc", c[3]);
                 if (c.Count >= 5) d.Set("cao", c[4]);
                 kq.Add(d);
@@ -570,7 +513,6 @@ noi_dung: tiếng Việt, MỘT ý, tối đa ~20 từ, đúng trọng tâm: ch�
 
         private static IEnumerable<string> DsChu(object v) => (v as List<object> ?? new List<object>()).Select(Chu).Where(s => s.Length > 0);
 
-        /// <summary>Chuỗi / số JSON → chữ (AI đôi khi trả số cho ô chữ).</summary>
         private static string Chu(object v) => v is string s ? s : v is JsonNumber n ? n.Raw : v is bool b ? (b ? "true" : "false") : "";
 
         private static double So(JsonObject o, string k)

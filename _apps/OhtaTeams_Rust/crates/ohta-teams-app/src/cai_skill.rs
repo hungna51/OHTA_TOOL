@@ -1,15 +1,9 @@
-//! Tự cài skill của OHTA_TOOL (OHTA_TOOL\.claude\skills, đồng bộ qua OneDrive) vào Claude Code của máy
-//! (%USERPROFILE%\.claude\skills) để mở Claude Code ở thư mục nào cũng dùng được. Chạy mỗi lần mở app:
-//! - chỉ ghi khi nội dung khác; skill cùng tên mà người dùng tự tạo (không có dấu .tu_ohta_tool) thì không đụng;
-//! - SKILL.md bản cài có thêm dòng chỉ đường OHTA_TOOL trên máy này (skill viết đường dẫn tương đối OHTA_TOOL\…).
 
 use std::path::{Path, PathBuf};
 
 const DAU: &str = ".tu_ohta_tool";
-/// skill dùng chung có plugin riêng trên máy → không cài đè
 const BO_QUA: &[&str] = &["ponytail"];
 
-/// Các tệp (đường dẫn tương đối) trong thư mục, sắp xếp.
 fn tep_trong(goc: &Path) -> Vec<PathBuf> {
     fn di(goc: &Path, d: &Path, kq: &mut Vec<PathBuf>) {
         for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
@@ -28,14 +22,12 @@ fn tep_trong(goc: &Path) -> Vec<PathBuf> {
     kq
 }
 
-/// Nội dung bản cài của một tệp: SKILL.md thêm dòng chỉ đường OHTA_TOOL ngay sau phần đầu (frontmatter).
 fn noi_dung_cai(rel: &Path, byte: Vec<u8>, goc_ohta: &Path) -> Vec<u8> {
     if rel != Path::new("SKILL.md") {
         return byte;
     }
     let s = String::from_utf8_lossy(&byte).to_string();
     let dong = format!("\n> Cài tự động từ OHTA_TOOL. OHTA_TOOL trên máy này: `{}` — mọi đường dẫn `OHTA_TOOL\\…` bên dưới tính từ đây.\n", goc_ohta.display());
-    // frontmatter: "---\n…\n---\n"
     if let Some(sau) = s.strip_prefix("---") {
         if let Some(i) = sau.find("\n---") {
             let cat = 3 + i + 4;
@@ -46,7 +38,6 @@ fn noi_dung_cai(rel: &Path, byte: Vec<u8>, goc_ohta: &Path) -> Vec<u8> {
     format!("{dong}\n{s}").into_bytes()
 }
 
-/// Đồng bộ; trả số skill đã cài / cập nhật.
 pub fn dong_bo(goc_ohta: &Path, dich: &Path) -> Result<usize, String> {
     let nguon = goc_ohta.join(".claude").join("skills");
     let mut so = 0;
@@ -58,7 +49,7 @@ pub fn dong_bo(goc_ohta: &Path, dich: &Path) -> Result<usize, String> {
         }
         let dst = dich.join(&ten);
         if dst.exists() && !dst.join(DAU).exists() {
-            continue; // skill người dùng tự đặt trùng tên
+            continue;
         }
         let tep = tep_trong(&src);
         let moi: Vec<(PathBuf, Vec<u8>)> = tep
@@ -85,7 +76,6 @@ pub fn dong_bo(goc_ohta: &Path, dich: &Path) -> Result<usize, String> {
     Ok(so)
 }
 
-/// Gọi khi mở app: tìm OHTA_TOOL từ vị trí exe, cài vào %USERPROFILE%\.claude\skills (chạy nền, lỗi bỏ qua).
 pub fn dong_bo_nen() {
     std::thread::spawn(|| {
         let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
@@ -113,7 +103,6 @@ mod tests {
         std::fs::write(s.join("ponytail").join("SKILL.md"), "---\nname: ponytail\n---\n").unwrap();
         std::fs::create_dir_all(s.join("ohta-gui")).unwrap();
         std::fs::write(s.join("ohta-gui").join("SKILL.md"), "---\nname: ohta-gui\n---\n").unwrap();
-        // skill người dùng tự tạo trùng tên
         std::fs::create_dir_all(dich.join("ohta-gui")).unwrap();
         std::fs::write(dich.join("ohta-gui").join("SKILL.md"), "của tôi").unwrap();
 
@@ -123,7 +112,6 @@ mod tests {
         assert!(dich.join("ohta-ve").join("con").join("a.py").is_file());
         assert!(!dich.join("ponytail").exists());
         assert_eq!(std::fs::read_to_string(dich.join("ohta-gui").join("SKILL.md")).unwrap(), "của tôi");
-        // không đổi → không ghi lại; đổi nguồn → cập nhật
         assert_eq!(dong_bo(&goc, &dich).unwrap(), 0);
         std::fs::write(s.join("ohta-ve").join("con").join("a.py"), "x=2").unwrap();
         assert_eq!(dong_bo(&goc, &dich).unwrap(), 1);

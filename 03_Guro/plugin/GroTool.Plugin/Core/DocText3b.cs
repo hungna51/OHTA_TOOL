@@ -5,11 +5,6 @@ using System.Text;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 225 (GĐ 3e): chép bước 2 "Phan loai tung Text" của <c>gro--geom-parse-dim-texts</c> — một chuỗi
-    /// TEXT / MTEXT (nhóm 1) -> dim góc / lỗ (phi, R, TAP, DRILL) / dài + số đo. C# đọc chuỗi Unicode thật nên
-    /// không có dấu "?" của máy byte CP932 (bg--codes); ký hiệu \U+XXXX trong chuỗi vẫn được giải như lisp.
-    /// </summary>
     public static class DocText3b
     {
         public const int KhongPhai = 0, Dai = 1, Lo = 2, Goc = 3;
@@ -25,7 +20,6 @@ namespace ZwCadPlugin.Core
         private static readonly int[] MaDo = { 176, 65439, 223, 12444, 186, 730 };
         private static readonly int[] MaPhiRaw = { 966, 934, 981, 8709, 8960, 248, 216, 1060, 1092 };
         private static readonly int[] MaPhiTxt = { 966, 934, 981, 8709, 8960, 248, 216 };
-        // gro--extract-num-after-sym: thu tu tim (ky hieu dau tien CO MAT thang, khong phai vi tri som nhat)
         private static readonly string[] KyHieuPhi =
         {
             "%%C", "φ", "ϕ", "Φ", "ø", "Ø", "⌀", "∅", "DIA.", "DIA", "R",
@@ -40,10 +34,9 @@ namespace ZwCadPlugin.Core
             if (txt.Length == 0 || txt.Length > 35 || !txt.Any(c => c >= '0' && c <= '9')) return null;
             foreach (string k in new[] { "T=", "T =", "JASM", "SCALE", "DWG", "REV", "KOKUIN", "DATE" })
                 if (up.Contains(k)) return null;
-            if (SauLaKyTuDac(up, "NO")) return null;   // wcmatch "*NO.*": "." = ky tu khong phai chu/so (vd "No-8")
-            if (txt.IndexOf('枚') >= 0 || txt.IndexOf('本') >= 0) return null;   // MAI / HON
+            if (SauLaKyTuDac(up, "NO")) return null;
+            if (txt.IndexOf('枚') >= 0 || txt.IndexOf('本') >= 0) return null;
 
-            // A. dim goc
             if (up.Contains("%%D") || up.Contains("DEG") || txt.Any(c => MaDo.Contains(c)))
             {
                 string s = txt;
@@ -53,7 +46,6 @@ namespace ZwCadPlugin.Core
                 if (v != null && v > 0.0 && v < 360.0) return new KetQua { Loai = Goc, V = v.Value, Txt = txt };
             }
 
-            // B. lo / phi / R
             bool laQ = CoQ(txt);
             bool laPhi = laQ || rawUp.Contains("%%C") || rawUp.Contains("DIA") || up.Contains("%%C") || up.Contains("DIA")
                          || rawU.Any(c => MaPhiRaw.Contains(c)) || txt.Any(c => MaPhiTxt.Contains(c));
@@ -64,13 +56,11 @@ namespace ZwCadPlugin.Core
                 if (v != null && v > 0.0) return new KetQua { Loai = Lo, V = v.Value, Txt = txt, LaPhi = laPhi };
             }
 
-            // C. dim dai
             double? vd = SoDo(txt) ?? SoDo(rawU);
             if (vd != null && vd > 0.0) return new KetQua { Loai = Dai, V = vd.Value, Txt = txt };
             return null;
         }
 
-        /// <summary>wcmatch "*`?#*,*`? #*".</summary>
         private static bool CoQ(string s)
         {
             for (int i = 0; i + 1 < s.Length; i++)
@@ -79,7 +69,6 @@ namespace ZwCadPlugin.Core
             return false;
         }
 
-        /// <summary>wcmatch "*R#*,*R #*,*R.*" trên chuỗi đã viết hoa ("." của wcmatch = ký tự không phải chữ/số).</summary>
         private static bool CoR(string up)
         {
             for (int i = 0; i + 1 < up.Length; i++)
@@ -87,7 +76,6 @@ namespace ZwCadPlugin.Core
             return false;
         }
 
-        /// <summary>wcmatch "*&lt;tien&gt;.*": tiền tố rồi MỘT ký tự không phải chữ / số ASCII (máy byte: chữ Nhật cũng tính).</summary>
         private static bool SauLaKyTuDac(string up, string tien)
         {
             for (int i = up.IndexOf(tien, StringComparison.Ordinal); i >= 0; i = up.IndexOf(tien, i + 1, StringComparison.Ordinal))
@@ -97,7 +85,6 @@ namespace ZwCadPlugin.Core
 
         private static bool LaChuSoAscii(char c) => (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
-        /// <summary>gro--extract-num-after-sym.</summary>
         public static double? SoSauKyHieu(string txt)
         {
             string up = txt.ToUpperInvariant();
@@ -109,7 +96,6 @@ namespace ZwCadPlugin.Core
             return SoDo(txt);
         }
 
-        /// <summary>gro--extract-dim-num: bỏ "," và " ", lấy phần sau "-" đầu tiên, rồi cụm [0-9.] đầu tiên.</summary>
         public static double? SoDo(string txt)
         {
             txt = txt.Replace(",", "").Replace(" ", "");
@@ -126,7 +112,6 @@ namespace ZwCadPlugin.Core
             return double.TryParse(s, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double v) ? v : (double?)null;
         }
 
-        /// <summary>Phần \U+XXXX của bg--codes.</summary>
         public static string GiaiEscape(string s)
         {
             var sb = new StringBuilder();
@@ -143,7 +128,6 @@ namespace ZwCadPlugin.Core
             return sb.ToString();
         }
 
-        /// <summary>bg--strip-codes: bỏ mã định dạng MTEXT (\P \~ -> cách, \\ \{ \} giữ ký tự, \S lấy chữ, {} bỏ).</summary>
         public static string BoMaMtext(string s)
         {
             var sb = new StringBuilder();

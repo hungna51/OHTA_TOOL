@@ -9,7 +9,6 @@
         Background="#F5F7FA"
         FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI" FontSize="12"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <!-- Cung kieu cua so cai dat tab AI (AiCaiDatWindow) -->
     <Window.Resources>
         <Style x:Key="NutPhu" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>

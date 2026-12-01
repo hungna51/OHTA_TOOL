@@ -15,21 +15,11 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 225 (GĐ 3e): phần CAD của 3 bước 3b cuối cùng còn lisp —
-    /// <list type="bullet">
-    /// <item><c>doctext3b</c>: đọc + phân loại text số (gro--geom-parse-dim-texts) -> (txt-lin txt-hole txt-ang);</item>
-    /// <item><c>dimkhop3b</c>: nâng dim góc + leader + Dim dài + dim góc -> (so-net (ename ...));</item>
-    /// <item><c>chuyenlayer3b</c>: đổi layer từng đối tượng trên layer gốc -> (k dim g t 0 ((e lt) ...)).</item>
-    /// </list>
-    /// </summary>
     public static class Dim3bCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        // ============================ doctext3b ============================
 
-        /// <summary>ssIds = text trong ss (đúng thứ tự), suppIds = ssget "X" text layer dim chuẩn (lisp xét tối đa 300 phần tử đầu).</summary>
         public static object DocText(Document doc, string cheDo, IList<ObjectId> ssIds, IList<ObjectId> suppIds)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -85,7 +75,6 @@ namespace ZwCadPlugin.CadServices
 
         private static bool LaText(DBObject o) => o is MText || (o is DBText && !(o is AttributeDefinition));
 
-        // ============================ dimkhop3b ============================
 
         public static object DimKhop(Document doc, string cheDo, List<object> linL, List<object> holeL, List<object> angL,
                                      List<object> linesL, List<object> arcsL, List<object> tinyL)
@@ -147,7 +136,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        /// <summary>(e txt v pt rot h bb [is-phi]) -> TextSo.</summary>
         private static string DocTexts(List<object> ds, out List<DimKhop3b.TextSo> kq)
         {
             kq = new List<DimKhop3b.TextSo>();
@@ -171,12 +159,7 @@ namespace ZwCadPlugin.CadServices
             return null;
         }
 
-        // ============================ chuyenlayer3b ============================
 
-        /// <summary>
-        /// Vòng "3b: chuyen layer tung doi tuong" của gro--xu-ly-net, chỉ nhánh TH1a / TH2-TH5 (nhánh đổi theo MÀU
-        /// thủ công TH1b vẫn ở lisp). "ab" chỉ tính, không ghi bản vẽ.
-        /// </summary>
         public static object ChuyenLayer(Document doc, string cheDo, string layGoc, IList<ObjectId> ssIds, List<object> dimL)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -220,7 +203,7 @@ namespace ZwCadPlugin.CadServices
                         if (!string.Equals(e.Linetype, "BYLAYER", System.StringComparison.OrdinalIgnoreCase)) e.Linetype = "ByLayer";
                         if (!e.Color.IsByLayer) e.Color = Color.FromColorIndex(ColorMethod.ByLayer, 256);
                     }
-                    catch { loiGhi++; }   // layer goc khoa: entmod cua lisp cung im lang khong doi
+                    catch { loiGhi++; }
                 }
                 tr.Commit();
             }
@@ -245,7 +228,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        // ============================ chung ============================
 
         private static object Loi(Document doc, string ly)
         {
@@ -259,7 +241,6 @@ namespace ZwCadPlugin.CadServices
             doc.Editor?.WriteMessage("\n[GRO] " + dong + (cheDo == "cs" ? "." : " (chi tinh de so A/B)."));
         }
 
-        /// <summary>object[] / double[] -> list lisp; ObjectId, string, double, bool (T / nil), null (nil).</summary>
         private static void ThemCay(ResultBuffer rb, object o)
         {
             switch (o)

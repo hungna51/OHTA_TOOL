@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 
 namespace CsvTool.Core
 {
-    /// <summary>Một công ty trong danh sách chọn, kèm thông tin để hiện tag như web tính tiền.</summary>
     public sealed class MucCongTy
     {
         public string Ten { get; set; } = "";
@@ -21,12 +20,10 @@ namespace CsvTool.Core
         public string NhanTamBe => DacBiet == null ? "" : "Tấm bẻ: ¥" + DacBiet.DonGiaTamGiaCong.ToString("0.##", CultureInfo.InvariantCulture) + "/kg";
     }
 
-    /// <summary>Tìm công ty theo tên phiên âm hoặc tên tiếng Nhật, kể cả tên dán vào có 株式会社, ㈱, 御中.</summary>
     public static class CongTyTim
     {
         private static readonly Regex RxBo = new Regex("株式会社|有限会社|合同会社|\\(株\\)|\\(有\\)|\\(同\\)|御中|様$|[\\s・,.\\-_'’]", RegexOptions.Compiled);
 
-        /// <summary>Đưa về dạng so sánh: toàn/nửa độ rộng như nhau, không phân biệt hoa thường, bỏ loại hình công ty.</summary>
         public static string Chuan(string s) => RxBo.Replace((s ?? "").Normalize(NormalizationForm.FormKC).Trim(), "").ToLowerInvariant();
 
         public static List<MucCongTy> Ds(BangGia b)
@@ -43,7 +40,6 @@ namespace CsvTool.Core
 
         private static bool Khop(string ten, string q) => ten != "" && (ten.Contains(q) || (ten.Length >= 2 && q.Contains(ten)));
 
-        /// <summary>Các công ty khớp từ khoá, khớp đúng cả tên đứng đầu. Từ khoá dài hơn tên (có thêm chi nhánh...) vẫn khớp.</summary>
         public static List<MucCongTy> Loc(IEnumerable<MucCongTy> ds, string tim)
         {
             string q = Chuan(tim);
@@ -52,7 +48,6 @@ namespace CsvTool.Core
                      .OrderBy(m => Chuan(m.Ten) == q || Chuan(m.TiengNhat) == q ? 0 : 1).ToList();
         }
 
-        /// <summary>Công ty duy nhất ứng với chữ đã nhập: khớp đúng tên, hoặc chỉ có 1 kết quả. Không chắc → null.</summary>
         public static MucCongTy TimDung(IEnumerable<MucCongTy> ds, string tim)
         {
             string q = Chuan(tim);

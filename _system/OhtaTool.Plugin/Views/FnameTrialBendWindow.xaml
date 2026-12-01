@@ -177,7 +177,6 @@
                 <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource FieldHint}"
                            Text="Bẻ thử = đo thực tế (dùng làm gốc nội suy / ngoại suy). Nội suy = tính từ 2 góc bẻ thử (không làm gốc)."/>
 
-                <!-- Thông số dao người dùng tự nhập (không có sẵn trong dữ liệu) -> bắt buộc bằng chứng như T thực -->
                 <local:EvidencePanel Grid.Row="13" Grid.ColumnSpan="2" x:Name="PanelEvidence" Visibility="Collapsed"
                                      Title="BẰNG CHỨNG CHO THÔNG SỐ DAO (bắt buộc)" Margin="0,4,0,4"/>
 

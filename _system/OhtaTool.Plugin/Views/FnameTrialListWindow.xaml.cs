@@ -7,10 +7,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Danh sách góc bẻ thử / nội suy / ngoại suy đang dùng trên máy (bảng trav_thu tải từ Sheet
-    /// + dòng máy này đã gửi đang chờ duyệt), có lọc theo từ khoá và định danh.
-    /// </summary>
     public partial class FnameTrialListWindow : Window
     {
         private const string TatCa = "Tất cả";

@@ -18,14 +18,6 @@ using WinReg = Microsoft.Win32;
 
 namespace ZwCadPlugin
 {
-    /// <summary>
-    /// Mục 171 (GĐ 0) — hạ tầng chuyển lisp GRO sang C# từng bước:
-    ///   (gro_net_cong_tac "buoc")      -> "lisp" / "ab" / "cs"   (registry HKCU\Software\OFT_Lisp\GRO\cs_buoc)
-    ///   (gro_net_phien_moi)            -> T  (xoá GroPhien của bản vẽ — đầu c:gro)
-    ///   (gro_net_ab "buoc" "khoa|ten=gt|..." ...) -> T nếu khớp, nil nếu lệch
-    ///        So bản ghi lisp gửi với bản ghi C# đã để trong phiên ("ab_buoc"), in kết quả.
-    ///   Lệnh GROCS: xem / đặt chế độ từng bước.
-    /// </summary>
     public class GroBuocCommands
     {
         private const string KhoaReg = @"Software\OFT_Lisp\GRO";
@@ -46,7 +38,6 @@ namespace ZwCadPlugin
                 k.SetValue(GroCongTac.TenKhoa(buoc), GroCongTac.TenCheDo(c));
         }
 
-        /// <summary>Phiên của bản vẽ đang mở (khoá = tên document).</summary>
         public static GroPhien PhienHienTai()
         {
             Document doc = Application.DocumentManager.MdiActiveDocument;
@@ -76,11 +67,6 @@ namespace ZwCadPlugin
             return true;
         }
 
-        /// <summary>
-        /// So A/B dùng chung cho mọi bước: tham số 1 = mã bước, còn lại = bản ghi lisp. Bản ghi C#
-        /// do bước đó đặt sẵn vào phiên bằng khoá "ab_&lt;buoc&gt;" (List&lt;SoSanh.BanGhi&gt;),
-        /// dung sai "absai_&lt;buoc&gt;" (mặc định 0.01). In kết quả, ghi nhật ký phiên.
-        /// </summary>
         [LispFunction("GRO_NET_AB")]
         public static object LispAB(ResultBuffer rb)
         {
@@ -103,7 +89,7 @@ namespace ZwCadPlugin
                 string dong = kq.InRa();
                 p.NhatKyAB.Add(dong);
                 ed?.WriteMessage("\n" + dong);
-                ZwCadPlugin.OhtaBugBridge.Info("GRO", dong);   // muc 220: dong lenh bi cat -> doc lai trong ohta.log
+                ZwCadPlugin.OhtaBugBridge.Info("GRO", dong);
                 return kq.KhopHet ? (object)true : null;
             }
             catch (System.Exception ex)
@@ -114,11 +100,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 172 (GĐ 5a): (gro_net_quet_hinh "ab"|"cs" "K|x1,y1,x2,y2" ... "P|x,y" ...) — quét + gom
-        /// hình 0-KAKOU. Trả (hinh loi-khung) đúng cấu trúc gro--quet-hinh-primitives, hoặc
-        /// "KHONG_KAKOU". Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_QUET_HINH")]
         public static object LispQuetHinh(ResultBuffer rb)
         {
@@ -138,11 +119,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 173 (GĐ 3a): (gro_net_phan_loai_net "ab"|"cs" lay-goc ss ss-cir-all ss-arc-all) — phân
-        /// loại nét cho nhận Dim. 3 selection set (hoặc nil) đúng thứ tự lisp duyệt. Trả
-        /// (lines-cont arcs-cont circles tiny-circles). Lỗi / tham số lạ -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_PHAN_LOAI_NET")]
         public static object LispPhanLoaiNet(ResultBuffer rb)
         {
@@ -174,11 +150,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 174 (GĐ 5c-a): (gro_net_dim_dai "ab"|"cs" texts lines) — khớp Dim dài trong thu thập
-        /// Dim. texts = ((ename v pt rot h bb) ...), lines = (ename ...). Trả danh sách song song texts.
-        /// Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_DIM_DAI")]
         public static object LispDimDai(ResultBuffer rb)
         {
@@ -199,10 +170,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 175 (GĐ 3b): (gro_net_dim_dai_3b "ab"|"cs" texts lines) — khớp Dim dài ở bước xử lý nét
-        /// (gro--geom-match-linear-dims). Trả (res-dim-ents ((chi-so so-line) ...)). Lỗi -> nil.
-        /// </summary>
         [LispFunction("GRO_NET_DIM_DAI_3B")]
         public static object LispDimDai3b(ResultBuffer rb)
         {
@@ -223,10 +190,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 176 (GĐ 5c-b): (gro_net_loc_dim_net "ab"|"cs" ss-all-dims note-bbs all-k-ents) — vòng lọc đầu
-        /// thu thập Dim. Trả (lines-cont arcs-cont native-dims). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_LOC_DIM_NET")]
         public static object LispLocDimNet(ResultBuffer rb)
         {
@@ -247,10 +210,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 177 (GĐ 3c): (gro_net_vong_kin "ab"|"cs" lay-goc ss lines-cont arcs-cont) — dò vòng kín biên
-        /// dạng ở bước nhận Dim. Trả (vk-geo lines-cont arcs-cont). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_VONG_KIN")]
         public static object LispVongKin(ResultBuffer rb)
         {
@@ -271,11 +230,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 178 (GĐ 6a): (gro_net_xep_cum "ab"|"cs" ss-model cums bb-goc es-khac ds-khung-bo hop-khung-bo
-        /// mirror-khe mirror-le) — bố cục cột phải + dời cụm + kiểm còn sót. "cs" dời thật, "ab" chỉ tính.
-        /// Trả (X_L da-ne layout nhan n-sot ds-sot n-dim-theo). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_XEP_CUM")]
         public static object LispXepCum(ResultBuffer rb)
         {
@@ -299,10 +253,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 180 (GĐ 6f): (gro_net_tach_gian "ab"|"cs" khungs bo-qua gap max-iter) — tách va chạm khung in.
-        /// Trả (((vi-tri tid dx dy) ...) con-chong). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_TACH_GIAN")]
         public static object LispTachGian(ResultBuffer rb)
         {
@@ -324,10 +274,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 218 (GĐ 3d): (gro_net_cung_bo_goc "ab"|"cs" ss arcs-cont ((x y nguong) ...)) — cung bo góc biên dạng
-        /// (nối tiếp tuyến) gần text số. Trả (so-cung (ename ...)). Lỗi -> nil.
-        /// </summary>
         [LispFunction("GRO_NET_CUNG_BO_GOC")]
         public static object LispCungBoGoc(ResultBuffer rb)
         {
@@ -350,26 +296,15 @@ namespace ZwCadPlugin
 
         private static IList<ObjectId> IdsCua(object o) => o is SelectionSet s ? s.GetObjectIds() : new ObjectId[0];
 
-        /// <summary>
-        /// Mục 225 (GĐ 3e): (gro_net_doc_text_3b "ab"|"cs" ss ss-supp) — đọc + phân loại text số. Trả (txt-lin txt-hole txt-ang).
-        /// </summary>
         [LispFunction("GRO_NET_DOC_TEXT_3B")]
         public static object LispDocText3b(ResultBuffer rb) => Goi3b(rb, "doc text so", (doc, che, a) =>
             a.Count < 3 ? null : CadServices.Dim3bCad.DocText(doc, che, IdsCua(a[1]), IdsCua(a[2])));
 
-        /// <summary>
-        /// Mục 225 (GĐ 3e): (gro_net_dim_khop_3b "ab"|"cs" texts-lin texts-hole texts-ang lines-cont arcs-dim tiny-circles)
-        /// — nâng dim góc + leader + Dim dài + dim góc. Trả (so-net (ename ...)).
-        /// </summary>
         [LispFunction("GRO_NET_DIM_KHOP_3B")]
         public static object LispDimKhop3b(ResultBuffer rb) => Goi3b(rb, "khop dim", (doc, che, a) =>
             a.Count < 7 ? null : CadServices.Dim3bCad.DimKhop(doc, che, CadServices.LispCay.Ds(a[1]), CadServices.LispCay.Ds(a[2]),
                 CadServices.LispCay.Ds(a[3]), CadServices.LispCay.Ds(a[4]), CadServices.LispCay.Ds(a[5]), CadServices.LispCay.Ds(a[6])));
 
-        /// <summary>
-        /// Mục 225 (GĐ 3e): (gro_net_chuyen_layer_3b "ab"|"cs" lay-goc ss dim-geom-set) — đổi layer từng đối tượng.
-        /// Trả (cnt-k cnt-dim cnt-g cnt-t cnt-0 ((e lt) ...)). "ab" chỉ tính.
-        /// </summary>
         [LispFunction("GRO_NET_CHUYEN_LAYER_3B")]
         public static object LispChuyenLayer3b(ResultBuffer rb) => Goi3b(rb, "chuyen layer", (doc, che, a) =>
             a.Count < 4 || !(a[1] is string lay) ? null : CadServices.Dim3bCad.ChuyenLayer(doc, che, lay, IdsCua(a[2]), CadServices.LispCay.Ds(a[3])));
@@ -392,7 +327,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>Mục 225: (gro_net_tien_do "ten moc") — cập nhật thanh tiến độ tab Guro. "ket thuc" / "" -> ẩn.</summary>
         [LispFunction("GRO_NET_TIEN_DO")]
         public static object LispTienDo(ResultBuffer rb)
         {
@@ -405,10 +339,6 @@ namespace ZwCadPlugin
             return true;
         }
 
-        /// <summary>
-        /// Mục 215 (GĐ 5b-a): (gro_net_ghep_hc "ab"|"cs" tat-ca cho cum max-ray co-vung so-vung ds-cat) — ghép hình
-        /// chiếu vào cụm tấm bẻ (Hungarian + chiếu tia). Trả (so-lan ((sid tid d loai) ...)). Lỗi -> nil.
-        /// </summary>
         [LispFunction("GRO_NET_GHEP_HC")]
         public static object LispGhepHc(ResultBuffer rb)
         {
@@ -428,10 +358,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 181 (GĐ 5d-a): (gro_net_ds_chi_tiet "ab"|"cs" ss-kakou-keg muc) — chia nét cắt / kegaki về tấm
-        /// trong danh sách chi tiết. Trả (so-net ((pt9...) ...)). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_DS_CHI_TIET")]
         public static object LispDsChiTiet(ResultBuffer rb)
         {
@@ -452,10 +378,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// Mục 183 (GĐ 5d-b): (gro_net_dong_khung "ab"|"cs" tams) — đóng khung + vẽ Khung_IN.
-        /// Trả ((bb-final ename-khung (co-giu-dim...)) ...). Lỗi -> nil (lisp tự chạy bản lisp).
-        /// </summary>
         [LispFunction("GRO_NET_DONG_KHUNG")]
         public static object LispDongKhung(ResultBuffer rb)
         {
@@ -475,10 +397,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>
-        /// GROCS: in bảng chế độ từng bước; chọn bước rồi chọn Lisp / Ab / Cs. "TAT" đưa mọi bước
-        /// về lisp. Bước chưa có bản C# thì dù đặt ab / cs, lisp vẫn chạy bản lisp (hàm cầu nối báo).
-        /// </summary>
         [CommandMethod("GROCS")]
         public static void LenhGroCs()
         {

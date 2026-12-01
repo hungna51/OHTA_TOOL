@@ -5,7 +5,6 @@ using System.Linq;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Hình chữ nhật bao của một khung in (toạ độ WCS của Model).</summary>
     public sealed class FrameRect
     {
         public double Xmin, Ymin, Xmax, Ymax;
@@ -15,26 +14,18 @@ namespace OhtaTool.Plugin.Core
         public double Height => Ymax - Ymin;
     }
 
-    /// <summary>Trả lời khi file PDF đích đã có.</summary>
     public enum OverwriteDecision { Overwrite, SaveAsNumbered, Cancel }
 
-    /// <summary>Tên file đích đã chọn; Notice = thông báo cho người dùng (vd file đang mở nên đổi tên).</summary>
     public sealed class TargetPlan
     {
         public List<string> Targets = new List<string>();
         public string Notice;
     }
 
-    /// <summary>Logic thuần của tab PRINT (lệnh OI): thứ tự khung, hướng giấy, tên file PDF.</summary>
     public static class PrintCore
     {
-        /// <summary>Hai khung có Y điểm cao nhất lệch không quá giá trị này (mm) coi như cùng hàng.</summary>
         public const double YTolerance = 1.0;
 
-        /// <summary>
-        /// Sắp khung: Y điểm cao nhất giảm dần; khung lệch Y ≤ YTolerance so với khung đầu nhóm thì
-        /// xếp trái → phải. Gom nhóm tuần tự thay vì comparator có dung sai (không bắc cầu → Sort ném lỗi).
-        /// </summary>
         public static List<FrameRect> SortFrames(IEnumerable<FrameRect> frames)
         {
             var byY = (frames ?? Enumerable.Empty<FrameRect>())
@@ -54,10 +45,8 @@ namespace OhtaTool.Plugin.Core
             return result;
         }
 
-        /// <summary>Khung cao ≥ rộng → in dọc (giống OIN_IN: góc đường chéo ≤ 135°).</summary>
         public static bool IsPortrait(double width, double height) => height >= width;
 
-        /// <summary>Tên PDF từ tên bản vẽ: bỏ phần mở rộng, rồi bỏ đúng một hậu tố -S / -A cuối tên.</summary>
         public static string PdfBaseName(string dwgName)
         {
             string name = Path.GetFileNameWithoutExtension(dwgName ?? string.Empty);
@@ -68,7 +57,6 @@ namespace OhtaTool.Plugin.Core
             return name;
         }
 
-        /// <summary>"&lt;dir&gt;\&lt;base&gt; (n)&lt;ext&gt;" với n nhỏ nhất (từ 1) chưa tồn tại.</summary>
         public static string NextFreeName(string path, Func<string, bool> exists)
         {
             string dir = Path.GetDirectoryName(path) ?? string.Empty;
@@ -82,7 +70,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>Tên từng file khi không gộp: &lt;base&gt;-1.pdf, &lt;base&gt;-2.pdf…</summary>
         public static List<string> PerFrameNames(string basePath, int count)
         {
             string dir = Path.GetDirectoryName(basePath) ?? string.Empty;
@@ -94,11 +81,6 @@ namespace OhtaTool.Plugin.Core
             return list;
         }
 
-        /// <summary>
-        /// Chọn tên file đích. Chưa có file trùng -> tên gốc. Có trùng: skipPrompt -> tự lưu "(n)" không hỏi;
-        /// ngược lại hỏi (ask: file trùng đầu tiên, số file). Ghi đè mà file đang bị khoá -> "(n)" + Notice.
-        /// Không gộp: một số n chung cho cả bộ &lt;tên&gt; (n)-1.pdf… Trả null nếu người dùng huỷ.
-        /// </summary>
         public static TargetPlan PlanTargets(string basePath, int count, bool merge, bool skipPrompt,
             Func<string, bool> exists, Func<string, bool> isLocked, Func<string, int, OverwriteDecision> ask)
         {
@@ -129,7 +111,6 @@ namespace OhtaTool.Plugin.Core
             return plan;
         }
 
-        /// <summary>Layer khung: mục ưu tiên đầu tiên bản vẽ có (không phân biệt hoa thường), trả tên như trong bản vẽ.</summary>
         public static string PickFrameLayer(IEnumerable<string> drawingLayers, IList<string> preferred)
         {
             if (drawingLayers == null || preferred == null)
@@ -146,10 +127,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        /// <summary>
-        /// Lý do không in được (null = in được). Tab Layout (TILEMODE=0): khung nhìn và toạ độ pick là
-        /// của paper space nên vùng in sai -> bắt quay về Model. Bản vẽ chưa lưu: không có thư mục đặt PDF.
-        /// </summary>
         public static string PreflightError(int tileMode, int dwgTitled)
         {
             if (tileMode == 0)
@@ -159,7 +136,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        /// <summary>Chữ trên thanh tiến độ: done = số trang đã in xong. In xong hết -> bước gộp / lưu.</summary>
         public static string ProgressText(int done, int total)
         {
             if (done >= total)
@@ -169,21 +145,18 @@ namespace OhtaTool.Plugin.Core
 
         public static string CancelledText(int done, int total) => $"Đã huỷ in (đã in {done}/{total} trang).";
 
-        /// <summary>File bắt đầu bằng "%PDF" (PlotEngine nhiều trang một lần ra DWF dù máy in là PDF).</summary>
         public static bool IsPdfHeader(byte[] head)
         {
             return head != null && head.Length >= 4 &&
                    head[0] == (byte)'%' && head[1] == (byte)'P' && head[2] == (byte)'D' && head[3] == (byte)'F';
         }
 
-        /// <summary>Bản vẽ kiểu màu (PSTYLEMODE=1) chỉ nhận .ctb, kiểu đặt tên chỉ nhận .stb.</summary>
         public static bool StyleSheetMatchesMode(string styleSheet, bool colorDependent)
         {
             string ext = Path.GetExtension(styleSheet ?? string.Empty);
             return string.Equals(ext, colorDependent ? ".ctb" : ".stb", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Layer cảnh báo không được lên giấy: CANH_BAO_* và GRO_XEP_NHOM.</summary>
         public static bool IsWarningLayer(string layerName)
         {
             if (string.IsNullOrEmpty(layerName))

@@ -1,6 +1,3 @@
-//! Lịch làm việc và quy tắc tự điền ngày (vd Hạn hoàn thành = 切断スタート納期 − 1 ngày làm việc).
-//! Cả hai lưu chung cho mọi máy ở 06_Teams\data (trên OneDrive) để các máy tự điền ra cùng một ngày:
-//! lich_lam_viec.json và tu_dien_ngay.json.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -13,12 +10,9 @@ use crate::models::{CotList, DonTeams};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lich {
-    /// thứ nghỉ cố định trong tuần (0 = thứ Hai … 6 = Chủ nhật)
     pub nghi_tuan: Vec<u32>,
-    /// thứ Bảy thứ mấy trong tháng vẫn đi làm dù thứ Bảy là ngày nghỉ cố định (1 = thứ Bảy đầu tiên)
     #[serde(default = "t7_lam_mac_dinh")]
     pub t7_lam: Vec<u32>,
-    /// ngày đặt riêng "yyyy-mm-dd" → true = làm, false = nghỉ (lễ, làm bù…)
     #[serde(default)]
     pub rieng: BTreeMap<String, bool>,
 }
@@ -29,19 +23,16 @@ impl Default for Lich {
     }
 }
 
-/// Mặc định công ty: thứ Bảy thứ 1 và thứ 3 của tháng đi làm.
 fn t7_lam_mac_dinh() -> Vec<u32> {
     vec![1, 3]
 }
 
 impl Lich {
-    /// Ngày làm theo quy tắc tuần (chưa tính ngày đặt riêng).
     pub fn lam_mac_dinh(&self, d: NaiveDate) -> bool {
         let thu = d.weekday().num_days_from_monday();
         if !self.nghi_tuan.contains(&thu) {
             return true;
         }
-        // thứ Bảy thứ n của tháng: ngày 1–7 là thứ Bảy đầu tiên, 8–14 là thứ hai…
         d.weekday() == Weekday::Sat && self.t7_lam.contains(&((d.day() - 1) / 7 + 1))
     }
 
@@ -49,7 +40,6 @@ impl Lich {
         self.rieng.get(&d.format("%Y-%m-%d").to_string()).copied().unwrap_or_else(|| self.lam_mac_dinh(d))
     }
 
-    /// Bấm vào một ngày: đổi làm ↔ nghỉ; trùng quy tắc tuần thì bỏ đặt riêng.
     pub fn dao(&mut self, d: NaiveDate) {
         let moi = !self.lam(d);
         let k = d.format("%Y-%m-%d").to_string();
@@ -60,7 +50,6 @@ impl Lich {
         }
     }
 
-    /// Cộng / trừ `n` ngày. `ngay_lam`: chỉ đếm ngày làm (−1 = ngày làm gần nhất trước `d`).
     pub fn cong(&self, d: NaiveDate, n: i64, ngay_lam: bool) -> NaiveDate {
         if !ngay_lam || n == 0 {
             return d + Duration::days(n);
@@ -83,18 +72,14 @@ impl Lich {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuyTacNgay {
-    /// ô danh sách (0 = danh sách đơn, 1 = danh sách báo giá)
     pub o: usize,
-    /// tên cột ghi vào / cột lấy ngày
     pub dich: String,
     pub nguon: String,
     pub so_ngay: i64,
     pub ngay_lam: bool,
-    /// true: ô nguồn đổi thì tính lại và ghi đè; false: chỉ điền khi ô đích trống
     pub tinh_lai: bool,
 }
 
-/// Các dòng (chưa xong) cần ghi: (mã, tên, ngày mới).
 pub fn can_dien(ds: &[DonTeams], cots: &[CotList], qt: &QuyTacNgay, lich: &Lich) -> Vec<(String, String, NaiveDate)> {
     let (Some(cd), Some(cn)) = (cots.iter().find(|c| c.ten == qt.dich), cots.iter().find(|c| c.ten == qt.nguon)) else {
         return Vec::new();
@@ -157,23 +142,22 @@ mod tests {
     #[test]
     fn ngay_lam_mac_dinh() {
         let l = Lich::default();
-        // 11/2026: thứ Bảy 7, 14, 21, 28 — thứ Bảy thứ 1 và thứ 3 đi làm
         assert!(l.lam(n(7)) && !l.lam(n(14)) && l.lam(n(21)) && !l.lam(n(28)));
-        assert!(!l.lam(n(1)) && !l.lam(n(29))); // Chủ nhật
-        assert!(l.lam(n(30))); // thứ Hai
+        assert!(!l.lam(n(1)) && !l.lam(n(29)));
+        assert!(l.lam(n(30)));
     }
 
     #[test]
     fn tru_ngay_lam_va_dat_rieng() {
         let mut l = Lich::default();
-        assert_eq!(l.cong(n(30), -1, true), n(27)); // thứ Hai 30 → thứ Sáu 27 (T7 28, CN 29 nghỉ)
-        assert_eq!(l.cong(n(29), -1, true), n(27)); // nguồn rơi vào ngày nghỉ vẫn lùi từ đó
-        assert_eq!(l.cong(n(16), -1, true), n(13)); // T7 14 nghỉ, CN 15 nghỉ → thứ Sáu 13
-        assert_eq!(l.cong(n(23), -1, true), n(21)); // thứ Bảy 21 (thứ Bảy thứ 3) đi làm
+        assert_eq!(l.cong(n(30), -1, true), n(27));
+        assert_eq!(l.cong(n(29), -1, true), n(27));
+        assert_eq!(l.cong(n(16), -1, true), n(13));
+        assert_eq!(l.cong(n(23), -1, true), n(21));
         assert_eq!(l.cong(n(30), -1, false), n(29));
-        l.dao(n(27)); // thứ Sáu 27 thành ngày nghỉ (lễ)
+        l.dao(n(27));
         assert_eq!(l.cong(n(30), -1, true), n(26));
-        l.dao(n(27)); // bấm lại → về như mặc định, không còn đặt riêng
+        l.dao(n(27));
         assert!(l.rieng.is_empty());
     }
 

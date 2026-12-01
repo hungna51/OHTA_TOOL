@@ -1,4 +1,3 @@
-//! Màn Phòng AI ba cột: thư mục đơn · thông tin đơn và ba bước · hội thoại đơn. Chỉ làm trên đơn đã có thư mục.
 
 use std::path::PathBuf;
 
@@ -10,11 +9,9 @@ use ohta_teams_core::config;
 use ohta_teams_core::parse_graph::bo_dau;
 use ohta_teams_core::DonTeams;
 
-/// (nhãn, bước 1–3 của Phòng AI nếu là tab bước)
 const TAB: &[(&str, Option<usize>)] = &[("Thông tin", None), ("Tiếp nhận", Some(1)), ("Đọc và QC", Some(2)), ("Triển khai", Some(3)), ("Trao đổi Teams", None)];
 const TAB_TEAMS: usize = 4;
 
-/// Đơn có thư mục ngay trong Thư mục đơn, theo hạn. `xong`: cả đơn đã xong.
 fn loc_don(don: &[DonTeams], co_tm: impl Fn(&str) -> bool, xong: bool, loc: &str) -> Vec<DonTeams> {
     let q = bo_dau(loc);
     let mut v: Vec<DonTeams> = don.iter().filter(|d| (xong || !d.da_xong) && bo_dau(&d.title).contains(&q) && co_tm(&d.title)).cloned().collect();
@@ -28,7 +25,6 @@ pub fn PhongAiView(don_id: Option<String>) -> Element {
     let mut loc = use_signal(String::new);
     let mut xong = use_signal(|| false);
     let mut tab = use_signal(|| 0usize);
-    // tab Teams chỉ tải chuỗi trao đổi khi được mở lần đầu, sau đó giữ để không mất chữ đang gõ
     let mut teams_cua = use_signal(String::new);
     let mut mo_trai = use_signal(|| config::doc_reg("pa_trai", "1") == "1");
     let mut mo_phai = use_signal(|| config::doc_reg("pa_phai", "1") == "1");
@@ -49,7 +45,6 @@ pub fn PhongAiView(don_id: Option<String>) -> Element {
     let hoi = (state.hoi_thoai)();
     let dang_mo = chon.as_ref().map(|d| (d.id.clone(), d.title.clone()));
     let chon_don = use_callback(move |id: String| {
-        // bước 1–3 chạy trong khung đang mở: đổi đơn giữa chừng là mất lượt AI
         if let Some((cu, ma)) = &dang_mo {
             let s = (state.ai_queue)().snapshot();
             if *cu != id && [s.dang_chay_p1, s.dang_chay_p2, s.dang_chay_p3].into_iter().flatten().any(|v| v.so_don == *ma) {
@@ -129,7 +124,6 @@ pub fn PhongAiView(don_id: Option<String>) -> Element {
                             button { class: if tab() == i { "tab-btn active" } else { "tab-btn" }, onclick: move |_| tab.set(i), "{nhan}" }
                         }
                     }
-                    // giữ các tab trong cây, chỉ ẩn: chuyển tab không mất bản nháp, không cắt bước AI đang chạy
                     div { style: if tab() == 0 { "flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;" } else { "display:none;" },
                         OrderDetailView { don_id: d.id.clone(), nhung: true }
                     }

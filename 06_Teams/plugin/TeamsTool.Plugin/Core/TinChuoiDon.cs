@@ -7,24 +7,17 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Một câu hỏi xác nhận đã hỏi người dùng khi làm đơn (Q1, Q2…) — chi_tiet.json "hoi_dap".</summary>
     public sealed class HoiDap
     {
         public string Ma = "", Tam = "", CauHoi = "", DeXuat = "", TraLoi = "";
     }
 
-    /// <summary>
-    /// Tin trả lời vào chuỗi đơn (--gui-chuoi-don không có --chu-tep): ghép tệp mẫu _apps\OhtaTeams\data\mau_tin_don.txt
-    /// với dữ liệu đơn, và đóng gói &lt;mã&gt;.zip để đính kèm.
-    /// </summary>
     public static class TinChuoiDon
     {
         public static readonly string[] O = { "{nhan_ai}", "{ma}", "{sua_tay}", "{can_check}", "{hoi_dap}" };
 
-        /// <summary>Dùng khi thiếu tệp mẫu — giống bản gốc của mau_tin_don.txt.</summary>
         public const string MauMacDinh = "{nhan_ai}\nĐơn {ma} đã triển khai xong, nhờ anh check.\nVẽ DXF trải phẳng + gom {ma}-s.dxf{sua_tay}.\nNhờ check kỹ: {can_check}\n{hoi_dap}\n";
 
-        /// <summary>Thay ô trống trong mẫu; dòng có ô trống mà giá trị rỗng thì bỏ cả dòng ({sua_tay} rỗng thì giữ dòng).</summary>
         public static string Ghep(string mau, string ma, string nhanAi, bool suaTay, ChiTiet ct)
         {
             var gt = new Dictionary<string, string>
@@ -46,7 +39,6 @@ namespace TeamsTool.Core
             return string.Join("\n", ra).Trim();
         }
 
-        /// <summary>Ô can_check AI ghi; trống thì ghép từ các tấm có ô không chắc.</summary>
         public static string CanCheck(ChiTiet ct)
         {
             if (ct == null) return "";
@@ -54,7 +46,6 @@ namespace TeamsTool.Core
             return string.Join("; ", ct.Tam.Where(t => t.KhongChac.Count > 0).Select(t => t.Ten + " (" + string.Join(", ", t.KhongChac.OrderBy(s => s)) + ")"));
         }
 
-        /// <summary>"Đã xác nhận:" (hoi_dap có trả lời) + "Cần hỏi khách:" (nghi_van còn mở); khối trống thì bỏ.</summary>
         public static string KhoiHoiDap(ChiTiet ct)
         {
             if (ct == null) return "";
@@ -74,7 +65,6 @@ namespace TeamsTool.Core
             return string.Join("\n", k);
         }
 
-        /// <summary>Tệp vào zip: mọi tệp của thư mục đơn trừ ai\, bản "(2)" và zip cũ.</summary>
         public static List<string> TepDongGoi(string tm) =>
             Directory.GetFiles(tm, "*", SearchOption.AllDirectories)
                 .Where(f =>
@@ -85,7 +75,6 @@ namespace TeamsTool.Core
                 })
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
 
-        /// <summary>Ghi &lt;tm&gt;\&lt;mã&gt;.zip (đè zip cũ); tên tệp không phải ASCII (番号) lưu UTF-8.</summary>
         public static string DongGoi(string tm, string ma)
         {
             tm = Path.GetFullPath(tm).TrimEnd('\\', '/');
@@ -100,10 +89,6 @@ namespace TeamsTool.Core
             return ra;
         }
 
-        /// <summary>
-        /// -s.dxf khác lần gom gần nhất (ai\gom_s.moc = st_mtime_ns gom_s.py ghi) → người đã sửa tay.
-        /// Cùng luật tep_ra của gom_s.py: có -s.dxf mà không có mốc cũng tính là sửa tay.
-        /// </summary>
         public static bool SDaSuaTay(string fileS, string fMoc)
         {
             if (!File.Exists(fileS)) return false;

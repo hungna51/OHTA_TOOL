@@ -3,9 +3,6 @@ using System.Runtime.CompilerServices;
 
 namespace ZwCadPlugin.Models
 {
-    /// <summary>
-    /// Một mục trong từ điển dịch ghi chú tiếng Nhật sang tiếng Việt.
-    /// </summary>
     public class NoteDictionaryItem : INotifyPropertyChanged
     {
         private string _japanese = string.Empty;

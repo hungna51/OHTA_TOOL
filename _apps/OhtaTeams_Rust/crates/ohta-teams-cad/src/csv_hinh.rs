@@ -1,6 +1,3 @@
-//! Port 1:1 phần hình học của CSVTOOL (07_CSV): `QuetHinhCad` (đọc bản vẽ — ở đây qua CadCraft) và
-//! `PhanTichHinh` (biên dạng → lỗ nhỏ / lớn, đường bẻ, Tapu, Sara, loại gia công, cuộn).
-//! Kết quả phải giống bản C# (so golden với data\<đơn>-data.csv).
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -94,7 +91,6 @@ pub struct DuLieuHinh {
     pub net_phu: Vec<(String, Vec<P>, Hop)>,
 }
 
-/// Thông tin gia công của 1 tấm, lưu ở data\<đơn>-data.csv (ThongTinTam của C#).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ThongTinTam {
     pub lo_nho: i32,
@@ -104,15 +100,11 @@ pub struct ThongTinTam {
     pub pitchi_so_lan: i32,
     pub pitchi_dai: i32,
     pub vat: i32,
-    /// "m, m(non), r1, t, s, k" — loại pitchi và cuộn nằm ở đây
     pub loai_gia_cong: String,
-    /// (Dài, Số lượng)
     pub duong_be: Vec<(i32, i32)>,
-    /// 4 trường giữ nguyên chuỗi người dùng gõ
     pub che_do_tinh: String,
     pub gia_bao_gia: String,
     pub tien_vat_lieu: String,
-    /// gia_bao_gia là giá sửa tay: tính lại không đè
     pub gia_tay: bool,
 }
 
@@ -121,7 +113,6 @@ pub struct KetQuaHinh {
     pub tam: Option<ThongTinTam>,
     pub loi: Vec<String>,
     pub canh_bao: Vec<String>,
-    /// Biên ngoài và các lỗ đã làm phẳng (chỉ có khi không lỗi): phần thịt để đặt F-name trong file A
     pub bien_ngoai: Option<Vec<P>>,
     pub lo: Vec<Vec<P>>,
 }
@@ -139,7 +130,6 @@ fn la_trang(c: &Color) -> bool {
     }
 }
 
-// ---------- LamPhang ----------
 
 const SAI_SO_DAY: f64 = 0.005;
 
@@ -185,7 +175,6 @@ fn dai_day(d: &[P]) -> f64 {
     d.windows(2).map(|w| kc(w[0], w[1])).sum()
 }
 
-/// LamNet: nét cắt đã làm phẳng. None = loại không làm phẳng được.
 fn lam_net(id: usize, k: &EntityKind, buoc_spline: f64) -> Option<NetCat> {
     let (loai, kin, do_dai, diem): (&'static str, bool, f64, Vec<P>) = match k {
         EntityKind::Line(l) => ("LINE", false, kc((l.a.x, l.a.y), (l.b.x, l.b.y)), vec![(l.a.x, l.a.y), (l.b.x, l.b.y)]),
@@ -205,7 +194,6 @@ fn lam_net(id: usize, k: &EntityKind, buoc_spline: f64) -> Option<NetCat> {
         EntityKind::LwPolyline(p) => {
             let dinh: Vec<(f64, f64, f64)> = p.vertices.iter().map(|v| (v.p.x, v.p.y, v.bulge)).collect();
             let d = lam_phang_polyline(&dinh, p.closed);
-            // chiều dài thật: cạnh thẳng + cung (dãy điểm chỉ xấp xỉ)
             let mut dai = 0.0;
             let so_canh = if p.closed { dinh.len() } else { dinh.len().saturating_sub(1) };
             for i in 0..so_canh {
@@ -348,7 +336,6 @@ fn cham(h: Hop, k: &KhungTho) -> bool {
     h.2 >= k.min_x && h.0 <= k.max_x && h.3 >= k.min_y && h.1 <= k.max_y
 }
 
-/// Chữ thường (MText.Text: bỏ mã định dạng) của TEXT / MTEXT.
 fn chu_cua(k: &EntityKind) -> Option<String> {
     match k {
         EntityKind::MText(t) => Some(cadcraft_fonts::plain_mtext(&t.contents)),
@@ -357,7 +344,6 @@ fn chu_cua(k: &EntityKind) -> Option<String> {
     }
 }
 
-/// QuetHinhCad.Doc: hình học từng khung (khung đã qua csv_khung::quet, chỉ khung có đúng 1 dòng N=).
 pub fn doc_hinh(d: &Drawing, khung: &[KhungTho], lop_khung: &str, lop_tapu: &str, buoc_spline: f64) -> (Vec<DuLieuHinh>, Vec<ChuHinh>, Vec<GhiChuDan>) {
     let mut ds: Vec<DuLieuHinh> = khung.iter().map(|k| DuLieuHinh { handle_khung: k.handle, ..Default::default() }).collect();
     let mut chu_quanh = Vec::new();
@@ -369,7 +355,6 @@ pub fn doc_hinh(d: &Drawing, khung: &[KhungTho], lop_khung: &str, lop_tapu: &str
     let lop_trang: HashSet<String> = d.layers.iter().filter(|l| la_trang(&l.color)).map(|l| l.name.to_uppercase()).collect();
     let net_lop = |lop: &str| d.layers.iter().find(|l| cung_lop(&l.name, lop)).map(|l| l.linetype.clone()).unwrap_or_default();
 
-    // chữ cho leader: CadCraft không giữ liên kết annotation (DXF 340) của LEADER
     let chu_tat_ca: Vec<(String, String, Hop, f64)> = d
         .model
         .iter()
@@ -392,7 +377,6 @@ pub fn doc_hinh(d: &Drawing, khung: &[KhungTho], lop_khung: &str, lop_tapu: &str
         match &e.kind {
             EntityKind::Leader(l) => {
                 // shortcut: chữ của leader = TEXT/MTEXT gần đỉnh cuối nhất (≤ 2 lần cao chữ); đúng với leader AutoCAD tạo,
-                // lệch khi chữ bị dời xa đỉnh cuối — CadCraft cần giữ annotation handle để bỏ phỏng đoán này
                 let mut g = GhiChuDan { lop: e.common.layer.clone(), noi_dung: None, mui: Vec::new() };
                 if let (Some(dau), Some(cuoi)) = (l.vertices.first(), l.vertices.last()) {
                     let p = (cuoi.x, cuoi.y);
@@ -535,7 +519,6 @@ pub fn doc_hinh(d: &Drawing, khung: &[KhungTho], lop_khung: &str, lop_tapu: &str
     (ds, chu_quanh, dan)
 }
 
-// ---------- PhanTichHinh ----------
 
 const EPS: f64 = 1e-4;
 const NGUONG_SAU: f64 = 0.01;
@@ -550,8 +533,6 @@ fn kc(a: P, b: P) -> f64 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
 }
 
-/// Chay: phân tích 1 khung. chu_quanh / dan dùng chung cho mọi khung (ký hiệu bẻ có thể nằm ngoài khung).
-/// kiem_net_phu: đang tạo file A → nét ケガキ / スリット ngoài hình chính là lỗi.
 pub fn chay(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], tol: f64, che_do_tinh: i32, kiem_net_phu: bool) -> KetQuaHinh {
     let mut kq = KetQuaHinh::default();
     let (loi, nho, lon, hinh) = bien(d, tol);
@@ -636,7 +617,6 @@ fn diem_tu(net: &[&NetCat], tol: f64) -> Vec<P> {
     dem_diem(dau, tol).into_iter().filter(|x| x.1 != 2).map(|x| x.0).collect()
 }
 
-/// NhomVong → (nhóm kín, điểm hở, nhóm hở) — chỉ số trong `net`.
 fn nhom_vong(net: &[&NetCat], tol: f64) -> (Vec<Vec<usize>>, Vec<P>, Vec<Vec<usize>>) {
     let (mut kq, mut ho, mut nhom_ho) = (Vec::new(), Vec::new(), Vec::new());
     let mut mo_ho = Vec::new();
@@ -822,11 +802,8 @@ fn lan_chong(a: &Vong, b: &Vong) -> bool {
     trong_da_giac(diem_trong(a), &b.diem) || trong_da_giac(diem_trong(b), &a.diem) || cat_nhau(a, b)
 }
 
-/// Bien: mọi lỗi biên dạng + số lỗ nhỏ (chu vi ≤ π·30) / lớn.
-/// Biên ngoài + các lỗ (đa giác đã làm phẳng) khi không lỗi.
 type HinhTam = Option<(Vec<P>, Vec<Vec<P>>)>;
 
-/// NetPhuNgoaiHinh: nét 3-KEGAKI / 4-SHT có điểm ngoài biên ngoài (quá dung sai) → file A có nét lạc ngoài tấm.
 fn net_phu_ngoai_hinh(d: &DuLieuHinh, ngoai: &[P], tol: f64) -> Vec<String> {
     let sai = tol.max(0.1);
     let ngoai_p = |p: &P| !trong_da_giac(*p, ngoai) && (0..ngoai.len()).all(|i| kc_doan(*p, ngoai[i], ngoai[(i + 1) % ngoai.len()]) > sai);
@@ -890,7 +867,6 @@ fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32, HinhTam) {
     if !hong.is_empty() {
         kq.push("Biên dạng tự cắt nhau. Sửa lại nét cắt.".into());
     }
-    // OrderByDescending(...).First(): diện tích lớn nhất, bằng nhau thì cái đầu tiên
     let mut ngoai_i = None;
     for (i, v) in vong.iter().enumerate() {
         if ngoai_i.is_none_or(|j: usize| v.dien_tich > vong[j].dien_tich) {
@@ -940,7 +916,6 @@ fn bien(d: &DuLieuHinh, tol: f64) -> (Vec<String>, i32, i32, HinhTam) {
     (kq, nho, lo.len() as i32 - nho, Some((ngoai.diem.clone(), lo.iter().map(|v| v.diem.clone()).collect())))
 }
 
-// ── Đường bẻ ──
 
 struct NhomBe {
     dir_x: f64,
@@ -1041,7 +1016,6 @@ fn duong_be(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], fname: &st
             } else if ghi_chu.len() == so_doan {
                 for s in &g.doan {
                     let giua = (s.0 + s.1) / 2.0;
-                    // OrderBy(...).First(): khoảng cách nhỏ nhất, bằng nhau thì cái đầu tiên
                     let mut gan = &ghi_chu[0];
                     for a in &ghi_chu {
                         if (g.chieu(a.1, a.2) - giua).abs() < (g.chieu(gan.1, gan.2) - giua).abs() {
@@ -1051,7 +1025,6 @@ fn duong_be(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], fname: &st
                     cong(&mut kq, (s.1 - s.0 + 0.5).trunc() as i32, if co_poshi(&gan.0) { 2 } else { 1 });
                 }
             } else {
-                // chạy tự động không có người gõ: như bấm Esc
                 canh_bao.push("Chưa nhập số đường nhấn 1 lần, đang tính là bẻ thường.".into());
                 cong(&mut kq, g.dai(), so_doan as i32);
             }
@@ -1063,7 +1036,6 @@ fn duong_be(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], fname: &st
             canh_bao.push("Đường bẻ có ít ký hiệu hơn số đoạn.".into());
         }
     }
-    // OrderByDescending: ổn định
     kq.sort_by(|a, b| b.0.cmp(&a.0));
     kq
 }
@@ -1118,7 +1090,6 @@ fn doan_cham_hop(x1: f64, y1: f64, x2: f64, y2: f64, min_x: f64, min_y: f64, max
     cat(-dx, x1 - min_x) && cat(dx, max_x - x1) && cat(-dy, y1 - min_y) && cat(dy, max_y - y1)
 }
 
-// ── Loại gia công, Tapu, Sara ──
 
 static RX_U: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\U\+([0-9A-Fa-f]{4})").unwrap());
 static RX_SARA: LazyLock<Regex> = LazyLock::new(|| {
@@ -1216,7 +1187,6 @@ pub fn loai_gia_cong(chu: &[ChuHinh], co_duong_be: bool, co_tapu: bool, co_sara:
     kq.join(", ")
 }
 
-// ── Cuộn (LoaiCuonTuHinh) ──
 
 const DUNG_SAI_TAM: f64 = 0.5;
 const DUNG_SAI_DAY: f64 = 0.2;
@@ -1228,14 +1198,12 @@ static RX_V: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^V=(?<dao>\d+(?:\.\
 static RX_SIMA: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^シマ目[外内]\s*V(?<dao>\d+(?:\.\d+)?)引代\s*(?<d>-?\d+(?:\.\d+)?)\s*\((?<g>\d+(?:\.\d+)?)°\)$").unwrap());
 
-/// KiemTraFname.DocV → (góc, denta) của dòng bẻ "V=6-1.2(90°)" / "シマ目外 V6引代 1.2(90°)".
 pub fn doc_v(dong: &str) -> Option<(f64, f64)> {
     let t = dong.trim();
     let m = RX_V.captures(t).or_else(|| RX_SIMA.captures(t))?;
     Some((m["g"].parse().ok()?, m["d"].parse().ok()?))
 }
 
-/// PhanTichKhung.BeTuFname.
 pub fn be_tu_fname(dong: &[String]) -> Vec<(f64, f64)> {
     dong.iter().filter_map(|x| doc_v(x)).filter(|x| x.0 > 0.0).collect()
 }
@@ -1382,7 +1350,6 @@ fn phan_thang(a: &CungHinh, b: &CungHinh, doan: &[NetBe], do_day: f64, be: &[(f6
     tong
 }
 
-/// CsvXuat.LoaiCuon (CSV--coil-type): "R2" → "2", "R1" → "1", không có → "0" (tìm chữ, không phân biệt hoa thường).
 pub fn loai_cuon(loai: &str) -> &'static str {
     let u = loai.to_uppercase();
     if u.contains("R2") {
@@ -1394,7 +1361,6 @@ pub fn loai_cuon(loai: &str) -> &'static str {
     }
 }
 
-/// ThemCuonTuHinh: tấm chưa có r1 / r2 → thêm nếu trong khung có mặt cắt cuộn khớp kích thước tấm.
 pub fn them_cuon_tu_hinh(tt: &mut ThongTinTam, x: &str, y: &str, t: &str, d: &DuLieuHinh, be: &[(f64, f64)]) {
     if loai_cuon(&tt.loai_gia_cong) != "0" {
         return;
@@ -1431,7 +1397,6 @@ mod tests {
 
     #[test]
     fn lo_va_bien() {
-        // tấm 100×50 với 1 lỗ tròn R5 (nhỏ) và 1 lỗ R20 (lớn)
         let canh = |id, a: P, b: P| NetCat { id, loai: "LINE", kin: false, do_dai: kc(a, b), diem: vec![a, b] };
         let tron = |id, cx, cy, r: f64| NetCat {
             id,
@@ -1464,7 +1429,6 @@ mod tests {
         assert_eq!(duong_be(&d, &[], &[], ",N=1", &mut cb), vec![(100, 2)]);
     }
 
-    // các ca của TestHinh.cs (bản C#)
     fn be_cua(be: Vec<NetBe>, fname: &str, quanh: &[ChuHinh]) -> (String, Vec<String>) {
         let d = DuLieuHinh { be, ..Default::default() };
         let mut cb = Vec::new();

@@ -3,15 +3,8 @@ using System.Collections.Generic;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 225 (GĐ 3e): chép 1-1 phần khớp Dim của <c>gro--detect-geom-dims</c> sau bước cung bo góc —
-    /// nâng dim góc (2.5), khớp lỗ / leader (<c>gro--geom-match-hole-leaders</c>), khớp Dim dài
-    /// (<see cref="DimDai3b"/>), khớp dim góc (<c>gro--geom-match-angular-dims</c>, mục 223 / 224) rồi hợp nhất.
-    /// Kết quả là TẬP handle (lisp chỉ dùng <c>member</c>), thứ tự texts-lin giữ như lisp vì DimDai3b phụ thuộc thứ tự.
-    /// </summary>
     public static class DimKhop3b
     {
-        /// <summary>Một text số: (e txt v pt rot h bb [is-phi]).</summary>
         public sealed class TextSo
         {
             public string Handle, Txt;
@@ -34,9 +27,7 @@ namespace ZwCadPlugin.Core
 
         public sealed class KetQua
         {
-            /// <summary>Handle nét Dim (không trùng), thứ tự thêm.</summary>
             public List<string> Net = new List<string>();
-            /// <summary>(txt, số LINE) của chữ có đường dim ghép chuỗi (mục 169) — để in thông báo.</summary>
             public List<KeyValuePair<string, int>> Chuoi = new List<KeyValuePair<string, int>>();
             public int SoNang, SoLeader, SoDai, SoGoc;
         }
@@ -49,7 +40,6 @@ namespace ZwCadPlugin.Core
             void Them(string h) { if (co.Add(h)) kq.Net.Add(h); }
             ang = new List<TextSo>(ang);
 
-            // 2.5 nang dim goc: text so 5..175 co tron nho ky hieu do (<= 3h) hoac cung quet khop truc tiep (+-6, chi <= 95)
             var conLin = new List<TextSo>();
             foreach (TextSo t in lin)
             {
@@ -65,7 +55,6 @@ namespace ZwCadPlugin.Core
             }
             lin = conLin;
 
-            // 3. leader truoc; text phi khong khop leader -> thu nhu dim dai (dua len DAU texts-lin nhu cons)
             foreach (TextSo t in hole)
             {
                 List<DoanThang> r = Leader(t, lines);
@@ -73,7 +62,6 @@ namespace ZwCadPlugin.Core
                 else if (t.LaPhi) lin.Insert(0, t);
             }
 
-            // khop dim dai (muc 175)
             var tds = new List<TextDim>();
             foreach (TextSo t in lin)
                 tds.Add(new TextDim { Handle = t.Handle, V = t.V, Px = t.Px, Py = t.Py, Rot = t.Rot, H = t.H, Bb = t.Bb });
@@ -82,14 +70,12 @@ namespace ZwCadPlugin.Core
             foreach (int[] c in kd.Chuoi) kq.Chuoi.Add(new KeyValuePair<string, int>(lin[c[0]].Txt, c[1]));
             kq.SoDai = kd.Net.Count;
 
-            // khop dim goc
             int truoc = kq.Net.Count;
             foreach (TextSo t in ang) Goc(t, lines, arcsDim, tiny, Them);
             kq.SoGoc = kq.Net.Count - truoc;
             return kq;
         }
 
-        // ---------------- leader (gro--geom-match-hole-leaders, 1 text) ----------------
 
         public static List<DoanThang> Leader(TextSo t, IList<DoanThang> lines)
         {
@@ -100,7 +86,6 @@ namespace ZwCadPlugin.Core
             if (!(v > 0.0)) return res;
             double tol = Math.Max(2.0, 0.05 * v);
 
-            // 1. net do chu (shelf): ngan, song song chu, gan theo phuong doc, chong lan phuong ngang
             var shelf = new List<DoanThang>();
             foreach (DoanThang l in lines)
             {
@@ -115,7 +100,6 @@ namespace ZwCadPlugin.Core
                 if (!(sMin > tMax + 20.0 || sMax < tMin - 20.0)) shelf.Insert(0, l);
             }
 
-            // 2. net 2 noi 1 dau net 1, dai ~ V hoac V/2; mui ten ngan noi dau kia
             foreach (DoanThang sh in shelf)
                 foreach (DoanThang c in lines)
                 {
@@ -139,7 +123,6 @@ namespace ZwCadPlugin.Core
             return res;
         }
 
-        // ---------------- dim goc (gro--geom-match-angular-dims, 1 text) ----------------
 
         private static void Goc(TextSo t, IList<DoanThang> lines, IList<Cung> arcs, IList<TronNho> tiny, Action<string> them)
         {
@@ -165,7 +148,6 @@ namespace ZwCadPlugin.Core
             foreach (TronNho tc in tiny) if (Kc(tc.X, tc.Y, t.Px, t.Py) <= 3.0 * t.H) them(tc.Handle);
         }
 
-        /// <summary>gro--chan-dim-tu-do-p (mục 223): đầu XA cung không có đầu LINE / ARC nào khác trong 1 mm.</summary>
         public static bool ChanTuDo(DoanThang e, double pax, double pay, double pbx, double pby, IList<DoanThang> lines, IList<Cung> arcs)
         {
             bool xa2 = Math.Min(Kc(e.X1, e.Y1, pax, pay), Kc(e.X1, e.Y1, pbx, pby)) < Math.Min(Kc(e.X2, e.Y2, pax, pay), Kc(e.X2, e.Y2, pbx, pby));
@@ -178,24 +160,19 @@ namespace ZwCadPlugin.Core
             return true;
         }
 
-        // ---------------- hinh hoc nho ----------------
 
         public static double Kc(double x1, double y1, double x2, double y2) => Math.Sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
 
-        /// <summary>gro--dist-pt-arc: |khoảng cách tới tâm − R| (bỏ qua giới hạn góc).</summary>
         public static double KcCung(double x, double y, Cung a) => Math.Abs(Kc(x, y, a.Cx, a.Cy) - a.R);
 
-        /// <summary>Góc quét (độ), a1 &lt; a0 thì cộng 2π như lisp.</summary>
         public static double QuetDo(Cung a) => (a.A1 >= a.A0 ? a.A1 - a.A0 : 2.0 * Math.PI + (a.A1 - a.A0)) * 180.0 / Math.PI;
 
-        /// <summary>(angle p1 p2) của lisp: [0, 2π).</summary>
         public static double Goc(double x1, double y1, double x2, double y2)
         {
             double g = Math.Atan2(y2 - y1, x2 - x1);
             return g < 0 ? g + 2.0 * Math.PI : g;
         }
 
-        /// <summary>gro--angle-diff-rad: lệch góc theo chu kỳ π, trong [0, π/2].</summary>
         public static double LechGoc(double a1, double a2)
         {
             double d = Math.Abs(a1 - a2);

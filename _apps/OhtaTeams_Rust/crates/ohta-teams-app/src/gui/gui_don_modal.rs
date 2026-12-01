@@ -1,4 +1,3 @@
-//! Menu chuột phải ở khung 📁 Đơn và hộp gửi đơn (gửi check / gửi hoàn thành): xem trước, sửa, rồi mới gửi.
 
 use std::path::PathBuf;
 
@@ -7,7 +6,6 @@ use crate::gui_don::{chuan_bi, cot_check, gui, KeHoach, Loai};
 use dioxus::prelude::*;
 use ohta_teams_core::config;
 
-/// Menu chuột phải: (x, y, thư mục đơn).
 pub type MenuDon = (f64, f64, PathBuf);
 
 fn ma_don(tm: &std::path::Path) -> String {
@@ -58,7 +56,7 @@ pub fn GuiDonModal(tm: PathBuf, loai_dau: Loai) -> Element {
     let mut tag = use_signal(Vec::<String>::new);
     let mut chu = use_signal(String::new);
     let mut cot = use_signal(Vec::<(String, String)>::new);
-    let mut bo = use_signal(Vec::<String>::new); // cột người dùng bỏ tích
+    let mut bo = use_signal(Vec::<String>::new);
     let mut tra_loi = use_signal(|| false);
     let mut dang_gui = use_signal(|| false);
     let mut da_dinh = use_signal(|| None::<String>);
@@ -79,7 +77,7 @@ pub fn GuiDonModal(tm: PathBuf, loai_dau: Loai) -> Element {
                 None => Err("Chưa đăng nhập Teams.".into()),
             };
             if *lan.peek() != nay {
-                return; // đã đổi loại gửi trong lúc tải
+                return;
             }
             if let Ok(k) = &r {
                 tag.set(k.tag.clone());
@@ -92,7 +90,6 @@ pub fn GuiDonModal(tm: PathBuf, loai_dau: Loai) -> Element {
         });
     });
 
-    // gửi check: cột Người check theo người tag đầu
     let mut dat_tag = move |v: Vec<String>| {
         if let Some(Ok(k)) = &*kh.peek() {
             if k.loai == Loai::Check {
@@ -228,7 +225,6 @@ pub fn GuiDonModal(tm: PathBuf, loai_dau: Loai) -> Element {
                             }
                             dang_gui.set(true);
                             loi.set(String::new());
-                            // spawn_forever: đóng hộp hay chuyển màn không cắt ngang lúc đang gửi
                             spawn_forever(async move {
                                 let chi: Vec<String> = cot().into_iter().map(|c| c.0).filter(|c| !bo().contains(c)).collect();
                                 let mut dinh = da_dinh();

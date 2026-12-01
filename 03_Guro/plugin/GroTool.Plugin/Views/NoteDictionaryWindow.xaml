@@ -10,7 +10,6 @@
         Background="#F5F7FA"
         FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <!-- Hop thoai rieng (bang DST mo). Noi dung: NoteDictionaryPanel (muc 195, 196). -->
     <Window.Resources>
         <Style x:Key="DialogSecondaryBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>

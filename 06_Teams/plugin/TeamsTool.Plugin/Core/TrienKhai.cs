@@ -7,77 +7,54 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Một chỗ uốn trên tiết diện. goc = góc trong như trên bản vẽ (90 = vuông); cung = góc cung khi cuộn (360 = tròn kín).</summary>
     public sealed class Uon
     {
-        public string Kieu = "be"; // be | an_1_lan | cuon | pitchi
+        public string Kieu = "be";
         public double Goc = 90, R, Cung;
     }
 
-    /// <summary>
-    /// Tiết diện theo một hướng: các đoạn thẳng nối nhau bằng chỗ uốn (Doan.Count = Uon.Count + 1).
-    /// be / an_1_lan: đoạn = kích thước NGOÀI tới góc ảo; cuon: đoạn = phần thẳng tiếp tuyến (0 nếu không có).
-    /// Không uốn: một đoạn = chiều dài phẳng.
-    /// </summary>
     public sealed class TietDien
     {
         public List<double> Doan = new List<double>();
         public List<Uon> Uon = new List<Uon>();
     }
 
-    /// <summary>Một ứng viên V của bảng TV cho một góc (từ TraVCalculator.GetBendOptionsForFname).</summary>
     public sealed class UngVienV
     {
         public string V = "", Chu = "", CanhBao = "", Nguon = "";
         public double Delta;
     }
 
-    /// <summary>Phòng 4: dữ liệu một tấm (AI đọc tiết diện + V người chọn) và kết quả tính.</summary>
     public sealed class TamTrienKhai
     {
         public string Khoa = "", Ten = "", Kieu = "phang", GhiChu = "", VChon = "";
-        /// <summary>Mẫu biên dạng AI chọn trong thư viện ve_dxf (phang / be / hop / cuon… hoặc chua_co); "" = tự suy.</summary>
         public string BienDang = "", MoTaBienDang = "";
         public TietDien X = new TietDien(), Y = new TietDien();
-        /// <summary>Dòng F-name của chỗ uốn: chữ V= của TraV (như tab Fname), ấn 1 lần 内R…-発押し…°.</summary>
         public List<string> DongV = new List<string>();
-        // Kết quả (tính lại mỗi lần vẽ, không lưu)
         public double? XPhang, YPhang;
         public bool LamTay;
         public List<string> ChiTiet = new List<string>(), CanhBao = new List<string>();
         public List<string> CacV = new List<string>();
         public string KyHieu = "";
-        /// <summary>Vị trí đường bẻ trên tấm phẳng (mm từ mép trái / mép dưới) và các đoạn thẳng phẳng — để vẽ DXF.</summary>
         public List<double> BeX = new List<double>(), BeY = new List<double>(), DoanPhangX = new List<double>(), DoanPhangY = new List<double>();
     }
 
-    /// <summary>Kết quả phòng 4, lưu &lt;thư mục đơn&gt;\ai\trien_khai.json (+ trien_khai.csv).</summary>
     public sealed class KetQuaTrienKhai
     {
         public List<TamTrienKhai> Tam = new List<TamTrienKhai>();
-        /// <summary>Lúc xác nhận phòng 3 mà lần triển khai này dùng — khác = phòng 3 đã đổi, chạy lại.</summary>
         public string TuXacNhan = "", Luc = "";
         public long TokenVao, TokenRa;
         public decimal Tien;
     }
 
-    /// <summary>
-    /// Phòng 4 — Triển khai (spec 2026-11-11): trải phẳng theo QC B-2 / B-2-4 / C-2 và bảng TV (δ do TraV tính như tab Fname).
-    /// AI chỉ đọc tiết diện; mọi con số tính ở đây (thuần, có test).
-    /// </summary>
     public static class PhongTrienKhai
     {
-        /// <summary>Đọc "V=32-4(90°)" / "シマ目外 V32引代 4 (90°)" / "V12x-1.9(60°)" → δ. Không đọc được → null.</summary>
         public static double? DeltaTuChu(string chu)
         {
             var m = System.Text.RegularExpressions.Regex.Match(chu ?? "", @"(?:-|引代\s*)(\d+(?:\.\d+)?)\s*\(");
             return m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : (double?)null;
         }
 
-        /// <summary>
-        /// Trải phẳng một tấm. traV(góc) = các ứng viên V của M, T ở góc đó (thứ tự TraV). tThuc = T thực (ấn 1 lần, cuộn).
-        /// lmin(V) = Lmin của V (null = không biết) — để bỏ V có Lmin dài hơn cạnh ngắn nhất khi tự chọn.
-        /// </summary>
         public static void Tinh(TamTrienKhai tk, TamAi tam, Func<double, List<UngVienV>> traV, double tThuc, Func<string, double?> lmin = null)
         {
             tk.ChiTiet.Clear(); tk.CanhBao.Clear(); tk.CacV.Clear();
@@ -95,7 +72,6 @@ namespace TeamsTool.Core
                 return;
             }
 
-            // V của tấm: người đã chọn, không thì ứng viên đầu ở 90° có Lmin ≤ đoạn ngắn nhất cạnh chỗ bẻ
             var be = tatCaUon.Where(u => u.Kieu == "be").ToList();
             if (be.Count > 0)
             {
@@ -116,14 +92,12 @@ namespace TeamsTool.Core
             tk.KyHieu = KyHieu(tam, tatCaUon);
         }
 
-        /// <summary>Các đoạn kề một chỗ bẻ thường (để so Lmin).</summary>
         private static IEnumerable<double> DoanCanhBe(TietDien td)
         {
             for (int i = 0; i < td.Uon.Count && i + 1 < td.Doan.Count; i++)
                 if (td.Uon[i].Kieu == "be") { yield return td.Doan[i]; yield return td.Doan[i + 1]; }
         }
 
-        /// <summary>Chiều dài trải của một tiết diện; ghi từng chỗ uốn vào ChiTiet. Không tính được → null.</summary>
         private static double? Trai(TietDien td, string huong, TamTrienKhai tk, Func<double, List<UngVienV>> traV, double T, double tThuc,
                                     List<double> viTriBe, List<double> doanPhang)
         {
@@ -131,7 +105,6 @@ namespace TeamsTool.Core
             if (td.Doan.Count != td.Uon.Count + 1) { tk.CanhBao.Add("Tiết diện " + huong + ": số đoạn phải = số chỗ uốn + 1."); return null; }
             double tong = td.Doan.Sum();
             var dong = new StringBuilder(huong + ": " + string.Join(" + ", td.Doan.Select(F)));
-            // mỗi chỗ uốn: bớt đoạn trước, bề rộng vùng uốn (đường bẻ ở giữa), bớt đoạn sau — để đặt đường bẻ trên tấm phẳng
             var cho = new List<(double Truoc, double Vung, double Sau)>();
             for (int i = 0; i < td.Uon.Count; i++)
             {
@@ -154,18 +127,16 @@ namespace TeamsTool.Core
                     }
                     case "an_1_lan":
                     {
-                        // QC B-2-4: đường trung bình O = 0.45 × T thực; bớt 2 đoạn lùi (R + T)·tan(θ/2), cộng cung (R + O)·θ
                         double theta = 180 - u.Goc, rad = theta * Math.PI / 180, lui = (u.R + T) * Math.Tan(rad / 2), cung = (u.R + 0.45 * tThuc) * rad;
                         tong += cung - 2 * lui;
                         cho.Add((lui, cung, lui));
-                        string an = "内R" + F(u.R) + "-発押し" + F(u.Goc) + "°"; // như TraVCalculator.FormatPressOneTimeLine
+                        string an = "内R" + F(u.R) + "-発押し" + F(u.Goc) + "°";
                         if (!tk.DongV.Contains(an)) tk.DongV.Add(an);
                         dong.Append(" | ấn 1 lần R" + F(u.R) + " " + F(u.Goc) + "°: −2×" + F(lui) + " + cung " + F(cung));
                         break;
                     }
                     case "cuon":
                     {
-                        // QC C-2: đường trung bình 0.5 × T thực; đoạn kề là phần thẳng nên không bớt
                         double cung = (u.R + 0.5 * tThuc) * u.Cung * Math.PI / 180;
                         if (u.Cung <= 0) { tk.CanhBao.Add(huong + " chỗ " + (i + 1) + ": cuộn chưa có góc cung."); return null; }
                         tong += cung;
@@ -191,7 +162,6 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        /// <summary>Ký hiệu 曲げ (QC I.1.E): r cuộn, m nhấn / bẻ, t taro, s sara; nhiều loại → *.</summary>
         public static string KyHieu(TamAi tam, IEnumerable<Uon> uon)
         {
             var k = new List<char>();
@@ -205,12 +175,9 @@ namespace TeamsTool.Core
             return k.Count == 0 ? "" : k.Count == 1 ? k[0].ToString() : "*";
         }
 
-        // ---------- Bản vẽ trải phẳng (ezdxf — thư viện biên dạng _apps\OhtaTeams\ve_dxf) ----------
 
-        /// <summary>Mã biên dạng AI báo khi thư viện chưa có mẫu khớp.</summary>
         public const string ChuaCoMau = "chua_co";
 
-        /// <summary>Loại biên dạng tự suy khi AI chưa chọn: cuộn / hộp (bẻ 2 hướng) / bẻ (một hướng) / phẳng; làm tay → "".</summary>
         public static string BienDangMacDinh(TamTrienKhai tk)
         {
             if (tk.LamTay) return "";
@@ -220,32 +187,21 @@ namespace TeamsTool.Core
             return uon.Count > 0 ? "be" : "phang";
         }
 
-        /// <summary>Biên dạng dùng để vẽ: AI chọn, không có thì tự suy.</summary>
         public static string BienDangVe(TamTrienKhai tk) => tk.BienDang.Length > 0 ? tk.BienDang : BienDangMacDinh(tk);
 
-        /// <summary>Bango tạm &lt;title&gt;-&lt;stt&gt; (cột エクスポート用 của CSV, tên tệp bản vẽ). GRO đánh bango thật trên CAD.</summary>
         public static string Bango(string title, int stt) => title + "-" + stt;
 
-        /// <summary>
-        /// F-name như tab Fname: N=, M=, T=, Q=, các dòng V= của TraV / ấn 1 lần, Z=. Theo bản chuẩn xưởng (12/11):
-        /// N= = tên tấm &lt;đơn&gt;-n (số bản vẽ khách giữ ở hồ sơ); T luôn có phần thập phân (12 → 12.0).
-        /// </summary>
         public static List<string> DongFname(TamAi tam, TamTrienKhai tk, string bango = "")
         {
-            string n = bango.Length > 0 ? bango : tam.SoBanVe.Length > 0 ? tam.SoBanVe : tam.Ten; // 12/11: N= luôn là tên tấm <đơn>-n
+            string n = bango.Length > 0 ? bango : tam.SoBanVe.Length > 0 ? tam.SoBanVe : tam.Ten;
             string t = double.TryParse((tam.T ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double so) ? so.ToString("0.0##", CultureInfo.InvariantCulture) : tam.T;
             var d = new List<string> { "N=" + n, "M=" + tam.M, "T=" + t, "Q=" + tam.Q };
             d.AddRange(tk.DongV);
             d.Add("Z=" + tam.Z);
-            // Tấm tôn gân cắt theo hình nhìn từ mặt sau (01_Fname/README.md)
             if ((tam.M ?? "").Contains("縞板") || (tam.Z ?? "").Trim().EndsWith("-SIMA", StringComparison.OrdinalIgnoreCase)) d.Add("裏から見た図");
             return d;
         }
 
-        /// <summary>
-        /// Tệp việc cho ve_dxf\ve.py: môi trường, thư mục ra, các thư mục thư viện (sau đè trước), mỗi tấm vẽ được
-        /// (bango, biên dạng, X, Y, đường bẻ, đoạn phẳng, F-name, chi tiết). Tấm làm tay / thiếu X, Y bỏ.
-        /// </summary>
         public static string ViecVe(string title, IList<(TamAi Tam, TamTrienKhai Tk)> ds, string moiTruong, string thuMucRa, IEnumerable<string> thuVien)
         {
             List<object> So(IEnumerable<double> v) => v.Select(d => (object)new JsonNumber(F(d))).ToList();
@@ -262,18 +218,18 @@ namespace TeamsTool.Core
                 j.Set("be_x", So(tk.BeX)); j.Set("be_y", So(tk.BeY));
                 j.Set("doan_x", So(tk.DoanPhangX)); j.Set("doan_y", So(tk.DoanPhangY));
                 j.Set("ke_gaki", KeGaki(t).Select(k => (object)So(k.Canh > 0 ? new[] { k.X, k.Y, k.Canh, k.Goc, k.Cao } : new[] { k.X, k.Y })).ToList());
-                j.Set("slit", DsJson(t.SlitJson)); // スリット: nét 4-SHT (25/11)
-                j.Set("duong_tam", DsJson(t.DuongTamJson)); // đường tâm khách dim từ đó (25/11)
+                j.Set("slit", DsJson(t.SlitJson));
+                j.Set("duong_tam", DsJson(t.DuongTamJson));
                 j.Set("dim_khach", DsJson(t.DimKhachJson));
-                j.Set("dinh", DsJson(t.DinhJson)); // mẫu da_giac (25/11)
-                j.Set("chua_chac", PhongPhongTo.ChuaChacConLai(t)); // phần AI tự suy → ve.py tô vàng (25/11)
-                j.Set("lo", DsJson(t.LoJson)); // ve.py vẽ lỗ (phần chung mọi mẫu)
+                j.Set("dinh", DsJson(t.DinhJson));
+                j.Set("chua_chac", PhongPhongTo.ChuaChacConLai(t));
+                j.Set("lo", DsJson(t.LoJson));
                 var ts = new JsonObject();
                 foreach (var kv in ThamSo(t.ThamSo)) ts.Set(kv.Key, new JsonNumber(F(kv.Value)));
                 j.Set("tham_so", ts);
-                j.Set("goc", PhongGocKhoet.GocJson(PhongGocKhoet.DocGoc(t.Goc, out _) ?? new List<GocVat>()));     // sai cú pháp: luật phòng 2 đã chặn
+                j.Set("goc", PhongGocKhoet.GocJson(PhongGocKhoet.DocGoc(t.Goc, out _) ?? new List<GocVat>()));
                 j.Set("khoet", PhongGocKhoet.KhoetJson(PhongGocKhoet.DocKhoet(t.Khoet, out _) ?? new List<Khoet>()));
-                j.Set("t_day", new JsonNumber(F(PhongKiemTra.So(t.T) ?? 0)));                                     // kiểm mép khoét mỏng
+                j.Set("t_day", new JsonNumber(F(PhongKiemTra.So(t.T) ?? 0)));
                 j.Set("fname", DongFname(t, tk, Bango(title, i + 1)).Cast<object>().ToList());
                 j.Set("ghi_chu", tk.ChiTiet.Cast<object>().ToList());
                 tam.Add(j);
@@ -286,11 +242,10 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(o);
         }
 
-        /// <summary>"r1=45; r2=38" → {r1: 45, r2: 38} (tách theo ; hoặc xuống dòng); mục hỏng (thiếu =, không phải số) bỏ qua.</summary>
         public static Dictionary<string, double> ThamSo(string chu)
         {
             var d = new Dictionary<string, double>();
-            foreach (string muc in (chu ?? "").Split(';', '\n')) // không tách theo dấu phẩy: 27,5 là số thập phân
+            foreach (string muc in (chu ?? "").Split(';', '\n'))
             {
                 int i = muc.IndexOf('=');
                 if (i <= 0) continue;
@@ -305,7 +260,6 @@ namespace TeamsTool.Core
             try { return JsonLite.Parse(json ?? "[]") as List<object> ?? new List<object>(); } catch (Exception) { return new List<object>(); }
         }
 
-        /// <summary>Các dấu ケガキ đọc được (bỏ dấu thiếu x / y); Canh > 0 = dấu tam giác (đáy), Goc = hướng mũi (mặc định 90 = lên), Cao = mũi → đáy (0 = tam giác đều).</summary>
         public static List<(double X, double Y, double Canh, double Goc, double Cao)> KeGaki(TamAi t)
         {
             var ds = new List<(double, double, double, double, double)>();
@@ -316,7 +270,6 @@ namespace TeamsTool.Core
             return ds;
         }
 
-        // ---------- Đề xuất mẫu biên dạng mới (AI viết, Admin duyệt) ----------
 
         public const string LoiDanMauMoi =
 @"Bạn viết MẪU BIÊN DẠNG mới cho thư viện vẽ trải phẳng của OHTA (Python 3, ezdxf). Một mẫu = một tệp Python:
@@ -333,7 +286,6 @@ namespace TeamsTool.Core
 - Viết tổng quát cho mọi tấm cùng loại (đọc số từ t), không gắn cứng số của tấm này.
 Trả: ten (tên tệp: chữ thường không dấu, số, gạch dưới, 3–30 ký tự, khác tên đã có), mo_ta (= MO_TA), ma (toàn bộ mã Python).";
 
-        /// <summary>API của moi_truong.NenVe gửi kèm (AI chỉ được gọi các hàm này).</summary>
         public const string ApiMoiTruong =
 @"nen.vien(diem)                 # viền cắt kín, diem = [(x, y), ...] không lặp đỉnh đầu (0-KAKOU)
 nen.chu_nhat(x0, y0, x1, y1)   # viền cắt chữ nhật
@@ -370,7 +322,6 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
             return sb.ToString();
         }
 
-        /// <summary>Kết quả AI đề xuất: tên tệp, mô tả, mã; Loi khác null = không dùng được.</summary>
         public sealed class MauMoi
         {
             public string Ten = "", MoTa = "", Ma = "", Loi;
@@ -396,11 +347,6 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
         private static readonly System.Text.RegularExpressions.Regex TenHopLe = new System.Text.RegularExpressions.Regex("^[a-z][a-z0-9_]{2,29}$");
         private static readonly string[] TuCam = { "open(", "exec(", "eval(", "compile(", "__import__", "globals(", "getattr(", "setattr(", "subprocess", "socket", "shutil", "ctypes", "os.", "sys.", "pathlib", "urllib", "requests", "input(" };
 
-        /// <summary>
-        /// Kiểm mã mẫu trước khi chạy (mã AI viết chạy trên máy): tên hợp lệ, không trùng, có MO_TA + def ve(nen, t),
-        /// chỉ import math / moi_truong, không dùng hàm / module truy cập tệp, mạng, tiến trình. null = được.
-        /// </summary>
-        /// <summary>Nhóm thư mục của mẫu (dòng NHOM = "tam_be" trong mã) — thiếu / sai dạng → "khac".</summary>
         public static string NhomMau(string ma)
         {
             var m = System.Text.RegularExpressions.Regex.Match(ma ?? "", @"^NHOM\s*=\s*[""']([a-z0-9_]{2,30})[""']", System.Text.RegularExpressions.RegexOptions.Multiline);
@@ -413,7 +359,6 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
             if ((tenDaCo ?? Enumerable.Empty<string>()).Contains(ten)) return "Tên mẫu '" + ten + "' đã có trong thư viện.";
             if (string.IsNullOrWhiteSpace(ma) || !ma.Contains("MO_TA") || !System.Text.RegularExpressions.Regex.IsMatch(ma, @"def\s+ve\s*\(\s*nen\s*,\s*t\s*\)"))
                 return "Mã thiếu MO_TA hoặc def ve(nen, t).";
-            // 12/11: mẫu phải khai đủ thông số (chữ cái) + số ví dụ để có ảnh hướng dẫn và cho AI điền khi đọc
             if (!System.Text.RegularExpressions.Regex.IsMatch(ma, @"^THAM_SO\s*=", System.Text.RegularExpressions.RegexOptions.Multiline)
                 || !System.Text.RegularExpressions.Regex.IsMatch(ma, @"^VI_DU\s*=", System.Text.RegularExpressions.RegexOptions.Multiline))
                 return "Mã thiếu THAM_SO (thông số của mẫu) hoặc VI_DU (số ví dụ).";
@@ -434,14 +379,10 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
             return null;
         }
 
-        // ---------- CSV + tóm tắt ----------
 
         public const string TieuDeCsv = "エクスポート用,数量,材質,板厚,曲げ,X,Y";
 
-        /// <summary>
-        /// Dòng CSV theo QC I.1.E. Bango tạm = &lt;title&gt;-&lt;số thứ tự&gt; (GRO đánh bango thật trên CAD).
         /// shortcut: chưa có cột 単価 (giá) — thêm khi có bảng giá.
-        /// </summary>
         public static string DongCsv(string title, int stt, TamAi tam, TamTrienKhai tk) =>
             string.Join(",", new[]
             {
@@ -451,7 +392,6 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
 
         private static string Csv(string s) => (s ?? "").Replace(",", " ").Replace("\n", " ").Trim();
 
-        /// <summary>Bảng tóm tắt gửi lên chuỗi đơn để người triển khai / check kiểm.</summary>
         public static string TomTat(string title, IList<(TamAi Tam, TamTrienKhai Tk)> ds)
         {
             var sb = new StringBuilder("【Triển khai AI — cần kiểm】" + title + "\n");
@@ -470,7 +410,6 @@ moi_truong.LE_DIM = 80.0       # khoảng viền → đường dim chi tiết";
             return sb.ToString().TrimEnd('\n');
         }
 
-        // ---------- AI đọc tiết diện ----------
 
         public const int MaxTokens = 16000;
 
@@ -494,7 +433,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return Obj(("tam", Mang(Obj(("so_ban_ve", s), ("ten", s), ("kieu", LuaChon("phang", "be", "lam_tay")), ("x", td), ("y", td), ("ghi_chu", s), ("bien_dang", s), ("mo_ta_bien_dang", s)))));
         }
 
-        /// <summary>Mẫu JSON một tiết diện (dùng chung với lượt đọc bản vẽ).</summary>
         public static JsonObject SchemaTd()
         {
             JsonObject n = Kieu("number");
@@ -502,8 +440,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return Obj(("doan", Mang(n)), ("uon", Mang(uon)));
         }
 
-        // ---------- Tiết diện dạng chữ (sửa trên bảng phòng Kiểm tra) ----------
-        // Đoạn và chỗ uốn xen nhau: số = đoạn (mm); b90 = bẻ 90° (b90r2 có R trong); a90r10 = ấn 1 lần; c360r50 = cuộn cung 360° R50; p90 = pitchi.
 
         public const string HuongDanTd = "Số = đoạn ngoài (mm), xen chỗ uốn: b90 = bẻ 90° (b90r2 có R), a90r10 = ấn 1 lần R10, c360r50 = cuộn cung 360° R50, p90 = pitchi. Vd: 50 b90 100 b90 50. Không uốn: một số.";
 
@@ -526,7 +462,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
         private static readonly System.Text.RegularExpressions.Regex ChuUon =
             new System.Text.RegularExpressions.Regex(@"^([bacp])(\d+(?:\.\d+)?)°?(?:r(\d+(?:\.\d+)?))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-        /// <summary>Chữ → tiết diện; sai cú pháp → null + loi. Chữ rỗng → tiết diện rỗng.</summary>
         public static TietDien DocChuTd(string s, out string loi)
         {
             loi = null;
@@ -551,10 +486,8 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return td;
         }
 
-        /// <summary>Tấm đã có tiết diện (đọc bằng bản mới, hoặc người nhập) chưa.</summary>
         public static bool CoTietDien(TamAi t) => t.KieuTd == "lam_tay" || t.TdX.Trim().Length > 0 || t.TdY.Trim().Length > 0;
 
-        /// <summary>Dữ liệu triển khai từ bảng tấm đã xác nhận (V người chọn gán bên ngoài).</summary>
         public static TamTrienKhai TuTam(TamAi t) => new TamTrienKhai
         {
             Khoa = t.Khoa, Ten = PhongKiemTra.TenTam(t), Kieu = t.KieuTd.Length > 0 ? t.KieuTd : "phang", GhiChu = t.GhiChuTd,
@@ -562,10 +495,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             X = DocChuTd(TdPhang(t).X, out _) ?? new TietDien(), Y = DocChuTd(TdPhang(t).Y, out _) ?? new TietDien(),
         };
 
-        /// <summary>
-        /// Tấm phẳng mà AI để trống cả td_x lẫn td_y (gặp ở lượt đọc kỹ / 🧪 Thử nhanh 18/11: đọc kich_thuoc "635 x 460" nhưng không chép sang tiết diện):
-        /// lấy dim ngang / dọc lớn nhất của khách (đúng hướng toạ độ lỗ), không có thì kich_thuoc "a x b" (a = X). Có td thì giữ nguyên.
-        /// </summary>
         public static (string X, string Y) TdPhang(TamAi t)
         {
             if (t.TdX.Trim().Length > 0 || t.TdY.Trim().Length > 0 || (t.KieuTd.Length > 0 && t.KieuTd != "phang")) return (t.TdX, t.TdY);
@@ -578,15 +507,12 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return (x > 0 ? F(x) : "", y > 0 ? F(y) : "");
         }
 
-        /// <summary>Đơn đọc bằng bản cũ: chép tiết diện phòng Triển khai cũ đã đọc vào bảng tấm.</summary>
         public static void ChepVaoTam(TamTrienKhai tk, TamAi t)
         {
             t.KieuTd = tk.Kieu; t.TdX = ChuTd(tk.X); t.TdY = ChuTd(tk.Y); t.GhiChuTd = tk.GhiChu;
             t.BienDang = tk.BienDang; t.MoTaBienDang = tk.MoTaBienDang;
         }
 
-        /// <summary>Phần chữ gửi kèm bản vẽ: bảng tấm của tệp + câu trả lời phòng 3.</summary>
-        /// <param name="thuVien">Mẫu biên dạng có trong thư viện ve_dxf (tên, mô tả) — AI chọn một hoặc chua_co.</param>
         public static string DauVao(string tenTep, IEnumerable<TamAi> tam, IEnumerable<VanDe> vanDe, IEnumerable<(string Ten, string MoTa)> thuVien = null)
         {
             var sb = new StringBuilder("Tệp: " + tenTep + "\n\nThư viện biên dạng (bien_dang = tên):\n");
@@ -610,7 +536,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
         public static string Body(string model, string quyChuan, string pdfBase64, string dauVao, string tomTatDxf) =>
             BodyChung(model, LoiDan, Schema(), quyChuan, pdfBase64, dauVao, tomTatDxf);
 
-        /// <summary>Body POST /v1/messages: system = lời dặn (+ quy chuẩn có cache), user = PDF / chữ; trả JSON theo schema.</summary>
         public static string BodyChung(string model, string loiDan, JsonObject schema, string quyChuan, string pdfBase64, string dauVao, string tomTatDxf)
         {
             var body = new JsonObject();
@@ -646,7 +571,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
 
         public sealed class PhanHoi
         {
-            /// <summary>so_ban_ve|ten (chữ thường) → tấm đọc được.</summary>
             public List<(string SoBanVe, string Ten, TamTrienKhai Tk)> Tam = new List<(string, string, TamTrienKhai)>();
             public long Vao, GhiCache, DocCache, Ra;
             public string Loi;
@@ -655,7 +579,7 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
         public static PhanHoi DocPhanHoi(string json)
         {
             var kq = new PhanHoi();
-            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json); // token + lỗi chung
+            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json);
             kq.Vao = p2.Vao; kq.GhiCache = p2.GhiCache; kq.DocCache = p2.DocCache; kq.Ra = p2.Ra;
             JsonObject goc;
             try { goc = JsonLite.Parse(json ?? "") as JsonObject; } catch (Exception) { goc = null; }
@@ -676,7 +600,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return kq;
         }
 
-        /// <summary>Ghép tấm AI đọc với bảng tấm: theo số bản vẽ, không có thì theo tên; còn lại theo thứ tự.</summary>
         public static TamTrienKhai Ghep(TamAi tam, List<(string SoBanVe, string Ten, TamTrienKhai Tk)> ds, HashSet<TamTrienKhai> daDung)
         {
             bool Bang(string a, string b) => a.Trim().Length > 0 && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -687,7 +610,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return kq;
         }
 
-        // ---------- JSON trien_khai.json ----------
 
         public static string Ghi(KetQuaTrienKhai kq)
         {
@@ -751,7 +673,6 @@ Với MỖI tấm trong bảng, đọc TIẾT DIỆN để trải phẳng (khôn
             return td;
         }
 
-        // ---------- tiện ích ----------
 
         public static string F(double d) => d.ToString("0.##", CultureInfo.InvariantCulture);
         private static double? SoObj(object v) => v is JsonNumber n && double.TryParse(n.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : v is string s ? PhongKiemTra.So(s) : null;

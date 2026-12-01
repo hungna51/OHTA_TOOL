@@ -20,7 +20,6 @@ pub const NGUON_CLAUDE: &str = "claude";
 pub const NGUON_CLI_CLAUDE: &str = "claude_cli";
 pub const NGUON_CLI_AGY: &str = "antigravity";
 
-/// Nhà cung cấp AI khi chạy bằng API. Claude gọi API riêng của Anthropic; các hãng khác dùng chuẩn OpenAI Chat Completions.
 pub struct NhaCungCap {
     pub ma: &'static str,
     pub ten: &'static str,
@@ -38,7 +37,6 @@ pub const CAC_NCC: &[NhaCungCap] = &[
     NhaCungCap { ma: "qwen", ten: "Qwen (Alibaba)", url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", goi_y: &["qwen-max", "qwen-vl-max"] },
 ];
 
-/// Nhà cung cấp theo mã (không có → Claude).
 pub fn ncc(ma: &str) -> &'static NhaCungCap {
     CAC_NCC.iter().find(|n| n.ma == ma).unwrap_or(&CAC_NCC[0])
 }
@@ -47,7 +45,6 @@ pub fn ncc(ma: &str) -> &'static NhaCungCap {
 pub struct CauHinhAi {
     pub nguon: String,
     pub model: String,
-    /// mã nhà cung cấp khi nguon = API (xem CAC_NCC)
     pub ncc: String,
     pub key_rieng: String,
     pub suy_nghi: bool,
@@ -66,7 +63,6 @@ fn reg_ai_fallback(ten: &str) -> String {
 pub fn doc_cau_hinh_ai() -> CauHinhAi {
     let nguon_raw = doc_reg("ai_nguon", "");
     let nguon = match nguon_raw.trim() {
-        // "ling" (đã bỏ) → về API
         "" | "ling" => NGUON_CLAUDE.to_string(),
         "cli_agy" => NGUON_CLI_AGY.to_string(),
         "cli_claude" => NGUON_CLI_CLAUDE.to_string(),
@@ -157,7 +153,6 @@ pub fn doc_key_ai(goc_ohta: Option<&Path>, phong: Option<u8>) -> String {
     doc_dong_key(&tep_key_ai(&root))
 }
 
-/// API key của nhà cung cấp (không phải Claude): registry HKCU `ai_key_<mã>` (cùng chỗ với key Claude dán trong Cài đặt).
 pub fn doc_key_ncc(ma: &str) -> String {
     doc_reg(&format!("ai_key_{ma}"), "").trim().to_string()
 }
@@ -175,7 +170,6 @@ pub fn luu_key_ai(goc_ohta: &Path, key: &str) -> Result<(), String> {
 }
 
 
-/// Mô tả ngắn nguồn đang dùng, vd "API · ChatGPT (OpenAI) · gpt-5" / "Claude Code CLI".
 pub fn mo_ta_nguon(cfg: &CauHinhAi) -> String {
     match cfg.nguon.as_str() {
         NGUON_CLI_CLAUDE | "cli_claude" => "Claude Code CLI".into(),
@@ -184,7 +178,6 @@ pub fn mo_ta_nguon(cfg: &CauHinhAi) -> String {
     }
 }
 
-/// Đã có API key cho nhà cung cấp `ma` chưa (Claude: ai.key / registry / ANTHROPIC_API_KEY).
 pub fn co_key_ncc(goc_ohta: Option<&Path>, ma: &str) -> bool {
     if ma == "claude" {
         !doc_key_ai(goc_ohta, None).trim().is_empty()
@@ -193,7 +186,6 @@ pub fn co_key_ncc(goc_ohta: Option<&Path>, ma: &str) -> bool {
     }
 }
 
-/// Tìm lệnh `claude` hoặc `agy` có sẵn trên máy.
 pub fn tim_cli(ten: &str) -> Option<String> {
     let candidates = match ten {
         "claude" | "claude_cli" | "cli_claude" => vec!["claude.cmd", "claude.exe", "claude"],
@@ -214,7 +206,6 @@ pub fn tim_cli(ten: &str) -> Option<String> {
     None
 }
 
-/// Bộ ghép SSE từ luồng Anthropic `/v1/messages` (thinking + text/tool_use + usage).
 #[derive(Debug, Default)]
 pub struct GhepLuong {
     pub model: String,
@@ -307,7 +298,6 @@ impl GhepLuong {
         }
     }
 
-    /// Trả về envelope JSON tương thích `parse_claude_envelope`.
     pub fn thanh_envelope_json(&self) -> String {
         let mut content = Vec::new();
         if !self.tool_json.trim().is_empty() {
@@ -426,8 +416,6 @@ pub async fn gui_claude(
     Err("Không gọi được Claude API".into())
 }
 
-/// Chuyển payload Claude chuẩn sang OpenAI Chat Completions (ChatGPT, Gemini, DeepSeek, Grok, Mistral, Qwen).
-/// Lược đồ JSON bắt buộc (output_config / tool) được chép vào lời hệ thống vì các hãng này không nhận dạng của Claude.
 pub fn body_openai(body_claude_val: &Value, model_override: Option<&str>) -> Value {
     let model = model_override
         .filter(|s| !s.trim().is_empty())
@@ -562,7 +550,6 @@ pub async fn gui_openai(
     doi_phan_hoi_openai(&txt)
 }
 
-/// Trích JSON từ văn bản trả về của CLI (`claude -p` / `agy -p`).
 pub fn loc_json_tu_cli(text: &str) -> Result<Value, String> {
     let trimmed = text.trim();
     if let Ok(v) = serde_json::from_str::<Value>(trimmed) {
@@ -584,7 +571,6 @@ pub fn loc_json_tu_cli(text: &str) -> Result<Value, String> {
     Err("CLI không trả về JSON hợp lệ".into())
 }
 
-/// Chạy AI qua CLI local (`claude -p` hoặc `agy -p`) kèm thư mục tạm chứa `yeu_cau.md` & ảnh/PDF.
 pub async fn gui_cli(
     nguon: &str,
     body_json: &str,
@@ -666,7 +652,7 @@ pub async fn gui_cli(
 
     let mut cmd = Command::new(&bin);
     #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: không bật cửa sổ đen khi gọi CLI từ giao diện
+    cmd.creation_flags(0x0800_0000);
     cmd.current_dir(&tmp_dir)
         .arg("-p")
         .arg(prompt)
@@ -689,7 +675,6 @@ pub async fn gui_cli(
     serde_json::to_string(&enveloped).map_err(|e| e.to_string())
 }
 
-/// Cổng gọi AI thống nhất (API theo nhà cung cấp / Claude Code CLI / Antigravity CLI), theo cấu hình Registry.
 pub async fn gui_ai(
     goc_ohta: Option<&Path>,
     phong: Option<u8>,
@@ -707,7 +692,6 @@ pub async fn gui_ai(
         }
         _ if cfg.ncc != "claude" => {
             let n = ncc(&cfg.ncc);
-            // model trong body là model Claude do phòng AI dựng sẵn → luôn thay bằng model của hãng đã chọn
             let model = if cfg.model.trim().is_empty() || cfg.model.starts_with("claude-") { n.goi_y[0] } else { cfg.model.as_str() };
             gui_openai(n, &doc_key_ncc(n.ma), body_json, Some(model)).await
         }
@@ -718,7 +702,6 @@ pub async fn gui_ai(
     }
 }
 
-/// Kiểm tra nhanh parser JSON envelope trả về từ AI.
 pub fn kiem_envelope_json(raw: &str) -> (Result<Map<String, Value>, String>, TokenUsage) {
     let (res, usage) = parse_claude_envelope(raw);
     match res {

@@ -7,9 +7,6 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// AI kiểm tra đối chiếu Ảnh 1 (bản vẽ gốc) vs Ảnh 2 (hình phần mềm vừa vẽ) và tinh chỉnh trực tiếp file code Python riêng của tấm (&lt;bango&gt;.py).
-    /// </summary>
     public static class PhongTinhChinh
     {
         public const int MaxTokens = 16000;
@@ -119,7 +116,6 @@ nen.dim_phi(x, y, d, goc=60.0, le=mt.LE_DIM, chu=""<>"", chu_ngang=False, lop=mt
             "os.", "sys.", "pathlib", "urllib", "requests", "input(", "breakpoint("
         };
 
-        /// <summary>Kiểm tra an toàn mã Python riêng của tấm trước khi lưu &amp; chạy.</summary>
         public static string KiemMaTam(string ma)
         {
             if (string.IsNullOrWhiteSpace(ma)) return "Mã Python trả về đang trống.";

@@ -5,7 +5,6 @@ use crate::unfold::KetQuaTrienKhai;
 use std::fs;
 use std::path::Path;
 
-/// Quy đổi các tệp hồ sơ rời trong `<thu_muc_don>/ai/` sang cấu trúc chuẩn `ai/ho_so/`.
 pub fn chuyen_cau_truc_cu(thu_muc_don: &Path) -> Result<bool, String> {
     let ai_dir = thu_muc_don.join("ai");
     let ho_so = ai_dir.join("ho_so");
@@ -32,7 +31,6 @@ pub fn chuyen_cau_truc_cu(thu_muc_don: &Path) -> Result<bool, String> {
     Ok(moved)
 }
 
-/// Đánh số / chuẩn hoá tên tấm để dùng cho file Markdown & báo cáo.
 pub fn danh_so(chi_tiet: &ChiTiet) -> Vec<(String, TamAi)> {
     chi_tiet
         .tam
@@ -46,7 +44,6 @@ fn val_or_dash(s: &str) -> &str {
     if t.is_empty() { "-" } else { t }
 }
 
-/// Tìm dòng bảng Markdown ngắn gọn của một tấm.
 pub fn cua_tam(ten: &str, t: &TamAi) -> String {
     format!(
         "| {ten} | {} | {} | {} | {} | {} | {} | {} |",
@@ -60,7 +57,6 @@ pub fn cua_tam(ten: &str, t: &TamAi) -> String {
     )
 }
 
-/// Sinh nội dung Markdown chi tiết cho một tấm (`ai/ho_so/tam/<bango>.md`).
 pub fn md_tam(ten: &str, t: &TamAi, tk: Option<&KetQuaTrienKhai>) -> String {
     let mut s = format!("# Tấm `{ten}`\n\n");
     s.push_str(&format!(
@@ -105,7 +101,6 @@ pub fn md_tam(ten: &str, t: &TamAi, tk: Option<&KetQuaTrienKhai>) -> String {
     s
 }
 
-/// Sinh nội dung Markdown tổng hợp hồ sơ đơn hàng (`ai/ho_so/ho_so_don.md`).
 pub fn md_don(
     ten_don: &str,
     cong_ty: &str,
@@ -177,7 +172,6 @@ pub fn md_don(
     s
 }
 
-/// Ghi `ho_so_don.md` và `tam/<bango>.md` vào `<thu_muc_don>/ai/ho_so/`.
 pub fn ghi_ho_so_md(
     thu_muc_ho_so: &Path,
     ten_don: &str,

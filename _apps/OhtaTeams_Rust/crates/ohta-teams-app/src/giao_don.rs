@@ -1,5 +1,3 @@
-//! `orders assign`: giao đơn — chỉ đổi cột Người triển khai / Người check. Trợ lý trong app được chạy lệnh này
-//! không cần bấm Thực hiện (người dùng yêu cầu 30/11), nên lệnh không nhận cột nào khác.
 
 use ohta_teams_core::config::{nhan_vien_an, TabDaChon};
 use ohta_teams_core::edit_order::{gia_tri_form, giong_nhau, GiaTriSua, CHUA_CO_MA};
@@ -10,7 +8,6 @@ use ohta_teams_core::{biet_danh, DonTeams, GraphClient};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-/// Đúng một người: cả tên / biệt danh → phần cuối tên (tên gọi, "Khắc Chiến") → phần bất kỳ trong tên, theo từ trọn vẹn. Nhiều người → lỗi kèm danh sách.
 pub fn tim_nguoi(ten: &str, cong_ty: &[String], biet_danh: impl Fn(&str) -> String) -> Result<String, String> {
     let q = bo_dau(ten.trim().trim_start_matches('@'));
     if q.is_empty() {
@@ -41,8 +38,7 @@ pub async fn chay(gc: &GraphClient, tab: &TabDaChon, don: &[DonTeams], trien_kha
     let (cong_ty, site, _) = gc.nguoi_cong_ty_va_site(&tab.list_url).await.map_err(|e| e.to_string())?;
     let an = nhan_vien_an();
     let ten_ds: Vec<String> = cong_ty.iter().map(|x| x.0.clone()).filter(|t| !an.contains(t)).collect();
-    // tra đủ mọi tên trước khi ghi đơn nào
-    let mut giao: [Option<(String, String)>; 2] = [None, None]; // (mã, tên)
+    let mut giao: [Option<(String, String)>; 2] = [None, None];
     for (o, t) in giao.iter_mut().zip([trien_khai, check]) {
         let Some(t) = t else { continue };
         let ten = tim_nguoi(t, &ten_ds, biet_danh::cua)?;
@@ -108,7 +104,7 @@ mod tests {
     fn tra_ten() {
         let ds: Vec<String> = ["Trần Văn Bình", "Lê Bình An", "Ngô Thị Cúc", "Phan Cúc", "ドウ・テスト"].map(String::from).into();
         let bd = |t: &str| if t == "ドウ・テスト" { "Độ".to_string() } else { String::new() };
-        assert_eq!(tim_nguoi("bình", &ds, bd).unwrap(), "Trần Văn Bình"); // tên gọi thắng tên đệm
+        assert_eq!(tim_nguoi("bình", &ds, bd).unwrap(), "Trần Văn Bình");
         assert_eq!(tim_nguoi("@Lê Bình An", &ds, bd).unwrap(), "Lê Bình An");
         assert_eq!(tim_nguoi("văn bình", &ds, bd).unwrap(), "Trần Văn Bình");
         assert_eq!(tim_nguoi("lê bình", &ds, bd).unwrap(), "Lê Bình An");

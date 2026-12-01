@@ -18,11 +18,7 @@ using Autodesk.AutoCAD.Geometry;
 
 namespace CsvTool.CadServices
 {
-    /// <summary>
-    /// Đọc hình học từng khung cho PhanTichHinh, chỉ đọc Database (không zoom, không tạo đối tượng tạm).
-    /// Bỏ qua layer tắt / đóng băng như ssget của lisp cũ.
     /// shortcut: "nằm trong khung" dùng hộp bao của khung, khung không phải chữ nhật cần đổi sang đa giác.
-    /// </summary>
     public static class QuetHinhCad
     {
         private const double Eps = 1e-6;
@@ -88,11 +84,10 @@ namespace CsvTool.CadServices
 
             bool hopLe = laKakou && LoaiNet.Contains(loai) && e is Curve;
             string lt = e.Linetype ?? "";
-            bool netDut = lt.StartsWith("DASHED", StringComparison.OrdinalIgnoreCase);   // không phải biên dạng cắt
+            bool netDut = lt.StartsWith("DASHED", StringComparison.OrdinalIgnoreCase);
             bool laBe = hopLe && e is Line &&
                         (lt.StartsWith("DASHED", StringComparison.Ordinal) ||
                          (lt.Equals("BYLAYER", StringComparison.OrdinalIgnoreCase) && netLop.TryGetValue(e.Layer, out string ltLop) && ltLop.StartsWith("DASHED", StringComparison.Ordinal)));
-            // 2-F-NAME đã có lỗi "đối tượng không hợp lệ" riêng; khung tấm không phải nét cắt
             bool trangSaiLop = !laKakou && !laFname && !Cung(e.Layer, c.LopKhungDung) && e is Curve && LoaiNet.Contains(loai) &&
                                (e.Color.IsByLayer ? lopTrang.Contains(e.Layer) : LaTrang(e.Color));
             NetCat net = null;
@@ -108,7 +103,6 @@ namespace CsvTool.CadServices
                 if (e.Handle.Value == k.Handle) continue;
                 DuLieuHinh d = ds[i];
                 if (chu != null && laFname && Cham(hop, k)) d.ChuFname.Add(chu);
-                // theo vị trí chữ: đường gióng của dim có thể thò ra ngoài khung
                 if (e is Dimension dm && !string.IsNullOrEmpty(dm.DimensionText) && dm.TextPosition.X >= k.MinX && dm.TextPosition.X <= k.MaxX &&
                     dm.TextPosition.Y >= k.MinY && dm.TextPosition.Y <= k.MaxY) d.ChuDim.Add(dm.DimensionText);
                 if (!Trong(hop, k)) continue;
@@ -132,7 +126,6 @@ namespace CsvTool.CadServices
             }
         }
 
-        /// <summary>Cung, đường tròn và đoạn cong của polyline, để nhận mặt cắt tấm cuộn.</summary>
         private static List<CungHinh> CungCua(Entity e)
         {
             var kq = new List<CungHinh>();
@@ -156,7 +149,6 @@ namespace CsvTool.CadServices
             return kq;
         }
 
-        /// <summary>Đoạn thẳng và cạnh thẳng của polyline, để cộng phần thẳng nối tiếp cung cuộn.</summary>
         private static List<NetBe> DoanCua(Entity e)
         {
             var kq = new List<NetBe>();
@@ -171,7 +163,6 @@ namespace CsvTool.CadServices
             return kq;
         }
 
-        // ByBlock trong model space hiện màu trắng như ACI 7
         private static bool LaTrang(Color m) =>
             m.IsByBlock || (m.IsByAci ? m.ColorIndex == 7 : !m.IsByLayer && m.Red == 255 && m.Green == 255 && m.Blue == 255);
 
@@ -210,7 +201,7 @@ namespace CsvTool.CadServices
                     return g;
                 }
             }
-            catch (Exception) { return new GhiChuDan { Lop = e.Layer }; }   // leader hỏng: coi như không có ký hiệu, tấm sẽ có cảnh báo
+            catch (Exception) { return new GhiChuDan { Lop = e.Layer }; }
             return null;
         }
 
@@ -251,7 +242,7 @@ namespace CsvTool.CadServices
                         n.Diem.Add((q.X, q.Y));
                     }
                     break;
-                default:   // SPLINE, ELLIPSE: chia theo bước spline trong cài đặt, ít nhất 20 đoạn như lisp
+                default:
                     double buoc = buocSpline > 0 ? buocSpline : 1.0;
                     int soDoan = Math.Max(20, (int)(n.DoDai / buoc));
                     for (int i = 0; i < soDoan; i++)
@@ -265,7 +256,6 @@ namespace CsvTool.CadServices
             return n;
         }
 
-        /// <summary>Ký hiệu bẻ không khớp số đoạn: hỏi trên dòng lệnh số đường nhấn 1 lần; Esc → null.</summary>
         public static int? HoiSoNhan(Document doc, string ten, int soDoan)
         {
             var o = new PromptIntegerOptions("\n[CSV] Tam " + ten + ": nhap so duong be nhan 1 lan (tong " + soDoan + " doan): ")

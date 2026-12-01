@@ -1,5 +1,3 @@
-//! Port 1:1 `TinhGia` + `BangGia` + `GiaVlDon` của CSVTOOL (07_CSV): công thức của web price-calc
-//! (lib/calculate.ts + form cong-cu-tinh-tien). Repo public: không có giá thật trong mã.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::csv_hinh;
 use crate::csv_xuat::{self, GiaDon, Tam};
 
-/// Một dòng bảng giá theo vật liệu + độ dày (BangGiaVL). Tên trường như DataContract của C# (bản sao chung định dạng).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct DongBangGia {
@@ -32,11 +29,9 @@ pub struct CongTyDacBiet {
     pub so_sanh_gia_thuong: bool,
 }
 
-/// Toàn bộ dữ liệu giá (BangGia của C#).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct BangGia {
-    /// DateTime của DataContractJsonSerializer ("/Date(…)/"), giữ nguyên
     pub cap_nhat: serde_json::Value,
     pub dong: Vec<DongBangGia>,
     pub cong_ty_uu_dai: BTreeMap<String, bool>,
@@ -72,9 +67,7 @@ pub struct DauVaoGia {
     pub don_gia_cuon: f64,
     pub vat_mm: f64,
     pub don_gia_dat_ngoai: f64,
-    /// (Số đường, Dài)
     pub be: Vec<(f64, f64)>,
-    /// 0 thường, 1 chỉ gia công, 2 vật liệu khách cấp
     pub che_do_tinh: i32,
     pub tien_vl_tay: Option<f64>,
     pub khong_toi_thieu_kg: bool,
@@ -94,14 +87,12 @@ pub struct KetQuaGia {
 
 pub const GIA_CUON_NUA_HINH: f64 = 6000.0;
 
-/// Math.round của JS: .5 luôn làm tròn lên.
 fn tron_js(x: f64) -> f64 {
     (x + 0.5).floor()
 }
 fn tron10(x: f64) -> f64 {
     tron_js(x / 10.0) * 10.0
 }
-/// "a || b" của JS: thiếu hoặc bằng 0 thì lấy mặc định.
 fn hs(ds: &[f64], i: usize, mac_dinh: f64) -> f64 {
     ds.get(i).copied().filter(|v| *v != 0.0).unwrap_or(mac_dinh)
 }
@@ -132,7 +123,6 @@ fn he_so_cd(dai_mm: f64) -> f64 {
     }
 }
 
-/// Tên loại pitchi lưu trong data → tên dòng bảng HeSoGiaCong.
 pub fn ten_he_so_pitchi(loai: &str) -> &str {
     match loai {
         "Non" => "Nón",
@@ -200,12 +190,10 @@ fn loi_chua_co_gia(v: &DauVaoGia) -> String {
     format!("Chưa có giá: {} dày {}.", v.vat_lieu, v.do_day)
 }
 
-/// Tấm gia công (khác tấm đơn): có bẻ, pitchi, tappu, sara, cuộn hoặc vát. Lỗ không tính.
 pub fn co_gia_cong(v: &DauVaoGia) -> bool {
     v.be.iter().any(|x| x.1 > 0.0) || v.pitchi_so_lan > 0.0 || v.tappu > 0.0 || v.sara > 0.0 || v.don_gia_cuon > 0.0 || v.vat_mm > 0.0
 }
 
-/// Giá tối thiểu: min(toiThieu, giá + buToiDa ÷ SL), làm tròn xuống 10 ¥.
 pub fn ap_toi_thieu(gia: f64, so_luong: f64, toi_thieu: f64, bu_toi_da: f64) -> f64 {
     if gia >= toi_thieu || so_luong <= 0.0 {
         gia
@@ -214,7 +202,6 @@ pub fn ap_toi_thieu(gia: f64, so_luong: f64, toi_thieu: f64, bu_toi_da: f64) -> 
     }
 }
 
-/// Vật liệu thô quá 55% tổng (không inox) / 68% (inox) thì giá = vật liệu thô ÷ 0,55 / 0,68.
 fn luat_ti_trong(vl_tho: f64, tong: f64, la_inox: bool) -> f64 {
     let ti_le = if tong > 0.0 { vl_tho / tong } else { 0.0 };
     if !la_inox && ti_le > 0.55 {
@@ -226,7 +213,6 @@ fn luat_ti_trong(vl_tho: f64, tong: f64, la_inox: bool) -> f64 {
     }
 }
 
-/// Tính 1 tấm. Không có giá cho vật liệu + độ dày hoặc thiếu kích thước → Err.
 pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
     if v.vat_lieu.is_empty() || v.do_day <= 0.0 || v.x <= 0.0 || v.y <= 0.0 || v.so_luong <= 0.0 {
         return Err("Thiếu vật liệu, độ dày, kích thước hoặc số lượng.".into());
@@ -283,7 +269,6 @@ pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
         }
     }
     if v.che_do_tinh == 1 {
-        // không cắt nên không tính lỗ; khác web, theo yêu cầu của xưởng
         kq.tien_vl = v.tien_vl_tay.unwrap_or(tien_vl * 0.15);
         kq.tien_cat = 0.0;
         kq.tong_gia_cong = gia_cong - tien_lo;
@@ -306,7 +291,6 @@ pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
     Ok(kq)
 }
 
-/// Bảng giá = 0 mà tấm cần tiền vật liệu → báo thiếu (không ra báo giá thấp mà không ai biết).
 fn loi_gia_vl_bang0(v: &DauVaoGia, b: &BangGia) -> Option<String> {
     let g = tim_dong(b, v)?;
     if g.don_gia > 0.0 || v.don_gia_dat_ngoai > 0.0 || v.tien_vl_tay.is_some() {
@@ -323,7 +307,6 @@ fn so(s: &str) -> Option<f64> {
     s.trim().parse().ok()
 }
 
-/// Giá người dùng gõ có thể có dấu phẩy ngăn nghìn ("12,000").
 pub fn so_tien(s: &str) -> Option<f64> {
     so(&s.replace(',', ""))
 }
@@ -357,7 +340,6 @@ pub fn tao_dau_vao(t: &Tam, cong_ty: &str) -> Result<DauVaoGia, String> {
     })
 }
 
-/// ApDung: tính lại mọi tấm không phải giá tay; tấm không tính được thì xoá giá tự động cũ. Trả về "tên: lý do".
 pub fn ap_dung(ds: &mut [Tam], cong_ty: &str, b: &BangGia, khong_toi_thieu_kg: bool) -> Vec<String> {
     let mut canh_bao = Vec::new();
     for t in ds.iter_mut() {
@@ -386,9 +368,7 @@ pub fn ap_dung(ds: &mut [Tam], cong_ty: &str, b: &BangGia, khong_toi_thieu_kg: b
     canh_bao
 }
 
-// ---------- data\<đơn>-giavl.csv ----------
 
-/// Giá vật liệu tạm của đơn: (vật liệu, độ dày) → đơn giá. Thiếu file → trống; dòng hỏng → lỗi (như C#).
 pub fn doc_gia_vl(f: &Path) -> Result<Vec<(String, f64, f64)>, String> {
     if !f.is_file() {
         return Ok(Vec::new());
@@ -410,7 +390,6 @@ pub fn doc_gia_vl(f: &Path) -> Result<Vec<(String, f64, f64)>, String> {
     Ok(kq)
 }
 
-/// GiaVlDon.Gop: dòng có giá tạm chỉ thay đơn giá vật liệu, mọi thông số khác giữ của database.
 pub fn gop_gia_vl(b: &BangGia, tam: &[(String, f64, f64)]) -> BangGia {
     let mut kq = b.clone();
     for d in kq.dong.iter_mut() {
@@ -421,7 +400,6 @@ pub fn gop_gia_vl(b: &BangGia, tam: &[(String, f64, f64)]) -> BangGia {
     kq
 }
 
-/// Hàm tính giá cho cap::xuat_csv: công ty = tham số (rỗng → -gia.json của đơn); không có công ty thì không tính.
 pub fn ham_tinh_gia<'a>(b: &'a BangGia, cong_ty: &'a str, gia_vl: &'a [(String, f64, f64)], khong_toi_thieu_kg: bool) -> impl Fn(&mut [Tam], &GiaDon) -> Vec<String> + 'a {
     move |ds: &mut [Tam], don: &GiaDon| {
         let ct = if cong_ty.is_empty() { don.cong_ty.clone().unwrap_or_default() } else { cong_ty.to_string() };
@@ -444,7 +422,6 @@ mod tests {
         DongBangGia { vat_lieu: v.into(), do_day: d, don_gia: dg, gia_uon: u, gia_cat: c, gia_mo_lo: l, gia_tappu: t, gia_vat: vat, ty_trong: ty }
     }
 
-    /// Bảng giá giả của TestGia.cs (số giả, repo public).
     fn bang_gia_gia() -> BangGia {
         let mut b = BangGia::default();
         b.dong = vec![
@@ -472,7 +449,6 @@ mod tests {
         b
     }
 
-    // vật liệu|dày|x|y|q|lỗ nhỏ|lỗ lớn|tapu|sara|bẻ|pitchi lần|pitchi dài|loại|cuộn|vát|đặt ngoài|chế độ|tối thiểu|công ty|giá 1 tấm|all-in
     const CA_WEB: [&str; 8] = [
         "SUS304|3|1219|1072|106|0|0|0|1|2*4500;1*6000;4*3000|0|4200|Kakumaru|0|0|0|0|0|UD|113340|12014040",
         "SS400|12|301.1|1219|2|0|0|0|0|1*3999|0|829|Kakumaru|0|0|180|0|0|DB1|11690|23380",
@@ -536,7 +512,6 @@ mod tests {
         assert_eq!((ds[1].tt.gia_bao_gia.as_str(), ds[1].tt.gia_tay), ("12,000", true));
         assert_eq!(ds[2].tt.gia_bao_gia, "");
         assert_eq!(cb, vec!["A-3: Chưa có giá: SPCC dày 6.".to_string()]);
-        // cuộn r1 cộng tiền cuộn → đắt hơn tấm thường cùng cỡ
         assert!(so_tien(&ds[3].tt.gia_bao_gia).unwrap() > so_tien(&ds[0].tt.gia_bao_gia).unwrap());
         assert_eq!(ap_toi_thieu(40.0, 36.0, 250.0, 5000.0), 170.0);
     }

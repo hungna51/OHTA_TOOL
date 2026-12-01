@@ -6,14 +6,8 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// 🔄 Cập nhật theo câu trả lời (12/11): người dùng trả lời đủ câu hỏi ở phòng 2 rồi bấm — AI đọc câu trả lời + thông số tấm
-    /// (CHỈ CHỮ) và trả các ô cần đổi (vd "vẫn vát C10" → tham_so c1=10; c2=10). Ô đổi được đánh dấu TheoTraLoi (giữ khi đọc lại,
-    /// không tính bài học); câu đã áp → ✓ Đã xử lý.
-    /// </summary>
     public static class PhongCapNhat
     {
-        /// <summary>Ô AI được đổi (chữ); lo / ke_gaki là JSON mảng.</summary>
         public static readonly string[] ODoi =
         {
             "M", "Z", "T", "Q", "mat", "kich_thuoc", "dung_sai", "ghi_chu_jp", "ghi_chu_vi", "mo_ta",
@@ -38,10 +32,8 @@ Nhiệm vụ: cập nhật thông số tấm cho ĐÚNG với câu trả lời. 
                        ("da_xu_ly", Mang(n)), ("van_de", Mang(PhongKiemTra.SchemaVanDe())));
         }
 
-        /// <summary>Câu hỏi đã có câu trả lời (thứ tự đánh số gửi AI).</summary>
         public static List<VanDe> CauDaTraLoi(IEnumerable<VanDe> vanDe) => vanDe.Where(v => v.TraLoi.Trim().Length > 0).ToList();
 
-        /// <summary>Phần chữ: tấm (tên &lt;đơn&gt;-n + ô), thư viện mẫu (tên + thông số), câu hỏi + trả lời đánh số.</summary>
         public static string DauVao(IList<(TamAi Tam, string Ten)> tam, IEnumerable<string> thuVien, IList<VanDe> traLoi)
         {
             var sb = new StringBuilder("Các tấm:\n");
@@ -68,7 +60,6 @@ Nhiệm vụ: cập nhật thông số tấm cho ĐÚNG với câu trả lời. 
 
         public sealed class KetQua
         {
-            /// <summary>Mô tả từng ô đã đổi: "test2-1 · tham_so: '' → 'c1=10; c2=10' (khách: vẫn vát C10)".</summary>
             public List<string> Doi = new List<string>();
             public HashSet<int> DaXuLy = new HashSet<int>();
             public List<VanDe> VanDeMoi = new List<VanDe>();
@@ -76,7 +67,6 @@ Nhiệm vụ: cập nhật thông số tấm cho ĐÚNG với câu trả lời. 
             public string Loi;
         }
 
-        /// <summary>Đọc phản hồi và ÁP vào các tấm (theo tên &lt;đơn&gt;-n). Ô / tên lạ, JSON lỗ hỏng → bỏ qua, ghi vào Doi dạng "⚠ …".</summary>
         public static KetQua ApDung(string json, IList<(TamAi Tam, string Ten)> tam)
         {
             var kq = new KetQua();
@@ -112,8 +102,8 @@ Nhiệm vụ: cập nhật thông số tấm cho ĐÚNG với câu trả lời. 
                     string cu = PhongDocBanVe.Lay(t, o);
                     if (cu == moi) continue;
                     PhongDocBanVe.Dat(t, o, moi);
-                    t.DaSua.Add(o);          // giữ khi đọc lại bản vẽ
-                    t.TheoTraLoi.Add(o);     // nhưng không phải AI đọc sai → không rút bài học
+                    t.DaSua.Add(o);
+                    t.TheoTraLoi.Add(o);
                     t.KhongChac.Remove(o);
                     if (o == "kieu_td" || o == "td_x" || o == "td_y") t.KhongChac.Remove("tiet_dien");
                     kq.Doi.Add(ten + " · " + o + ": " + Ngan(cu) + " → " + Ngan(moi) + (lyDo.Length > 0 ? " (" + lyDo + ")" : ""));

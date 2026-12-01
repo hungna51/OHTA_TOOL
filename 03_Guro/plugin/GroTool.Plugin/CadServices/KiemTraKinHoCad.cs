@@ -34,10 +34,6 @@ namespace ZwCadPlugin.CadServices
         public int SoNetKakou;
     }
 
-    /// <summary>
-    /// Đọc bản vẽ kiểm tra kín hở biên dạng 0-KAKOU, nét ngoài hình chính (3-KEGAKI / 4-SHT),
-    /// thuộc tính ByLayer (0-KAKOU, 3-KEGAKI, 4-SHT, 2-F-NAME) và đồng bộ trạng thái xử lý lỗi trên bản vẽ.
-    /// </summary>
     public static class KiemTraKinHoCad
     {
         private const double Eps = 1e-6;
@@ -45,11 +41,6 @@ namespace ZwCadPlugin.CadServices
         private static readonly HashSet<string> LoaiNet =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "LINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE", "LWPOLYLINE", "POLYLINE" };
 
-        /// <summary>
-        /// Chạy -OVERKILL riêng theo từng layer (và tách riêng đường bẻ DASHED* trên 0-KAKOU) cho các nét vẽ
-        /// nằm trong các khung tấm cần kiểm tra, giúp loại bỏ nét đè/trùng trước khi check kín hở &amp; ByLayer.
-        /// Phải gọi trong ngữ cảnh lệnh CAD (không khoá Document). Trả về số nét bị xoá/gộp.
-        /// </summary>
         public static int OverkillTheoTam(Document doc, IList<PlateItem> plates, bool gomTamGiaCong)
         {
             if (doc == null || plates == null || plates.Count == 0) return 0;
@@ -237,7 +228,6 @@ namespace ZwCadPlugin.CadServices
             return kq;
         }
 
-        /// <summary>Quét các đối tượng do người dùng quét chọn cho lệnh KT (không bắt lỗi ngoài hình chính).</summary>
         public static KetQuaQuetKinHo QuetTheoTapChon(Document doc, IReadOnlyCollection<long> handles, double saiSo)
         {
             var kq = new KetQuaQuetKinHo();
@@ -307,7 +297,6 @@ namespace ZwCadPlugin.CadServices
             return kq;
         }
 
-        /// <summary>Đưa các đối tượng về ByLayer (giữ nguyên kiểu nét DASHED* cho đường bẻ LINE trên 0-KAKOU).</summary>
         public static int DuaVeByLayer(Document doc, IEnumerable<long> handles)
         {
             if (doc == null || handles == null) return 0;
@@ -337,7 +326,6 @@ namespace ZwCadPlugin.CadServices
             return doi;
         }
 
-        /// <summary>Zoom tới vị trí lỗi và vẽ Cloud đỏ tạm quanh nó.</summary>
         public static void ZoomVaVeCloud(Document doc, (double MinX, double MinY, double MaxX, double MaxY) viTri, double coThamChieu = 120.0)
         {
             if (doc == null) return;
@@ -353,7 +341,6 @@ namespace ZwCadPlugin.CadServices
             CadViewService.ZoomToExtents(ext, 0.2);
         }
 
-        /// <summary>Trả về tập Bango đã có ít nhất 1 Curve trên layer 4-SHT nằm trong khung tấm.</summary>
         public static HashSet<string> TapBangoDaCoNetSht(Document doc, IList<PlateItem> plates)
         {
             var kq = new HashSet<string>(StringComparer.Ordinal);
@@ -385,7 +372,6 @@ namespace ZwCadPlugin.CadServices
             return kq;
         }
 
-        /// <summary>Đếm số handle còn tồn tại (chưa bị xoá) trên bản vẽ.</summary>
         public static int DemHandleConTonTai(Document doc, IEnumerable<string> handles)
         {
             if (doc == null || handles == null) return 0;

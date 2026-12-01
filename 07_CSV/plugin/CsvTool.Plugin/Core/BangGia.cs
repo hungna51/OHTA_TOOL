@@ -6,7 +6,6 @@ using System.Runtime.Serialization.Json;
 
 namespace CsvTool.Core
 {
-    /// <summary>Một dòng bảng giá theo vật liệu + độ dày (bảng BangGiaVL của price-calc).</summary>
     [DataContract]
     public sealed class DongBangGia
     {
@@ -14,7 +13,6 @@ namespace CsvTool.Core
         [DataMember] public double DoDay, DonGia, GiaUon, GiaCat, GiaMoLo, GiaTappu, GiaVat, TyTrong = 7.85;
     }
 
-    /// <summary>Công ty tính theo khối lượng (bảng CongTyDacBiet).</summary>
     [DataContract]
     public sealed class CongTyDacBiet
     {
@@ -22,20 +20,19 @@ namespace CsvTool.Core
         [DataMember] public bool SoSanhGiaThuong;
     }
 
-    /// <summary>Toàn bộ dữ liệu giá cần để tính. Repo public: chỉ có khuôn, không chứa giá thật.</summary>
     [DataContract]
     public sealed class BangGia
     {
         [DataMember] public DateTime CapNhat;
         [DataMember] public List<DongBangGia> Dong = new List<DongBangGia>();
-        [DataMember] public Dictionary<string, bool> CongTyUuDai = new Dictionary<string, bool>();        // tên → có ưu đãi
-        [DataMember] public Dictionary<string, string> TenNhat = new Dictionary<string, string>();        // tên → tên tiếng Nhật
+        [DataMember] public Dictionary<string, bool> CongTyUuDai = new Dictionary<string, bool>();
+        [DataMember] public Dictionary<string, string> TenNhat = new Dictionary<string, string>();
         [DataMember] public Dictionary<string, CongTyDacBiet> DacBiet = new Dictionary<string, CongTyDacBiet>();
-        [DataMember] public Dictionary<string, double> HeSoVL = new Dictionary<string, double>();         // "Ưu đãi SS", "Không ưu đãi SUS"...
-        [DataMember] public Dictionary<string, double> HeSoGiaCong = new Dictionary<string, double>();    // tên trên database: Pitchi, Nón, Nón lệch, Kakumaru, Kakumaru lệch
-        [DataMember] public List<double> PitchiTrongLuong = new List<double>(), PitchiChieuDai = new List<double>();   // theo thuTu
+        [DataMember] public Dictionary<string, double> HeSoVL = new Dictionary<string, double>();
+        [DataMember] public Dictionary<string, double> HeSoGiaCong = new Dictionary<string, double>();
+        [DataMember] public List<double> PitchiTrongLuong = new List<double>(), PitchiChieuDai = new List<double>();
         [DataMember] public List<double> HeSoCuon = new List<double>();
-        [DataMember] public double GiaToiThieu, BuToiDa;   // bảng CaiDatGia: 250 ¥ / 5 000 ¥; 0 = database chưa có (bản sao cũ)
+        [DataMember] public double GiaToiThieu, BuToiDa;
 
         public const string LoiThieuCaiDat = "Database chưa có cài đặt giá tối thiểu / bù tối đa (bảng CaiDatGia). Thêm trên web price-calc trước.";
 
@@ -53,7 +50,6 @@ namespace CsvTool.Core
         }
     }
 
-    /// <summary>Nơi lấy bảng giá. Trả null khi chưa cấu hình nguồn.</summary>
     public interface INguonBangGia
     {
         BangGia Doc();

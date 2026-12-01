@@ -1,5 +1,3 @@
-//! Port 1:1 `06_Teams/plugin/TeamsTool.Plugin/Core/TinhChinh.cs` (PhongTinhChinh): AI đối chiếu Ảnh 1 (bản vẽ gốc) với
-//! Ảnh 2 (hình phần mềm vừa vẽ) và tinh chỉnh file code Python riêng của tấm (`<bango>.py`, hàm `def ve_tam(nen):`).
 
 use crate::ai_schema::{anh_khoi, body_claude, khoi, kieu, obj, parse_claude_envelope, TokenUsage};
 use crate::plate_spec::TamAi;
@@ -98,7 +96,6 @@ const TU_CAM: [&str; 21] = [
     "socket", "shutil", "ctypes", "os.", "sys.", "pathlib", "urllib", "requests", "input(", "breakpoint(",
 ];
 
-/// Kiểm tra an toàn mã Python riêng của tấm trước khi lưu & chạy. None = được.
 pub fn kiem_ma_tam(ma: &str) -> Option<String> {
     if ma.trim().is_empty() {
         return Some("Mã Python trả về đang trống.".into());

@@ -22,10 +22,6 @@ using ZwCadPlugin.Views;
 
 namespace ZwCadPlugin
 {
-    /// <summary>
-    /// Lệnh KT (Kiểm tra kín hở &amp; thuộc tính ByLayer cho vùng quét chọn, đặt nút trong tab More).
-    /// Yêu cầu người dùng quét chọn đối tượng trên bản vẽ trước, rồi mở cửa sổ nổi độc lập (modeless), KHÔNG mở sang tab Guro.
-    /// </summary>
     public class KtCommands
     {
         private static KtWindow _win;

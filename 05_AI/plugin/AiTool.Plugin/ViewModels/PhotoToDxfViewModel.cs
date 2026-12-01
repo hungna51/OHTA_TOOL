@@ -136,10 +136,6 @@ namespace AiTool.ViewModels
         private void OnChanged([CallerMemberName] string p = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
     }
 
-    /// <summary>
-    /// ViewModel của cửa sổ nổi Photo to DXF: hàng chờ AI nối tiếp (chạy ngầm khi ẩn cửa sổ),
-    /// file code Python riêng của tấm (&lt;bango&gt;.py), AI kiểm &amp; tinh chỉnh 2 ảnh kèm Hoàn tác.
-    /// </summary>
     public sealed class PhotoToDxfViewModel : INotifyPropertyChanged
     {
         public static PhotoToDxfViewModel HienTai { get; private set; }
@@ -365,7 +361,6 @@ namespace AiTool.ViewModels
         private string _tinhChinhGoiY = "";
         public string TinhChinhGoiY { get => _tinhChinhGoiY; set => Dat(ref _tinhChinhGoiY, value ?? ""); }
 
-        // Khung nhap ghi chu inline truoc khi xep vao hang cho
         private bool _dangNhap;
         public bool DangNhap { get => _dangNhap; private set => Dat(ref _dangNhap, value); }
 
@@ -380,7 +375,6 @@ namespace AiTool.ViewModels
 
         private readonly List<MucHangChoCore> _choComposer = new List<MucHangChoCore>();
 
-        // Dong bo trang thai ve Tab AI Hub
         private bool _cuaSoDangMo;
         public bool CuaSoDangMo
         {
@@ -446,7 +440,6 @@ namespace AiTool.ViewModels
             MaPyNoiDung = _maPyGocDoc;
         }
 
-        // ----- Tiếp nhận ảnh / tệp vào Hàng chờ -----
 
         public void Dan()
         {
@@ -664,7 +657,6 @@ namespace AiTool.ViewModels
             CapNhatCheDoXem();
         }
 
-        // ----- Bộ chạy tuần tự Hàng chờ -----
 
         private void ChayKeTiep()
         {
@@ -775,12 +767,10 @@ namespace AiTool.ViewModels
             })));
         }
 
-        // ----- Các thao tác trực tiếp (không qua hàng chờ AI) -----
 
         private void ChayVeLai()
         {
             if (Chon == null || DangBanThuMuc(Chon.ThuMuc)) return;
-            // Nếu người dùng vừa chỉnh code Python trong khung thì lưu trước khi vẽ lại
             if (Chon.CoMaPy && !string.Equals(MaPyNoiDung, _maPyGocDoc, StringComparison.Ordinal))
             {
                 try
@@ -830,7 +820,6 @@ namespace AiTool.ViewModels
             })));
         }
 
-        /// <summary>Nạp danh sách lần thử (--thu-nhanh-ds), chọn lại thư mục chonLai (null = giữ lần đang chọn).</summary>
         public void NapDs(string chonLai = null, LanThu moi = null)
         {
             if (_dangNapDs && chonLai == null) return;
@@ -906,7 +895,6 @@ namespace AiTool.ViewModels
             try { _huyDangChay?.Cancel(); } catch (Exception) { }
         }
 
-        // ----- Tiện ích CAD / OS -----
 
         private void GuiLenh(string lenh)
         {
@@ -954,7 +942,6 @@ namespace AiTool.ViewModels
             catch (Exception) { }
         }
 
-        /// <summary>Ảnh nạp hẳn vào bộ nhớ (OnLoad) để không khoá tệp — xoá / vẽ lại được.</summary>
         private static ImageSource NapAnh(string f, int cao)
         {
             if (!File.Exists(f)) return null;

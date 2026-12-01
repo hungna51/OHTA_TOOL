@@ -36,7 +36,6 @@ pub fn ChatPane(don_id: String) -> Element {
         });
     }));
 
-    // kênh của danh sách đang xem (OHTA-日本) là chat chính, đứng đầu; kênh khác (OHTA-受注) nằm dưới, thu gọn được
     let kenh_chinh = (state.tab_cfg)().map(|t| t.kenh_id).unwrap_or_default();
     let mut col_list = (cols)();
     col_list.sort_by_key(|c| c.kenh.channel_id != kenh_chinh);
@@ -106,7 +105,6 @@ fn ChatColumn(
     let all_tags = (state.nguoi_tag)();
     let an_nv = ohta_teams_core::config::nhan_vien_an();
 
-    // Gợi ý @tag đơn giản ở cuối chuỗi đang gõ
     let cur_text = (text)();
     let goi_y: Vec<NguoiTag> = if let Some(at_pos) = cur_text.rfind('@') {
         let after = &cur_text[at_pos + 1..];
@@ -421,7 +419,6 @@ async fn tai_tat_ca_chuoi(
                         out.push(old[idx].clone());
                         continue;
                     }
-                    // Tải ảnh inline nền
                     for t in &tin {
                         for u in &t.anh {
                             if !(anh_cache)().contains_key(u) {

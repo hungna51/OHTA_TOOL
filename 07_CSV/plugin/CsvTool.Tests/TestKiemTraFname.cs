@@ -12,7 +12,6 @@ namespace CsvTool.Tests
         {
             Console.WriteLine("[KiemTraFname]");
             var cat = FnameCatalogData.Parse(new[] { "M,Loai,Z,T_list", "SS400,SS,SS-PL,3.2 6.0", "SPHC,SS,,2.3" });
-            // bảng TraV giả: SS400 6.0 góc 90 có V6 (denta 1.2) và V8 (1.5)
             List<TraVCandidate> TraV(string m, string t, double goc) => m == "SS400" && t == "6.0" && goc == 90
                 ? new List<TraVCandidate> { new TraVCandidate { FormattedText = "V=6-1.2(90°)", DieLabel = "V6" }, new TraVCandidate { FormattedText = "V=8-1.5(90°)", DieLabel = "V8" } }
                 : new List<TraVCandidate>();

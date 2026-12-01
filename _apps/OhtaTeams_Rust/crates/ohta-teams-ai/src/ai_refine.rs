@@ -38,7 +38,6 @@ pub struct KetQuaTinhChinh {
     pub nghi_van: Vec<String>,
 }
 
-/// Kiểm tra mã `<bango>.py` của một tấm trước khi lưu và chạy vẽ DXF.
 pub fn kiem_ma_tam(ma: &str) -> Result<(), String> {
     kiem_import_va_tu_cam_python(ma, "tinh_chinh")?;
     if !ma.contains("def ve(") {

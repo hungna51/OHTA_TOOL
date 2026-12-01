@@ -12,10 +12,6 @@ using OhtaTool.Plugin.Services;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Danh sách báo lỗi cho máy admin (tên máy trong tab admin của Sheet). Không modal: vừa xem vừa sửa trên CAD.
-    /// "Đã xử lý" chuyển dòng sang tab bug_done (zip đính kèm vào Thùng rác Drive, giữ ảnh + nhật ký).
-    /// </summary>
     public sealed class BugAdminWindow : Window
     {
         private static BugAdminWindow _open;
@@ -54,7 +50,6 @@ namespace OhtaTool.Plugin.Views
             _anh = MakeButton("🖼  Mở ảnh", () => OpenUrl(Selected?.Anh));
             _nhatKy = MakeButton("📄  Mở nhật ký", () => OpenUrl(Selected?.ChiTiet));
             _dinhKem = MakeButton("📦  Mở file đính kèm", () => OpenUrl(Selected?.DinhKem));
-            // File báo lỗi không chia sẻ công khai (ảnh có bản vẽ của khách) - ADR 0007
             foreach (Button b in new[] { _anh, _nhatKy, _dinhKem })
                 b.ToolTip = "Không chia sẻ công khai: mở bằng tài khoản Google chủ script, hoặc nhờ chủ script chia sẻ thư mục \"OHTA Bug Report\" cho email của bạn.";
             _xong = MakeButton("✓  Đã xử lý", ResolveAsync);
@@ -120,7 +115,6 @@ namespace OhtaTool.Plugin.Views
                 SetBusy(false, res.ok ? "Máy " + Environment.MachineName + " không có trong tab admin." : res.message);
                 return;
             }
-            // Chặn việc lên trước, trong cùng mức độ thì mới nhất trước (Apps Script đã trả mới nhất trước)
             _items = res.bugs.Select((b, i) => new { b, i })
                 .OrderBy(x => x.b.MucDo == "Chặn việc" ? 0 : 1).ThenBy(x => x.i)
                 .Select(x => x.b).ToList();
@@ -216,7 +210,6 @@ namespace OhtaTool.Plugin.Views
         private Button MakeButton(string text, Action onClick) =>
             MakeButton(text, () => { onClick(); return Task.CompletedTask; });
 
-        // async void trong handler: exception lọt ra sẽ làm sập CAD -> bắt hết ở đây
         private Button MakeButton(string text, Func<Task> onClick)
         {
             var b = new Button { Content = text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0) };

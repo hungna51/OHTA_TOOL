@@ -2,23 +2,13 @@ using System;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Bắt lỗi ở đầu lệnh và hỏi "Gửi báo lỗi?" (ADR 0007). Phần CAD/UI (chụp ảnh, hộp hỏi, form) gắn vào qua
-    /// Capture / AskUser / ShowForm khi OHTATOOL.dll nạp (BugCommands.WireGuard) — lõi không phụ thuộc CAD nên test được.
-    /// HỢP ĐỒNG phản chiếu với GROTOOL.dll: kiểu "OhtaTool.Plugin.Core.BugGuard", hàm tĩnh
-    /// ReportException(string, Exception) — đổi thì sửa cả 03_Guro/plugin/GroTool.Plugin/OhtaBugBridge.cs.
-    /// </summary>
     public static class BugGuard
     {
         public static Func<byte[]> Capture { get; set; }
-        /// <summary>(nguồn, tóm tắt lỗi) -> true nếu người dùng muốn gửi báo lỗi.</summary>
         public static Func<string, string, bool> AskUser { get; set; }
-        /// <summary>(tab/lệnh, tóm tắt lỗi, chi tiết lỗi, ảnh).</summary>
         public static Action<string, string, string, byte[]> ShowForm { get; set; }
-        /// <summary>In 1 dòng ra dòng lệnh CAD — luôn gọi, kể cả khi không hỏi (lỗi trùng / chưa gắn UI).</summary>
         public static Action<string> Notify { get; set; }
 
-        /// <summary>Chạy thân lệnh; exception thoát ra được ghi nhật ký + hỏi gửi báo lỗi, không ném tiếp.</summary>
         public static void Run(string lenh, Action body)
         {
             BugLog.Write(lenh, "bat dau");
@@ -51,11 +41,9 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // luồng báo lỗi không bao giờ được làm sập CAD
             }
         }
 
-        /// <summary>Lỗi thật từ *error* của lisp (đã lọc Esc/Cancel bên lisp).</summary>
         public static void ReportLispError(string nguon, string loi)
         {
             try
@@ -72,11 +60,11 @@ namespace OhtaTool.Plugin.Core
 
         private static void Ask(string nguon, string tomTat, string chiTiet)
         {
-            byte[] anh = Capture?.Invoke(); // chụp ngay lúc lỗi, trước khi hộp hỏi che màn hình
+            byte[] anh = Capture?.Invoke();
             if (AskUser == null)
                 return;
             bool gui;
-            BugDedup.InReport = true; // lỗi khác nổ ra trong lúc hộp hỏi đang mở thì không hỏi chồng
+            BugDedup.InReport = true;
             try
             {
                 gui = AskUser(nguon, tomTat);
@@ -89,7 +77,6 @@ namespace OhtaTool.Plugin.Core
                 ShowForm?.Invoke(nguon, tomTat, chiTiet, anh);
         }
 
-        /// <summary>Esc / huỷ của CAD: Runtime.Exception có ErrorStatus = UserBreak (đọc bằng phản chiếu, không cần DLL CAD).</summary>
         public static bool IsUserCancel(Exception ex)
         {
             try

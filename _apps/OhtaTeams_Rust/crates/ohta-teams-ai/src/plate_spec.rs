@@ -101,7 +101,6 @@ pub struct TamAi {
     pub slit_json: String,
     pub duong_tam_json: String,
     pub vung_json: String,
-    /// ô trống trên dòng tấm của tờ đặt hàng (注文書) để đặt ô mã -番号: {"tep","trang","x0","y0","x1","y1"} (tỉ lệ trang đang nhìn)
     pub vung_phieu_json: String,
     pub dim_khach_json: String,
     pub dinh_json: String,
@@ -798,7 +797,6 @@ pub fn doc_phan_hoi_doc(json_str: &str, ten_tep: &str) -> PhanHoiDoc {
     kq
 }
 
-// ---------- Bước 2: Đọc kỹ ảnh cắt & Chọn mẫu (PhongPhongTo) ----------
 
 pub const LOI_DAN_PHONG_TO: &str = r#"Bạn là kỹ sư triển khai kim loại tấm của OHTA. Đầu vào: ẢNH PHÓNG TO vùng MỘT tấm cắt từ bản vẽ khách và dữ liệu lượt đọc cả trang.
 Đọc KỸ ảnh và trả lại bản ĐÚNG của các ô dưới đây (giữ giá trị đầu vào nếu ảnh không cho thấy khác):

@@ -18,7 +18,6 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.ViewModels
 {
-    /// <summary>ViewModel cho cửa sổ nổi lệnh KT (Kiểm tra kín hở &amp; thuộc tính nét cắt theo vùng chọn).</summary>
     public sealed class KtViewModel : INotifyPropertyChanged
     {
         private readonly Dictionary<Document, List<long>> _tapChonTheoBanVe = new Dictionary<Document, List<long>>();

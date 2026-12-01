@@ -1,6 +1,3 @@
-//! Trợ lý trong app: chạy Claude Code (`claude -p … --output-format stream-json`) ở thư mục OHTA_TOOL để nó dùng
-//! skill + `cli-anything-ohta-teams` giao / phân đơn, chỉnh ngày. Hai bước: lượt thường chạy với OHTA_CHI_XEM=1
-//! (CLI từ chối mọi lệnh sửa) và AI trả khối ```ke_hoach; người dùng bấm "Thực hiện" thì lượt sau mới được sửa.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -9,15 +6,12 @@ use std::sync::Mutex;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-/// Các cuộc đang được yêu cầu dừng (khoá: "" = Trợ lý, còn lại = mã đơn).
 static DUNG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// Dừng lượt đang chạy của một cuộc.
 pub fn dung(khoa: &str) {
     DUNG.lock().unwrap_or_else(|e| e.into_inner()).push(khoa.to_string());
 }
 
-/// Lấy (và xoá) yêu cầu dừng của một cuộc.
 fn lay_dung(khoa: &str) -> bool {
     let mut d = DUNG.lock().unwrap_or_else(|e| e.into_inner());
     let co = d.iter().any(|x| x == khoa);
@@ -28,12 +22,9 @@ fn lay_dung(khoa: &str) -> bool {
 #[derive(Clone, PartialEq, Debug)]
 pub struct LenhChan {
     pub mo_ta: String,
-    /// Quy tắc cho phép đúng lệnh này; None = không duyệt từ app được.
     pub quy_tac: Option<String>,
 }
 
-/// Quy tắc --allowedTools cho ĐÚNG một lệnh. Lệnh có `*`, ngoặc tròn hay `:` cuối có nghĩa riêng trong quy tắc (có thể
-/// thành cho phép cả họ lệnh) nên không cho duyệt.
 fn lenh_chan(ten: &str, dau_vao: &Value) -> LenhChan {
     let Some(l) = dau_vao["command"].as_str().filter(|_| matches!(ten, "Bash" | "PowerShell")) else {
         let tep = dau_vao["file_path"].as_str().or_else(|| dau_vao["skill"].as_str()).unwrap_or("");
@@ -44,23 +35,15 @@ fn lenh_chan(ten: &str, dau_vao: &Value) -> LenhChan {
 }
 
 pub enum SuKien {
-    /// mã phiên Claude Code để nối tiếp cuộc chat
     Phien(String),
-    /// một đoạn trả lời của AI
     Chu(String),
-    /// AI đang chạy lệnh / công cụ
     Buoc(String),
-    /// lệnh / công cụ Claude Code không cho chạy trong lượt (app chạy không có hộp duyệt)
     BiChan(Vec<LenhChan>),
-    /// lệnh gửi lên Teams chờ người dùng duyệt: (mã, mô tả)
     ChoGui(String, String),
-    /// số token cuộc chat đang mang
     Token(u64),
-    /// kết thúc lượt; true = lỗi
     Xong(String, bool),
 }
 
-/// Một dòng stream-json của Claude Code → các sự kiện cho giao diện.
 pub fn doc_dong(dong: &str) -> Vec<SuKien> {
     let Ok(v) = serde_json::from_str::<Value>(dong.trim()) else { return Vec::new() };
     let mut kq = Vec::new();
@@ -70,7 +53,6 @@ pub fn doc_dong(dong: &str) -> Vec<SuKien> {
                 kq.push(SuKien::Phien(s.to_string()));
             }
         }
-        // kết quả công cụ: chỉ tìm dấu xin duyệt gửi của CLI
         "user" => {
             for c in v["message"]["content"].as_array().into_iter().flatten().filter(|c| c["type"] == "tool_result") {
                 let chu = match &c["content"] {
@@ -128,12 +110,10 @@ pub fn doc_dong(dong: &str) -> Vec<SuKien> {
     kq
 }
 
-/// Thư mục tạm chứa ảnh người dùng dán / chọn để gửi cho trợ lý (Claude Code được đọc thư mục này).
 pub fn thu_muc_anh() -> std::path::PathBuf {
     std::env::temp_dir().join("OHTA_TOOL").join("tro_ly")
 }
 
-/// Lưu ảnh dán (data URL "data:image/png;base64,…") ra tệp; trả đường dẫn.
 pub fn luu_anh_dan(data_url: &str) -> Option<std::path::PathBuf> {
     use base64::Engine as _;
     let (dau, b64) = data_url.split_once("base64,")?;
@@ -151,7 +131,6 @@ pub fn luu_anh_dan(data_url: &str) -> Option<std::path::PathBuf> {
     Some(f)
 }
 
-/// Skill trong OHTA_TOOL\.claude\skills: (tên, mô tả ngắn) — để chọn bằng nút "/".
 pub fn ds_skill(goc_ohta: &Path) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::fs::read_dir(goc_ohta.join(".claude").join("skills"))
         .into_iter()
@@ -172,20 +151,14 @@ pub fn ds_skill(goc_ohta: &Path) -> Vec<(String, String)> {
     v
 }
 
-/// Có kế hoạch chờ xác nhận trong câu trả lời không.
-/// AI đôi khi viết kế hoạch thành câu ("bấm ✅ Thực hiện…") mà quên khối ke_hoach → nhận cả hai.
 pub fn co_ke_hoach(chu: &str) -> bool {
     chu.contains("```ke_hoach") || chu.contains("Thực hiện")
 }
 
-/// Chế độ quyền của trợ lý.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CheDo {
-    /// chỉ xem + đưa kế hoạch, sửa khi người dùng bấm Thực hiện (CLI ép bằng OHTA_CHI_XEM)
     HoiTruoc,
-    /// chỉ trả lời / lên kế hoạch, không sửa gì (permission-mode plan)
     KeHoach,
-    /// Claude Code tự quyết từng lệnh (permission-mode auto) — dùng được các skill ohta-* (vẽ, CAP, gửi)
     TuDong,
 }
 
@@ -206,28 +179,18 @@ impl CheDo {
     }
 }
 
-/// Tuỳ chọn của một lượt.
 pub struct TuyChon<'a> {
-    /// cuộc nào ("" = Trợ lý, còn lại = mã đơn)
     pub khoa: &'a str,
-    /// thư mục đơn của hội thoại đơn
     pub thu_muc: Option<&'a Path>,
-    /// "<mã>:<số>" của lệnh gửi người dùng vừa duyệt
     pub cho_gui: Option<&'a str>,
     pub phien: Option<&'a str>,
-    /// người dùng đã bấm Thực hiện (chế độ Hỏi trước)
     pub cho_sua: bool,
     pub che_do: CheDo,
-    /// "opus" / "sonnet" / "haiku"
     pub model: &'a str,
-    /// low … max
     pub effort: &'a str,
-    /// quy tắc người dùng vừa bấm cho phép (đúng các lệnh bị chặn ở lượt trước)
     pub cho_phep: &'a [String],
 }
 
-/// Lệnh Trợ lý được chạy ở chế độ Hỏi trước: chỉ CLI của app, gọi tên trần hoặc đường dẫn đầy đủ của exe cạnh app
-/// (skill ghi đường dẫn đầy đủ), qua Bash hoặc PowerShell.
 fn lenh_cho_phep(bin: &Path) -> Vec<String> {
     let mut v = Vec::new();
     for t in ["cli-anything-ohta-teams", "cli-anything-ohta-teams.exe"] {
@@ -243,7 +206,6 @@ fn lenh_cho_phep(bin: &Path) -> Vec<String> {
     v
 }
 
-/// Chế độ Tự động: chỉ giao đơn và lệnh xem được chạy sẵn. Sửa cột, gửi tin, gửi đơn vẫn qua bộ xét của Claude Code.
 fn lenh_tu_dong() -> Vec<String> {
     let mut v = Vec::new();
     for t in ["cli-anything-ohta-teams", "cli-anything-ohta-teams.exe"] {
@@ -256,7 +218,6 @@ fn lenh_tu_dong() -> Vec<String> {
     v
 }
 
-/// Chạy một lượt Claude Code ở thư mục OHTA_TOOL.
 pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str, mut bao: impl FnMut(SuKien)) -> Result<(), String> {
     let claude = ohta_teams_ai::llm_client::tim_cli("claude").ok_or("Không tìm thấy Claude Code (lệnh claude) trên máy này.")?;
     let bin = std::env::current_exe().ok().and_then(|p| p.parent().map(|x| x.to_path_buf())).unwrap_or_default();
@@ -266,7 +227,6 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
         .env("PATH", path)
         .args(["-p", prompt, "--output-format", "stream-json", "--verbose", "--append-system-prompt", he_thong])
         .args(["--model", tc.model, "--effort", tc.effort])
-        // ảnh người dùng dán nằm ngoài OHTA_TOOL → cho Claude Code đọc thư mục đó
         .arg("--add-dir")
         .arg(thu_muc_anh())
         .stdin(Stdio::null())
@@ -276,7 +236,6 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
     if let Some(t) = tc.thu_muc {
         cmd.arg("--add-dir").arg(t);
     }
-    // gửi lên Teams luôn phải bấm duyệt, ở mọi chế độ
     cmd.env(crate::duyet_gui::CHAN, "1").env_remove(crate::duyet_gui::CHO);
     if let Some(c) = tc.cho_gui {
         cmd.env(crate::duyet_gui::CHO, c);
@@ -292,15 +251,12 @@ pub async fn chay(goc_ohta: &Path, prompt: &str, tc: TuyChon<'_>, he_thong: &str
             cmd.args(["--permission-mode", "plan"]);
         }
         CheDo::TuDong => {
-            // Haiku không có chế độ auto: Claude Code lặng lẽ về "default", lệnh nào cũng đòi duyệt → cấp sẵn giao đơn và lệnh xem
             cmd.args(["--permission-mode", "auto"]).arg("--allowedTools").args(lenh_tu_dong()).args(tc.cho_phep);
         }
     }
-    // chỉ chế độ Tự động, hoặc Hỏi trước sau khi bấm Thực hiện, mới được sửa dữ liệu qua CLI
     if tc.che_do == CheDo::TuDong || (tc.che_do == CheDo::HoiTruoc && tc.cho_sua) {
         cmd.env_remove("OHTA_CHI_XEM");
     } else {
-        // "giao": chỉ xem nhưng giao đơn (orders assign) được chạy ngay
         cmd.env("OHTA_CHI_XEM", if tc.che_do == CheDo::HoiTruoc { "giao" } else { "1" });
     }
     #[cfg(windows)]
@@ -359,7 +315,7 @@ mod tests {
             {"tool_name":"Bash","tool_input":{"command":"rm *"}},{"tool_name":"Write","tool_input":{"file_path":"C:/x.txt"}}]}"#;
         let ds = doc_dong(&r.replace('\n', ""));
         let [SuKien::BiChan(c), SuKien::Xong(..)] = &ds[..] else { panic!() };
-        assert_eq!(c.len(), 3); // lệnh thử lại hai lần chỉ hiện một
+        assert_eq!(c.len(), 3);
         assert_eq!(c[0].quy_tac.as_deref(), Some(r#"Bash(a edit 1 --set "N=x")"#));
         assert_eq!((c[1].quy_tac.clone(), c[2].quy_tac.clone(), c[2].mo_ta.as_str()), (None, None, "Write C:/x.txt"));
     }
@@ -368,7 +324,7 @@ mod tests {
     fn doc_luong_stream_json() {
         assert!(!lay_dung("a"));
         dung("a");
-        assert!(!lay_dung("b") && lay_dung("a") && !lay_dung("a")); // dừng đúng cuộc, một lần
+        assert!(!lay_dung("b") && lay_dung("a") && !lay_dung("a"));
         let ds = doc_dong(r#"{"type":"system","subtype":"init","session_id":"abc"}"#);
         assert!(matches!(&ds[..], [SuKien::Phien(s)] if s == "abc"));
         let ds = doc_dong(r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Xem đơn"},{"type":"tool_use","name":"Bash","input":{"command":"cli-anything-ohta-teams --json orders list"}}]}}"#);

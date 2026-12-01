@@ -26,8 +26,6 @@ pub mod unfold;
 
 use std::path::{Path, PathBuf};
 
-/// Tiến trình con không mở cửa sổ console (CREATE_NO_WINDOW). Ứng dụng giao diện gọi Python / CLI mà thiếu cờ này
-/// thì mỗi lần gọi Windows bật một cửa sổ đen và cướp focus.
 pub fn lenh_an(exe: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     let mut c = std::process::Command::new(exe);
     #[cfg(windows)]
@@ -38,12 +36,10 @@ pub fn lenh_an(exe: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     c
 }
 
-/// Tên các thư mục con chuẩn trong hồ sơ AI của một đơn (`<thư mục đơn>\ai\...`).
 pub const THU_MUC_AI_GOC: &str = "ai\\goc";
 pub const THU_MUC_AI_HO_SO: &str = "ai\\ho_so";
 pub const THU_MUC_AI_BAN_VE: &str = "ai\\ban_ve";
 
-/// Tìm thư mục script Python vẽ DXF (`_apps/OhtaTeams/ve_dxf`) đi ngược từ thư mục hiện tại / exe.
 pub fn tim_thu_muc_ve_dxf(bat_dau: &Path) -> Option<PathBuf> {
     let mut cur = Some(bat_dau);
     while let Some(dir) = cur {

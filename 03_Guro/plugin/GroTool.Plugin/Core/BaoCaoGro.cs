@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Một dòng tóm tắt có dấu ✓ (đạt) hoặc ⚠ (cần xem) trên tab Thông Tin.</summary>
     public sealed class DongTomTat
     {
         public DongTomTat(string nhan, string giaTri, bool dat)
@@ -21,7 +20,6 @@ namespace ZwCadPlugin.Core
         public bool Dat { get; }
     }
 
-    /// <summary>Một nhóm nét còn nằm trên layer gốc (chưa đổi) — dòng cam có nút Zoom.</summary>
     public sealed class NhomNetChuaDoi
     {
         public NhomNetChuaDoi(string linetype, int soLuong)
@@ -37,27 +35,20 @@ namespace ZwCadPlugin.Core
 
     public enum LoaiCanhBao { Khac, CoDon, KhongHinh, TrungSoLuong, LoiT, LoiQ, LoiCsv, MatTam, ConSot, GhiChuMoi, XuLySht }
 
-    /// <summary>Một khối cảnh báo / lỗi của báo cáo (tiêu đề + các dòng chi tiết, đã dịch).</summary>
     public sealed class KhoiCanhBao
     {
         public string TieuDe { get; set; }
         public List<string> ChiTiet { get; } = new List<string>();
         public LoaiCanhBao Loai { get; set; }
-        /// <summary>true = lỗi phải xử lý (đỏ); false = cảnh báo (cam).</summary>
         public bool LaLoi { get; set; }
-        /// <summary>Khối nói về tấm cụ thể -> có nút mở danh sách tấm lỗi.</summary>
         public bool CoNutDanhSach => Loai == LoaiCanhBao.CoDon || Loai == LoaiCanhBao.KhongHinh || Loai == LoaiCanhBao.XuLySht;
-        /// <summary>Mục 134: handle các đối tượng cụ thể của khối (vd đối tượng còn sót khi xếp cụm).</summary>
         public List<string> Handles { get; } = new List<string>();
-        /// <summary>Có handle -> nút "Chọn &amp; Zoom" tới các đối tượng đó.</summary>
         public bool CoNutChonZoom => Handles.Count > 0;
-        /// <summary>Mục 160: khối "ghi chú tiếng Nhật mới" -> nút mở Từ điển ghi chú.</summary>
         public bool CoNutTuDien => Loai == LoaiCanhBao.GhiChuMoi;
         public string ChiTietGop => string.Join(Environment.NewLine, ChiTiet);
         public bool CoChiTiet => ChiTiet.Count > 0;
     }
 
-    /// <summary>Kết quả xử lý nét của lệnh GRO (khối "--- THONG BAO XU LY NET").</summary>
     public sealed class KetQuaXuLyNet
     {
         public string Layer { get; set; }
@@ -66,18 +57,11 @@ namespace ZwCadPlugin.Core
         public int Sunpou { get; set; }
         public int ConLai { get; set; }
         public bool DaDoiHet { get; set; }
-        /// <summary>Layer gốc không có đối tượng nào trong các khung bao.</summary>
         public bool KhongTimThay { get; set; }
         public List<NhomNetChuaDoi> Nhom { get; } = new List<NhomNetChuaDoi>();
         public int DaDoi => Kakou + Kegaki + Sunpou;
     }
 
-    /// <summary>
-    /// Đọc báo cáo cuối lệnh GRO (chuỗi ASCII lisp ghép — mục 105) thành dữ liệu có cấu trúc
-    /// cho tab Thông Tin dạng bảng điều khiển (mục 108). Lisp vẫn gửi CHỮ (dùng chung cho
-    /// dòng lệnh và alert dự phòng); ở đây chỉ nhận lại đúng các mẫu câu lisp đã ghi.
-    /// Không nhận ra dòng tổng "N ghi chu -> M tam" -> DocDuoc = false, tab hiện dạng dòng chữ.
-    /// </summary>
     public sealed class BaoCaoGro
     {
         public int? SoGhiChu { get; private set; }
@@ -160,8 +144,6 @@ namespace ZwCadPlugin.Core
             foreach (string dongGoc in baoCao.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
             {
                 string s = dongGoc.Trim();
-                // Dòng trống KHÔNG đóng khối: khối lỗi CSV có dòng trống ở giữa. Khối chỉ đóng
-                // khi gặp khối mới hoặc một dòng tóm tắt nhận ra được.
                 if (s.Length == 0) continue;
 
                 if (kq.DocDongTomTat(s))
@@ -183,12 +165,10 @@ namespace ZwCadPlugin.Core
                 }
 
                 if (khoi != null) khoi.ChiTiet.Add(ThongTinGro.Dich(s));
-                // Dòng lạ ngoài mọi khối: bỏ qua (vẫn xem được nguyên văn qua nút Sao chép).
             }
             return kq;
         }
 
-        /// <summary>Nhận một dòng tóm tắt (số liệu). true nếu đã nhận.</summary>
         private bool DocDongTomTat(string s)
         {
             Match m;
@@ -235,7 +215,6 @@ namespace ZwCadPlugin.Core
                 });
                 return true;
             }
-            // Mục 134: danh sách handle đối tượng còn sót -> gắn vào khối "còn sót" vừa tạo
             if ((m = RSotHandle.Match(s)).Success)
             {
                 var khoiSot = CanhBao.LastOrDefault(k => k.Loai == LoaiCanhBao.ConSot);
@@ -265,7 +244,6 @@ namespace ZwCadPlugin.Core
                 SoMkDeKegaki = So(m.Groups[4]);
                 return true;
             }
-            // Mục 117: đè ケガキ = cảnh báo cam; chưa đặt được = LỖI đỏ (người dùng phải move tay)
             if ((m = RMkDeKegaki.Match(s)).Success || (m = RMkChuaDat.Match(s)).Success)
             {
                 bool chua = m.Groups[0].Value.Contains("move thu cong");
@@ -343,9 +321,7 @@ namespace ZwCadPlugin.Core
         }
 
 
-        // ---------------- Dữ liệu dựng sẵn cho giao diện ----------------
 
-        /// <summary>Nhóm "Ghi chú trên tấm": bango, mã khắc, F-name, đánh số — đạt khi khớp số tấm.</summary>
         public List<DongTomTat> DongGhiChu()
         {
             var ds = new List<DongTomTat>();
@@ -393,7 +369,6 @@ namespace ZwCadPlugin.Core
             return ds;
         }
 
-        /// <summary>Ba dòng đổi layer (đều là "đạt"); nhóm chưa đổi đi riêng ở Net.Nhom.</summary>
         public List<DongTomTat> DongNetDaDoi()
         {
             var ds = new List<DongTomTat>();
@@ -407,11 +382,6 @@ namespace ZwCadPlugin.Core
         public string NhanCsv => CsvLoi ? "CSV — GHI THẤT BẠI"
                                : "CSV ghi đè" + (CsvCu > 0 ? " (xoá " + CsvCu + " dòng cũ)" : "");
 
-        /// <summary>"…\OneDrive - OFT\Desktop\test.csv": chỉ giữ 3 đoạn cuối của đường dẫn.</summary>
-        /// <summary>
-        /// Gộp các nhóm của tab Nét Chưa Đổi (tách theo linetype + màu) thành nhóm theo linetype
-        /// cho tab Thông Tin — mục 113. Nhóm 0 đối tượng bị bỏ; nhiều nét nhất đứng trước.
-        /// </summary>
         public static List<NhomNetChuaDoi> GopNhomNet(IEnumerable<KeyValuePair<string, int>> nhom)
         {
             if (nhom == null) return new List<NhomNetChuaDoi>();
@@ -423,16 +393,8 @@ namespace ZwCadPlugin.Core
                        .ToList();
         }
 
-        /// <summary>
-        /// Khối cảnh báo còn hiện khi đã có số liệu SỐNG của tab Danh Sách Tấm: bỏ khối hình cô đơn /
-        /// không thấy hình cắt của báo cáo (đã chụp lúc chạy GRO) vì dòng sống thay thế — mục 113.
-        /// </summary>
         public List<KhoiCanhBao> CanhBaoKhiCoTamSong() => CanhBao.Where(k => !k.CoNutDanhSach).ToList();
 
-        /// <summary>
-        /// Mục 160: khối cảnh báo SỐNG "ghi chú tiếng Nhật mới" — gom các đoạn tiếng Nhật còn sót
-        /// trong ghi chú ĐÃ DỊCH của mọi tấm (chưa có trong từ điển), mỗi đoạn kèm bango. null nếu không có.
-        /// </summary>
         public static KhoiCanhBao KhoiGhiChuMoi(IEnumerable<KeyValuePair<string, string>> bangoVaGhiChu)
         {
             var bango = new Dictionary<string, List<string>>();
@@ -459,9 +421,6 @@ namespace ZwCadPlugin.Core
             return khoi;
         }
 
-        /// <summary>
-        /// Khối cảnh báo SỐNG cho các tấm cần xử lý đổi nét sang 4-SHT (ghi chú có "xử lý SHT").
-        /// </summary>
         public static KhoiCanhBao KhoiCanhBaoSht(IEnumerable<KeyValuePair<string, string>> bangoVaGhiChu)
         {
             if (bangoVaGhiChu == null) return null;

@@ -9,10 +9,6 @@ namespace CsvTool.Tests
 {
     internal static partial class Program
     {
-        /// <summary>
-        /// Test vàng: đọc &lt;đơn&gt;-s.dxf của đơn thật trong OneDrive\xxxxx (KHÔNG chép vào repo public),
-        /// phân tích bằng C# rồi so từng byte với &lt;đơn&gt;.csv 35 cột do lisp xuất. Máy không có thư mục → bỏ qua.
-        /// </summary>
         private static void TestVang()
         {
             Console.WriteLine("[Vang - 3 don mau]");
@@ -47,12 +43,9 @@ namespace CsvTool.Tests
                 string khop = null, khacDau = null;
                 foreach (KieuSapXep kieu in new[] { KieuSapXep.TraiSangPhai, KieuSapXep.TrenXuongDuoi, KieuSapXep.ChuCai })
                 {
-                    // file mẫu là CSV lisp 35 cột: so với bản đã chuyển sang 34 cột; mã gia công so theo cách lisp (m(pitchi) → m)
                     var ra = new[] { CsvXuat.TieuDe34 }.Concat(CsvXuat.SapXep(tam, kieu).Select(x => NhuLisp(CsvXuat.Dong34(x)))).ToArray();
                     mau = CsvXuat.ChuyenDataCu(string.Join("\r\n", mauGoc), null).Select(NhuLisp).ToArray();
                     if (ra.SequenceEqual(mau)) { khop = kieu.ToString(); break; }
-                    // 125953: DXF ghi "T=6.0" nhưng lisp đã xuất "6" — F-name bị chuẩn hoá lại sau khi xuất CSV
-                    // (DXF lưu sau CSV 2 giây). Chỉ cột Độ dày được phép lệch dạng số, mọi cột khác phải khớp.
                     if (ra.Length == mau.Length && ra.Zip(mau, CungTruDoDay).All(x => x)) { khop = kieu + " (do day lech dang so)"; break; }
                     if (khacDau == null)
                     {
@@ -71,7 +64,7 @@ namespace CsvTool.Tests
             if (dong == CsvXuat.TieuDe34) return dong;
             var o = CsvXuat.TachO(dong);
             o[12] = PhanTichKhung.ChuanHoaGiaCong(o[12]);
-            o[o.Count - 1] = "0";   // lisp không có cột giá tay
+            o[o.Count - 1] = "0";
             return string.Join(",", o.Select(CsvXuat.O));
         }
 

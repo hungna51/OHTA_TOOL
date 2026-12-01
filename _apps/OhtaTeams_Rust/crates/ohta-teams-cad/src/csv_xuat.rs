@@ -1,5 +1,3 @@
-//! Port 1:1 `CsvXuat` + phần ghép / kiểm của `PhanTichKhung` (07_CSV): data\<đơn>-data.csv (34 cột, chung với
-//! web price-calc) và <đơn>.csv (10 cột gửi nhà máy). UTF-8 BOM, CRLF sau mọi dòng.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -12,19 +10,16 @@ pub const TIEU_DE10: &str = "エクスポート用,数量,材質,板厚,noと安
 pub const TIEU_DE34: &str = "Ten tam,Vat lieu,Do day,X (mm),Y (mm),So luong,Lo nho,Lo lon,Lo Tappu,Lo Sara,Pitchi - So lan,Pitchi - Chieu dai (mm),Loai gia cong,Vat (mm),Be1 - So duong,Be1 - Dai (mm),Be2 - So duong,Be2 - Dai (mm),Be3 - So duong,Be3 - Dai (mm),Be4 - So duong,Be4 - Dai (mm),Be5 - So duong,Be5 - Dai (mm),Be6 - So duong,Be6 - Dai (mm),Be7 - So duong,Be7 - Dai (mm),Be8 - So duong,Be8 - Dai (mm),Che do tinh,Gia bao gia,Tien vat lieu(nhap san),Gia tay";
 pub const TIEU_DE35: &str = "Ten tam,Vat lieu,Do day,X (mm),Y (mm),So luong,Lo nho,Lo lon,Lo Tappu,Lo Sara,Pitchi - So lan,Pitchi - Chieu dai (mm),Loai gia cong,Loai cuon,Vat (mm),Be1 - So duong,Be1 - Dai (mm),Be2 - So duong,Be2 - Dai (mm),Be3 - So duong,Be3 - Dai (mm),Be4 - So duong,Be4 - Dai (mm),Be5 - So duong,Be5 - Dai (mm),Be6 - So duong,Be6 - Dai (mm),Be7 - So duong,Be7 - Dai (mm),Be8 - So duong,Be8 - Dai (mm),Che do tinh,Gia bao gia,Tien vat lieu(nhap san),Uu dai(%)";
 
-/// Tên loại pitchi (TinhGia.DsLoaiPitchi) và mã trong m(...) cùng thứ tự.
 pub const DS_LOAI_PITCHI: [&str; 5] = ["Pitchi", "Non", "NonLech", "Kakumaru", "KakumaruLech"];
 pub const MA_PITCHI: [&str; 5] = ["pitchi", "non", "nonlech", "kakumaru", "kakumarulech"];
 pub const GIA_CUON_CA_HINH: f64 = 12000.0;
 
-/// Một tấm đủ dữ liệu để ghi CSV (TamXuat + Tt của C#).
 #[derive(Debug, Clone)]
 pub struct Tam {
     pub khung: TamXuat,
     pub tt: ThongTinTam,
 }
 
-/// CSV--csv-field: bọc nháy kép khi có dấu phẩy hoặc nháy.
 pub fn o(s: &str) -> String {
     if s.contains(',') || s.contains('"') {
         format!("\"{}\"", s.replace('"', "\"\""))
@@ -33,7 +28,6 @@ pub fn o(s: &str) -> String {
     }
 }
 
-/// Mã cột 曲げ: 1 loại → mã của nó, từ 2 loại → "*", không có → "".
 pub fn ma_mage(loai: &str) -> String {
     let mut ma: Vec<&str> = Vec::new();
     for p in loai.split(',') {
@@ -58,7 +52,6 @@ pub fn ma_mage(loai: &str) -> String {
     }
 }
 
-/// TachMa: tách mã, bỏ trống, bỏ trùng (không phân biệt hoa thường, giữ cái đầu).
 pub fn tach_ma(gc: &str) -> Vec<String> {
     let mut kq: Vec<String> = Vec::new();
     for x in gc.split(',').map(str::trim).filter(|x| !x.is_empty()) {
@@ -77,7 +70,6 @@ pub fn co_pitchi(gc: &str) -> bool {
     tach_ma(gc).iter().any(|x| la_ma_pitchi(x))
 }
 
-/// m(non) → "Non"; không có hoặc lạ → "Pitchi".
 pub fn loai_pitchi_cua(gc: &str) -> &'static str {
     let i = tach_ma(gc)
         .into_iter()
@@ -90,14 +82,12 @@ pub fn loai_pitchi_cua(gc: &str) -> &'static str {
     DS_LOAI_PITCHI[i]
 }
 
-/// Đặt loại pitchi: thay mã m(...) đang có, chưa có thì thêm sau "m".
 pub fn dat_loai_pitchi(gc: &str, loai: &str) -> String {
     let ma = format!("m({})", MA_PITCHI[DS_LOAI_PITCHI.iter().position(|x| *x == loai).unwrap_or(0)]);
     let mut ds = tach_ma(gc);
     match ds.iter().position(|x| la_ma_pitchi(x)) {
         Some(i) => ds[i] = ma,
         None => {
-            // FindIndex("m") + 1: không có "m" → chèn đầu
             let i = ds.iter().position(|x| x.eq_ignore_ascii_case("m")).map_or(0, |i| i + 1);
             ds.insert(i, ma);
         }
@@ -105,7 +95,6 @@ pub fn dat_loai_pitchi(gc: &str, loai: &str) -> String {
     ds.join(", ")
 }
 
-/// Cuộn chọn tay: 0 bỏ r1 / r2, 1 → r1, 2 → r2.
 pub fn dat_cuon(gc: &str, cuon: u8) -> String {
     let mut ds: Vec<String> = tach_ma(gc).into_iter().filter(|x| !x.eq_ignore_ascii_case("r1") && !x.eq_ignore_ascii_case("r2")).collect();
     match cuon {
@@ -143,7 +132,6 @@ fn duoi_dong(tt: &ThongTinTam) -> String {
     v.join(",")
 }
 
-/// Dong34: X, Y ghi thẳng như dimcsv.
 pub fn dong34(t: &Tam) -> String {
     let k = &t.khung;
     format!("{},{},{},{},{},{},{}", o(&k.n), o(&k.m), o(&k.t), k.x, k.y, o(&k.q), duoi_dong(&t.tt))
@@ -171,7 +159,6 @@ impl KieuSapXep {
     }
 }
 
-/// SapXep: OrderBy của .NET là sắp xếp ổn định.
 pub fn sap_xep(mut ds: Vec<Tam>, k: KieuSapXep) -> Vec<Tam> {
     match k {
         KieuSapXep::TrenXuongDuoi => ds.sort_by(|a, b| b.khung.diem_y.total_cmp(&a.khung.diem_y)),
@@ -189,7 +176,6 @@ pub fn sap_xep(mut ds: Vec<Tam>, k: KieuSapXep) -> Vec<Tam> {
     ds
 }
 
-/// compare-fname của lisp.
 fn truoc_ten(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.to_uppercase().chars().collect(), b.to_uppercase().chars().collect());
     let mut k = 0;
@@ -237,15 +223,12 @@ fn so_dau(s: &str) -> f64 {
     c[..i].iter().collect::<String>().parse().unwrap_or(0.0)
 }
 
-/// Tên N trùng đầu tiên.
 pub fn ten_trung<'a>(ds: impl IntoIterator<Item = &'a Tam>) -> Option<String> {
     let mut thay = std::collections::HashSet::new();
     ds.into_iter().find(|t| !thay.insert(t.khung.n.clone())).map(|t| t.khung.n.clone())
 }
 
-// ---------- Đọc data ----------
 
-/// TachO: tách 1 dòng CSV, ô có nháy kép giữ nguyên dấu phẩy bên trong.
 pub fn tach_o(dong: &str) -> Vec<String> {
     let c: Vec<char> = dong.chars().collect();
     let (mut kq, mut sb, mut nhay) = (Vec::new(), String::new(), false);
@@ -274,7 +257,6 @@ pub fn tach_o(dong: &str) -> Vec<String> {
     kq
 }
 
-/// atoi của AutoLISP: dấu + chữ số ở đầu chuỗi, không có → 0.
 pub fn atoi(s: &str) -> i32 {
     let t = s.trim_start();
     let mut n = String::new();
@@ -288,7 +270,6 @@ pub fn atoi(s: &str) -> i32 {
     n.parse().unwrap_or(0)
 }
 
-/// Phần của -gia.json cũ cần để chuyển dòng data 35 cột.
 #[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
 pub struct GiaTam {
     #[serde(rename = "TuDong", default, skip_serializing_if = "std::ops::Not::not")]
@@ -305,7 +286,6 @@ fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
-/// data\<đơn>-gia.json.
 #[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
 pub struct GiaDon {
     #[serde(rename = "CongTy", default)]
@@ -319,7 +299,6 @@ pub struct GiaDon {
 }
 
 impl GiaDon {
-    /// Chưa có file → đơn trống; hỏng → lỗi (để không ghi đè mất giá tay).
     pub fn doc_file(f: &Path) -> Result<Self, String> {
         if !f.is_file() {
             return Ok(Self::default());
@@ -340,7 +319,6 @@ fn dong_data(noi_dung: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// DocData: data\<đơn>-data.csv → thông tin tấm theo tên N (đọc được cả dạng cũ 35 cột).
 pub fn doc_data(noi_dung: &str, don: Option<&GiaDon>) -> HashMap<String, ThongTinTam> {
     let mut kq = HashMap::new();
     for o in dong_data(noi_dung) {
@@ -390,12 +368,10 @@ fn ap_dung_gia_cu(tt: &mut ThongTinTam, g: Option<&GiaTam>) {
     }
 }
 
-// ---------- Ghép + kiểm (PhanTichKhung) ----------
 
 pub const LOI_CHUA_CO_THONG_TIN: &str = "Chưa có thông tin tấm. Bấm Quét.";
 pub const LOI_THIEU_PITCHI: &str = "Có gia công pitchi, chưa nhập số lần hoặc chiều dài.";
 
-/// GiuGiaTriNhapTay: quét lại lấy bẻ / cuộn / Tapu / Sara theo bản vẽ; giữ pitchi (cả loại), vát, giá, cờ giá tay, tiền VL.
 pub fn giu_gia_tri_nhap_tay(mut moi: ThongTinTam, cu: Option<&ThongTinTam>) -> ThongTinTam {
     let Some(cu) = cu else { return moi };
     moi.pitchi_so_lan = cu.pitchi_so_lan;
@@ -412,7 +388,6 @@ pub fn giu_gia_tri_nhap_tay(mut moi: ThongTinTam, cu: Option<&ThongTinTam>) -> T
     moi
 }
 
-/// KiemTra: có k mà chưa có vát / m(pitchi) mà thiếu số lần hoặc chiều dài.
 pub fn kiem_tra(tt: &ThongTinTam) -> Option<String> {
     if tach_ma(&tt.loai_gia_cong).iter().any(|x| x.eq_ignore_ascii_case("k")) && tt.vat <= 0 {
         return Some("Có gia công vát (k), chưa nhập chiều dài vát.".into());
@@ -423,7 +398,6 @@ pub fn kiem_tra(tt: &ThongTinTam) -> Option<String> {
     None
 }
 
-/// FnameParser.IsFnameComponentLine (dòng đã tách, đã bỏ mã định dạng).
 fn la_dong_fname(s: &str) -> bool {
     let s = s.trim();
     let bat = |p: &str| s.len() >= p.len() && s.is_char_boundary(p.len()) && s[..p.len()].eq_ignore_ascii_case(p);
@@ -434,7 +408,6 @@ fn la_dong_fname(s: &str) -> bool {
             || s.contains("発押し"))
 }
 
-/// KiemTraDongFname: N, M, T, Q, Z đúng 1 dòng mỗi trường, các dòng khác phải là dòng F-name hợp lệ.
 pub fn kiem_tra_dong_fname(dong: &[String], khong_can_z: &dyn Fn(&str) -> bool) -> Option<String> {
     let ds: Vec<&str> = dong.iter().map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
     let bat = |x: &str, k: &str| x.len() >= k.len() && x[..k.len()].eq_ignore_ascii_case(k);
@@ -468,7 +441,6 @@ pub fn kiem_tra_dong_fname(dong: &[String], khong_can_z: &dyn Fn(&str) -> bool) 
     ))
 }
 
-// ---------- Ghi file ----------
 
 pub fn duong_cuoi(tm: &Path, ma: &str) -> PathBuf {
     tm.join(format!("{ma}.csv"))
@@ -486,7 +458,6 @@ pub fn duong_data_truoc_quet(tm: &Path, ma: &str) -> PathBuf {
     tm.join("data").join(format!("{ma}-data.truoc-quet.csv"))
 }
 
-/// Mở độc quyền (FileShare.None): file đang mở ở Excel → lỗi, không file nào bị đổi.
 fn mo_doc_quyen(f: &Path) -> std::io::Result<std::fs::File> {
     let mut o = std::fs::OpenOptions::new();
     o.read(true).write(true).create(true).truncate(false);
@@ -498,7 +469,6 @@ fn mo_doc_quyen(f: &Path) -> std::io::Result<std::fs::File> {
     o.open(f)
 }
 
-/// GhiCacFile: mở độc quyền mọi file trước, một file bị khoá thì không file nào bị đổi.
 pub fn ghi_cac_file(tm: &Path, tep: &[(PathBuf, Vec<String>)]) -> Result<(), String> {
     std::fs::create_dir_all(tm.join("data")).map_err(|e| e.to_string())?;
     let mut moi = Vec::new();

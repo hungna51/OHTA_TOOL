@@ -16,15 +16,10 @@ using Autodesk.AutoCAD.Geometry;
 
 namespace CsvTool.CadServices
 {
-    /// <summary>Đọc bản vẽ thành KhungTho cho Core (thay ssget "_WP" của lisp bằng duyệt Database).</summary>
     public static class QuetKhungCad
     {
         private const double Eps = 1e-6;
 
-        /// <summary>
-        /// Mọi khung hợp lệ (CSV--valid-frame-p) trên lớp khung trong không gian hiện tại — danh sách tấm
-        /// luôn phản ánh cả bản vẽ, kể cả khi lisp chỉ quét một vùng.
-        /// </summary>
         public static List<ObjectId> TatCaKhung(Document doc, string lopKhung)
         {
             var ids = new List<ObjectId>();
@@ -38,10 +33,6 @@ namespace CsvTool.CadServices
             return HopLe(doc, ids.ToArray(), lopKhung);
         }
 
-        /// <summary>
-        /// Quét theo vùng: dùng khung đang chọn sẵn, không có thì kéo vùng trên lớp khung; vẫn không có
-        /// khung thì cho chọn trên mọi layer. Esc → null.
-        /// </summary>
         public static List<ObjectId> ChonVung(Document doc, string lopKhung)
         {
             Editor ed = doc.Editor;
@@ -69,7 +60,6 @@ namespace CsvTool.CadServices
             return r.Status == PromptStatus.OK ? HopLe(doc, r.Value.GetObjectIds(), null) : new List<ObjectId>();
         }
 
-        /// <summary>Giữ polyline đúng lớp (nếu có) và hợp lệ: ≥ 4 đỉnh, kín hoặc đỉnh đầu ≈ đỉnh cuối.</summary>
         private static List<ObjectId> HopLe(Document doc, ObjectId[] ids, string lop)
         {
             var kq = new List<ObjectId>();
@@ -105,7 +95,6 @@ namespace CsvTool.CadServices
             return kq;
         }
 
-        /// <summary>Đọc từng khung đã chọn + mọi TEXT/MTEXT/DIMENSION nằm trọn trong hộp khung.</summary>
         public static (List<KhungTho> Khung, int Dimzin) Quet(Document doc, IEnumerable<ObjectId> khung)
         {
             Database db = doc.Database;
@@ -157,7 +146,6 @@ namespace CsvTool.CadServices
             return (ketQua, dimzin);
         }
 
-        /// <summary>Hộp khung theo handle + chữ (TEXT/MTEXT) nằm trọn trong hộp; chiChu = false thì lấy mọi entity (file A).</summary>
         internal static List<Entity> TrongKhung(Transaction tr, Database db, long handleKhung, bool chiChu = true)
         {
             ObjectId idKhung = db.GetObjectId(false, new Handle(handleKhung), 0);
@@ -176,12 +164,6 @@ namespace CsvTool.CadServices
             return kq;
         }
 
-        /// <summary>
-        /// Chạy -OVERKILL 1 lượt cho mọi đối tượng nằm trọn trong các khung đã chọn, trước khi quét.
-        /// Chạy riêng từng nhóm cùng layer + kiểu nét: thiết lập OVERKILL lưu trên máy có thể bỏ qua layer
-        /// (ZWCAD mặc định bỏ qua mọi thuộc tính), khi đó nét 4-SHT / 3-KEGAKI trùng nét 0-KAKOU bị xoá mất.
-        /// Sửa bản vẽ S (Undo được). Trả về số đối tượng bị xoá / gộp.
-        /// </summary>
         internal static int Overkill(Document doc, IEnumerable<ObjectId> khung)
         {
             Database db = doc.Database;
@@ -203,17 +185,12 @@ namespace CsvTool.CadServices
             int xoa = 0;
             foreach (List<ObjectId> ids in nhom.Values.Where(x => x.Count > 1))
             {
-                // -OVERKILL: chọn đối tượng, Enter kết thúc chọn, Enter = <Done> (ZWCAD 2026 và AutoCAD cùng lời nhắc)
                 doc.Editor.Command("_.-OVERKILL", SelectionSet.FromObjectIds(ids.ToArray()), "", "");
                 xoa += ids.Count(id => id.IsErased);
             }
             return xoa;
         }
 
-        /// <summary>
-        /// Số đo dim. DXF ghi số đo -1 (mã 42) mà CAD chưa tính lại (bản vẽ mở chỉ đọc chưa regen — gặp ở bản S đơn 131464):
-        /// dim thẳng tự tính từ 2 điểm gốc, để X / Y không thành -1.
-        /// </summary>
         private static double DoDaiDim(Dimension d)
         {
             double m = d.Measurement;
@@ -227,7 +204,6 @@ namespace CsvTool.CadServices
             return m;
         }
 
-        /// <summary>Mã DXF 70 lisp lọc: dim thẳng 32, dim phi 3, còn lại mã loại khác (bị bỏ qua).</summary>
         private static int MaDxf70(Dimension d) =>
             d is RotatedDimension ? 32 : d is DiametricDimension ? 3 : d is AlignedDimension ? 33 : 0;
     }

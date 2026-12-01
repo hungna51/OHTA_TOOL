@@ -1,4 +1,3 @@
-//! Gửi đơn (gửi check / gửi hoàn thành): lập kế hoạch để xem trước rồi gửi. Dùng chung cho hộp gửi đơn và dòng lệnh.
 
 use crate::cs_cli::chon_tag;
 use ohta_teams_ai::intake::ten_an_toan;
@@ -29,18 +28,12 @@ pub struct KeHoach {
     pub don: DonTeams,
     pub tag: Vec<String>,
     pub noi_dung: String,
-    /// Tên gói sẽ đính (đã tránh trùng với tệp đang có trên đơn).
     pub goi: String,
-    /// (tên trong của cột, "cột: cũ → mới")
     pub cot: Vec<(String, String)>,
-    /// Lý do chưa gửi được.
     pub chan: Option<String>,
-    /// Đơn còn Câu hỏi - xác nhận: phải xác nhận đã được trả lời mới gửi hoàn thành.
     pub can_xac_nhan: bool,
 }
 
-/// Gói AI gửi check (trước CAP) chưa đủ / CSV cũ → lý do. `cty`: Công ty (cấp 1) của đơn, trống thì không đòi CSV.
-/// GURO và repeat hoàn toàn theo luật `kiem_tep`. Người tự gửi trong app không qua đây.
 pub fn kiem_check(tm: &Path, ma: &str, guro: bool, cty: &str) -> Option<String> {
     if guro || ohta_teams_ai::tham_khao::repeat_het(tm) {
         return kiem_tep(tm, ma, guro);
@@ -69,7 +62,6 @@ pub fn kiem_check(tm: &Path, ma: &str, guro: bool, cty: &str) -> Option<String> 
     }
 }
 
-/// Tệp đơn chưa đủ / chưa khớp để gửi hoàn thành → lý do.
 pub fn kiem_tep(tm: &Path, ma: &str, guro: bool) -> Option<String> {
     if let Some(l) = crate::don_tham_khao::chan_gui(tm, ma) {
         return Some(l);
@@ -83,7 +75,6 @@ pub fn kiem_tep(tm: &Path, ma: &str, guro: bool) -> Option<String> {
         return Some(l);
     }
     if guro {
-        // đơn GURO không có file A; PDF in từ GRO mang ngày trong tên
         let co_pdf = tin_chuoi_don::tep_dong_goi(tm).iter().any(|f| {
             let n = f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
             n.ends_with(".pdf") && n.starts_with(&ten.to_lowercase()) && !n.contains("番号")
@@ -105,18 +96,15 @@ fn dem_csv(tm: &Path, ma: &str) -> Option<DemTam> {
     std::fs::read(tm.join(format!("{}.csv", ten_an_toan(ma)))).ok().map(|b| dem_tam(&b))
 }
 
-/// Tin gửi check theo mau_tin_don.txt.
 pub fn tin_check(g: &Path, tm: &Path, ma: &str, nhan_ai: &str) -> String {
     let mau = std::fs::read_to_string(g.join("_apps").join("OhtaTeams").join("data").join("mau_tin_don.txt"))
         .unwrap_or_else(|_| tin_chuoi_don::MAU_MAC_DINH.to_string());
     let sua_tay = tin_chuoi_don::s_da_sua_tay(&ai_don::file_s(tm, ma), &tm.join("ai").join("gom_s.moc"));
-    // đơn repeat hoàn toàn không vẽ gì: bỏ dòng nói về -s.dxf
     let mau = if ohta_teams_ai::tham_khao::repeat_het(tm) { mau.lines().filter(|l| !l.contains("-s.dxf")).collect::<Vec<_>>().join("\n") } else { mau };
     let chu = tin_chuoi_don::ghep(&mau, ma, nhan_ai, sua_tay, ai_don::doc_chi_tiet(tm).as_ref());
     format!("{chu}\n{}", ohta_teams_ai::tham_khao::tin(tm)).trim().to_string()
 }
 
-/// Cột gửi check sẽ đổi khi người tag đầu là `ten`.
 pub fn cot_check(cots: &[CotList], d: &DonTeams, ten: &str) -> Vec<(String, String)> {
     let ma = (!ten.is_empty() && d.check.trim() != ten).then_some("?");
     let (doi, bao) = tinh_moc_don(cots, d, GUI_CHECK, ma, Some(ten));
@@ -125,7 +113,6 @@ pub fn cot_check(cots: &[CotList], d: &DonTeams, ten: &str) -> Vec<(String, Stri
         .collect()
 }
 
-/// Chuỗi đơn ở kênh đơn; chưa có thì mở trao đổi mới và gắn vào đơn (không bao giờ dùng chuỗi ở kênh nhận đơn).
 pub fn chuoi_don(tab: &TabDaChon, d: &DonTeams) -> Option<HoiThoai> {
     doc_hoi_thoai(&d.hoi_thoai_meta).into_iter().find(|h| h.channel_id == tab.kenh_id)
 }
@@ -177,7 +164,6 @@ pub async fn chuan_bi(gc: &GraphClient, g: &Path, ma: &str, loai: Loai, tm: &Pat
     let (tab, cots, ds, don) = crate::cs_cli::tim_don(gc, ma).await?;
     let ma = don.title.trim().to_string();
     let tt = trang_thai(&cots, &don);
-    // người tự gửi check: không chặn vì tệp (gói có tệp nào gửi tệp đó)
     let chan = if dang_stop(&tt) {
         Some("Đơn đang STOP, không gửi được.".into())
     } else if loai == Loai::HoanThanh {
@@ -214,8 +200,6 @@ async fn tai_lai(gc: &GraphClient, k: &KeHoach) -> Result<Option<DonTeams>, Stri
     Ok(doc_don(&js, &k.cots, &khop_cot(&k.cots), &|id| format!("#{id}")).into_iter().next())
 }
 
-/// Gửi thật theo kế hoạch đã xem. `chi` = tên trong các cột được đổi. `da_dinh` giữ tên gói đã đính để bấm gửi lại
-/// sau lỗi không đính thêm lần nữa. Lỗi đổi cột không làm hỏng lần gửi, chỉ báo trong kết quả.
 pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &str, chi: &[String], da_tra_loi: bool, da_dinh: &mut Option<String>) -> Result<Vec<String>, String> {
     if ten_tag.is_empty() {
         return Err("Chọn ít nhất một người tag.".into());
@@ -224,7 +208,6 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
         return Err("Nhập nội dung tin.".into());
     }
     let ma = k.don.title.trim();
-    // đơn và tệp có thể đã đổi từ lúc mở hộp
     let d = tai_lai(gc, k).await?.ok_or("Không tải lại được đơn.")?;
     let tt = trang_thai(&k.cots, &d);
     if dang_stop(&tt) {
@@ -241,7 +224,6 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
     }
     let (_, _, db) = gc.nguoi_cong_ty_va_site(&k.tab.list_url).await.map_err(|e| e.to_string())?;
     let tags = chon_tag(&db, ten_tag)?;
-    // chuỗi trao đổi lấy từ đơn lúc mở hộp (bản tải lại không bảo đảm có cột ẩn chứa chuỗi)
     let mut don = DonTeams { etag: d.etag.clone(), ..k.don.clone() };
     let mut bao = Vec::new();
     let kq_cot = match k.loai {
@@ -262,7 +244,6 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
                 }
             };
             bao.push(format!("Đã đính {ten} vào đơn {ma}."));
-            // đính tệp làm đổi phiên bản dòng đơn
             if let Some(x) = tai_lai(gc, k).await? {
                 don.etag = x.etag;
             }
@@ -299,14 +280,13 @@ mod tests {
         assert!(k("A").unwrap().contains("999999-番号.pdf"));
         ghi(&tm, "999999-番号.PDF", 0);
         assert!(k("A").unwrap().contains("999999.csv"));
-        assert_eq!(k("  "), None); // đơn chưa ghi công ty: không đòi CSV
+        assert_eq!(k("  "), None);
         ghi(&tm, "999999.csv", 5);
-        assert!(k("").unwrap().contains("mới hơn")); // CSV cũ hơn -s thì chặn dù không ghi công ty
+        assert!(k("").unwrap().contains("mới hơn"));
         ghi(&tm, "999999.csv", 20);
-        assert_eq!(k("A"), None); // không cần file A, PDF
-        assert_eq!(kiem_check(&tm, "999999", true, "A"), kiem_tep(&tm, "999999", true)); // GURO giữ luật cũ
+        assert_eq!(k("A"), None);
+        assert_eq!(kiem_check(&tm, "999999", true, "A"), kiem_tep(&tm, "999999", true));
 
-        // repeat một phần: thêm -rp.csv khớp quyết định và PDF tấm repeat
         use ohta_teams_ai::tham_khao::{csv_rp, ghi as ghi_tk, TamSo, ThamKhao, MOI, REPEAT};
         let t = |q: &str| TamSo { quyet: q.into(), chon: "X-1".into(), q: "1".into(), ..Default::default() };
         ghi_tk(&tm, &ThamKhao { tam: vec![t(REPEAT), t(MOI)], ..Default::default() }).unwrap();
@@ -331,13 +311,11 @@ mod tests {
         std::fs::create_dir_all(&tm).unwrap();
         assert!(kiem_tep(&tm, "999999", false).unwrap().contains("999999.csv"));
         ghi(&tm, "999999.csv", 0);
-        // GURO: không cần file A, cần PDF nằm trong gói
         ghi(&tm, "999999-番号.pdf", 0);
         ghi(&tm, "999999-20261127 (1).pdf", 0);
         assert!(kiem_tep(&tm, "999999", true).is_some());
         ghi(&tm, "999999-20261127.pdf", 0);
         assert_eq!(kiem_tep(&tm, "999999", true), None);
-        // đơn thường
         assert!(kiem_tep(&tm, "999999", false).unwrap().contains("-A.dxf"));
         ghi(&tm, "999999-A.dxf", 10);
         assert!(kiem_tep(&tm, "999999", false).unwrap().contains("999999.pdf"));

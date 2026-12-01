@@ -13,10 +13,6 @@ using OhtaTool.Plugin.Services;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Form báo lỗi (spec _docs/specs/2026-11-05-bug-report.md): mô tả, tab/lệnh, mức độ, người gửi,
-    /// ảnh cửa sổ CAD (chụp sẵn trước khi form hiện), file đính kèm tuỳ chọn. Viết bằng code như InfoTabControl.
-    /// </summary>
     public sealed class BugReportWindow : Window
     {
         private readonly BugReport _report = BugReport.Create();
@@ -30,7 +26,6 @@ namespace OhtaTool.Plugin.Views
         private readonly Button _send;
         private bool _sending;
 
-        /// <summary>Mở form (modal với cửa sổ CAD). anh = ảnh đã chụp trước, null nếu không chụp được.</summary>
         public static void Show(string tabLenh, string loi, string stackTrace, byte[] anh)
         {
             if (BugDedup.InReport)
@@ -89,7 +84,6 @@ namespace OhtaTool.Plugin.Views
             AddRow(grid, "Người gửi", _nguoiGui);
             root.Children.Add(grid);
 
-            // Ảnh cửa sổ CAD
             _guiAnh = new CheckBox { Content = "Gửi kèm ảnh cửa sổ CAD (chụp lúc bấm báo lỗi)", IsChecked = anh != null, IsEnabled = anh != null, Margin = new Thickness(0, 10, 0, 4) };
             root.Children.Add(_guiAnh);
             if (anh != null)
@@ -100,13 +94,11 @@ namespace OhtaTool.Plugin.Views
             else
                 root.Children.Add(new TextBlock { Text = "(Không chụp được ảnh cửa sổ CAD)", Foreground = Brushes.Gray });
 
-            // File đính kèm (mặc định không gửi: bản vẽ của khách, dung lượng)
             root.Children.Add(Label("File đính kèm (tuỳ chọn, nén zip, tối đa 25 MB)", top: 10));
             _dwgPath = DwgPath();
             _csvPath = RecentCsv(_dwgPath);
             _thongTinPath = Path.Combine(Environment.GetEnvironmentVariable("TEMP") ?? Path.GetTempPath(), "gro_thong_tin.txt");
             _dwg = Attach("Bản vẽ đang mở (.dwg — bản đã lưu gần nhất)", _dwgPath);
-            // Lỗi GRO: admin cần đúng bản vẽ để chạy lại (nhật ký không cho biết vì sao kết quả sai) -> tick sẵn, người dùng bỏ được
             if (!string.IsNullOrEmpty(loi) && (tabLenh ?? "").StartsWith("GRO", StringComparison.OrdinalIgnoreCase) && _dwgPath != null)
                 _dwg.IsChecked = true;
             _csv = Attach("CSV vừa xuất" + (_csvPath == null ? "" : " (" + Path.GetFileName(_csvPath) + ")"), _csvPath);
@@ -125,7 +117,6 @@ namespace OhtaTool.Plugin.Views
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
             _send = new Button { Content = "🐞  Gửi báo lỗi", Padding = new Thickness(14, 5, 14, 5), IsDefault = false };
-            // async void: exception lọt ra làm sập CAD -> bắt hết
             _send.Click += async (s, e) =>
             {
                 try { await SendAsync(); }
@@ -135,7 +126,6 @@ namespace OhtaTool.Plugin.Views
                     try { _send.IsEnabled = true; ShowStatus("Lỗi: " + ex.Message, error: true); } catch { }
                 }
             };
-            // Đang nén thì không cho đóng form: đóng giữa chừng rồi Close trên form đã đóng sẽ ném
             Closing += (s, e) =>
             {
                 if (_sending)
@@ -172,7 +162,6 @@ namespace OhtaTool.Plugin.Views
             if (_thongTin.IsChecked == true) files.Add(_thongTinPath);
 
             bool guiAnh = _guiAnh.IsChecked == true;
-            // Đọc CAD (bản vẽ, ACADVER) trên luồng CAD — API CAD không an toàn khi gọi từ luồng nền
             (string phienBan, string info) = BugContext.Describe();
             _send.IsEnabled = false;
             _sending = true;
@@ -180,7 +169,6 @@ namespace OhtaTool.Plugin.Views
             string zipError;
             try
             {
-                // Chỉ nén ở form (lỗi "quá 25 MB" sửa được ngay); tải lên chạy ở nền, tiến trình ở tab Info
                 zipError = await Task.Run(() =>
                 {
                     (byte[] zip, string ze) = BugAttachments.Zip(files);
@@ -239,7 +227,6 @@ namespace OhtaTool.Plugin.Views
             _status.Foreground = error ? Brushes.Firebrick : Brushes.DimGray;
         }
 
-        // ---------------------------------------------------------------- tiện ích
 
         private static string DwgPath()
         {
@@ -254,7 +241,6 @@ namespace OhtaTool.Plugin.Views
             }
         }
 
-        /// <summary>CSV GRO ghi cạnh bản vẽ (DWGPREFIX + tên đơn .csv): lấy file .csv mới nhất trong 24 giờ.</summary>
         private static string RecentCsv(string dwgPath)
         {
             try

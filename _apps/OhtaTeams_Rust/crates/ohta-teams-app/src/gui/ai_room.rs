@@ -51,7 +51,6 @@ pub fn AiRoomPane(don_id: String, title: String, #[props(default)] phong: Option
     let ws = AiWorkspace::discover(None);
 
     let mut room = use_signal(move || phong.unwrap_or(1));
-    // Phòng AI ba cột chọn bước bằng tab của nó
     use_effect(use_reactive!(|phong| if let Some(p) = phong { room.set(p) }));
     let mut tick = use_signal(|| 0u64);
     let mut working = use_signal(|| false);
@@ -829,11 +828,10 @@ fn sua_trien_khai(
     }
 }
 
-/// Khối đơn tham khảo (参考) trong phòng AI: đối chiếu với đơn gốc, người chốt từng tấm, tạo tệp repeat.
 #[component]
 fn DonThamKhao(tm: PathBuf, chu_y: String, lan: u64, on_doi: EventHandler<()>) -> Element {
     use ohta_teams_ai::tham_khao as tk;
-    let _ = lan; // đổi thì vẽ lại từ tệp
+    let _ = lan;
     let mut dang = use_signal(|| false);
     let mut loi = use_signal(String::new);
     let mut xong = use_signal(String::new);

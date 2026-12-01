@@ -1,6 +1,3 @@
-//! PDF của CAP trên CadCraft — thay OHTA_CSV_PDF (OHTATOOL, tab PRINT chế độ "frames") + PdfMerger.StampCheckBox:
-//! mỗi tấm một trang (cửa sổ = khung Khung_IN, vừa trang, căn giữa), rồi đóng ô 材料寸法チェック ở góc trên-trái
-//! và thu nhỏ nội dung xuống dưới (PrintCheckBoxLayout).
 
 use cadcraft_doc::color::Rgb;
 use cadcraft_doc::geom::{Bounds2, Vec2};
@@ -9,15 +6,12 @@ use cadcraft_io::PdfOptions;
 use lopdf::content::{Content, Operation};
 use lopdf::{Document, Object, Stream};
 
-/// Khổ giấy mặc định của bản in OHTA (A3), mm theo chiều dọc.
 pub const GIAY_MM: (f64, f64) = (297.0, 420.0);
 pub const CHU_O_KIEM: &str = "材料寸法チェック";
 const O_RONG_CAD: f64 = 150.0;
 const O_CAO_CAD: f64 = 50.0;
 const MM_PT: f64 = 72.0 / 25.4;
 
-/// Bảng nét: `mau` = ohta_mau.ctb (giữ màu, cyan 4 / trắng 7 in đen — chạy tự động); không thì gro.ctb
-/// (03_Guro/plot/gro.ctb: in đen hết, riêng màu 1 đỏ giữ màu đối tượng — in tay).
 pub fn bang_net(mau: bool) -> PlotStyleTable {
     let den = |label: &str| {
         let mut s = PlotStyle::object(label);
@@ -31,7 +25,6 @@ pub fn bang_net(mau: bool) -> PlotStyleTable {
     }
 }
 
-/// PrintCheckBoxLayout.Compute (pt, gốc trên-trái): (ô trái, ô trên, ô rộng, ô cao, vạch chia x, nội dung trái, nội dung trên, tỉ lệ nội dung).
 #[allow(clippy::type_complexity)]
 pub fn bo_cuc_o_kiem(trang_w: f64, trang_h: f64, khung_w: f64, khung_h: f64) -> (f64, f64, f64, f64, f64, f64, f64, f64) {
     let s = (trang_w / khung_w).min(trang_h / khung_h);
@@ -54,7 +47,6 @@ fn so(v: f64) -> Object {
     Object::Real(v as f32)
 }
 
-/// Đường viền glyph của chữ ô kiểm (MS Gothic), căn giữa trong hộp (gốc dưới-trái, pt), cao chữ ≤ 50% ô, rộng ≤ 88% ô.
 fn net_chu_o(x: f64, y: f64, w: f64, h: f64) -> Vec<Vec<Vec2>> {
     let font = cadcraft_fonts::TextFont::resolve("MS Gothic");
     let p = cadcraft_fonts::TextParams::new(Vec2::new(0.0, 0.0), 100.0);
@@ -68,7 +60,6 @@ fn net_chu_o(x: f64, y: f64, w: f64, h: f64) -> Vec<Vec<Vec2>> {
     hinh.outlines().into_iter().map(|c| c.into_iter().map(|q| Vec2::new(q.x * k + dx, q.y * k + dy)).collect()).collect()
 }
 
-/// Thu nhỏ nội dung trang xuống dưới và vẽ ô kiểm đỏ (StampCheckBox).
 fn dong_o_kiem(doc: &mut Document, khung: &[(f64, f64)]) -> Result<(), String> {
     let trang: Vec<_> = doc.get_pages().into_values().collect();
     for (id, (kw, kh)) in trang.into_iter().zip(khung.iter().copied()) {
@@ -77,7 +68,7 @@ fn dong_o_kiem(doc: &mut Document, khung: &[(f64, f64)]) -> Result<(), String> {
         let (pw, ph) = (f(&mb[2]) - f(&mb[0]), f(&mb[3]) - f(&mb[1]));
         let (bl, bt, bw, bh, chia, tl, _tt, tile) = bo_cuc_o_kiem(pw, ph, kw, kh);
         let net = (bh * 0.04).clamp(0.7, 1.6);
-        let by = ph - bt - bh; // gốc dưới-trái
+        let by = ph - bt - bh;
         let mut op = vec![Operation::new("Q", vec![]), Operation::new("q", vec![])];
         op.push(Operation::new("RG", vec![so(1.0), so(0.0), so(0.0)]));
         op.push(Operation::new("rg", vec![so(1.0), so(1.0), so(1.0)]));
@@ -97,7 +88,6 @@ fn dong_o_kiem(doc: &mut Document, khung: &[(f64, f64)]) -> Result<(), String> {
         }
         op.push(Operation::new("f", vec![]));
         op.push(Operation::new("Q", vec![]));
-        // nội dung cũ: thu nhỏ theo tỉ lệ, đáy trang giữ nguyên, căn giữa ngang
         let dau = Content { operations: vec![Operation::new("q", vec![]), Operation::new("cm", vec![so(tile), so(0.0), so(0.0), so(tile), so(tl), so(0.0)])] };
         let cuoi = Content { operations: op };
         let id_dau = doc.add_object(Stream::new(lopdf::dictionary! {}, dau.encode().map_err(|e| e.to_string())?));
@@ -116,7 +106,6 @@ fn dong_o_kiem(doc: &mut Document, khung: &[(f64, f64)]) -> Result<(), String> {
     Ok(())
 }
 
-/// In các khung (xmin, ymin, xmax, ymax) theo thứ tự, mỗi khung 1 trang A3, ra một tệp PDF.
 pub fn in_khung(d: &Drawing, khung: &[(f64, f64, f64, f64)], mau: bool) -> Result<Vec<u8>, String> {
     if khung.is_empty() {
         return Err("Không có khung nào để in.".into());
@@ -129,7 +118,6 @@ pub fn in_khung(d: &Drawing, khung: &[(f64, f64, f64, f64)], mau: bool) -> Resul
     let trang: Vec<(Space, PdfOptions)> = khung
         .iter()
         .map(|&(x0, y0, x1, y1)| {
-            // PrintCore.IsPortrait: cao ≥ rộng
             // shortcut: khung đứng in ra trang A3 dọc; ZWCAD in khung đứng xoay 90° trên giấy ngang — đổi khi xưởng cần đúng hướng giấy
             let doc_dung = y1 - y0 >= x1 - x0;
             let o = PdfOptions {
@@ -141,7 +129,6 @@ pub fn in_khung(d: &Drawing, khung: &[(f64, f64, f64, f64)], mau: bool) -> Resul
                 lineweights: Some(true),
                 compress: true,
                 window: Some(Bounds2::new(Vec2::new(x0, y0), Vec2::new(x1, y1))),
-                // lề máy in: bỏ lề page setup Model của bản vẽ S, khung vừa trọn trang như bản ZWCAD
                 margins: Some([0.0; 4]),
                 layers: false,
                 ..Default::default()
@@ -165,7 +152,6 @@ mod tests {
 
     #[test]
     fn bo_cuc_nhu_cs() {
-        // A3 ngang 1190.55 × 841.89 pt, khung 1000 × 600: ô 150×50 CAD × 0.84 → kẹp tối thiểu 30 × 6 mm không đổi
         let (bl, bt, bw, bh, chia, tl, tt, tile) = bo_cuc_o_kiem(1190.55, 841.89, 1000.0, 600.0);
         assert!((bl - 14.17).abs() < 0.01 && (bt - 14.17).abs() < 0.01);
         assert!(bw >= 30.0 * MM_PT - 1e-9 && bh >= 6.0 * MM_PT - 1e-9);

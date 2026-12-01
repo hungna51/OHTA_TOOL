@@ -17,16 +17,6 @@ namespace ZwCadPlugin.CadServices
 {
     public static class CadEntityUpdater
     {
-        /// <summary>
-        /// Ghi các dòng ĐÃ SỬA của bảng ngược vào bản vẽ: TEXT bango, MTEXT mã khắc và các
-        /// dòng F-name (N= T= Q= M=). Gọi SAU khi BangSoLieu.KiemTraTruocKhiLuu không còn lỗi.
-        ///
-        /// Mã khắc và N= chỉ thay ĐOẠN SỐ CUỐI (mục 86): bản cũ thay mọi "-số" nên
-        /// "I-1-3" thành "I-5-5", và thay cụm số ĐẦU sau N= nên tên bản vẽ bắt đầu bằng số bị
-        /// hỏng. Chỉ ghi các ô THẬT SỰ bị sửa; ô khác giữ nguyên. CSV do ViewModel ghi.
-        /// </summary>
-        /// <param name="canhBao">Những chỗ không sửa được (định dạng lạ, đối tượng đã xoá...).</param>
-        /// <returns>Số tấm đã ghi.</returns>
         public static int SavePlateChanges(IEnumerable<PlateItem> plates, out List<string> canhBao)
         {
             canhBao = new List<string>();
@@ -41,7 +31,7 @@ namespace ZwCadPlugin.CadServices
 
             DocumentLock docLock = null;
             try { docLock = doc.LockDocument(); }
-            catch { /* dang trong ngu canh lenh: da khoa san */ }
+            catch {  }
 
             try
             {
@@ -50,7 +40,6 @@ namespace ZwCadPlugin.CadServices
                     foreach (PlateItem p in sua)
                     {
                         string ten = "Tấm " + p.GocBango;
-                        // null = o KHONG bi sua -> giu nguyen tung ky tu tren ban ve.
                         string bango = p.DaSuaBango ? (p.Bango ?? string.Empty).Trim() : null;
                         string t = p.DaSuaThickness
                             ? (BangSoLieu.ChuanHoaT(p.Thickness) ?? (p.Thickness ?? string.Empty).Trim())
@@ -60,13 +49,11 @@ namespace ZwCadPlugin.CadServices
 
                         if (bango != null)
                         {
-                            // 1. TEXT bango (layer "0")
                             if (MoGhi(tr, p.BangoTextId) is DBText txt)
                                 txt.TextString = bango;
                             else if (!p.BangoTextId.IsNull)
                                 canhBao.Add(ten + ": TEXT bango không còn trên bản vẽ.");
 
-                            // 2. Mã khắc (layer "3-KEGAKI") - chi doan so cuoi
                             DBObject mk = MoGhi(tr, p.MaKhacTextId);
                             if (mk is MText mmk)
                                 mmk.Contents = ThayHoacBao(mmk.Contents, bango, ten + ": mã khắc", canhBao);
@@ -74,7 +61,6 @@ namespace ZwCadPlugin.CadServices
                                 tmk.TextString = ThayHoacBao(tmk.TextString, bango, ten + ": mã khắc", canhBao);
                         }
 
-                        // 3. F-name (layer "2-F-NAME"): TEXT tung dong (GRO) hoac MTEXT \P (FN cu)
                         foreach (ObjectId id in p.FnameTextIds)
                         {
                             DBObject o = MoGhi(tr, id);
@@ -90,8 +76,6 @@ namespace ZwCadPlugin.CadServices
                     tr.Commit();
                 }
 
-                // Chi SAU khi commit thanh cong moi dua bang ve trang thai "khop".
-                // Hien dung gia tri da ghi (T chuan hoa "6" -> "6.0").
                 foreach (PlateItem p in sua)
                 {
                     if (p.DaSuaThickness)

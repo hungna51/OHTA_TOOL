@@ -1,7 +1,3 @@
-//! Port 1:1 lớp điều phối `_apps/OhtaTeams/Services/AiDon.cs` (phần không gọi AI): đường dẫn thư mục đơn, đọc / ghi JSON,
-//! kiểm luật, hồ sơ md (`PhongHoSo`), triển khai, vẽ `ve.py`, gom `<đơn>-s.dxf`, xuất đơn qua CAD riêng, thử nhanh.
-//! Bố cục thư mục đơn giữ y như bản C# / CAD / skill ohta-lamdon đọc:
-//! `ai\{tiep_nhan,chi_tiet,kiem_tra,trien_khai,xuat_don}.json`, `ai\goc\`, `ai\ho_so\<bango>\`, `ai\ban_ve\`, `ai\<đơn>-ai.csv`, `<đơn>-s.dxf`.
 
 use crate::fname_store::read_lines;
 use crate::headless_cad;
@@ -33,7 +29,6 @@ const THU_MUC_GOC_TEP: &str = "goc";
 const THU_MUC_HO_SO: &str = "ho_so";
 const TEP_DON: &str = "_don.md";
 
-// ---------- Đường dẫn (giống AiDon / PhongTiepNhan / PhongHoSo) ----------
 
 pub fn thu_muc_ai(tm: &Path) -> PathBuf {
     tm.join(THU_MUC_AI)
@@ -59,7 +54,6 @@ pub fn thu_muc_tep(tm: &Path) -> PathBuf {
 pub fn thu_muc_ho_so(tm: &Path) -> PathBuf {
     thu_muc_ai(tm).join(THU_MUC_HO_SO)
 }
-/// Tệp hồ sơ của tấm ten — `ai\ho_so\<ten>\<ten><duoi>` (".md", ".png", "-dinh.png", ".py", ".bak.py").
 pub fn tep_ho_so(tm: &Path, ten: &str, duoi: &str) -> PathBuf {
     thu_muc_ho_so(tm).join(ten).join(format!("{ten}{duoi}"))
 }
@@ -69,17 +63,14 @@ pub fn tep_ma_tam(tm: &Path, bango: &str) -> PathBuf {
 pub fn tep_ma_tam_backup(tm: &Path, bango: &str) -> PathBuf {
     tep_ho_so(tm, bango, ".bak.py")
 }
-/// Dòng đầu `<bango>.py`: dấu số liệu của tấm lúc sinh ra code. Đi theo tệp nên bản .bak.py khôi phục vẫn mang dấu cũ.
 pub const DAU_SO_LIEU: &str = "# so_lieu: ";
 
-/// Giữ dấu của code cũ khi AI viết lại code; code cũ chưa có dấu → "?" (nhận code này, không dựng lại).
 pub fn giu_dau_so_lieu(cu: &str, moi: &str) -> String {
     let dau = cu.lines().next().and_then(|l| l.strip_prefix(DAU_SO_LIEU)).unwrap_or("?").trim().to_string();
     let than = if moi.starts_with(DAU_SO_LIEU) { moi.split_once('\n').map(|x| x.1).unwrap_or("") } else { moi };
     format!("{DAU_SO_LIEU}{dau}\n{than}")
 }
 
-/// Code `.py` không còn khớp số liệu tấm (số đổi, hoặc code cũ chưa có dấu) → phải dựng lại.
 fn ma_tam_cu(ma_py: &str, dau: &str) -> bool {
     match ma_py.lines().next().and_then(|l| l.strip_prefix(DAU_SO_LIEU)) {
         Some(d) => d.trim() != "?" && d.trim() != dau,
@@ -92,7 +83,6 @@ fn ghi_dau_so_lieu(f: &Path, dau: &str) -> Result<(), String> {
     fs::write(f, giu_dau_so_lieu(&format!("{DAU_SO_LIEU}{dau}"), &s)).map_err(|e| e.to_string())
 }
 
-/// Bảng AI `ai\<đơn>-ai.csv` (27/11: `<đơn>.csv` ở thư mục đơn là CSV có tính tiền của tab CSV).
 pub fn file_csv(tm: &Path, title: &str) -> PathBuf {
     thu_muc_ai(tm).join(format!("{}-ai.csv", ten_an_toan(title)))
 }
@@ -102,11 +92,9 @@ pub fn file_csv_gia(tm: &Path, title: &str) -> PathBuf {
 pub fn thu_muc_ban_ve(tm: &Path) -> PathBuf {
     thu_muc_ai(tm).join("ban_ve")
 }
-/// Mẫu AI đề xuất cho đơn này (vẽ thử) — chỉ máy Admin chép vào thư viện chung.
 pub fn thu_vien_thu(tm: &Path) -> PathBuf {
     thu_muc_ban_ve(tm).join("mau_thu")
 }
-/// Bản vẽ S của đơn: các DXF trong ai\ban_ve gom lại, ở thư mục đơn cạnh `<đơn>.csv`.
 pub fn file_s(tm: &Path, title: &str) -> PathBuf {
     tm.join(format!("{}-s.dxf", ten_an_toan(title)))
 }
@@ -116,7 +104,6 @@ pub fn thu_muc_ve_dxf(goc: &Path) -> PathBuf {
 pub fn thu_vien_chung(goc: &Path) -> PathBuf {
     thu_muc_ve_dxf(goc).join("thu_vien")
 }
-/// Môi trường vẽ người dùng gửi (layer, kiểu chữ, kiểu dim) — nền của mọi bản vẽ.
 pub fn moi_truong_ve(goc: &Path) -> PathBuf {
     goc.join("_apps").join("OhtaTeams").join("data").join("quy_chuan").join("4_trien_khai").join("moi_truong").join("moi-truong-ve.dxf")
 }
@@ -127,7 +114,6 @@ fn bang_fname(goc: &Path, ten: &str) -> String {
     read_lines(&thu_muc_fname(goc), ten, None).join("\n")
 }
 
-/// Mã đơn của thư mục: tên tệp `*-s.dxf` duy nhất có sẵn, không có thì tên thư mục.
 pub fn ma_don_cua(tm: &Path) -> String {
     let s: Vec<String> = fs::read_dir(tm)
         .map(|rd| {
@@ -143,9 +129,7 @@ pub fn ma_don_cua(tm: &Path) -> String {
     tm.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-// ---------- Đọc / ghi ----------
 
-/// Ghi file tạm rồi thay — tắt máy giữa chừng không làm hỏng kết quả cũ.
 pub fn ghi_an_toan(f: &Path, noi_dung: &[u8]) -> Result<(), String> {
     if let Some(d) = f.parent() {
         fs::create_dir_all(d).map_err(|e| e.to_string())?;
@@ -162,7 +146,6 @@ fn doc_chu(f: &Path) -> Option<String> {
     Some(s.trim_start_matches('\u{feff}').to_string())
 }
 
-/// Đọc tệp JSON của đơn ở `ai\`; bản Rust cũ (trước 28/11) để nhầm trong `ai\ho_so\` thì đọc ở đó.
 fn doc_json_don(f: &Path) -> Option<String> {
     doc_chu(f).or_else(|| {
         let ten = f.file_name()?;
@@ -199,11 +182,7 @@ fn bay_gio() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
 }
 
-// ---------- Cấu trúc thư mục cũ (PhongHoSo.ChuyenCauTrucCu) ----------
 
-/// Cấu trúc thư mục đơn 18/11: `<đơn>-番号.PDF` và `<đơn>.csv` ở THƯ MỤC ĐƠN; hồ sơ mỗi tấm một thư mục `ai\ho_so\<đơn>-n\`.
-/// Đơn làm trước đó: chuyển tệp từ chỗ cũ sang chỗ mới (không ghi đè tệp đã có ở chỗ mới). Trả số tệp đã chuyển.
-/// Thêm: các JSON đơn mà bản Rust cũ đã dời nhầm vào `ai\ho_so\` được trả về `ai\`.
 pub fn chuyen_cau_truc_cu(tm: &Path, title: &str) -> usize {
     if !tm.is_dir() {
         return 0;
@@ -244,7 +223,7 @@ pub fn chuyen_cau_truc_cu(tm: &Path, title: &str) -> usize {
                 continue;
             }
             if ten_tep == "anh.json" {
-                let _ = fs::remove_file(&f); // việc cắt ảnh cũ (tạm)
+                let _ = fs::remove_file(&f);
                 continue;
             }
             let mut goc = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -252,7 +231,7 @@ pub fn chuyen_cau_truc_cu(tm: &Path, title: &str) -> usize {
                 goc = g.to_string();
             }
             if !goc.to_lowercase().starts_with(&tien_to) {
-                continue; // không phải tệp tấm
+                continue;
             }
             chuyen(&f, &hs.join(&goc).join(&ten_tep));
         }
@@ -260,14 +239,11 @@ pub fn chuyen_cau_truc_cu(tm: &Path, title: &str) -> usize {
     so_tep
 }
 
-// ---------- Hồ sơ tấm (PhongHoSo) ----------
 
-/// Tên tấm `<đơn>-n`: đánh liên tục các tấm Mới theo thứ tự bảng — trùng bango phòng 3, tên DXF, CSV. Trả (chỉ số trong ct.tam, tên).
 pub fn danh_so(ct: &ChiTiet, title: &str) -> Vec<(usize, String)> {
     ct.tam.iter().enumerate().filter(|(_, t)| t.moi).enumerate().map(|(n, (i, _))| (i, bango(title, n + 1))).collect()
 }
 
-/// Vấn đề thuộc tấm: luật (mã chứa khoá tấm); AI ghi đúng số BV / tên tấm; hoặc vấn đề AI của tệp chỉ có một tấm.
 pub fn cua_tam(v: &VanDe, t: &TamAi, ct: &ChiTiet) -> bool {
     if v.ma.starts_with("luat|") {
         return v.ma.starts_with(&format!("luat|{}|", t.khoa()));
@@ -298,7 +274,6 @@ fn chu_json(v: &Value) -> String {
     }
 }
 
-/// Như `JsonLite.Serialize` bên C#: object / mảng nhiều dòng thụt 2 dấu cách, kết thúc bằng xuống dòng.
 pub fn json_lite(v: &Value) -> String {
     fn viet(sb: &mut String, v: &Value, thut: usize) {
         match v {
@@ -342,7 +317,6 @@ pub fn json_lite(v: &Value) -> String {
     sb
 }
 
-/// Chuỗi JSON như JsonLite.WriteString: chỉ thoát " \\ \\n \\r \\t và ký tự điều khiển (giữ nguyên chữ Nhật / Việt).
 fn chuoi_lite(s: &str) -> String {
     let mut sb = String::from('"');
     for c in s.chars() {
@@ -360,7 +334,6 @@ fn chuoi_lite(s: &str) -> String {
     sb
 }
 
-/// Mảng JSON đối tượng → mỗi phần tử một dòng "khoá=giá trị".
 fn ds_md(sb: &mut String, nhan: &str, json: &str) {
     let l = serde_json::from_str::<Value>(if json.trim().is_empty() { "[]" } else { json })
         .ok()
@@ -398,7 +371,6 @@ fn sap_xep(s: &HashSet<String>) -> Vec<String> {
     v
 }
 
-/// Hồ sơ md của một tấm. tk = kết quả trải phẳng (None khi chưa xác nhận).
 pub fn md_tam(ten: &str, t: &TamAi, van_de: &[&VanDe], tk: Option<&TamTrienKhai>, tep_anh: Option<&str>) -> String {
     let mut sb = format!("# {ten}\n\n## Tấm\n");
     dong(&mut sb, "Tên tấm", ten);
@@ -487,7 +459,6 @@ pub fn md_tam(ten: &str, t: &TamAi, van_de: &[&VanDe], tk: Option<&TamTrienKhai>
     sb
 }
 
-/// Hồ sơ chung cả đơn: ghi chú chung theo tệp + vấn đề không thuộc tấm nào.
 pub fn md_don(title: &str, cong_ty: Option<&str>, ct: &ChiTiet, chung: &[&VanDe]) -> String {
     let mut sb = format!("# {title} — chung cả đơn\n\n");
     dong(&mut sb, "Công ty đặc biệt", cong_ty.filter(|c| !c.trim().is_empty()).unwrap_or("(không)"));
@@ -512,13 +483,11 @@ pub fn md_don(title: &str, cong_ty: Option<&str>, ct: &ChiTiet, chung: &[&VanDe]
 }
 
 fn ghi_neu_doi(f: &Path, noi_dung: &str) {
-    // tệp md đang mở khoá: lần sau ghi lại, dữ liệu gốc vẫn ở JSON
     if doc_chu(f).as_deref() != Some(noi_dung) {
         let _ = ghi_an_toan(f, noi_dung.as_bytes());
     }
 }
 
-/// Ghi hồ sơ md mỗi tấm mới + _don.md từ chi_tiet.json / kiem_tra.json (ds = kết quả trải phẳng khi đã xác nhận).
 pub fn ghi_ho_so(ct: &ChiTiet, kt: Option<&KiemTra>, tm: &Path, title: &str, ds: Option<&[(usize, TamTrienKhai)]>) {
     let dir = thu_muc_ho_so(tm);
     let _ = fs::create_dir_all(&dir);
@@ -541,21 +510,16 @@ pub fn ghi_ho_so(ct: &ChiTiet, kt: Option<&KiemTra>, tm: &Path, title: &str, ds:
     ghi_neu_doi(&dir.join(TEP_DON), &md);
 }
 
-// ---------- Luật, triển khai ----------
 
-/// Luật (bảng TV + catalog như tab Fname) trên bảng tấm hiện tại + nghi vấn AI thấy khi đọc + vấn đề AI kiểm lại bằng chữ.
-/// Không gọi AI. Giữ trạng thái, câu trả lời người dùng (theo mã vấn đề).
 pub fn kiem_luat(goc: &Path, ct: &mut ChiTiet, tm: &Path, title: &str) -> Result<KiemTra, String> {
     let cu = doc_kiem_tra(tm);
     let catalog = bang_fname(goc, "catalog");
-    // M / Z theo bảng tab Fname: AI ghi "SUS304", Z sai → M chuẩn + Z theo catalog
     if chuan_hoa_vat_lieu(&mut ct.tam, &catalog) > 0 {
         ghi_chi_tiet_don(tm, ct)?;
     }
     let moi: Vec<&TamAi> = ct.tam.iter().filter(|t| t.moi).collect();
     let mut van_de = luat(&moi, &doc_tv(&bang_fname(goc, "trav_90")), &catalog);
     van_de.extend(ct.nghi_van.iter().cloned());
-    // "ai" = kiểm lại bằng chữ — chỉ có trong kiem_tra.json
     if let Some(c) = &cu {
         van_de.extend(c.van_de.iter().filter(|v| v.nguon == "ai").cloned());
     }
@@ -574,8 +538,6 @@ pub fn kiem_luat(goc: &Path, ct: &mut ChiTiet, tm: &Path, title: &str) -> Result
     Ok(kt)
 }
 
-/// Dữ liệu triển khai từ bảng tấm đã xác nhận — không gọi AI. Giữ V người đã chọn, token.
-/// Đơn đọc bằng bản cũ: tiết diện phòng Triển khai cũ đã đọc được chép vào bảng tấm. Chỉ ghi trien_khai.json khi đổi.
 pub fn tao_trien_khai(ct: &mut ChiTiet, tm: &Path) -> Result<KetQuaTrienKhai, String> {
     let cu = doc_trien_khai(tm);
     let mut kq = KetQuaTrienKhai {
@@ -612,20 +574,17 @@ pub fn tao_trien_khai(ct: &mut ChiTiet, tm: &Path) -> Result<KetQuaTrienKhai, St
     Ok(kq)
 }
 
-/// Tính trải phẳng mọi tấm mới (V, δ từ TraV; Lmin từ trav_90; T thực từ tam / trav_90) rồi ghi `ai\<đơn>-ai.csv`.
-/// Trả (chỉ số tấm trong ct.tam, kết quả) theo thứ tự bảng; kq được cập nhật theo.
 pub fn tinh_lai(goc: &Path, ct: &ChiTiet, kq: &mut KetQuaTrienKhai, title: &str, tm: &Path) -> Vec<(usize, TamTrienKhai)> {
     let ra = tinh_lai_khong_ghi(goc, ct, kq);
-    let mut csv = format!("\u{feff}{TIEU_DE_CSV}\r\n"); // BOM: Excel mở đúng chữ Nhật
+    let mut csv = format!("\u{feff}{TIEU_DE_CSV}\r\n");
     for (n, (i, tk)) in ra.iter().enumerate() {
         csv.push_str(&dong_csv(title, n + 1, &ct.tam[*i], tk));
         csv.push_str("\r\n");
     }
-    let _ = ghi_an_toan(&file_csv(tm, title), csv.as_bytes()); // CSV đang mở trong Excel: giữ bản cũ
+    let _ = ghi_an_toan(&file_csv(tm, title), csv.as_bytes());
     ra
 }
 
-/// Như `tinh_lai` nhưng không ghi CSV (chỗ gọi không có thư mục đơn).
 pub fn tinh_lai_khong_ghi(goc: &Path, ct: &ChiTiet, kq: &mut KetQuaTrienKhai) -> Vec<(usize, TamTrienKhai)> {
     let trav = TraVCalculator::load(&thu_muc_fname(goc), None);
     let tv = doc_tv(&bang_fname(goc, "trav_90"));
@@ -647,9 +606,7 @@ pub fn tinh_lai_khong_ghi(goc: &Path, ct: &ChiTiet, kq: &mut KetQuaTrienKhai) ->
     ra
 }
 
-// ---------- Python / ve.py ----------
 
-/// Kết quả ve.py --kiem: python thật đang dùng, phiên bản ezdxf (None = chưa cài), có matplotlib / PyMuPDF không.
 #[derive(Debug, Clone, Default)]
 pub struct TinhTrangPython {
     pub python: Option<String>,
@@ -669,23 +626,21 @@ static PYTHON: Mutex<Option<TinhTrangPython>> = Mutex::new(None);
 
 pub struct RaLenh {
     pub ma: i32,
-    /// stdout + stderr (như C# ChayLenh) — để báo lỗi
     pub ra: String,
     pub stdout: String,
 }
 
-/// Chạy lệnh, đợi tối đa `giay`, trả mã thoát + đầu ra (UTF-8, PYTHONIOENCODING=utf-8). Quá giờ → giết, mã -1.
 pub fn chay_lenh(exe: &str, thu_muc: &Path, tham_so: &[&str], giay: u64) -> Result<RaLenh, String> {
     use std::os::windows::process::CommandExt;
     let mut p = Command::new(exe)
         .args(tham_so)
         .current_dir(thu_muc)
         .env("PYTHONIOENCODING", "utf-8")
-        .env("OPENBLAS_NUM_THREADS", "1") // numpy (matplotlib) nhiều luồng có lúc hết bộ nhớ khi vẽ ảnh xem trước
+        .env("OPENBLAS_NUM_THREADS", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .creation_flags(0x0800_0000)
         .spawn()
         .map_err(|e| format!("{exe}: {e}"))?;
     let doc_luong = |r: Option<Box<dyn Read + Send>>| {
@@ -720,12 +675,10 @@ fn dong_cuoi(s: &str) -> String {
     s.trim().split('\n').last().unwrap_or("").trim().to_string()
 }
 
-/// Dòng JSON cuối của stdout (stderr — vd cảnh báo Python — không làm hỏng như bản C# gộp hai luồng).
 fn json_cuoi(r: &RaLenh) -> Option<Value> {
     serde_json::from_str(&dong_cuoi(&r.stdout)).ok()
 }
 
-/// Tìm Python (py -3, python) chạy được ve.py --kiem; nhớ kết quả tới khi gọi lại với lai = true (sau khi cài).
 pub fn kiem_python(goc: &Path, lai: bool) -> TinhTrangPython {
     let mut nho = PYTHON.lock().unwrap_or_else(|e| e.into_inner());
     if let (Some(kq), false) = (nho.as_ref(), lai) {
@@ -744,7 +697,7 @@ pub fn kiem_python(goc: &Path, lai: bool) -> TinhTrangPython {
         for (exe, dau) in [("py", vec!["-3"]), ("python", vec![])] {
             let mut ts: Vec<&str> = dau;
             ts.extend([ve_s.as_str(), "--kiem"]);
-            let Ok(r) = chay_lenh(exe, &ve_dxf, &ts, 180) else { continue }; // không có lệnh này: thử lệnh sau
+            let Ok(r) = chay_lenh(exe, &ve_dxf, &ts, 180) else { continue };
             let Some(o) = json_cuoi(&r).filter(|_| r.ma == 0) else { continue };
             let chu = |k: &str| o.get(k).and_then(|v| v.as_str()).map(String::from);
             kq = TinhTrangPython {
@@ -764,7 +717,6 @@ pub fn kiem_python(goc: &Path, lai: bool) -> TinhTrangPython {
     kq
 }
 
-/// Cài ezdxf (+ matplotlib cho ảnh xem trước, PyMuPDF cắt ảnh PDF) bằng pip của Python đã tìm thấy.
 pub fn cai_ezdxf(goc: &Path, bao: &mut dyn FnMut(&str)) -> Result<TinhTrangPython, String> {
     let tt = kiem_python(goc, false);
     let py = tt.python.ok_or(tt.loi)?;
@@ -776,16 +728,13 @@ pub fn cai_ezdxf(goc: &Path, bao: &mut dyn FnMut(&str)) -> Result<TinhTrangPytho
     Ok(kiem_python(goc, true))
 }
 
-/// Kết quả vẽ một tấm (ve.py).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct KetQuaVe {
     pub bango: String,
     pub tep: Option<String>,
     pub anh: Option<String>,
     pub loi: Option<String>,
-    /// Dim khách chưa có trên bản vẽ mà không tự thêm được — người vẽ bổ sung trên CAD.
     pub thieu_dim: Vec<String>,
-    /// Khoét chạm / vượt viền, đè lỗ / khoét khác, mép mỏng hơn T — vẫn vẽ, người kiểm.
     pub canh_bao: Vec<String>,
 }
 
@@ -793,9 +742,6 @@ fn ds_chu(v: Option<&Value>) -> Vec<String> {
     v.and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
 }
 
-/// Vẽ trải phẳng mọi tấm vẽ được bằng ve_dxf\ve.py trên môi trường moi-truong-ve.dxf → ai\ban_ve\<bango>.dxf (+ .png).
-/// Tệp đã sửa tay trên CAD không bị ghi đè (ve.py ghi `<bango> (2).dxf`).
-/// `chi_hinh`: chỉ hình + dim, bỏ F-name và Khung_IN (Thử nhanh). `dung_lai_ma`: dựng lại `<bango>.py` từ mẫu (sao lưu .bak.py).
 pub fn ve_ban_ve(
     goc: &Path,
     ct: &ChiTiet,
@@ -832,13 +778,11 @@ pub fn ve_ban_ve(
             let Some(bg) = item.get("bango").and_then(|v| v.as_str()).map(String::from).filter(|s| !s.is_empty()) else { continue };
             let ma = tep_ma_tam(tm, &bg);
             item["tep_ma"] = json!(ma.to_string_lossy());
-            // Thử nhanh (chi_hinh) có nút Dựng lại riêng; đơn thì tự dựng lại khi số liệu tấm đổi
             let ma_py = fs::read_to_string(&ma).unwrap_or_default();
             let mut cu = !chi_hinh && ma.is_file() && ma_tam_cu(&ma_py, &dau);
             let bd = item.get("bien_dang").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let co_mau = tep_mau_chung(goc, &bd).is_some() || thu_vien_thu(tm).join(format!("{bd}.py")).is_file();
             if cu && !co_mau && !ma_py.starts_with(DAU_SO_LIEU) {
-                // tấm cũ chỉ có code, không có mẫu để dựng lại: giữ code nhưng báo để người đối chiếu
                 bao(&format!("⚠ {bg}: không có mẫu '{bd}' để dựng lại, giữ {bg}.py cũ — đối chiếu kích thước với chi_tiet.json."));
                 cu = false;
             }
@@ -891,13 +835,11 @@ pub fn ve_ban_ve(
         .unwrap_or_default())
 }
 
-/// Gom ai\ban_ve\*.dxf → `<đơn>-s.dxf`. Trả file đã ghi: "(2)" khi bản -s.dxf đã sửa tay / đang mở.
 pub fn gom_s(goc: &Path, tm: &Path, title: &str) -> Result<String, String> {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
         return Err(tt.loi);
     }
-    // đơn tham khảo: tấm chuyển sang repeat thì DXF vẽ trước đó không được gom vào -s.dxf → dời sang ban_ve/cu
     if let (Some(_), Some(ct)) = (crate::tham_khao::doc(tm), doc_chi_tiet(tm)) {
         let con: HashSet<String> = danh_so(&ct, title).into_iter().map(|(_, t)| t.to_lowercase()).collect();
         for p in fs::read_dir(thu_muc_ban_ve(tm)).into_iter().flatten().flatten().map(|e| e.path()) {
@@ -923,7 +865,6 @@ pub fn gom_s(goc: &Path, tm: &Path, title: &str) -> Result<String, String> {
     }
 }
 
-/// Sơ đồ đỉnh mỗi tấm (`ve.py --so-do`) → ai\ho_so\<bango>\<bango>-dinh.png. Trả câu báo (None = xong).
 pub fn ve_so_do(goc: &Path, ct: &mut ChiTiet, tm: &Path, title: &str) -> Option<String> {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
@@ -960,15 +901,13 @@ pub fn ve_so_do(goc: &Path, ct: &mut ChiTiet, tm: &Path, title: &str) -> Option<
     for x in l.as_array().into_iter().flatten() {
         if x.get("loi").and_then(|v| v.as_str()).is_some() {
             if let Some(bg) = x.get("bango").and_then(|v| v.as_str()) {
-                let _ = fs::remove_file(tep_ho_so(tm, bg, "-dinh.png")); // tấm chưa có mẫu / khoét sai: bỏ ảnh cũ
+                let _ = fs::remove_file(tep_ho_so(tm, bg, "-dinh.png"));
             }
         }
     }
     None
 }
 
-/// Cắt ảnh từng tấm mới từ bản vẽ khách (vùng AI đọc) → ho_so\<đơn>-n\<đơn>-n.png bằng ve.py --cat-anh.
-/// Máy chưa có Python / PyMuPDF → trả câu báo, không lỗi. Trả None khi cắt xong hết.
 pub fn cat_anh(goc: &Path, ct: &ChiTiet, tm: &Path, title: &str) -> Option<String> {
     let tt = kiem_python(goc, false);
     let Some(py) = tt.python.clone() else { return Some(format!("Chưa cắt ảnh tấm: {}", tt.loi)) };
@@ -992,7 +931,7 @@ pub fn cat_anh(goc: &Path, ct: &ChiTiet, tm: &Path, title: &str) -> Option<Strin
         }
         o.insert("ra".into(), json!(tep_ho_so(tm, &ten, ".png").to_string_lossy()));
         let _ = fs::create_dir_all(dir.join(&ten));
-        let _ = fs::write(dir.join(&ten).join("anh.json"), Value::Object(o.clone()).to_string()); // vùng cắt của tấm (để xem lại)
+        let _ = fs::write(dir.join(&ten).join("anh.json"), Value::Object(o.clone()).to_string());
         viec.push(Value::Object(o));
     }
     let bao = (!tt.pymupdf && ct.tam.iter().any(|t| t.tep.to_lowercase().ends_with(".pdf")))
@@ -1029,12 +968,9 @@ pub fn cat_anh(goc: &Path, ct: &ChiTiet, tm: &Path, title: &str) -> Option<Strin
     }
 }
 
-// ---------- Xuất đơn ----------
 
 static DA_TAO_CTB: AtomicBool = AtomicBool::new(false);
 
-/// Gom bản vẽ S (nếu gom = true) rồi CAD riêng xuất `<đơn>.csv` có giá + file A + PDF (lệnh OHTA_XUAT_DON).
-/// Luôn xuất theo `<đơn>-s.dxf`: người đã sửa tay bản này thì bản sửa tay thắng, bản AI vẽ lại nằm ở "(2)".
 pub fn xuat_don(
     goc: &Path,
     tm: &Path,
@@ -1045,7 +981,7 @@ pub fn xuat_don(
 ) -> Result<(headless_cad::KetQua, Option<String>), String> {
     chan_cap(tm)?;
     let mut ghi_chu = None;
-    chuyen_cau_truc_cu(tm, title); // <đơn>.csv cũ của AI phải vào ai\ trước khi tab CSV ghi <đơn>.csv có giá
+    chuyen_cau_truc_cu(tm, title);
     let csv_gia = file_csv_gia(tm, title);
     if la_csv_ai(&csv_gia) {
         return Err(format!(
@@ -1065,13 +1001,11 @@ pub fn xuat_don(
                     ghi_chu = Some(format!("{ten_s} đã sửa tay / đang mở: xuất theo bản đó, bản AI vừa gom ở {ten_moi}."));
                 }
             }
-            // gom lỗi (vd bản (2) đang mở trên CAD) không chặn xuất: xuất luôn theo <đơn>-s.dxf có sẵn
             Err(e) if fs_don.is_file() => ghi_chu = Some(format!("Chưa gom lại được bản vẽ S ({e}); xuất theo {ten_s} có sẵn.")),
             Err(e) => return Err(e),
         }
     }
     if !DA_TAO_CTB.load(Ordering::Relaxed) {
-        // kiểu in ohta_mau.ctb vào thư mục Plot Styles của ZWCAD / AutoCAD
         let tt = kiem_python(goc, false);
         let ve_dxf = thu_muc_ve_dxf(goc);
         let r = chay_lenh(&tt.python.ok_or(tt.loi)?, &ve_dxf, &[&ve_dxf.join("ctb_mau.py").to_string_lossy()], 180)?;
@@ -1083,7 +1017,6 @@ pub fn xuat_don(
     Ok((headless_cad::xuat_don(&fs_don, cong_ty, goc, bao)?, ghi_chu))
 }
 
-/// Đơn tham khảo chưa chốt, hoặc repeat hoàn toàn (không có tấm nào để CAP) → Err.
 pub fn chan_cap(tm: &Path) -> Result<(), String> {
     if let Some(l) = crate::tham_khao::chan(tm) {
         return Err(l);
@@ -1094,18 +1027,15 @@ pub fn chan_cap(tm: &Path) -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Thử nhanh (không gọi AI) ----------
 
-/// Nơi lưu các lần thử (18/11: ra khỏi %TEMP% — dọn ổ đĩa không mất danh sách đã thử).
 pub fn thu_muc_thu_nhanh() -> PathBuf {
     let la = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     la.join("OHTA_TOOL").join("thu_nhanh")
 }
 fn thu_muc_thu_nhanh_cu() -> PathBuf {
-    std::env::temp_dir().join("OHTA_TOOL").join("thu_nhanh") // trước 18/11
+    std::env::temp_dir().join("OHTA_TOOL").join("thu_nhanh")
 }
 
-/// Các lần thử (thư mục có chi_tiet.json), mới nhất trước — gồm cả lần thử cũ còn trong %TEMP%.
 pub fn cac_lan_thu() -> Vec<PathBuf> {
     let mut ds: Vec<PathBuf> = [thu_muc_thu_nhanh(), thu_muc_thu_nhanh_cu()]
         .iter()
@@ -1117,7 +1047,6 @@ pub fn cac_lan_thu() -> Vec<PathBuf> {
     ds
 }
 
-/// Thông tin bổ sung người dùng gõ cho lần thử — gửi kèm ảnh ở lượt đọc, thắng hình. None = không đổi.
 pub fn dat_ghi_chu_thu_nhanh(tm: &Path, ghi_chu: Option<&str>) -> Result<(), String> {
     let Some(g) = ghi_chu else { return Ok(()) };
     let Some(mut ct) = doc_chi_tiet(tm) else { return Ok(()) };
@@ -1126,7 +1055,6 @@ pub fn dat_ghi_chu_thu_nhanh(tm: &Path, ghi_chu: Option<&str>) -> Result<(), Str
     ghi_chi_tiet_don(tm, &ct)
 }
 
-/// Thư mục thử mới (dựng như thư mục đơn): cả tệp coi là MỘT tấm. PNG dùng thẳng làm ảnh cắt; PDF / DXF cắt ảnh cả trang 1.
 pub fn tao_thu_nhanh(goc: &Path, tep: &Path) -> Result<PathBuf, String> {
     let ext = tep.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
     if ext != ".png" && ext != ".pdf" && ext != ".dxf" {
@@ -1153,9 +1081,8 @@ pub fn tao_thu_nhanh(goc: &Path, tep: &Path) -> Result<PathBuf, String> {
 
 pub type KetQuaThuNhanh = (ChiTiet, KetQuaTrienKhai, Vec<(usize, TamTrienKhai)>, Vec<KetQuaVe>);
 
-/// Vẽ lại từ file `<bango>.py` của tấm (nếu có và dung_lai_ma = false) hoặc dựng lại từ chi_tiet.json + mẫu thư viện.
 pub fn ve_thu_nhanh(goc: &Path, tm: &Path, bao: &mut dyn FnMut(&str), dung_lai_ma: bool) -> Result<KetQuaThuNhanh, String> {
-    chuyen_cau_truc_cu(tm, TEN_THU_NHANH); // lần thử trước 18/11: ảnh ho_so\TN-1.png → ho_so\TN-1\
+    chuyen_cau_truc_cu(tm, TEN_THU_NHANH);
     let mut ct = doc_chi_tiet(tm).ok_or("Chưa đọc bản vẽ.")?;
     let mut kq = tao_trien_khai(&mut ct, tm)?;
     let ds = tinh_lai(goc, &ct, &mut kq, TEN_THU_NHANH, tm);
@@ -1166,7 +1093,6 @@ pub fn ve_thu_nhanh(goc: &Path, tm: &Path, bao: &mut dyn FnMut(&str), dung_lai_m
     Ok((ct, kq, ds, ve))
 }
 
-/// Khôi phục bản `<bango>.bak.py` trước lần tinh chỉnh / dựng lại gần nhất rồi vẽ lại.
 pub fn hoan_tac_thu_nhanh(goc: &Path, tm: &Path, bao: &mut dyn FnMut(&str)) -> Result<KetQuaThuNhanh, String> {
     let bg = bango(TEN_THU_NHANH, 1);
     let (ma, bak) = (tep_ma_tam(tm, &bg), tep_ma_tam_backup(tm, &bg));
@@ -1185,7 +1111,6 @@ pub fn hoan_tac_thu_nhanh(goc: &Path, tm: &Path, bao: &mut dyn FnMut(&str)) -> R
     ve_thu_nhanh(goc, tm, bao, false)
 }
 
-/// Tệp mẫu trong thư viện chung (tìm cả thư mục nhóm), không có → None.
 pub fn tep_mau_chung(goc: &Path, ten: &str) -> Option<PathBuf> {
     fn tim(d: &Path, ten: &str) -> Option<PathBuf> {
         let mut con = Vec::new();
@@ -1214,13 +1139,11 @@ mod tests {
     fn dau_so_lieu_cua_ma_tam() {
         let a = format!("{DAU_SO_LIEU}aa\nx = 1\n");
         assert!(!ma_tam_cu(&a, "aa"));
-        assert!(ma_tam_cu(&a, "bb")); // số liệu đổi
-        assert!(ma_tam_cu("x = 1\n", "aa")); // code cũ chưa có dấu
-        // AI viết lại code: giữ dấu cũ; code cũ chưa có dấu thì nhận bản AI vừa viết
+        assert!(ma_tam_cu(&a, "bb"));
+        assert!(ma_tam_cu("x = 1\n", "aa"));
         assert_eq!(giu_dau_so_lieu(&a, "x = 2\n"), format!("{DAU_SO_LIEU}aa\nx = 2\n"));
         assert_eq!(giu_dau_so_lieu(&a, &a), a);
         assert!(!ma_tam_cu(&giu_dau_so_lieu("x = 1\n", "x = 2\n"), "bb"));
-        // bản .bak.py khôi phục (hoàn tác) vẫn mang dấu cũ nên lần vẽ sau dựng lại
         assert!(ma_tam_cu(&a, "cc"));
     }
 
@@ -1239,8 +1162,8 @@ mod tests {
         assert!(cua_tam(&v(&format!("luat|{}|M", ct.tam[0].khoa()), ""), &ct.tam[0], &ct));
         assert!(!cua_tam(&v(&format!("luat|{}|M", ct.tam[0].khoa()), ""), &ct.tam[1], &ct));
         assert!(cua_tam(&v("ai|y.pdf|1", " b "), &ct.tam[1], &ct));
-        assert!(cua_tam(&v("ai|x.pdf|1", ""), &ct.tam[0], &ct)); // tệp chỉ một tấm
-        assert!(!cua_tam(&v("ai|y.pdf|1", ""), &ct.tam[1], &ct)); // tệp hai tấm → chung
+        assert!(cua_tam(&v("ai|x.pdf|1", ""), &ct.tam[0], &ct));
+        assert!(!cua_tam(&v("ai|y.pdf|1", ""), &ct.tam[1], &ct));
     }
 
     #[test]

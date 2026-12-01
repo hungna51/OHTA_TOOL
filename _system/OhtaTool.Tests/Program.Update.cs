@@ -7,7 +7,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Tests
 {
-    // Test tu dong cap nhat tu GitHub Releases (ADR 0004)
     internal static partial class Program
     {
         private static void TestUpdateFeatures()
@@ -97,7 +96,6 @@ namespace OhtaTool.Tests
             Check("Gop module.json: may chua sua -> lay nguyen ban phat hanh",
                 JsonLite.Serialize(same) == JsonLite.Serialize(release));
 
-            // May: go nut y, them nut u_abc (nut +), doi mau tab, them nhom Rieng
             JsonObject local = J("{\"title\":\"A\",\"accentColor\":\"#F00\",\"groups\":[\"In\",\"Rieng\"],\"tools\":[" +
                                  "{\"id\":\"gro\",\"locked\":true,\"name\":\"GRO\"},{\"id\":\"x\",\"name\":\"X sua tay\"}," +
                                  "{\"id\":\"u_abc\",\"name\":\"Lisp may\",\"category\":\"Rieng\"}]}");
@@ -111,7 +109,6 @@ namespace OhtaTool.Tests
             Check("Gop module.json: groups lay hop",
                 string.Join(",", ModuleJsonEditor.GetGroups(m)) == "In,Dim,Rieng");
 
-            // Chua co ban goc (lan cap nhat dau tien): nut la tren may coi la nut may tu them
             JsonObject noBase = ModuleJsonMerge.Merge(null, local, release);
             Check("Gop module.json: chua co ban goc -> giu nut la, khong xoa nut nao cua ban moi",
                 ToolIds(noBase) == "gro,x,y,z,u_abc", ToolIds(noBase));
@@ -123,7 +120,6 @@ namespace OhtaTool.Tests
                 ModuleJsonEditor.FindTool(lockedGone, "gro") != null && ModuleJsonEditor.FindTool(lockedGone, "x") == null);
         }
 
-        // Tao 1 ban phat hanh gia trong thu muc (file + manifest)
         private static void MakeRelease(string dir, string version, Dictionary<string, string> files)
         {
             var m = new ReleaseManifest();
@@ -171,12 +167,10 @@ namespace OhtaTool.Tests
                     ["03_Guro/lisp/bo_di.lsp"] = "se bi xoa",
                     ["03_Guro/lisp/sua_tay.lsp"] = "ban goc"
                 });
-                // Cai tay v1 (giai nen zip) + ghi ban goc module.json nhu khi cai bang trinh cap nhat
                 CopyTree(v1, root);
                 Directory.CreateDirectory(UpdateInstaller.BaseStoreDirectory(state));
                 File.WriteAllText(Path.Combine(UpdateInstaller.BaseStoreDirectory(state), "03_Guro.module.json"), moduleV1);
 
-                // May: them lisp bang nut +, sua tay 1 file cua ban phat hanh, khoa google sheet
                 File.WriteAllText(Path.Combine(root, "03_Guro/lisp/cua_may.lsp"), "lisp may");
                 File.WriteAllText(Path.Combine(root, "03_Guro/lisp/sua_tay.lsp"), "may da sua");
                 ModuleJsonEditor.Update(Path.Combine(root, "03_Guro"),

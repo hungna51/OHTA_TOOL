@@ -8,7 +8,6 @@ use std::path::PathBuf;
 pub const SAU_TOI_DA: usize = 3;
 pub const TITLE_TOI_THIEU: usize = 3;
 
-/// Dữ liệu đọc/ghi chung `%LOCALAPPDATA%\OHTA_TOOL\teams\dang_lam.json` với tab CAD (`DangLamControl`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DangLam {
     #[serde(default)]
@@ -76,7 +75,6 @@ pub fn ghi_dang_lam_json(dl: &DangLam) -> Result<String, serde_json::Error> {
     serde_json::to_string(dl)
 }
 
-/// Ghi nguyên tử ra `%LOCALAPPDATA%\OHTA_TOOL\teams\dang_lam.json` để tab Teams trên CAD tự cập nhật.
 pub fn ghi_dang_lam_tu_don(tat_ca: &[DonTeams]) -> Result<(), String> {
     let f = file_dang_lam_mac_dinh().ok_or("Không xác định được thư mục LOCALAPPDATA")?;
     if let Some(parent) = f.parent() {

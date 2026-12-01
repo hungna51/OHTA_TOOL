@@ -8,7 +8,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Views
 {
-    /// <summary>Cửa sổ ⚙ của tab CSV: sửa trên ô, chỉ ghi vào CaiDatCsv khi bấm Lưu (Huỷ = không đổi gì).</summary>
     public partial class CsvCaiDatWindow : Window
     {
         private readonly CaiDatCsv _c;
@@ -26,7 +25,7 @@ namespace CsvTool.Views
             LopTuChon.IsEnabled = !c.DungLopMacDinh;
             BuocSpline.Text = c.BuocSpline.ToString(CultureInfo.InvariantCulture);
             DungSai.Text = c.DungSaiKheHo.ToString(CultureInfo.InvariantCulture);
-            TtDb.Text = CaiDatRegistry.DocKetNoi() != null ? "Đã lưu kết nối." : "Chưa có kết nối.";   // không hiện lại chuỗi có mật khẩu
+            TtDb.Text = CaiDatRegistry.DocKetNoi() != null ? "Đã lưu kết nối." : "Chưa có kết nối.";
         }
 
         private void DoiMacDinh(object sender, RoutedEventArgs e) => LopTuChon.IsEnabled = DungMacDinh.IsChecked != true;

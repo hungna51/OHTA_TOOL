@@ -8,13 +8,8 @@ using AiTool.Core;
 
 namespace AiTool.Services
 {
-    /// <summary>
-    /// Chạy OhtaTeams_Rust.exe --thu-nhanh-* ẩn, chuyển từng dòng in ra về cho tab (DongExe đọc). Huỷ = giết tiến trình.
-    /// CAD không chờ AI trên luồng của mình; mọi việc đọc / vẽ nằm trong OhtaTeams (một nguồn code với cửa sổ Thử nhanh).
-    /// </summary>
     public static class ChayExe
     {
-        /// <returns>Mã thoát của exe.</returns>
         public static Task<int> Chay(string exe, string thamSo, Action<string> moiDong, CancellationToken huy) => Task.Run(() =>
         {
             if (!File.Exists(exe))
@@ -38,7 +33,6 @@ namespace AiTool.Services
             }
         });
 
-        /// <summary>Mở cửa sổ (không đợi): exe có tham số → cửa sổ Thử nhanh; không tham số → OhtaTeams đầy đủ.</summary>
         public static void Mo(string exe, string thamSo)
         {
             if (!File.Exists(exe)) throw new FileNotFoundException("Không thấy " + exe);

@@ -1,4 +1,3 @@
-//! `chat download`: lưu nội dung, ảnh dán và tệp của tin được chỉ định trong chuỗi đơn về `ai\goc`.
 
 use ohta_teams_ai::intake::ten_an_toan;
 use ohta_teams_core::chat::doc_hoi_thoai;
@@ -6,7 +5,6 @@ use ohta_teams_core::{config, DonTeams, GraphClient, TinNhan};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Ghi không đè: cùng tên cùng nội dung → giữ; khác nội dung → "tên (2).ext".
 fn ghi_khong_de(tm: &Path, ten: &str, nd: &[u8]) -> Result<PathBuf, String> {
     let ten = ten_an_toan(ten);
     let ten = if ten.trim_matches('.').is_empty() { "tep".to_string() } else { ten };
@@ -42,7 +40,6 @@ fn luc(t: &TinNhan) -> String {
     t.luc.map(|l| l.format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default()
 }
 
-/// Tin người dùng chỉ định; `latest` = tin mới nhất có ảnh / tệp. Mã không có → lỗi, không tải nửa chừng.
 fn chon<'a>(tin: &'a [TinNhan], ma: &[String], latest: bool) -> Result<Vec<&'a TinNhan>, String> {
     if latest {
         let t = tin.iter().filter(|t| co_kem(t)).max_by_key(|t| t.luc);
@@ -96,7 +93,6 @@ pub async fn chay(
             tep.push(ghi_khong_de(&tm, &f.ten, &b)?);
         }
         for (i, u) in t.anh.iter().enumerate() {
-            // gọi kèm token đăng nhập nên chỉ tải ảnh nằm trên Graph
             if !u.starts_with("https://graph.microsoft.com/") {
                 bo_qua.push(format!("Bỏ qua ảnh ngoài Teams ở tin {}.", t.id));
                 continue;
@@ -109,7 +105,6 @@ pub async fn chay(
         dong.extend(tep.iter().map(|p| p.display().to_string()));
         kq.push(json!({ "id": t.id, "nguoi": t.nguoi, "luc": t.luc, "chu": t.chu, "da_luu": tep }));
     }
-    // DWG khách gửi trong chat → DXF cạnh nó (ADR 0013)
     let (dxf, canh_bao) = crate::cli::tu_chuyen_dwg(dong.iter().map(PathBuf::from).collect::<Vec<_>>());
     dong.extend(dxf.iter().map(|p| format!("→ DXF: {}", p.display())).chain(canh_bao.iter().cloned()));
     dong.extend(bo_qua.iter().cloned());

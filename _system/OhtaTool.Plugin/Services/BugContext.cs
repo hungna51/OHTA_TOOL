@@ -7,10 +7,8 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>Thông tin máy gửi kèm báo lỗi — cùng nội dung lệnh OHTAINFO.</summary>
     public static class BugContext
     {
-        /// <returns>phienBan: 1 dòng cho ô Sheet; info: nhiều dòng cho file chi tiết.</returns>
         public static (string phienBan, string info) Describe()
         {
             var sb = new StringBuilder();
@@ -35,7 +33,6 @@ namespace OhtaTool.Plugin.Services
             sb.AppendLine("Windows     : " + Environment.OSVersion);
             sb.AppendLine("Ban ve      : " + SafeDocName());
             sb.AppendLine("Cac tab     : " + string.Join(", ", tabs));
-            // DLL thật đang nạp (máy chạy DLL cũ / nạp nhầm thư mục là nguyên nhân hay gặp của "máy khác không chạy")
             foreach (System.Reflection.Assembly a in AppDomain.CurrentDomain.GetAssemblies())
             {
                 string n = a.GetName().Name;
@@ -51,7 +48,6 @@ namespace OhtaTool.Plugin.Services
             return (tool + " | " + cad + " | " + string.Join(", ", tabs), sb.ToString());
         }
 
-        /// <summary>Bản CAD thật (sysvar ACADVER, vd "25.0s (LMS Tech)") — chỉ gọi trên luồng CAD.</summary>
         private static string CadVersion()
         {
             try { return "ACADVER " + CadApp.GetSystemVariable("ACADVER"); }

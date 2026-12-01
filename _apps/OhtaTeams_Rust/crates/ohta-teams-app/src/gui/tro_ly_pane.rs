@@ -1,12 +1,9 @@
-//! Khung "💬 Trợ lý" (Claude Code) gắn bên phải như bảng Claude Code trong VS Code: không đè nội dung, kéo giãn được,
-//! chọn model, mức suy nghĩ, chế độ quyền và skill ("/"). Phần chạy ở crate::tro_ly.
 
 use crate::gui::{GuiState, Screen};
 use crate::tro_ly::{self, CheDo, SuKien, TuyChon};
 use dioxus::prelude::*;
 use ohta_teams_core::config;
 
-/// Một dòng trong khung chat.
 #[derive(Clone, PartialEq)]
 pub enum DongChat {
     Nguoi(String),
@@ -20,15 +17,10 @@ pub struct TroLy {
     pub dong: Vec<DongChat>,
     pub phien: Option<String>,
     pub dang: bool,
-    /// AI vừa trả khối ```ke_hoach, chờ người dùng bấm Thực hiện
     pub ke_hoach: bool,
-    /// lệnh Claude Code chặn ở lượt vừa rồi, chờ người dùng cho phép
     pub bi_chan: Vec<tro_ly::LenhChan>,
-    /// lệnh gửi lên Teams chờ duyệt: (mã, mô tả)
     pub cho_gui: Vec<(String, String)>,
-    /// số token cuộc chat đang mang
     pub token: u64,
-    /// lựa chọn riêng của hội thoại đơn (Trợ lý dùng cài đặt chung)
     pub chon: std::collections::BTreeMap<String, String>,
 }
 
@@ -38,7 +30,6 @@ impl TroLy {
     }
 }
 
-/// Đơn của một hội thoại đơn (None = Trợ lý chung).
 #[derive(Clone, PartialEq)]
 pub struct DonHoiThoai {
     pub id: String,
@@ -46,7 +37,6 @@ pub struct DonHoiThoai {
     pub tm: std::path::PathBuf,
 }
 
-/// Số hội thoại đơn được chạy cùng lúc.
 const SO_CHAY: usize = 2;
 
 fn khoa(don: &Option<DonHoiThoai>) -> String {
@@ -69,7 +59,6 @@ fn dat(mut state: GuiState, don: &Option<DonHoiThoai>, t: TroLy) {
     }
 }
 
-/// Lựa chọn model / mức suy nghĩ / chế độ: Trợ lý theo cài đặt chung của máy, hội thoại đơn nhớ riêng từng đơn.
 fn doc_chon(state: GuiState, don: &Option<DonHoiThoai>, k: &str) -> String {
     let md = |k: &str| match k {
         "tl_model" => if don.is_some() { "sonnet" } else { "opus" },
@@ -93,7 +82,6 @@ fn ghi_chon(state: GuiState, don: &Option<DonHoiThoai>, k: &str, v: &str) {
     }
 }
 
-/// Nghe sự kiện dán trên ô nhập trợ lý; ảnh trong clipboard gửi về Rust dưới dạng data URL.
 const DAN_ANH_JS: &str = r#"
 if (window.__tlDan) document.removeEventListener('paste', window.__tlDan);
 window.__tlDan = (e) => {
@@ -120,7 +108,6 @@ const CHE_DO: &[(&str, &str, &str)] = &[
     ("auto", "Tự động", "Claude Code tự quyết từng lệnh (chặn lệnh rủi ro) — cần cho skill ohta-* (vẽ, CAP, gửi)"),
 ];
 
-/// Tệp hướng dẫn thêm (người dùng viết trong ⚙ → AI), dùng chung mọi máy.
 pub fn tep_huong_dan(state: GuiState) -> Option<std::path::PathBuf> {
     (state.gc)().map(|g| g.thu_muc_teams().join("data").join("huong_dan_tro_ly.md"))
 }
@@ -129,7 +116,6 @@ fn goc_ohta(state: GuiState) -> Option<std::path::PathBuf> {
     (state.gc)().and_then(|g| g.thu_muc_teams().parent().map(|p| p.to_path_buf()))
 }
 
-/// Lời dặn cố định gửi kèm mỗi lượt.
 fn he_thong(state: GuiState, don: &Option<DonHoiThoai>, che_do: CheDo, cho_sua: bool) -> String {
     let bd: Vec<String> = ohta_teams_core::biet_danh::tat_ca().into_iter().map(|(ten, b)| format!("- {b} = {ten}")).collect();
     let them = tep_huong_dan(state).and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
@@ -160,12 +146,10 @@ fn he_thong(state: GuiState, don: &Option<DonHoiThoai>, che_do: CheDo, cho_sua: 
     )
 }
 
-/// Gửi một lượt cho trợ lý (chạy cả khi khung chat đóng). `anh`: ảnh đính kèm (đường dẫn tệp).
 pub fn gui(state: GuiState, don: Option<DonHoiThoai>, chu: String, cho_sua: bool, anh: Vec<std::path::PathBuf>) {
     gui_voi(state, don, chu, cho_sua, anh, Vec::new(), None);
 }
 
-/// `cho_phep`: quy tắc của đúng các lệnh người dùng vừa bấm cho phép.
 fn gui_voi(state: GuiState, don: Option<DonHoiThoai>, chu: String, cho_sua: bool, anh: Vec<std::path::PathBuf>, cho_phep: Vec<String>, cho_gui: Option<String>) {
     let mut tl = lay(state, &don);
     if tl.dang {
@@ -187,7 +171,6 @@ fn gui_voi(state: GuiState, don: Option<DonHoiThoai>, chu: String, cho_sua: bool
     tl.cho_gui.clear();
     let phien = tl.phien.clone();
     dat(state, &don, tl);
-    // gửi kèm đơn đang mở để người dùng nói "đơn này"
     let ngu_canh = match (state.screen)() {
         Screen::Detail(id) => (state.don)().into_iter().find(|d| d.id == id).map(|d| format!("[Đang mở đơn {} (mã {})]\n", d.title, d.id)).unwrap_or_default(),
         _ => String::new(),
@@ -248,7 +231,6 @@ fn gui_voi(state: GuiState, don: Option<DonHoiThoai>, chu: String, cho_sua: bool
         }
         t.dang = false;
         dat(state, &don, t);
-        // có thể đã sửa đơn → cập nhật danh sách ngay
         if cho_sua || cho_gui.is_some() || che_do == CheDo::TuDong {
             if let Some(cfg) = (state.tab_cfg)() {
                 crate::gui::cap_nhat_danh_sach_nen(state, cfg, true).await;
@@ -257,7 +239,6 @@ fn gui_voi(state: GuiState, don: Option<DonHoiThoai>, chu: String, cho_sua: bool
     });
 }
 
-/// Nút chọn nhỏ dạng "viên" trong thanh dưới ô nhập (mở danh sách khi bấm).
 fn chon_vien(state: GuiState, don: Option<DonHoiThoai>, ten: &'static str, mo: Signal<String>, hien: String, khoa: &'static str, ds: &'static [(&'static str, &'static str)]) -> Element {
     let mut mo = mo;
     let dang_mo = mo() == khoa;
@@ -290,11 +271,8 @@ fn chon_vien(state: GuiState, don: Option<DonHoiThoai>, ten: &'static str, mo: S
 pub fn TroLyPane(don: Option<DonHoiThoai>, on_an: EventHandler<()>) -> Element {
     let mut state = use_context::<GuiState>();
     let mut o_nhap = use_signal(String::new);
-    // đang mở danh sách chọn nào ("tl_model" / "tl_effort" / "tl_che_do" / "skill")
     let mut mo = use_signal(String::new);
-    // ảnh chờ gửi: (tệp, data URI để xem nhỏ)
     let mut anh = use_signal(Vec::<(std::path::PathBuf, String)>::new);
-    // Ctrl+V ảnh vào ô nhập: JS đọc ảnh trong clipboard → gửi data URL về đây → lưu tệp tạm
     use_future(move || async move {
         let mut ev = document::eval(DAN_ANH_JS);
         while let Ok(v) = ev.recv::<String>().await {
@@ -305,7 +283,6 @@ pub fn TroLyPane(don: Option<DonHoiThoai>, on_an: EventHandler<()>) -> Element {
             }
         }
     });
-    // cây đơn bấm 💬 → chèn đường dẫn vào ô nhập
     if let Some(x) = (state.tro_ly_chen)().filter(|_| don.is_none()) {
         state.tro_ly_chen.set(None);
         let mut v = o_nhap.peek().clone();
@@ -332,7 +309,7 @@ pub fn TroLyPane(don: Option<DonHoiThoai>, on_an: EventHandler<()>) -> Element {
             gui(state, don_nhap.clone(), c, false, ds_anh);
         }
     });
-    let _ = mo(); // vẽ lại khi chọn xong (giá trị chọn nằm trong registry)
+    let _ = mo();
     let model = doc_chon(state, &don, "tl_model");
     let effort = doc_chon(state, &don, "tl_effort");
     let che_do = doc_chon(state, &don, "tl_che_do");
@@ -478,7 +455,6 @@ pub fn TroLyPane(don: Option<DonHoiThoai>, on_an: EventHandler<()>) -> Element {
                     }
                     div { id: "tl-cuoi" }
                 }
-                // ô nhập kiểu VS Code: khung bo tròn, thanh công cụ bên dưới
                 div { style: "padding:8px 10px 10px;",
                     div { style: "border:1px solid #C7CCF5;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgba(63,70,181,.10);",
                         if !anh().is_empty() {

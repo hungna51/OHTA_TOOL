@@ -5,10 +5,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Dữ liệu cho tab Info (tab dựng sẵn trong OHTATOOL.dll, luôn nằm cuối).
-    /// Thuần C#, không phụ thuộc SDK CAD để kiểm thử độc lập.
-    /// </summary>
     public static class ToolInfoCore
     {
         public const string Developer = "A Hùng";
@@ -18,7 +14,6 @@ namespace OhtaTool.Plugin.Core
         public const string InfoAccentColor = "#455A64";
         public const string ChangelogFileName = "CHANGELOG.md";
 
-        /// <summary>Số file lisp khác nhau mà các nút của tab dùng (lispFile), không tính file không gắn nút.</summary>
         public static int CountLispFiles(ModuleManifest manifest)
         {
             var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -36,7 +31,6 @@ namespace OhtaTool.Plugin.Core
             return files.Count;
         }
 
-        /// <summary>Số nút lệnh có lệnh CAD.</summary>
         public static int CountCommands(ModuleManifest manifest)
         {
             int n = 0;
@@ -49,14 +43,9 @@ namespace OhtaTool.Plugin.Core
             return n;
         }
 
-        /// <summary>"2 lisp · 3 lệnh".</summary>
         public static string DescribeContents(ModuleManifest manifest) =>
             CountLispFiles(manifest) + " lisp · " + CountCommands(manifest) + " lệnh";
 
-        /// <summary>
-        /// Mục đầu tiên "## vX.Y.Z" của CHANGELOG.md: trả về nội dung (bỏ dòng tiêu đề), version ra qua out.
-        /// Không có mục nào -> "".
-        /// </summary>
         public static string LatestChangelogEntry(string changelogText, out string version)
         {
             version = string.Empty;
@@ -100,7 +89,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>Một dòng trạng thái cập nhật cho tab Info, từ state.json của bộ tự cập nhật (ADR 0004).</summary>
         public static string DescribeUpdateStatus(UpdateState state, string currentVersion)
         {
             if (state == null || string.IsNullOrWhiteSpace(state.LastCheckDate))

@@ -13,14 +13,6 @@ using CadExtensionLoader = Autodesk.AutoCAD.Runtime.ExtensionLoader;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Tab có giao diện nằm trong DLL riêng của mục con (Guro: GROTOOL.dll — ADR 0003;
-    /// AI: AITOOL.dll — ADR 0006), không nằm trong OHTATOOL.dll. Ở đây chỉ nạp DLL đó
-    /// (thư mục bin\&lt;ZwCAD|AutoCAD&gt; của mục con) và gọi
-    /// &lt;tenLop&gt;.TaoGiaoDien(tieuDe, moTa, mauNhan, thuMucModule) bằng phản chiếu — các DLL
-    /// không tham chiếu nhau khi build. Không nạp được thì trả null để ModuleViewRegistry
-    /// dùng danh sách nút của module.json.
-    /// </summary>
     internal static class DllTabLoader
     {
         private const string TenHam = "TaoGiaoDien";
@@ -65,10 +57,6 @@ namespace OhtaTool.Plugin.Views
             }
         }
 
-        /// <summary>
-        /// DLL có thể đã được NETLOAD trước (vd. lisp GRO nạp GROTOOL.dll) -> dùng lại bản đó.
-        /// Chưa có thì nạp bằng ExtensionLoader (như NETLOAD) để CAD đăng ký luôn lệnh và hàm lisp của nó.
-        /// </summary>
         private static Assembly TimHoacNap(string dll, string tenDll, string tenTab)
         {
             if (string.Equals(tenDll, "GROTOOL", StringComparison.OrdinalIgnoreCase))
@@ -85,8 +73,6 @@ namespace OhtaTool.Plugin.Views
                 return null;
             }
 
-            // Mục 211 GURO: ZWCAD nạp kiểu này có thể để hàm lisp gro_net_* "undefined function";
-            // OHTA_Loader.lsp đã NETLOAD GROTOOL trước, tới đây là đường dự phòng -> ghi lại để chẩn đoán
             BugLog.Write("DLL", tenDll + " chua NETLOAD -> nap bang ExtensionLoader: " + dll);
             CadExtensionLoader.Load(dll);
             return AppDomain.CurrentDomain.GetAssemblies()
@@ -94,10 +80,6 @@ namespace OhtaTool.Plugin.Views
                 ?? Assembly.LoadFrom(dll);
         }
 
-        /// <summary>
-        /// Mục 216 GURO: lisp GURO cũ trong Startup Suite NETLOAD GROZWCAD.dll (hoặc ZwCadPlugin.dll) mỗi lần mở CAD —
-        /// trùng mọi tên hàm GRO_NET_* với GROTOOL nên gọi hàm nào cũng "undefined function - nil".
-        /// </summary>
         private static void CanhBaoGuroCu()
         {
             Assembly cu = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a =>
@@ -112,7 +94,6 @@ namespace OhtaTool.Plugin.Views
                                    " 'Guro ZWCAD(gro).lsp', roi dong va mo lai CAD.\n");
         }
 
-        /// <summary>Chuyển lăn chuột của PaletteSet sang hàm ScrollByMouseWheel của giao diện trong DLL của tab.</summary>
         private sealed class CuonHo : ContentControl, IOhtaScrollableTabView
         {
             private readonly MethodInfo _cuon;

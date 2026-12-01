@@ -6,29 +6,21 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Một bài học AI đề xuất từ chỗ người sửa. TrangThai: "" chờ duyệt / "them" đã ghi vào bai_hoc.md / "bo" bỏ.</summary>
     public sealed class DeXuatBaiHoc
     {
         public string NoiDung = "", GopVoi = "", LyDo = "", TrangThai = "";
     }
 
-    /// <summary>Một ô người đã sửa khác giá trị AI đọc.</summary>
     public sealed class ChoSua
     {
         public TamAi Tam;
         public string O = "", Ai = "", Dung = "";
-        /// <summary>Chữ ký để không gửi rút bài học hai lần cho cùng một chỗ sửa.</summary>
         public string ChuKy => Tam.Khoa + "|" + O + "|" + Dung;
     }
 
-    /// <summary>
-    /// Bài học đọc bản vẽ (11/12): người sửa bảng tấm → khi xác nhận, AI xem mình đọc sai ở đâu, đề xuất bài học
-    /// (gộp với bài học trùng ý); máy Admin duyệt thì ghi vào bai_hoc.md — lần đọc sau gửi kèm quy chuẩn.
-    /// </summary>
     public static class PhongBaiHoc
     {
         public const string TenTep = "bai_hoc.md";
-        /// <summary>Quá số bài học này thì nhắc Admin dọn bớt.</summary>
         public const int NguongNhac = 60;
         public const string DauTep = "# Bài học đọc bản vẽ — AI rút từ chỗ người sửa, máy Admin duyệt (mỗi dòng \"- \" một bài học)";
 
@@ -39,15 +31,14 @@ namespace TeamsTool.Core
             ["kieu_td"] = "kiểu tiết diện", ["td_x"] = "tiết diện X", ["td_y"] = "tiết diện Y", ["ghi_chu_td"] = "ghi chú tiết diện",
         };
 
-        /// <summary>Các ô tấm mới người đã sửa khác giá trị AI, chưa gửi rút bài học.</summary>
         public static List<ChoSua> CacChoSua(ChiTiet ct)
         {
             var ds = new List<ChoSua>();
             foreach (TamAi t in ct.Tam.Where(x => x.Moi))
                 foreach (string o in t.DaSua.OrderBy(x => x))
                 {
-                    if (t.TheoTraLoi.Contains(o)) continue; // đổi theo câu trả lời của khách — không phải AI đọc sai
-                    if (!t.GiaTriAi.TryGetValue(o, out string ai)) continue; // sửa từ bản cũ, không biết AI đọc gì
+                    if (t.TheoTraLoi.Contains(o)) continue;
+                    if (!t.GiaTriAi.TryGetValue(o, out string ai)) continue;
                     string dung = PhongDocBanVe.Lay(t, o);
                     var c = new ChoSua { Tam = t, O = o, Ai = ai, Dung = dung };
                     if (ai.Trim() != dung.Trim() && !ct.DaRutBaiHoc.Contains(c.ChuKy)) ds.Add(c);
@@ -55,12 +46,10 @@ namespace TeamsTool.Core
             return ds;
         }
 
-        /// <summary>Các bài học trong tệp (dòng "- …").</summary>
         public static List<string> CacBaiHoc(string noiDung) =>
             (noiDung ?? "").Replace("\r", "").Split('\n').Select(s => s.Trim()).Where(s => s.StartsWith("- ", StringComparison.Ordinal))
                            .Select(s => s.Substring(2).Trim()).Where(s => s.Length > 0).ToList();
 
-        /// <summary>Ghi bài học vào nội dung tệp: GopVoi trùng một dòng cũ → thay dòng đó; không thì thêm cuối. Tệp rỗng → thêm dòng đầu.</summary>
         public static string ApDung(string noiDung, DeXuatBaiHoc d)
         {
             var dong = (noiDung ?? "").Replace("\r", "").TrimEnd('\n').Split('\n').ToList();
@@ -87,7 +76,6 @@ Không có bài học nào đáng ghi → bai_hoc rỗng.";
             return Obj(("bai_hoc", Mang(Obj(("noi_dung", s), ("gop_voi", s), ("ly_do", s)))));
         }
 
-        /// <summary>Phần chữ: các chỗ sửa (tệp, tấm, ô, AI đọc → đúng, lý do người sửa) + bài học đã có.</summary>
         public static string DauVao(IEnumerable<ChoSua> choSua, string congTy, IEnumerable<string> baiHocCu)
         {
             var ds = choSua.ToList();
@@ -118,7 +106,7 @@ Không có bài học nào đáng ghi → bai_hoc rỗng.";
         public static PhanHoi DocPhanHoi(string json)
         {
             var kq = new PhanHoi();
-            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json); // token + lỗi chung
+            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json);
             kq.Vao = p2.Vao; kq.GhiCache = p2.GhiCache; kq.DocCache = p2.DocCache; kq.Ra = p2.Ra;
             JsonObject goc;
             try { goc = JsonLite.Parse(json ?? "") as JsonObject; } catch (Exception) { goc = null; }

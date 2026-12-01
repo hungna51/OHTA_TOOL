@@ -6,7 +6,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Tests
 {
-    /// <summary>Luồng quét mới: thông tin tấm lưu ở data\&lt;đơn&gt;-data.csv thay cho text trên bản vẽ.</summary>
     internal static partial class Program
     {
         private static void TestDuLieu()
@@ -20,7 +19,6 @@ namespace CsvTool.Tests
 
             Kiem("TachO: o co nhay giu dau phay", string.Join("|", CsvXuat.TachO("A,\"m, k\",\"x\"\"y\",")), "A|m, k|x\"y|");
 
-            // khứ hồi: Dong34 → DocData → Dong34 giữ nguyên từng ký tự
             var t = PhanTichKhung.DocFnameDim(KhungMau(), "1-XY", 8).Tam;
             t.Tt = new ThongTinTam { LoNho = 4, LoLon = 1, Tappu = 2, LoaiGiaCong = "m, m(non), r1", CheDoTinh = "0", GiaTay = true };
             t.Tt.DuongBe.Add((200, 1));
@@ -32,11 +30,10 @@ namespace CsvTool.Tests
             Kiem("DocData: khu hoi Dong34 giong tung ky tu, giu gia tay + loai pitchi", CsvXuat.Dong34(t) + "|" + t.Tt.GiaTay, dong + "|True");
             Kiem("DocData: file moi khong phai data cu", CsvXuat.LaDataCu(CsvXuat.TieuDe34 + "\r\n" + dong), false);
 
-            // file data cũ (lisp 35 cột) + -gia.json cũ → 34 cột: giá tay, loại pitchi (lisp ghi "m"), cuộn chọn tay
             string cu35 = "﻿" + CsvXuat.TieuDe35 + "\r\n" +
-                "B-1,SS400,6,500,300,2,0,0,0,0,3,800,m,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,900,,5\r\n" +          // chỉ pitchi, giá tự động
-                "B-2,SS400,6,500,300,1,0,0,0,0,0,0,\"m, t\",0,0,1,700,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1500,,\r\n" +   // giá tay, cuộn chọn nửa hình
-                "B-3,SS400,6,500,300,1,0,0,0,0,2,500,\"m, r2\",2,0,1,300,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,800,,\r\n";  // bẻ + pitchi, chọn Không cuộn
+                "B-1,SS400,6,500,300,2,0,0,0,0,3,800,m,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,900,,5\r\n" +
+                "B-2,SS400,6,500,300,1,0,0,0,0,0,0,\"m, t\",0,0,1,700,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1500,,\r\n" +
+                "B-3,SS400,6,500,300,1,0,0,0,0,2,500,\"m, r2\",2,0,1,300,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,800,,\r\n";
             var json = new GiaDon();
             json.Lay("B-1").TuDong = true; json.Lay("B-1").LoaiPitchi = "KakumaruLech";
             json.Lay("B-2").DonGiaCuon = 6000;

@@ -14,11 +14,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 175 (GĐ 3b): phần CAD của khớp Dim dài ở bước xử lý nét. Cùng tham số mục 174
-    /// (texts-lin dạng list số thực thật + lines-cont), trả <c>(res-dim-ents ((chi-so so-line) ...))</c>:
-    /// res-dim-ents đúng thứ tự lisp; danh sách sau = chữ số có đường dim ghép chuỗi (lisp in thông báo mục 169).
-    /// </summary>
     public static class DimDai3bCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -63,7 +58,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        /// <summary>Bản ghi so A/B: một bản ghi / net Dim, khoá = handle, trường i = vị trí trong res-dim-ents.</summary>
         public static List<SoSanh.BanGhi> BanGhi(DimDai3b.KetQua kq) =>
             kq.Net.Select((d, i) => new SoSanh.BanGhi(d.Handle).Dat("i", i.ToString(Inv))).ToList();
     }
