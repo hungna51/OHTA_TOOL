@@ -43,6 +43,9 @@ pub enum OrderAction {
         /// PDF in theo gro.ctb (đen, màu 1 giữ đỏ — như in tay trên tab CSV); mặc định giữ màu như OHTA_XUAT_DON (ohta_mau.ctb)
         #[arg(long)]
         pdf_gro: bool,
+        /// Giá trên báo giá (見積) của từng tấm, dạng "tên tấm=giá" (lặp lại được): ghi làm giá tay, tính lại không đè
+        #[arg(long = "gia-bao-gia")]
+        gia_bao_gia: Vec<String>,
     },
     /// Đơn tham khảo (参考): truy đơn gốc, so từng tấm → ai\tham_khao.json (chưa chốt gì, không ghi kho)
     Ref {
@@ -240,8 +243,9 @@ fn tim_exe_cs() -> Result<PathBuf, String> {
 }
 
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
-    if let OrderAction::CapCsv { dir, company, no_price, no_file_a, no_pdf, pdf_gro } = &a.action {
-        let tuy_chon = TuyChonCap { tinh_gia: !no_price, tao_file_a: !no_file_a, in_pdf: !no_pdf, pdf_mau: !pdf_gro };
+    if let OrderAction::CapCsv { dir, company, no_price, no_file_a, no_pdf, pdf_gro, gia_bao_gia } = &a.action {
+        let gia_bao_gia = doc_gia_bao_gia(gia_bao_gia)?;
+        let tuy_chon = TuyChonCap { tinh_gia: !no_price, tao_file_a: !no_file_a, in_pdf: !no_pdf, pdf_mau: !pdf_gro, gia_bao_gia };
         return cap_csv_json(dir, company.as_deref().unwrap_or(""), &tuy_chon);
     }
     use ohta_teams_ai::tham_khao as tk;
@@ -383,10 +387,24 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
     let khong_can_z = |m: &str| cat.find_material(m).is_some_and(|x| x.z.trim().is_empty());
     let gia_vl = ohta_teams_cad::tinh_gia::doc_gia_vl(&ohta_teams_cad::csv_xuat::duong_gia_vl(tm, &ma))?;
     let bang = if tinh_gia { nguon_gia::doc_bang_gia()? } else { None };
+    // giá báo giá của từng tấm: ghi làm giá tay trước khi tính, nên tính lại hay mất kết nối bảng giá đều không đè
+    let ap_bao_gia = |ds: &mut [ohta_teams_cad::csv_xuat::Tam]| {
+        for t in ds.iter_mut() {
+            if let Some((_, g)) = tc.gia_bao_gia.iter().find(|(n, _)| *n == t.khung.n) {
+                t.tt.gia_bao_gia = format!("{g:.0}");
+                t.tt.gia_tay = true;
+            }
+        }
+    };
+    let chi_bao_gia = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], _: &ohta_teams_cad::csv_xuat::GiaDon| {
+        ap_bao_gia(ds);
+        Vec::new()
+    };
     let mut kq = match &bang {
         Some((b, _)) => {
             let f = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], don: &ohta_teams_cad::csv_xuat::GiaDon| {
                 // bảng giá tra theo tên gốc: tên Nhật phải đổi trước (như CsvTabViewModel.XuatDonTuDong), không thì mất hệ số của công ty
+                ap_bao_gia(ds);
                 let nhap = if cong_ty.is_empty() { don.cong_ty.clone().unwrap_or_default() } else { cong_ty.to_string() };
                 let goc = ohta_teams_ai::pricing::ten_goc_cong_ty(b.cong_ty_uu_dai.keys(), &b.ten_nhat, &nhap);
                 let mut cb = tg::ham_tinh_gia(b, goc.as_deref().unwrap_or(&nhap), &gia_vl, khong_toi_thieu_kg)(ds, don);
@@ -397,6 +415,7 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
             };
             cap::xuat_csv(&s, &cd, &khong_can_z, Some(&f))?
         }
+        None if !tc.gia_bao_gia.is_empty() => cap::xuat_csv(&s, &cd, &khong_can_z, Some(&chi_bao_gia))?,
         None => cap::xuat_csv(&s, &cd, &khong_can_z, None)?,
     };
     match (&bang, tinh_gia) {
@@ -432,6 +451,19 @@ pub struct TuyChonCap {
     pub tao_file_a: bool,
     pub in_pdf: bool,
     pub pdf_mau: bool,
+    /// (tên tấm, giá báo giá): ghi làm giá tay trước khi tính giá
+    pub gia_bao_gia: Vec<(String, f64)>,
+}
+
+/// "131498-1=47000" → ("131498-1", 47000). Sai dạng thì lỗi, không đoán.
+fn doc_gia_bao_gia(ds: &[String]) -> Result<Vec<(String, f64)>, String> {
+    ds.iter()
+        .map(|d| {
+            let (n, g) = d.rsplit_once('=').ok_or_else(|| format!("--gia-bao-gia \"{d}\": cần dạng tên tấm=giá"))?;
+            let gia = g.trim().replace(',', "").parse::<f64>().map_err(|_| format!("--gia-bao-gia \"{d}\": giá không phải số"))?;
+            Ok((n.trim().to_string(), gia))
+        })
+        .collect()
 }
 
 /// Kết quả cap_csv cho CLI: chưa ghi được <mã>.csv (còn lỗi) thì là lỗi kèm kết quả để agent sửa đúng chỗ.
@@ -470,6 +502,14 @@ fn ve_png(_: &Path) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gia_bao_gia_doc_va_loi() {
+        let v = doc_gia_bao_gia(&["131498-1=47000".into(), "131498-3 = 74,200".into()]).unwrap();
+        assert_eq!(v, vec![("131498-1".to_string(), 47000.0), ("131498-3".to_string(), 74200.0)]);
+        assert!(doc_gia_bao_gia(&["131498-1".into()]).is_err());
+        assert!(doc_gia_bao_gia(&["131498-1=abc".into()]).is_err());
+    }
 
     #[test]
     fn ban_sao_khong_ghi_de() {

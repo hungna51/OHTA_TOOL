@@ -13,6 +13,7 @@ AI = os.path.join(TM, "ai")
 
 def tam(**k):
     """Một tấm. kieu_td = phang (tấm phẳng) | be / cuon … theo ChiTietTam.cs; bien_dang = tên mẫu trong ve_dxf\\thu_vien."""
+    # bien_dang mặc định "chua_co" làm khối vẽ báo lỗi: hình không phải chữ nhật (tròn, có tai, T, L…) phải ghi bien_dang="da_giac" + "dinh" (xem ohta-doc mục 2)
     t = {"tep": TEP, "trang": "1", "so_ban_ve": "", "ten": "", "M": "", "Z": "", "T": "", "Q": "", "mat": "",
          "kich_thuoc": "", "dung_sai": "", "ghi_chu_jp": "", "ghi_chu_vi": "", "mo_ta": "", "kieu_td": "phang", "td_x": "", "td_y": "",
          "ghi_chu_td": "", "bien_dang": "chua_co", "mo_ta_bien_dang": "", "tham_so": "", "goc": "", "khoet": "", "ly_do_sua": "",

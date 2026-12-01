@@ -17,4 +17,4 @@ Mở thêm CHỈ khi cần: [cong-cu-lenh.md](cong-cu-lenh.md) (lệnh CLI / exe
 - **Dấu ケガキ / マーキング / 罫書き của khách luôn giữ**, vẽ đúng hình và vị trí trên `3-KEGAKI`. Chỉ bỏ khi 注意 hoặc khách ghi rõ. Câu trả lời "bỏ qua マーキング" ở đơn 131465-1 là nhầm, không lấy làm tiền lệ (30/11/2026).
 - **`nキリ`** (vd `17キリ`) = lỗ cắt Ø n như lỗ tròn thường (30/11/2026).
 - **Toạ độ / kích thước DWG lệch dưới 0.01 mm** so với số khách ghi → lấy số khách ghi (30/11/2026).
-- **Đơn có báo giá** (`見積No`, giá `@` từng mục): công ty tính giá = tên khách trên báo giá; giá CSV lấy đúng giá đã báo, không tính lại (30/11/2026, đơn 131498).
+- **Đơn có báo giá** (`見積No`, giá `@` từng mục): công ty tính giá = tên khách trên báo giá; giá CSV lấy đúng giá đã báo, không tính lại: chạy `lamdon cap-csv … --gia-bao-gia "131498-1=47000" --gia-bao-gia "131498-2=45200"` (mỗi tấm một cờ, ghi làm giá tay; không dùng thì công cụ tự tính và lệch báo giá) (30/11/2026, đơn 131498).
