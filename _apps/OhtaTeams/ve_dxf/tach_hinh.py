@@ -31,16 +31,14 @@ import ma_tam
 import moi_truong as mt
 import ve
 
-TOL = 0.1     # mm: co khung bao
-TOL_LO = 0.5  # mm: tam lo so voi so doc tu PDF
-NUT = 0.05    # mm: hai dau net coi la mot dinh
-SAI_CHAN = 0.01  # mm: chan dim phai trung diem dac trung cua hinh (dong theo huong do)
-TAM_GIAC_NHO = 8.0  # mm: vong 3 canh, canh dai nhat <= so nay la ky hieu mai (khong cat, khong chep)
-NOI = 30.0    # mm: khe thang hang toi da duoc noi (vien bi ngat quanh chu)
-# chu dan ve tay (chu roi + net chi): chi nhan chu giong chu dan lo / vat / dau khac, khong nhan so dim roi
+TOL = 0.1
+TOL_LO = 0.5
+NUT = 0.05
+SAI_CHAN = 0.01
+TAM_GIAC_NHO = 8.0
+NOI = 30.0
 DAU_CHU_DAN = re.compile(r"(Ø|ø|φ|∅|C\d|R\d|キリ|M\d|タップ|マーキング|ケガキ|罫書|長孔|皿|面取)")
-TAM = ("CENTER", "CHAIN", "DASHDOT", "\u9396\u7dda", "\u4e2d\u5fc3")  # ten net tam, ca tieng Nhat
-# chu tren ban khach bao co dau khac (so sau khi doi ve cung dang NFKC: ca katakana nua chieu rong)
+TAM = ("CENTER", "CHAIN", "DASHDOT", "\u9396\u7dda", "\u4e2d\u5fc3")
 KE_GAKI = ("\u30de\u30fc\u30ad\u30f3\u30b0", "\u30b1\u30ac\u30ad", "\u7f6b\u66f8", "\u7f6b\u304c\u304d", "\u7f6b\u63cf", "MARKING")
 _f, _pt = ma_tam._f, ma_tam._pt
 
@@ -199,8 +197,8 @@ class Khach:
         self.tep = tep
         self.tron, self.khuat, self.dims, ds = [], [], [], []
         self.co_ke = False
-        self.chu_dan = []   # [{"text", "pts"}]: chu + duong chi (khoi hoac LEADER)
-        self.chu_tu_do = []  # [(chu, (x, y))]: TEXT / MTEXT roi
+        self.chu_dan = []
+        self.chu_tu_do = []
         for e in self._thanh_phan():
             t = e.dxftype()
             if t == "LEADER":
@@ -286,14 +284,13 @@ class Khach:
             return len(dinh) - 1
 
         canh, da = [], set()
-        for d in ds:  # bo net trung
+        for d in ds:
             i, j = nut(d[0]), nut(d[1])
             g = diem_giua(d)
             khoa = (min(i, j), max(i, j), round(g[0], 1), round(g[1], 1))
             if i != j and khoa not in da:
                 da.add(khoa)
                 canh.append((i, j, d))
-        # noi khe thang hang giua hai dau cut
         bac = collections.Counter(k for i, j, _ in canh for k in (i, j))
         cut = [(k, o) for i, j, d in canh if d[2][0] == "L" for k, o in ((i, j), (j, i)) if bac[k] == 1]
         ung = []
@@ -315,7 +312,7 @@ class Khach:
                 dung |= {k, k2}
                 kieu = next(d[2][-1] for i, j, d in canh if k in (i, j))
                 canh.append((k, k2, (dinh[k], dinh[k2], ("N", khe, kieu))))
-        while True:  # cat tia cut
+        while True:
             bac = collections.Counter(k for i, j, _ in canh for k in (i, j))
             con = [c for c in canh if bac[c[0]] > 1 and bac[c[1]] > 1]
             if len(con) == len(canh):
@@ -358,16 +355,14 @@ def kieu_vong(v):
 
 
 def phan_loai(k, vien, h):
-    """Vong kin nam trong tam -> (cat, ke gaki, chua ro). Cat = cung kieu net (layer, mau) voi vien;
-    ke gaki = khac kieu net va ban ve co chu ke gaki. Ban co chu ke gaki ma vong khong khac kieu net nao
-    thi khong biet vong cung kieu la ranh hay dau khac -> chua ro."""
+    """Vong kin nam trong tam -> (cat, ke gaki, chua ro). Cat = cung kieu net (layer, mau) voi vien;."""
     trong_tam = [v for v in k.vong if v is not vien
                  and trong(hop_bao(v)[:2], h, -TOL) and trong(hop_bao(v)[2:], h, -TOL)]
     if not vien:
         return [], [], trong_tam, []
     goc = kieu_vong(vien)
     tg = [v for v in trong_tam if kieu_vong(v) == goc and len(v) == 3 and all(math.dist(a, b) <= TAM_GIAC_NHO for a, b, _ in v)]
-    trong_tam = [v for v in trong_tam if v not in tg]   # ky hieu mai nho: khong cat, khong chep, khong bao
+    trong_tam = [v for v in trong_tam if v not in tg]
     co_khac = any(kieu_vong(v) != goc for v in trong_tam)
     cat, ke, la = [], [], []
     for v in trong_tam:
@@ -415,7 +410,7 @@ def ung_vien(k, W, H, t):
                 bo.append(e)
         cat = lo + ([(dia[0] - x0, dia[1] - y0, dia[2])] if dia else [])
         v_cat, v_ke, v_la, v_tg = phan_loai(k, v, h)
-        net = v + [d for w in v_cat + v_ke for d in w] + net_tam(k, h)  # cung duoc ve ra: giu dim R / phi cua no
+        net = v + [d for w in v_cat + v_ke for d in w] + net_tam(k, h)
         for e in [e for e in dim if e.dimtype & 7 in (3, 4)]:
             d = e.dxf
             a, b = d.defpoint, d.defpoint4
@@ -512,7 +507,7 @@ def kiem_so(e, ph):
     """So khach hien khac so do tren hinh: ("nghi", cau) neu khac qua 0.01 va khong phai lam tron; ("tron", cau) neu chi do lam tron."""
     if ph["base_txt"] is None:
         return None
-    so = re.findall(r"\d+(?:\.\d+)?", ph["base_txt"])[-1]   # so cuoi cung: "2-R9.5" -> 9.5
+    so = re.findall(r"\d+(?:\.\d+)?", ph["base_txt"])[-1]
     do = do_dim(e)
     if do is None:
         return None
@@ -526,8 +521,7 @@ def kiem_so(e, ph):
 
 
 def diem_dac_trung(u):
-    """(diem that, diem phu, cung): diem that = dinh, mut / tam / diem cuc cua cung, tam / diem cuc cua lo;
-    diem phu = mut duong tam; cung = [(cx, cy, r)] ke ca cung tam."""
+    """(diem that, diem phu, cung): diem that = dinh, mut / tam / diem cuc cua cung, tam / diem cuc cua lo;."""
     k, h = u["k"], u["h"]
     that, phu, cung = [], [], []
     segs = list(u["vien"]) + [d for v in u["v_cat"] + u["v_ke"] for d in v]
@@ -539,7 +533,7 @@ def diem_dac_trung(u):
             cung.append((cx, cy, r))
             that += [(cx + r * math.cos(math.radians(q)), cy + r * math.sin(math.radians(q)))
                      for q in (0, 90, 180, 270) if (q - a0) % 360 <= (a1 - a0) % 360]
-    cat = [(x + h[0], y + h[1], r) for x, y, r in u["lo"]] + ([u["dia"]] if u["dia"] else [])   # chi lo duoc cat
+    cat = [(x + h[0], y + h[1], r) for x, y, r in u["lo"]] + ([u["dia"]] if u["dia"] else [])
     for x, y, r in cat:
         that += [(x, y), (x + r, y), (x - r, y), (x, y + r), (x, y - r)]
         cung.append((x, y, r))
@@ -572,7 +566,7 @@ def kiem_chan(e, dt, x0, y0):
     elif loai in (3, 4):
         a, b = d.defpoint, d.defpoint4
         tam = ((a.x + b.x) / 2, (a.y + b.y) / 2) if loai == 3 else (a.x, a.y)
-        r = math.dist(tam, (b.x, b.y))   # dim phi: tam la trung diem hai dau; dim R: tam la defpoint
+        r = math.dist(tam, (b.x, b.y))
         if not any(math.dist(q, tam) <= SAI_CHAN for q in that):
             ly.append("tam %s khong trung tam cung / lo / dinh nao cua hinh" % R(tam))
         elif not any(math.dist(c[:2], tam) <= SAI_CHAN and abs(c[2] - r) <= SAI_CHAN for c in cung):
@@ -604,7 +598,7 @@ def goc_dim(e):
         return None
     k = cheo(tru(canh[1][0], canh[0][0]), w) / mau
     c = (canh[0][0][0] + u[0] * k, canh[0][0][1] + u[1] * k)
-    s, t = cheo(tru(q, c), w) / mau, cheo(u, tru(q, c)) / mau  # q = c + s*u + t*w: dau chon nua duong nao
+    s, t = cheo(tru(q, c), w) / mau, cheo(u, tru(q, c)) / mau
     tia = []
     for (a, b), vec, dau in zip(canh, (u, w), (s, t)):
         dai = math.hypot(*vec)
@@ -624,7 +618,7 @@ def ma_dim(e, x0, y0, W, H, tong):
     chu = chu_dim(e)
     ph = phan_tich_chu(e)
     if chu == "<>" and ph["tol"]:
-        chu = ph["tol"]["chu"]   # giu dung chu dung sai cua khach
+        chu = ph["tol"]["chu"]
     chu_arg = ", chu=%r" % chu if chu != "<>" else ""
     tm = P(d.text_midpoint) if d.hasattr("text_midpoint") else None
     if loai in (0, 1):
@@ -640,7 +634,7 @@ def ma_dim(e, x0, y0, W, H, tong):
                     tong.add(huong)
                     lop = ", lop='1-XY'"
                 ngoai = ""
-                if tm and not a <= tm[i] <= b:  # khach keo chu ra ngoai doan: giu cho
+                if tm and not a <= tm[i] <= b:
                     ngoai = ", vi_tri_chu=%s" % _pt((tm[0], q[1]) if i == 0 else (q[0], tm[1]))
                 ten, k1, k2 = ("dim_ngang", "y_a", "y_b") if i == 0 else ("dim_doc", "x_a", "x_b")
                 return "    nen.%s(%s, %s, %s, %s%s%s, %s=%s, %s=%s%s)" % (
@@ -676,7 +670,7 @@ def viet_ma(u, t, W, H):
     bao = []
     ma = ["    nen.dat_ti_le(%s, %s)" % (_f(W), _f(H)), "", "    # 1. Vien cat & lo (0-KAKOU)"]
     ch = cao_chu_dim(u["dim"])
-    if ch:   # chu dim, chu dan cao bang chu cua khach
+    if ch:
         ma.insert(1, "    nen.dat_cao_chu_dim(%s)" % _f(ch))
     cat = u["vien"] + [d for v in u["v_cat"] for d in v]
     for nhom, cau in (("v_cat", "DA CAT (cung kieu net voi vien)"),
@@ -701,7 +695,7 @@ def viet_ma(u, t, W, H):
     ke = [d for v in u["v_ke"] for d in v]
     giua_cat = [diem_giua(d) for d in u["vien"] + [d for v in u["v_cat"] + u["v_tg"] for d in v] + ke]
     dt = diem_dac_trung(u)
-    chu_dan = []   # (chu, [mui ten, ..., dau gan chu])
+    chu_dan = []
     for n in k.chu_dan:
         for pts in (n["pts"], n["pts"][::-1]):
             if len(pts) >= 2 and cham_hinh(pts[0], u, dt, ke_thoi=la_chu_ke(n["text"])):
@@ -712,7 +706,7 @@ def viet_ma(u, t, W, H):
             pts = chuoi_chu_dan(k, u, dt, tp, giua_cat, la_chu_ke(text))
             if pts:
                 chu_dan.append((text, pts))
-                for a, b, _ in k.ro:   # net chi + mui ten da dung: khong bao la net chua chep
+                for a, b, _ in k.ro:
                     if any(math.dist(diem_giua((a, b, ("L",))), diem_giua((q, r, ("L",)))) <= TOL for q, r in zip(pts, pts[1:]))                             or any(math.dist(a, pts[0]) <= NUT or math.dist(b, pts[0]) <= NUT for _ in [0]):
                         giua_cat.append(diem_giua((a, b, ("L",))))
     ro = [d for d in k.ro if trong(d[0], h_tam, -TOL) and trong(d[1], h_tam, -TOL)
@@ -766,7 +760,7 @@ def viet_ma(u, t, W, H):
     bao += ["CAN XAC NHAN: dim %s: %s" % (", ".join(dict.fromkeys(ds)), ly) for ly, ds in nhom_nghi.items()]
     if lam_tron:
         bao.append("LAM TRON (khong phai loi): " + "; ".join(lam_tron[:6]) + (" ..." if len(lam_tron) > 6 else ""))
-    for text, pts in chu_dan:   # chu dan co mui ten cham vao tam
+    for text, pts in chu_dan:
         ld = [pts[0], pts[1], pts[-1]] if len(pts) >= 3 else [pts[0], pts[1], (pts[1][0] + (1 if pts[1][0] >= pts[0][0] else -1), pts[1][1])]
         ma.append("    nen.leader([%s], %r)" % (", ".join(_pt(D(q)) for q in ld), text))
         bao.append("chu dan '%s' chep (mui ten tai %s)" % (text, tron2(pts[0])))
@@ -872,7 +866,7 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
     khac = sum(1 for v in ung[1:] if hinh(viet_ma(v, t, W, H)[0]) != hinh(ma))
     if khac:
         bao.insert(0, "%d ung vien KHAC HINH cung co; da chon hinh nhieu dim nhat (%d dim) - so ky voi phieu" % (khac, len(u["dim"])))
-    bao.sort(key=lambda c: not c.startswith("CAN XAC NHAN"))   # chuyen can xac nhan len dau
+    bao.sort(key=lambda c: not c.startswith("CAN XAC NHAN"))
     os.makedirs(os.path.dirname(os.path.abspath(tep_py)), exist_ok=True)
     if os.path.exists(tep_py):
         shutil.copyfile(tep_py, tep_py[:-3] + ".bak.py")
@@ -880,7 +874,7 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
     nen = mt.NenVe(moi_truong)
     ma_tam.chay_ma_tam(nen, tep_py)
     dong = t.get("fname") or []
-    if dong:  # F-name ben phai moi thu da ve, Khung_IN ti le kho A
+    if dong:
         f = nen.ti_le_fname
         fx, fy = mt.bao_tat_ca(nen)[2] + mt.DACH_FNAME * f, H - 6.0 * f
         nen.fname(fx, fy, dong)
@@ -925,8 +919,7 @@ def chuan_bi(viec, t, tep_py):
 
 
 def kiem_fname(nen, t):
-    """F-name nam trong .py (khong dung lai) phai khop so lieu tam; N= duoc doi theo luat cong ty nen khong so.
-    Bao thanh LOI vi lenh ve dong lenh khong in canh bao - F-name cu se vao CSV."""
+    """F-name nam trong .py (khong dung lai) phai khop so lieu tam; N= duoc doi theo luat cong ty nen khong so."""
     bo_ten = lambda ds: sorted(c for c in ds if not c.startswith("N="))
     can = bo_ten(str(c) for c in t.get("fname") or [])
     co = bo_ten(e.dxf.text for e in nen.msp.query('TEXT[layer=="%s"]' % mt.LOP_FNAME))
@@ -936,8 +929,7 @@ def kiem_fname(nen, t):
 
 
 def trang_bango(tep_bango, tep_goc, trang):
-    """Trang cua -bango.pdf trung voi trang `trang` (tu 1) cua PDF khach: so anh thu nho, tem khong lam doi ket qua.
-    shortcut: so tung trang; phieu hang tram trang thi cham."""
+    """Trang cua -bango.pdf trung voi trang `trang` (tu 1) cua PDF khach: so anh thu nho, tem khong lam doi ket qua."""
     from PIL import Image, ImageChops, ImageStat
 
     fitz = ve._fitz()
@@ -1063,57 +1055,51 @@ def tu_kiem():
         mtr = os.path.join(tm, "mt.dxf")
         ezdxf.new(setup=True).saveas(mtr)
         doc = ezdxf.new(setup=True)
-        for st in doc.dimstyles:  # kieu dim mau cua ezdxf phong 100 lan
+        for st in doc.dimstyles:
             st.dxf.dimlfac = 1
-            st.dxf.dimtxt = 4.0   # chu dim cua khach cao 4 mm
-        doc.linetypes.add("\u4e00\u70b9\u9396\u7dda", pattern=[6.0, 4.0, -1.0, 0.0, -1.0])   # net cham gach ten tieng Nhat
+            st.dxf.dimtxt = 4.0
+        doc.linetypes.add("\u4e00\u70b9\u9396\u7dda", pattern=[6.0, 4.0, -1.0, 0.0, -1.0])
         m = doc.modelspace()
         X, Y = 1000, 500
         P = lambda x, y: (X + x, Y + y)
-        doc.linetypes.add("実線", pattern=[0.0])             # "net lien" dat ten tieng Nhat (don 131539)
+        doc.linetypes.add("実線", pattern=[0.0])
         m.add_line(P(10, 0), P(100, 0), dxfattribs={"linetype": "実線"})
         for a, b in [((0, 60), (0, 10)), ((0, 10), (10, 0)),
-                     ((100, 60), (65, 60)), ((45, 60), (0, 60)),      # canh tren dut quanh chu
-                     ((100, 0), (100, 40)), ((100, 40), (100, 75)),   # canh phai ve lo qua goc (don 131465-1 tam 6)
-                     ((100, 0), (100, 12))]:                          # net chong mot phan
+                     ((100, 60), (65, 60)), ((45, 60), (0, 60)),
+                     ((100, 0), (100, 40)), ((100, 40), (100, 75)),
+                     ((100, 0), (100, 12))]:
             m.add_line(P(*a), P(*b))
-        m.add_diameter_dim(center=P(40, 30), radius=15, angle=135).render()   # dim cua vong khong cat
-        m.add_line(P(100, 30), P(130, 30))                            # net cut
-        m.add_circle(P(40, 30), 10)                                   # lo d20
-        m.add_circle(P(40, 30), 15)                                   # vong khong co trong phieu
+        m.add_diameter_dim(center=P(40, 30), radius=15, angle=135).render()
+        m.add_line(P(100, 30), P(130, 30))
+        m.add_circle(P(40, 30), 10)
+        m.add_circle(P(40, 30), 15)
         m.add_line(P(20, 30), P(60, 30), dxfattribs={"linetype": "CENTER"})
         m.add_linear_dim(base=P(0, 80), p1=P(0, 60), p2=P(40, 60)).render()
-        m.add_linear_dim(base=P(0, -20), p1=P(10, 0), p2=P(100, 0)).render()                   # 90, khong phai tong
-        m.add_linear_dim(base=P(0, -35), p1=P(0, 10), p2=P(100, 0)).render()                   # tong X = 100
-        m.add_linear_dim(base=P(-20, 0), p1=P(10, 0), p2=P(0, 60), angle=90).render()          # tong Y = 60
+        m.add_linear_dim(base=P(0, -20), p1=P(10, 0), p2=P(100, 0)).render()
+        m.add_linear_dim(base=P(0, -35), p1=P(0, 10), p2=P(100, 0)).render()
+        m.add_linear_dim(base=P(-20, 0), p1=P(10, 0), p2=P(0, 60), angle=90).render()
         m.add_diameter_dim(center=P(40, 30), radius=10, angle=45).render()
-        # ranh khoet cung kieu net voi vien -> cat; dim R tren ranh giu lai
         m.add_line(P(65, 15), P(80, 15))
         m.add_line(P(80, 25), P(65, 25))
         m.add_arc(P(80, 20), 5, 270, 90)
         m.add_arc(P(65, 20), 5, 90, 270)
         m.add_radius_dim(center=P(80, 20), radius=5, angle=20).render()
-        # cung tam (net dut) co dim R: chep sang 1-SUNPOU, giu dim
         m.add_arc(P(65, 20), 7, 0, 90, dxfattribs={"linetype": "\u4e00\u70b9\u9396\u7dda"})
         m.add_radius_dim(center=P(65, 20), radius=7, angle=45).render()
-        # dim co dung sai chi nam trong khoi ve cua dim; dim hien so khac so do
         khoi = lambda so: doc.blocks[next(e for e in m.query("DIMENSION") if abs(e.get_measurement() - so) < 0.01).dxf.geometry]
-        # dau khac: vong kin khac layer / mau, ban ve co chu "\uff8f\uff70\uff77\uff9d\uff78\uff9e" -> 3-KEGAKI
         for a, b in [((15, 35), (30, 35)), ((30, 35), (22, 50)), ((22, 50), (15, 35))]:
             m.add_line(P(*a), P(*b), dxfattribs={"layer": "KG", "color": 4})
         m.add_text("\uff8f\uff70\uff77\uff9d\uff78\uff9e", dxfattribs={"insert": P(200, 40), "height": 5})
-        m.add_angular_dim_2l(base=P(13, 4), line1=(P(10, 0), P(100, 0)), line2=(P(10, 0), P(0, 10))).render()  # goc 135
+        m.add_angular_dim_2l(base=P(13, 4), line1=(P(10, 0), P(100, 0)), line2=(P(10, 0), P(0, 10))).render()
         for x in doc.blocks[next(e for e in m.query("DIMENSION") if e.dimtype & 7 == 2).dxf.geometry]:
             if x.dxftype() == "MTEXT":
-                x.text = "135°"   # AutoCAD hien dung goc co cung dim; ezdxf tu ve ra 225
-        # tam 50 x 50 co vong trong CUNG kieu net trong ban ve co chu ke gaki: khong biet cat hay khac -> khong cat
+                x.text = "135°"
         for x0, c in ((2000, 50), (2010, 20)):
             d = 0 if c == 50 else 10
             for a, b in [((0, 0), (c, 0)), ((c, 0), (c, c)), ((c, c), (0, c)), ((0, c), (0, 0))]:
                 m.add_line((x0 + a[0], a[1] + d), (x0 + b[0], b[1] + d))
         for a, b in [((0, 0), (100, 0)), ((100, 0), (100, 60)), ((100, 60), (0, 60)), ((0, 60), (0, 0))]:
-            m.add_line((a[0] + 3000, a[1]), (b[0] + 3000, b[1]))       # hinh cung co, khong lo
-        # chu dan: khoi 2 net + mui ten + chu, mui ten cham mep lo d20 -> chep; khoi khac mui ten ngoai tam -> bo
+            m.add_line((a[0] + 3000, a[1]), (b[0] + 3000, b[1]))
         for ten_k, tip, bend, cuoi, chu in (("FXN1", (47.07, 37.07), (50, 70), (65, 70), "\uff13\uff0d\u00d8\uff12\uff10"),
                                             ("FXN2", (500, 500), (510, 520), (530, 520), "KHAC")):
             kh = doc.blocks.new(ten_k)
@@ -1122,10 +1108,8 @@ def tu_kiem():
             kh.add_lwpolyline([P(tip[0] - 1, tip[1] - 1), P(tip[0] + 1, tip[1] - 1), P(*tip)], close=True)
             kh.add_text(chu, dxfattribs={"insert": P(bend[0] + 2, bend[1] + 2), "height": 4})
             m.add_blockref(ten_k, (0, 0))
-        # ky hieu tam giac nho (▽ mai) cung kieu net voi vien: khong cat, khong chep
         for a, b in [((90, 5), (94, 5)), ((94, 5), (92, 8.5)), ((92, 8.5), (90, 5))]:
             m.add_line(P(*a), P(*b))
-        # tam T-3 40 x 30: dim toi duong tam lech tam lo 2 mm, dim 17 ghi 27
         for a, b in [((0, 0), (40, 0)), ((40, 0), (40, 30)), ((40, 30), (0, 30)), ((0, 30), (0, 0))]:
             m.add_line((4000 + a[0], a[1]), (4000 + b[0], b[1]))
         m.add_circle((4017, 15), 1)
@@ -1139,7 +1123,7 @@ def tu_kiem():
                 next(x for x in doc.blocks[e.dxf.geometry] if x.dxftype() == "MTEXT").text = "27"
         khoi(40).add_text("+0.15", dxfattribs={"insert": P(20, 86), "height": 2})
         khoi(40).add_text("+0.05", dxfattribs={"insert": P(20, 84), "height": 2})
-        khoi(5).add_text("R", dxfattribs={"insert": P(85, 20), "height": 2})      # ky hieu tach roi: khong phai dung sai
+        khoi(5).add_text("R", dxfattribs={"insert": P(85, 20), "height": 2})
         next(e for e in khoi(90) if e.dxftype() == "MTEXT").text = "95"
         doc.saveas(goc)
         t = {"ten": "T-1", "td_x": "100", "td_y": "60", "fname": ["N=T-1", "T=6.0"],
@@ -1210,7 +1194,6 @@ def tu_kiem():
                 "dim chan chi o duong tam lech tam lo + dim hien 27 do 17 = 2 dim nghi: %s" % kq["canh_bao"])
             mau = [round(float(e.get_measurement()), 2) for e in ezdxf.readfile(ra3).modelspace().query("DIMENSION") if e.dxf.get("color", 256) == 2]
             can(sorted(mau) == [15.0, 17.0], "dim nghi to vang: %s" % mau)
-        # lenh thu cho khoi doc: khong ghi gi vao thu muc don
         don2 = os.path.join(tm, "don2")
         os.makedirs(os.path.join(don2, "ai", "goc"))
         doc.saveas(os.path.join(don2, "ai", "goc", "kh.dxf"))
@@ -1224,7 +1207,6 @@ def tu_kiem():
         out = ra_thu.getvalue()
         can(out.count("   ! CAN XAC NHAN") == out.count("\nQ: [") and out.count("\nQ: [") >= 2 and "=== CAU HOI" in out, "--thu liet ke moi dong can xac nhan thanh mot cau hoi: %s" % out[-400:])
         can(truoc == sorted(os.path.join(r, n) for r, _, ns in os.walk(don2) for n in ns), "--thu khong ghi vao thu muc don")
-        # duong ve cua ung dung: ve.py goi tach hinh cho tam bien_dang = tach_hinh
         don = os.path.join(tm, "don")
         os.makedirs(os.path.join(don, "ai", "goc"))
         doc.saveas(os.path.join(don, "ai", "goc", "kh.dxf"))
@@ -1243,17 +1225,16 @@ def tu_kiem():
         can(any("DA CAT" in c for c in r.get("canh_bao") or []), "ve.py tra canh bao tach hinh: %s" % r.get("canh_bao"))
         with open(ma, "a", encoding="utf-8") as f:
             f.write("    nen.lo_tron(5, 30, 4)  # sua tay\n")
-        mot.update(dung_lai_ma=True, fname=["N=KHAC", "T=6.0"], x=111)   # doi ten tam khong chan; doi so lieu moi chan
+        mot.update(dung_lai_ma=True, fname=["N=KHAC", "T=6.0"], x=111)
         r = chay()
         with open(ma, encoding="utf-8") as f:
             can(not r["loi"] and "sua tay" in f.read(), "khong bao gio dung lai py da tach: %s" % r.get("loi"))
         mot["fname"] = ["N=T-1", "T=9.0"]
-        r = chay()   # ung dung dong lenh khong in canh bao: F-name cu phai la loi
+        r = chay()
         can(r["loi"] and "F-name" in r["loi"], "chan F-name cu trong py: %s" % r.get("loi"))
         os.remove(ma)
         r = chay()
         can(r["loi"] and "khong tim thay" in r["loi"], "xoa py thi tach lai; khong thay hinh thi bao loi: %s" % r["loi"])
-        # anh so: trang cua phieu trong -番号 tim theo hinh trang, khong theo so trang
         fitz = ve._fitz()
         kh, bg = os.path.join(don, "ai", "goc", "kh.pdf"), os.path.join(don, "T-\u756a\u53f7.pdf")
         with fitz.open() as d:
@@ -1264,7 +1245,7 @@ def tu_kiem():
             with fitz.open() as e:
                 e.new_page(width=300, height=200)
                 e.insert_pdf(d)
-                e[2].draw_rect(fitz.Rect(2, 2, 12, 8), color=(1, 0, 0))   # tem
+                e[2].draw_rect(fitz.Rect(2, 2, 12, 8), color=(1, 0, 0))
                 e.save(bg)
         can(trang_bango(bg, kh, 2) == 3 and trang_bango(bg, kh, 1) == 2, "tim dung trang trong -bango")
 

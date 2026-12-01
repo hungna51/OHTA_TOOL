@@ -727,11 +727,11 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
     tep_ma = t.get("tep_ma")
     dung_lai_ma = bool(t.get("dung_lai_ma"))
 
-    tach = t.get("bien_dang") == "tach_hinh"   # ADR 0014: file .py tach tu DXF khach la ban goc
+    tach = t.get("bien_dang") == "tach_hinh"
     bao_tach = []
     if tach:
         import tach_hinh
-        bao_tach = tach_hinh.chuan_bi(viec, t, tep_ma)   # chua co .py thi tach; co roi thi giu nguyen
+        bao_tach = tach_hinh.chuan_bi(viec, t, tep_ma)
     if tach or (tep_ma and os.path.exists(tep_ma) and not dung_lai_ma):
         nen = mt.NenVe(viec["moi_truong"])
         ma_tam.chay_ma_tam(nen, tep_ma)
