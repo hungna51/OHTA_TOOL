@@ -7,7 +7,7 @@ description: >
 
 # Đọc đơn OHTA
 
-Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước.
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần).
 Kết thúc khi `ai\chi_tiet.json` đủ mọi tấm, không còn ô đoán mà chưa hỏi.
 
 ### 1. Lấy tệp khách
@@ -21,11 +21,14 @@ Không thấy dòng 注意 (exe cũ / lệnh lỗi) → `cli-anything-ohta-teams
 - Ghi lại: nguyên văn + cách đã áp vào `ghi_chu_don` (khoá `注意`); ý cần người check xem → `CAN_CHECK`.
 Xong khi: đã báo nguyên văn 注意 (hoặc "trống"), mỗi ý có cách áp hoặc câu hỏi, và biết đủ danh sách tệp bản vẽ và trang của từng tấm.
 
+### 1b. Xuất văn bản (khối 1, chạy bằng ohta-lamdon)
+Ghi `ai\doc_text.md`: toàn bộ chữ và `DIMENSION` (giá trị, vị trí) lấy từ DXF/DWG khách trong `ai\goc`, cộng text layer của PDF nếu có. Từ khối 3 trở đi đọc file này, không đọc lại ảnh; chỉ trang quét mờ mới phải đọc ảnh.
+
 ### 2. Đọc bản vẽ
 Đọc từng trang (PDF: Read theo `pages`; ảnh: Read). Nếu đơn có tệp **DXF/DWG gốc của khách**, đọc trực tiếp tọa độ viền, lỗ, vát C/R, nét đánh dấu `マーキング` (`3-KEGAKI`) và **toàn bộ `DIMENSION`** từ DXF/DWG đó để không bỏ sót kích thước. Với **mỗi tấm**: tên, M (đúng một dòng `catalog.csv` — Z lấy theo M), T, Q, `kich_thuoc`, `td_x` / `td_y` (trải phẳng; tấm phẳng = kích thước bao), mẫu vẽ `bien_dang` (`_apps\OhtaTeams\ve_dxf\thu_vien\*\*.py`: `4canh`, `da_giac` — đỉnh viền ở ô `dinh` `[[x, y] | [x, y, R], …]`, `be`, `hop`, `cuon`, `dai_lom_loi`; đầu mỗi tệp mẫu có ví dụ tham số), lỗ (`d`, `so_luong`, `vi_tri` tâm từ góc trái dưới, `kieu`), `dim_khach` (đủ chuỗi dim khách ghi kể cả dim `マーキング` và giữ nguyên vị trí đặt dim theo bản khách).
 Bản vẽ tay: kích thước gần như luôn là đường ngang / dọc — vẽ theo số ghi, không theo nét vẽ.
 **Chữ số mờ, nhoè hoặc bị vệt đè (bản quét, fax, bản chụp)**: không tự chốt số đọc được. Ghi ô đó vào `khong_chac`, hỏi Q kèm các số có thể (vd 1415 / 1418), và nêu trong `CAN_CHECK`. Số lớn nhầm 1 chữ số cuối vẫn làm cả tấm sai kích thước (đơn 131498, 01/12/2026: Ø1418 đọc thành 1415).
-Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2…, mỗi câu kèm đáp án đề xuất, hỏi hết các câu hỏi được trong một vòng, chờ trả lời rồi mới ghi. Mỗi câu đã hỏi + câu trả lời ghi vào `hoi_dap` (gửi kèm tin check). Chuyện phải hỏi khách thì ghi vào `nghi_van`.
+Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2…, mỗi câu kèm đáp án đề xuất, hỏi hết các câu hỏi được trong một vòng, chờ trả lời rồi mới ghi. Mỗi câu đã hỏi + câu trả lời ghi vào `ai\hoi_dap.json` (`{q, de_xuat, tra_loi, ngay}`; câu đã có `tra_loi` thì không hỏi lại) và chép vào `hoi_dap` của `chi_tiet.json` (gửi kèm tin check). Chạy bằng subagent thì không hỏi trực tiếp: trả danh sách Q cho hội thoại chính (khối 3 của ohta-lamdon). Chuyện phải hỏi khách thì ghi vào `nghi_van`.
 Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình viền, vị trí lỗ — không còn ô đoán mà chưa hỏi.
 
 ### 3. Ghi `ai\chi_tiet.json`

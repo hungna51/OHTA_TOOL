@@ -8,7 +8,7 @@ description: >
 
 # Gửi đơn OHTA
 
-Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước. Gửi tin thay người dùng: chỉ gửi thật sau khi người dùng duyệt tin chạy thử.
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Gửi tin thay người dùng: chỉ gửi thật sau khi người dùng duyệt tin chạy thử.
 
 Chỉ nói "gửi đơn" mà không rõ loại → hỏi **gửi check** hay **gửi hoàn thành**. Hai loại đều tự đóng gói lại zip và bị chặn khi thiếu CSV / file A / PDF, `-s.dxf` mới hơn file A (đơn GURO: cần CSV và PDF), hoặc đơn STOP: báo lý do, không lách bằng `--file`.
 

@@ -8,7 +8,7 @@ description: >
 
 # Check đơn OHTA
 
-Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước.
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần).
 
 ### 1. Lấy thông tin đơn & bài của người làm
 - Chạy `cli-anything-ohta-teams.exe orders get <mã> --json` để xem `注意`, `NGƯỜI TRIỂN KHAI`, `TRẠNG THÁI`.

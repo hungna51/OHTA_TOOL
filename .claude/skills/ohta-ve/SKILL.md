@@ -7,7 +7,9 @@ description: >
 
 # Vẽ đơn OHTA
 
-Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước. Cần `ai\chi_tiet.json` (chưa có → làm ohta-doc trước).
+Trong ohta-lamdon chia hai khối: **5a Vẽ** (`--ve-lai`, đọc dòng `@`, sửa `chi_tiet.json` / mẫu vẽ khi lỗi) và **5b Tự kiểm** (xem ảnh render, checklist dim, `kiem_dim.py`; chỉ ghi đề xuất sửa vào `aian_giao.md`, không tự sửa). Đối chiếu với khách bằng `ai\doc_text.md` và DXF khách; chỉ mở ảnh PDF khách khi chỗ đó là `khong_chac`.
+
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Cần `ai\chi_tiet.json` (chưa có → làm ohta-doc trước).
 
 Chạy `--ve-lai <thư mục đơn>`. Đọc mọi dòng `@`; xem từng `ai\ban_ve\<mã>-n.png` so với bản vẽ khách: viền, lỗ, **đủ dim + đúng vị trí dim theo bản khách** (kể cả nét đánh dấu `3-KEGAKI` / `マーキング`, dim `DIMALIGNED` vuông góc 2 đường song song, vát `2-C...`, dùng chung **1 kiểu `ISO-26`** với `dimdec=2, dimzin=8`). Sau khi sửa phải **kiểm tra so khớp từng chỉ số `DIMENSION` với DXF gốc của khách** và báo lại nếu PDF khách làm tròn khác số đo thực. F-name (M / Z đúng bảng, cỡ chữ theo cỡ tấm). Sai → sửa `chi_tiet.json` (hoặc mẫu vẽ / DXF) rồi chạy lại.
 Nếu phải thêm dim nhỏ bổ sung (như dim lỗ dài `< 8 mm`, `R`) lên DXF: giữ đúng dimstyle `ISO-26` (cùng `dimscale` với bản vẽ), tách chữ đoạn hẹp (đoạn đầu/cuối lệch ngoài, đoạn giữa hạ xuống dưới đường dim), đặt `R` hướng vào khoảng trống, và kiểm tra lại ảnh PDF sau khi xuất.
@@ -19,7 +21,7 @@ Nếu phải thêm dim nhỏ bổ sung (như dim lỗ dài `< 8 mm`, `R`) lên D
 4. Tấm đối xứng (gương) vẫn phải dim lại theo bản khách của chính tấm đó, không copy nguyên từ tấm kia.
 5. Xuất PDF, xem lại ảnh từng tấm so với bản khách; đồng bộ cả `-s.dxf` (sửa `ai\ban_ve` xong phải gom lại vào `-s.dxf`, không để hai nơi lệch nhau).
 6. Báo người dùng bảng đối chiếu (khớp / làm tròn khác / khác biệt) trước khi gửi check.
-7. Chạy `kiem_dim.py` (trong `.agents/skills/ohta-ve/`) cho từng tấm: `python kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>`; còn `THIEU` / `DU` thì chưa được báo xong. Luật đầy đủ: `05_AI/rules/02-doi-chieu-dim.md`.
+7. Chạy `kiem_dim.py` (trong `.claude/skills/ohta-ve/`) cho từng tấm: `python kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>`; còn `THIEU` / `DU` thì chưa được báo xong. Luật đầy đủ: `05_AI/rules/02-doi-chieu-dim.md`.
 `<mã>-s.dxf` đã sửa tay → bản gom mới nằm ở `(2)`; báo người dùng, không ghi đè.
 
 Xong khi: mọi tấm vẽ được (không dòng lỗi), mọi hình khớp bản vẽ khách, luật không còn vấn đề 🔴.

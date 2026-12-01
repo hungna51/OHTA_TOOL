@@ -8,7 +8,7 @@ description: >
 
 # Đơn tham khảo OHTA
 
-Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước. Cần `ai\chi_tiet.json` (chưa có → ohta-doc trước).
+Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Cần `ai\chi_tiet.json` (chưa có → ohta-doc trước).
 Đơn chưa chốt xong thì lệnh vẽ, CAP và gửi đều bị chặn. Kho đơn hoàn thành chỉ đọc.
 
 ### 1. Đối chiếu
