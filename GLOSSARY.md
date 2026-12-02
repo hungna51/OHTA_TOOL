@@ -138,6 +138,14 @@ _Avoid_: tham khảo (khi đã xác định giống hệt)
 Công ty khách mà bảng giá dùng để tính giá của đơn, ghi ở cột `Công ty (cấp 1)` của đơn. Khác cột `CÔNG TY` (vd GURO).
 _Avoid_: công ty (khi không nói rõ cột nào)
 
+**Công ty cấp 1**:
+Công ty đặt hàng trực tiếp với OHTA (người gửi mail đặt hàng, tên trên báo giá). Chính là công ty tính giá; rule riêng ghi ở `.claude/skills/ohta-lamdon/cong-ty.md`.
+_Avoid_: khách (khi không nói cấp nào)
+
+**Công ty cấp 2**:
+Khách cuối của công ty cấp 1, công ty gốc ra bản vẽ (vd アムロン cấp 1, サンテック cấp 2). Rule theo cấp 2 chỉ áp khi tên nó xuất hiện trên đơn.
+_Avoid_: khách cuối, công ty gốc
+
 **Danh sách đơn**:
 Danh sách trên Teams (tab ở kênh đơn, vd 注文書2026.1-VN) mà mỗi dòng là một đơn.
 _Avoid_: list, tab đơn

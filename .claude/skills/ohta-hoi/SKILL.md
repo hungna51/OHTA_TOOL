@@ -20,7 +20,8 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
    - Toạ độ sơ đồ lấy từ DXF khách (mm, y lên), không ước lượng bằng mắt. `cat` / `khung` = tỉ lệ 0..1 của trang PDF.
    - Câu không so được bằng hình (vật liệu, số lượng…): chỉ cần vùng cắt + hình đang vẽ (`ai\ban_ve\<mã>-n.png`).
    - Mở ảnh kiểm trước khi gửi: khung đỏ đúng chỗ, chữ không đè nét / đè nhau.
-3. **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ), đọc `chat read <mã> --json` trước để không hỏi lại điều đã trả lời
+3. **Mỗi câu hỏi một tin nhắn riêng, một ảnh** (quy chuẩn 02/12/2026): ảnh lấy từ `ai\` (giữ lại, không xoá sau khi tách; tên tệp ghi ở mục `anh` của câu trong `ai\hoi_dap.json` và nhắc tên đó trong tin). Không gộp nhiều câu vào một tin. Phần đính ảnh sẽ do OhtaTeams làm bằng code; đến khi có thì dùng `--image` như bước 4.
+   **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ), đọc `chat read <mã> --json` trước để không hỏi lại điều đã trả lời
    (trả lời mới làm đổi bản vẽ thì báo người dùng). Mẫu:
    ```
    @<tên tag>

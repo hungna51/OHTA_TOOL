@@ -29,7 +29,8 @@ Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên c
 
 - Mỗi subagent **bắt đầu** bằng đọc `ai\ban_giao.md` + `ai\chi_tiet.json` (+ `ai\doc_text.md`, `ai\hoi_dap.json` nếu có); **không** đọc lại bản vẽ khách trừ khối A và chỗ `khong_chac`.
 - Mỗi subagent **kết thúc** bằng ghi một mục `## Khối <số>` vào `ai\ban_giao.md` (tệp đã tạo, việc dở, câu hỏi; cả tệp ≤ 40 dòng, cũ thì gộp lại) và trả hội thoại chính **≤ 10 dòng**: xong / chưa, tệp tạo, lỗi, câu hỏi. Không dán JSON, bảng dài hay ảnh vào báo cáo.
-- `ai\hoi_dap.json`: mỗi mục `{q, de_xuat, tra_loi, ngay}`. Câu đã có `tra_loi` thì không hỏi lại ở bất kỳ khối nào; khi gửi check, chép sang `hoi_dap` của `chi_tiet.json`.
+- **Ảnh của câu hỏi (02/12/2026)**: mỗi câu hỏi ứng với **một ảnh** đã tách / cắt sẵn (vùng bản vẽ khách, `ai\ho_so\<tấm>\<tấm>-so.png`, `ai\hoi_<Qn>.png`…). **Không xoá ảnh sau khi tách**: lưu trong `ai\`, ghi tên tệp vào mục `anh` của câu hỏi (`ai\hoi_dap.json`), và nhắc đúng tên ảnh khi đặt câu hỏi. Việc đính ảnh vào tin sẽ do OhtaTeams làm bằng code (đọc `anh`); khi gửi câu hỏi **mỗi câu một tin nhắn riêng** (kèm ảnh của câu đó) cho dễ xem, không gộp nhiều câu một tin.
+- `ai\hoi_dap.json`: mỗi mục `{q, de_xuat, anh, tra_loi, ngay}`. Câu đã có `tra_loi` thì không hỏi lại ở bất kỳ khối nào; khi gửi check, chép sang `hoi_dap` của `chi_tiet.json`.
 - Prompt gọi subagent: tên skill cần đọc, thư mục đơn, số khối, "đọc ban_giao.md trước, ghi ban_giao.md sau". Không dán lại nội dung skill.
 
 ## Thứ tự
@@ -38,7 +39,7 @@ Mỗi subagent tốn ~70–80k token cố định (đo ở đơn 131498), nên c
    **Luôn tạo / đánh bango `<mã>-番号.pdf`** (nếu chưa có thì tạo từ PDF khách; đơn triển khai mới dùng **chữ đỏ, viền đỏ, nền trắng**, đóng ở dòng tấm trên đơn đặt hàng và cạnh từng tấm trên trang bản vẽ, chú ý xử lý đúng góc xoay trang PDF; **tuyệt đối không để tem bango che thông tin của tấm (vật liệu, chiều dày, số lượng, kích thước) hay chú thích của khách**, đặt xong phải mở ảnh/PDF kiểm tra lại; nếu tệp gốc đang mở bị khóa thì ghi bản `(2)`). Làm ngay trong khối A, sau khi ghi `chi_tiet.json` (ảnh so của tấm tách hình cắt từ tệp này); đã có người đóng sẵn thì dùng luôn.
 2. **Khối 3** (hội thoại chính): hỏi theo vòng, ghi `hoi_dap.json`; nếu Q làm đổi dữ liệu thì gọi lại khối A với đáp án để chốt `chi_tiet.json`.
 3. 注意 nêu mã đơn cũ (参考…, … 図面参考, リピート…) → **khối 4** trước khối B. Đơn repeat hoàn toàn: xong khối 4 sang thẳng khối 7.
-4. **Khối B**: vẽ → tự kiểm (🔴 / `SAI VI TRI` / `THIEU` / `DU`, hoặc ảnh so của tấm tách hình lệch phiếu, thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
+4. **Khối B**: vẽ → tự kiểm (🔴 / `SAI VI TRI` / `THIEU` / `DU`, hoặc ảnh so của tấm tách hình lệch phiếu, thì sửa, vẽ lại, tối đa 2 vòng) → CSV (ohta-cap, mục "CSV để gửi check"; **注意 / mail có `見積No` hoặc phiếu có giá `@` thì BẮT BUỘC `--gia-bao-gia` theo giá báo, không để công ty tự tính — đơn 131542 sai vì bỏ sót**). **Không CAP.** Lỗi đỏ của lệnh CSV thì quay lại vẽ.
 5. **Khối 7** — báo lại: tấm (mã, M, T, Q, X × Y), tệp đã tạo, lỗi / cảnh báo còn lại, chỗ đã đoán, và **từng ý của 注意 đã áp ra sao**. **ohta-gui** chỉ khi người dùng bảo gửi.
 
 Ghi đè `-番号.PDF` đã có bản người sửa — chỉ làm khi người dùng bảo.
