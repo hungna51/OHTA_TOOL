@@ -245,7 +245,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
             else {
                 continue;
             };
-            let at = Vec2::new(c.0 - 15.0, day - 3.0 - hang * 12.0);
+            let at = Vec2::new(c.0, day - 3.0 - hang * 12.0);
             hang += 1.0;
             let u = (at - Vec2::new(c.0, c.1)).normalized();
             let pt = Vec2::new(c.0, c.1) + u * r;
