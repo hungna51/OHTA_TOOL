@@ -6,7 +6,7 @@
 
 use cadcraft_doc::color::Color;
 use cadcraft_doc::geom::{PolyVertex, Vec2, Vec3};
-use cadcraft_doc::{Common, Drawing, Entity, EntityKind, Hatch, HatchLoop, MText};
+use cadcraft_doc::{Common, Drawing, Entity, EntityKind, Hatch, HatchLoop};
 
 use crate::csv_khung::tat_ca_khung;
 
@@ -95,7 +95,12 @@ fn chung(lop: &str, mau: Option<u8>) -> Common {
 }
 
 fn la_nhan_cua_cong_cu(e: &Entity) -> bool {
-    matches!(&e.kind, EntityKind::MText(m) if e.common.layer.eq_ignore_ascii_case(LOP_CHU) && m.contents.contains("タップ") && m.contents.starts_with("{\\C"))
+    e.common.layer.eq_ignore_ascii_case(LOP_CHU)
+        && match &e.kind {
+            EntityKind::MText(m) => m.contents.contains("タップ") && m.contents.starts_with("{\\C"),
+            EntityKind::Dimension(x) => x.text.starts_with("<>\\P") && x.text.ends_with("-タップ"),
+            _ => false,
+        }
 }
 
 fn co_nhan_taro(e: &Entity) -> bool {
@@ -178,41 +183,73 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
         }
         // nhãn: bỏ qua khung đã có nhãn タップ của bản vẽ đơn
         let (xmin, xmax, ymin, ymax) = poly.iter().fold((f64::MAX, f64::MIN, f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0), a.2.min(p.1), a.3.max(p.1)));
-        let da_co_nhan = d.model.iter().any(|e| {
-            co_nhan_taro(e) && {
-                let b = crate::csv_khung::hop(d, e);
-                b.min.x.is_finite() && b.min.x >= xmin && b.max.x <= xmax && b.min.y >= ymin && b.max.y <= ymax
-            }
-        });
-        if da_co_nhan {
+        let trong_khung = |d: &Drawing, e: &Entity| {
+            let b = crate::csv_khung::hop(d, e);
+            b.min.x.is_finite() && b.min.x >= xmin && b.max.x <= xmax && b.min.y >= ymin && b.max.y <= ymax
+        };
+        if d.model.iter().any(|e| co_nhan_taro(e) && trong_khung(d, e)) {
             continue;
         }
-        let so_loai = dem.iter().filter(|&&n| n > 0).count().max(1) as f64;
-        let cao = (((ymax - ymin) * 0.15) / (so_loai * 1.5)).max(0.3);
-        let mut dong = 0.0;
+        kq.co_m20 |= dem[9] > 0;
+        // đáy hình (nét + dim + chữ trong khung, trừ F-name) để đặt nhãn dưới hình
+        let day = d
+            .model
+            .iter()
+            .filter(|e| e.handle.0 != *h && !e.common.layer.eq_ignore_ascii_case("2-F-NAME") && !matches!(e.kind, EntityKind::Hatch(_)))
+            .filter(|e| trong_khung(d, e))
+            .map(|e| crate::csv_khung::hop(d, e).min.y)
+            .filter(|y| y.is_finite())
+            .fold(f64::MAX, f64::min);
+        let day = if day == f64::MAX { ymin } else { day };
+        let kieu = d.header.str("DIMSTYLE", "Standard");
+        let mut hang = 0.0;
         for i in 0..10 {
             if dem[i] == 0 {
                 continue;
             }
-            let mau = if i == 9 { 250 } else { cd.mau[i] };
+            // lỗ đại diện: thấp nhất, rồi phải nhất; nhãn nằm dưới hình, kéo chéo sang trái
+            let Some(&(c, r)) = lo
+                .iter()
+                .filter(|(c, r)| trong_poly(*c, &poly) && cd.tim(r * 2.0) == Some(i))
+                .min_by(|a, b| a.0 .1.partial_cmp(&b.0 .1).unwrap().then(b.0 .0.partial_cmp(&a.0 .0).unwrap()))
+            else {
+                continue;
+            };
+            let at = Vec2::new(c.0 - 15.0, day - 3.0 - hang * 12.0);
+            hang += 1.0;
+            let u = (at - Vec2::new(c.0, c.1)).normalized();
+            let pt = Vec2::new(c.0, c.1) + u * r;
+            let mut ov = d.dim_overrides();
+            ov.insert("textFill".into(), serde_json::json!(2));
+            ov.insert("textOutsideHorizontal".into(), serde_json::json!(true));
+            ov.insert("scale".into(), serde_json::json!(3.7));
+            ov.insert("textOutsideHorizontal".into(), serde_json::json!(true));
+            ov.insert("scale".into(), serde_json::json!(3.7));
+            ov.insert("textFillColor".into(), serde_json::json!({"kind": "index", "value": cd.mau[i]}));
+            let v3 = |p: Vec2| Vec3::new(p.x, p.y, 0.0);
             moi_chu.push((
                 chung(LOP_CHU, None),
-                EntityKind::MText(MText {
-                    insert: Vec3::new(xmax, ymax - dong * cao * 1.5, 0.0),
-                    height: cao,
-                    width: 0.0,
-                    attach: 3, // TR
-                    rotation: 0.0,
-                    style: "Standard".into(),
-                    contents: format!("{{\\C{mau};{}-タップ}}", TEN_M[i]),
-                    line_spacing: 1.0,
-                    line_spacing_exact: false,
-                    columns: None,
+                EntityKind::Dimension(cadcraft_doc::Dimension {
+                    kind: cadcraft_doc::DimKind::Diameter,
+                    defpt: v3(Vec2::new(c.0, c.1) + (Vec2::new(c.0, c.1) - pt)),
+                    text_mid: v3(at),
+                    p13: Vec3::ZERO,
+                    p14: Vec3::ZERO,
+                    p15: v3(pt),
+                    p16: Vec3::ZERO,
+                    text: format!("<>\\P{}-タップ", TEN_M[i]),
+                    style: kieu.clone(),
+                    measurement: 0.0,
+                    text_rotation: 0.0,
+                    user_text_pos: true,
+                    block: None,
+                    insertion_point: Vec3::ZERO,
+                    overrides: ov,
+                    assoc: Vec::new(),
+                    marks: Default::default(),
                 }),
             ));
-            dong += 1.0;
         }
-        kq.co_m20 |= dem[9] > 0;
     }
     d.ensure_layer(LOP_HATCH);
     if let Some(l) = d.layer_mut(LOP_HATCH) {
@@ -309,6 +346,6 @@ mod tests {
         let kq2 = to_mau(&mut d, &CaiDat::default());
         assert_eq!(kq2.lo_to_mau, 2);
         assert_eq!(d.model.iter().filter(|e| matches!(e.kind, EntityKind::Hatch(_))).count(), 2);
-        assert_eq!(d.model.iter().filter(|e| matches!(e.kind, EntityKind::MText(_))).count(), 1);
+        assert_eq!(d.model.iter().filter(|e| matches!(e.kind, EntityKind::Dimension(_))).count(), 1);
     }
 }
