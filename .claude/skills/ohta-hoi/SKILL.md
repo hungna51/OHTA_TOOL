@@ -19,6 +19,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
    - Viết `ai\hoi_<Qn>.json` theo mẫu [mau_anh_hoi.json](mau_anh_hoi.json) (chép rồi sửa) → `python -I <thư mục skill>\anh_hoi.py <tệp json>`.
    - Toạ độ sơ đồ lấy từ DXF khách (mm, y lên), không ước lượng bằng mắt. `cat` / `khung` = tỉ lệ 0..1 của trang PDF.
    - Câu không so được bằng hình (vật liệu, số lượng…): chỉ cần vùng cắt + hình đang vẽ (`ai\ban_ve\<mã>-n.png`).
+   - **Khung đỏ (người dùng chốt 02/12/2026, đơn 131542):** ảnh câu hỏi phải **đóng khung đỏ** (nét dày ~2.5) quanh từng tấm / từng chỗ đang hỏi để nhìn là hiểu ngay; **mỗi khung chỉ chứa thông tin của MỘT tấm** (tiêu đề tấm + phần hình liên quan), hỏi nhiều tấm thì mỗi tấm một khung trong cùng ảnh (hoặc mỗi tấm một ảnh). Không để hai tấm chung một khung. Chữ khắc / nét vẽ lại từ DXF phải đủ đậm để đọc được (đừng để xám nhạt). Mẫu: `ai\hoi_khac.png` của đơn 131542.
    - Mở ảnh kiểm trước khi gửi: khung đỏ đúng chỗ, chữ không đè nét / đè nhau.
 3. **Mỗi câu hỏi một tin nhắn riêng, một ảnh** (quy chuẩn 02/12/2026): ảnh lấy từ `ai\` (giữ lại, không xoá sau khi tách; tên tệp ghi ở mục `anh` của câu trong `ai\hoi_dap.json` và nhắc tên đó trong tin). Không gộp nhiều câu vào một tin. Phần đính ảnh sẽ do OhtaTeams làm bằng code; đến khi có thì dùng `--image` như bước 4.
    **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ), đọc `chat read <mã> --json` trước để không hỏi lại điều đã trả lời
