@@ -67,6 +67,7 @@ pub struct KetQua {
     pub theo_co: std::collections::BTreeMap<String, usize>,
     pub co_m20: bool,
     pub da_xoa_hatch_cu: usize,
+    pub da_xoa_nhan_cu: usize,
 }
 
 fn trong_poly(p: (f64, f64), poly: &[(f64, f64)]) -> bool {
@@ -98,15 +99,26 @@ fn la_nhan_cua_cong_cu(e: &Entity) -> bool {
     e.common.layer.eq_ignore_ascii_case(LOP_CHU)
         && match &e.kind {
             EntityKind::MText(m) => m.contents.contains("タップ") && m.contents.starts_with("{\\C"),
-            EntityKind::Dimension(x) => x.text.starts_with("<>\\P") && x.text.ends_with("-タップ"),
+            EntityKind::Dimension(x) => x.text.contains("<>\\P") && x.text.ends_with("-タップ"),
             _ => false,
         }
 }
 
+fn la_chu_m(s: &str) -> bool {
+    let t = crate::csv_khung::bo_boc_mtext(s);
+    let t = t.trim();
+    if t.contains("タップ") {
+        return true;
+    }
+    // "8-M8", "M8": đúng nhãn cỡ ren, không phải câu dài
+    let t = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '-' || c == ' ');
+    t.len() >= 2 && t.len() <= 4 && t.starts_with('M') && t[1..].chars().all(|c| c.is_ascii_digit())
+}
+
 fn co_nhan_taro(e: &Entity) -> bool {
     match &e.kind {
-        EntityKind::MText(m) => m.contents.contains("タップ"),
-        EntityKind::Text(t) => t.value.contains("タップ"),
+        EntityKind::MText(m) => la_chu_m(&m.contents),
+        EntityKind::Text(t) => la_chu_m(&t.value),
         EntityKind::Dimension(d) => d.text.contains("タップ"),
         _ => false,
     }
@@ -119,7 +131,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
     let cu: Vec<_> = d
         .model
         .iter()
-        .filter(|e| (e.common.layer.eq_ignore_ascii_case(LOP_HATCH) && matches!(e.kind, EntityKind::Hatch(_))) || la_nhan_cua_cong_cu(e))
+        .filter(|e| (e.common.layer.eq_ignore_ascii_case(LOP_HATCH) && matches!(e.kind, EntityKind::Hatch(_) | EntityKind::Line(_))) || la_nhan_cua_cong_cu(e))
         .map(|e| e.handle)
         .collect();
     kq.da_xoa_hatch_cu = cu.len();
@@ -141,6 +153,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
 
     let mut moi_hatch: Vec<(Common, EntityKind)> = Vec::new();
     let mut moi_chu: Vec<(Common, EntityKind)> = Vec::new();
+    let mut moi_gach: Vec<(Common, EntityKind)> = Vec::new();
     for h in &khung {
         let Some(ek) = d.model.get(cadcraft_doc::Handle(*h)).cloned() else { continue };
         let poly = dinh_khung(&ek);
@@ -187,8 +200,25 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
             let b = crate::csv_khung::hop(d, e);
             b.min.x.is_finite() && b.min.x >= xmin && b.max.x <= xmax && b.min.y >= ymin && b.max.y <= ymax
         };
-        if d.model.iter().any(|e| co_nhan_taro(e) && trong_khung(d, e)) {
-            continue;
+        // xoá nhãn M-タップ cũ trong khung (chữ "8-M8", dim タップ của bản vẽ đơn) cùng đường dẫn LEADER của nó
+        let cu_nhan: Vec<&Entity> = d.model.iter().filter(|e| co_nhan_taro(e) && trong_khung(d, e)).map(|e| e.as_ref()).collect();
+        let mut xoa: Vec<cadcraft_doc::Handle> = cu_nhan.iter().map(|e| e.handle).collect();
+        for e in &cu_nhan {
+            if !matches!(e.kind, EntityKind::MText(_) | EntityKind::Text(_)) {
+                continue;
+            }
+            let b = crate::csv_khung::hop(d, e);
+            for l in d.model.iter() {
+                if let EntityKind::Leader(ld) = &l.kind {
+                    if ld.vertices.iter().any(|v| v.x >= b.min.x - 3.0 && v.x <= b.max.x + 3.0 && v.y >= b.min.y - 3.0 && v.y <= b.max.y + 3.0) {
+                        xoa.push(l.handle);
+                    }
+                }
+            }
+        }
+        kq.da_xoa_nhan_cu += xoa.len();
+        for h in xoa {
+            d.remove_entity(h);
         }
         kq.co_m20 |= dem[9] > 0;
         // đáy hình (nét + dim + chữ trong khung, trừ F-name) để đặt nhãn dưới hình
@@ -227,9 +257,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
             ov.insert("scale".into(), serde_json::json!(3.7));
             ov.insert("textFillColor".into(), serde_json::json!({"kind": "index", "value": cd.mau[i]}));
             let v3 = |p: Vec2| Vec3::new(p.x, p.y, 0.0);
-            moi_chu.push((
-                chung(LOP_CHU, None),
-                EntityKind::Dimension(cadcraft_doc::Dimension {
+            let dm = cadcraft_doc::Dimension {
                     kind: cadcraft_doc::DimKind::Diameter,
                     defpt: v3(Vec2::new(c.0, c.1) + (Vec2::new(c.0, c.1) - pt)),
                     text_mid: v3(at),
@@ -237,7 +265,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
                     p14: Vec3::ZERO,
                     p15: v3(pt),
                     p16: Vec3::ZERO,
-                    text: format!("<>\\P{}-タップ", TEN_M[i]),
+                    text: format!("{}-<>\\P{}-タップ", dem[i], TEN_M[i]),
                     style: kieu.clone(),
                     measurement: 0.0,
                     text_rotation: 0.0,
@@ -247,8 +275,24 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
                     overrides: ov,
                     assoc: Vec::new(),
                     marks: Default::default(),
-                }),
-            ));
+            };
+            // gạch ngang giữa hai dòng chữ: giữa khung nền chữ của dim
+            if let Some(st) = d.dim_style(&kieu) {
+                let g = cadcraft_render::dimension_geometry(&dm, st, d.header.f64("DIMSCALE", 1.0));
+                if let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+                    g.text_fill.iter().map(|p| p.x).reduce(f64::min),
+                    g.text_fill.iter().map(|p| p.x).reduce(f64::max),
+                    g.text_fill.iter().map(|p| p.y).reduce(f64::min),
+                    g.text_fill.iter().map(|p| p.y).reduce(f64::max),
+                ) {
+                    let y = (y0 + y1) / 2.0;
+                    moi_gach.push((
+                        Common { layer: LOP_HATCH.to_string(), color: Color::Index(8), ..Default::default() },
+                        EntityKind::Line(cadcraft_doc::Line { a: Vec3::new(x0, y, 0.0), b: Vec3::new(x1, y, 0.0) }),
+                    ));
+                }
+            }
+            moi_chu.push((chung(LOP_CHU, None), EntityKind::Dimension(dm)));
         }
     }
     d.ensure_layer(LOP_HATCH);
@@ -259,7 +303,7 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
         let h = d.new_handle();
         d.model.push_front(Entity { handle: h, common: c, kind: k }); // hatch nằm dưới nét vẽ
     }
-    for (c, k) in moi_chu {
+    for (c, k) in moi_chu.into_iter().chain(moi_gach) {
         let _ = d.add(&cadcraft_doc::Space::Model, c, k);
     }
     kq
