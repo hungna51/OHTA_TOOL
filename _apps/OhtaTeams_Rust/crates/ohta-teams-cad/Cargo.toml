@@ -46,3 +46,7 @@ path = "src/bin/kiem_round_trip.rs"
 [[bin]]
 name = "ohta-cad-mcp"
 path = "src/bin/ohta_cad_mcp.rs"
+
+[[bin]]
+name = "to-mau-tapu"
+path = "src/bin/to_mau_tapu.rs"

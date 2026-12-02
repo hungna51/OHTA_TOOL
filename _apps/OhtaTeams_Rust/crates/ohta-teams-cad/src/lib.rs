@@ -14,6 +14,7 @@ pub mod mcp_ohta;
 pub mod nguon_gia;
 pub mod pdf_cap;
 pub mod tinh_gia;
+pub mod to_mau_tapu;
 
 fn thiet_lap_font() {
     static MOT_LAN: std::sync::Once = std::sync::Once::new();
