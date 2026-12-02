@@ -178,6 +178,10 @@ _Avoid_: gửi đơn (khi chỉ nói một trong hai loại)
 Người phía Nhật phụ trách đơn, theo lựa chọn ở cột 担当者 của đơn. Là người được tag khi gửi hoàn thành.
 _Avoid_: người triển khai, người check
 
+**Lô đơn**:
+Nhóm nhiều đơn người dùng giao cùng lúc để làm song song, mỗi đơn một phiên con, do một phiên điều phối quản lý. Người check hỏi một lần cho cả lô.
+_Avoid_: đợt đơn, danh sách đơn (khi nói về bảng đơn trên Teams)
+
 **Phòng AI**:
 Nơi làm một đơn cùng AI: thư mục đơn, thông tin đơn và hội thoại đơn đặt cạnh nhau. Ba bước tiếp nhận, đọc và kiểm, triển khai nằm trong đó.
 _Avoid_: trợ lý, phòng 1 / 2 / 3 (khi nói cả Phòng AI)
