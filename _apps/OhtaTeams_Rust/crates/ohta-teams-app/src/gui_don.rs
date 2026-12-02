@@ -142,19 +142,20 @@ pub async fn gui_chuoi(
     d: &DonTeams,
     noi_dung: &str,
     tags: &[NguoiTag],
+    anh: &[Vec<u8>],
     tep: &[PathBuf],
 ) -> Result<String, String> {
     let chuoi = chuoi_don(tab, d);
     let nhom = nhom_gui(gc, tab, chuoi.as_ref()).await?;
     if let Some(c) = &chuoi {
-        gc.tra_loi(&nhom.0, c, noi_dung, tags, &[], tep, &d.title).await.map_err(|e| e.to_string())?;
+        gc.tra_loi(&nhom.0, c, noi_dung, tags, anh, tep, &d.title).await.map_err(|e| e.to_string())?;
         return Ok(format!("Đã gửi lên chuỗi đơn {}.", d.title));
     }
     let kenh = HoiThoai { conv_id: String::new(), channel_id: tab.kenh_id.clone(), team_internal_id: String::new() };
     let tab_don = gc.tab_don(&tab.nhom_id, &tab.kenh_id, &tab.tab_ten, Some(&tab.list_url)).await.ok().flatten();
     let ten_nguoi: HashMap<String, String> = danh_ba(ds, cots).into_iter().collect();
     let (_, tb, _) = gc
-        .tao_chuoi_cho_don(tab, tab_don.as_ref(), d, ds, &kenh, &nhom.0, &nhom.1, noi_dung, tags, &[], tep, cots, &ten_nguoi)
+        .tao_chuoi_cho_don(tab, tab_don.as_ref(), d, ds, &kenh, &nhom.0, &nhom.1, noi_dung, tags, anh, tep, cots, &ten_nguoi)
         .await
         .map_err(|e| e.to_string())?;
     Ok(tb)
@@ -229,7 +230,7 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
     let kq_cot = match k.loai {
         Loai::Check => {
             let zip = tin_chuoi_don::dong_goi_tep(&k.tm, ma, &tin_chuoi_don::tep_gui_check(&k.tm, ma, guro))?;
-            bao.push(gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, noi_dung), &tags, &[zip]).await?);
+            bao.push(gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, noi_dung), &tags, &[], &[zip]).await?);
             cap_nhat_moc_don(gc, &k.tab, &d.id, GUI_CHECK, Some(&tags[0].ten), false, Some(chi)).await
         }
         Loai::HoanThanh => {
@@ -249,7 +250,7 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
             }
             let chu = if ten == k.goi { noi_dung.to_string() } else { noi_dung.replace(&k.goi, &ten) };
             bao.push(
-                gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, &chu), &tags, &[])
+                gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, &chu), &tags, &[], &[])
                     .await
                     .map_err(|e| format!("Đã đính {ten} vào đơn nhưng CHƯA gửi được tin: {e}"))?,
             );

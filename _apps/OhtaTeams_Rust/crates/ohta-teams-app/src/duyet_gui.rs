@@ -13,7 +13,7 @@ fn la_gui(c: &Cmd) -> bool {
     match c {
         Cmd::Chat(ChatArgs { action: ChatAction::Reply { .. } | ChatAction::Create { .. } | ChatAction::Forward { .. } }) => true,
         Cmd::Files(FilesArgs { action: FilesAction::Upload { .. } }) => true,
-        Cmd::LamDon(a) => matches!(a.action, OrderAction::SendCheck { dry_run: false, .. } | OrderAction::SendDone { dry_run: false, .. }),
+        Cmd::LamDon(a) => matches!(a.action, OrderAction::SendCheck { dry_run: false, .. } | OrderAction::SendQuestions { dry_run: false, .. } | OrderAction::SendDone { dry_run: false, .. }),
         _ => false,
     }
 }
@@ -71,7 +71,7 @@ pub fn kiem(c: &Cmd) -> Result<bool, String> {
 
 pub fn chan_goi_thang(thu: bool) -> Result<(), String> {
     if std::env::var_os(CHAN).is_some() && !thu {
-        return Err("Chưa gửi: gọi qua cli-anything-ohta-teams lamdon send-check / send-done để người dùng duyệt.".into());
+        return Err("Chưa gửi: gọi qua cli-anything-ohta-teams lamdon send-check / send-questions / send-done để người dùng duyệt.".into());
     }
     Ok(())
 }
