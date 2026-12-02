@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 pub fn la_lenh(args: &[String]) -> bool {
     args.first().is_some_and(|a| {
-        a.starts_with("--thu-nhanh-") || matches!(a.as_str(), "--xuat-don" | "--ve-lai" | "--gui-chuoi-don" | "--gui-hoan-thanh" | "--nhan-don")
+        a.starts_with("--thu-nhanh-") || matches!(a.as_str(), "--xuat-don" | "--ve-lai" | "--gui-chuoi-don" | "--gui-cau-hoi" | "--gui-hoan-thanh" | "--nhan-don")
     })
 }
 
@@ -119,6 +119,7 @@ fn chay_lenh(args: &[String]) -> Result<i32, String> {
         "--xuat-don" => xuat_don(&g, Path::new(can_ts(ts)?), args.get(2).map(String::as_str).unwrap_or("")),
         "--nhan-don" => runtime()?.block_on(nhan_don(args)),
         "--gui-chuoi-don" => runtime()?.block_on(gui_chuoi_don(&g, args)),
+        "--gui-cau-hoi" => runtime()?.block_on(gui_cau_hoi(args)),
         "--gui-hoan-thanh" => runtime()?.block_on(gui_hoan_thanh(&g, args)),
         _ => {
             in_dong(&format!("#LOI Lệnh không hiểu: {lenh}"));
@@ -471,8 +472,52 @@ async fn gui_chuoi_don(g: &Path, args: &[String]) -> Result<i32, String> {
         cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), true).await;
         return Ok(0);
     }
-    bao(&crate::gui_don::gui_chuoi(&gc, &tab, &cots, &ds, &d, &noi_dung, &tags, &tep).await?);
+    bao(&crate::gui_don::gui_chuoi(&gc, &tab, &cots, &ds, &d, &noi_dung, &tags, &[], &tep).await?);
     cot_don(&gc, &tab, &d, GUI_CHECK, Some(&nguoi_check), false).await;
+    Ok(0)
+}
+
+async fn gui_cau_hoi(args: &[String]) -> Result<i32, String> {
+    let thu = args.iter().any(|a| a == "--thu");
+    crate::duyet_gui::chan_goi_thang(thu)?;
+    let ma = can_ts(args.get(1).map(String::as_str))?.to_string();
+    let ten_tag: Vec<String> = args.windows(2).filter(|w| w[0] == "--tag").map(|w| w[1].clone()).collect();
+    let tm = tham_so(args, "--tm").map(PathBuf::from).or_else(|| ohta_teams_ai::intake::thu_muc_don(&config::thu_muc_goc(), &ma));
+    let tm = tm.filter(|t| t.is_dir()).ok_or_else(|| format!("Không thấy thư mục đơn {ma} (⚙ Thư mục đơn của app) — truyền --tm <thư mục đơn>."))?;
+    let ds_hoi = ohta_teams_ai::cau_hoi::doc(&tm)?;
+    let cho = ohta_teams_ai::cau_hoi::chua_tra_loi(&ds_hoi);
+    if cho.is_empty() {
+        return Err(r"ai\hoi_dap.json không có câu nào chưa trả lời.".into());
+    }
+    let nhan_ai = tham_so(args, "--ai").unwrap_or("");
+    let mut tin: Vec<(String, Option<Vec<u8>>)> = Vec::new();
+    for (i, c) in cho {
+        tin.push((ohta_teams_ai::cau_hoi::tin(c, i + 1, ds_hoi.len(), nhan_ai), ohta_teams_ai::cau_hoi::doc_anh(&tm, c)?));
+    }
+    let gc = graph()?;
+    let (tab, cots, ds, d) = tim_don(&gc, &ma).await?;
+    if dang_stop(&trang_thai(&cots, &d)) {
+        return Err("Đơn đang STOP, không gửi được.".into());
+    }
+    if crate::gui_don::chuoi_don(&tab, &d).is_none() {
+        return Err("Đơn chưa có chuỗi trao đổi ở kênh đơn — gửi check trước rồi mới gửi câu hỏi.".into());
+    }
+    let tags = if ten_tag.is_empty() {
+        Vec::new()
+    } else {
+        let (_, _, db) = gc.nguoi_cong_ty_va_site(&tab.list_url).await.map_err(|e| e.to_string())?;
+        chon_tag(&db, &ten_tag)?
+    };
+    for (i, (chu, anh)) in tin.iter().enumerate() {
+        let noi_dung = crate::gui_don::ghep_tag(&tags, chu);
+        let tep: Vec<Vec<u8>> = anh.iter().cloned().collect();
+        if thu {
+            in_dong(&format!("@ [THỬ — chưa gửi] tin {}/{} · ảnh {}
+{noi_dung}", i + 1, tin.len(), anh.as_ref().map_or("(không)".into(), |a| format!("{} byte", a.len()))));
+        } else {
+            bao(&crate::gui_don::gui_chuoi(&gc, &tab, &cots, &ds, &d, &noi_dung, &tags, &tep, &[]).await?);
+        }
+    }
     Ok(0)
 }
 

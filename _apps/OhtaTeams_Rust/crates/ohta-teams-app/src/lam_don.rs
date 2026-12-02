@@ -74,6 +74,17 @@ pub enum OrderAction {
         #[arg(long)]
         dry_run: bool,
     },
+    SendQuestions {
+        ma: String,
+        #[arg(long)]
+        ai: Option<String>,
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[arg(long)]
+        dry_run: bool,
+    },
     SendDone {
         ma: String,
         #[arg(long = "tag")]
@@ -131,6 +142,21 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
             }
             if *answered {
                 v.push("--da-tra-loi".into());
+            }
+            if *dry_run {
+                v.push("--thu".into());
+            }
+        }
+        OrderAction::SendQuestions { ma, ai, tags, dir, dry_run } => {
+            v.extend(["--gui-cau-hoi".into(), ma.clone()]);
+            if let Some(x) = ai {
+                v.extend(["--ai".into(), x.clone()]);
+            }
+            for t in tags {
+                v.extend(["--tag".into(), t.clone()]);
+            }
+            if let Some(d) = dir {
+                v.extend(["--tm".into(), s(d)]);
             }
             if *dry_run {
                 v.push("--thu".into());
@@ -499,6 +525,8 @@ mod tests {
             tham_so_cs(&a),
             ["--gui-chuoi-don", "130819", "--ai", "Opus 5.5(high)", "--tag", "An", "--tag", "Bình", "--tm", r"C:\Don\130819", "--thu"]
         );
+        let q = OrderAction::SendQuestions { ma: "1".into(), ai: None, tags: vec!["An".into()], dir: None, dry_run: true };
+        assert_eq!(tham_so_cs(&q), ["--gui-cau-hoi", "1", "--tag", "An", "--thu"]);
         let c = OrderAction::Cap { dir: PathBuf::from("D"), company: None };
         assert_eq!(tham_so_cs(&c), ["--xuat-don", "D"]);
         let s = OrderAction::Start { ma: "1".into(), nguoi: None, dry_run: false };
