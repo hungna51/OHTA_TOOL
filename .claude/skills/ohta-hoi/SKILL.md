@@ -21,7 +21,8 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
    - Câu không so được bằng hình (vật liệu, số lượng…): chỉ cần vùng cắt + hình đang vẽ (`ai\ban_ve\<mã>-n.png`).
    - **Khung đỏ (người dùng chốt 02/12/2026, đơn 131542):** ảnh câu hỏi phải **đóng khung đỏ** (nét dày ~2.5) quanh từng tấm / từng chỗ đang hỏi để nhìn là hiểu ngay; **mỗi khung chỉ chứa thông tin của MỘT tấm** (tiêu đề tấm + phần hình liên quan), hỏi nhiều tấm thì mỗi tấm một khung trong cùng ảnh (hoặc mỗi tấm một ảnh). Không để hai tấm chung một khung. Chữ khắc / nét vẽ lại từ DXF phải đủ đậm để đọc được (đừng để xám nhạt). Mẫu: `ai\hoi_khac.png` của đơn 131542.
    - Mở ảnh kiểm trước khi gửi: khung đỏ đúng chỗ, chữ không đè nét / đè nhau.
-3. **Mỗi câu hỏi một tin nhắn riêng, một ảnh** (quy chuẩn 02/12/2026): ảnh lấy từ `ai\` (giữ lại, không xoá sau khi tách; tên tệp ghi ở mục `anh` của câu trong `ai\hoi_dap.json` và nhắc tên đó trong tin). Không gộp nhiều câu vào một tin. Phần đính ảnh sẽ do OhtaTeams làm bằng code; đến khi có thì dùng `--image` như bước 4.
+**Số câu quyết cách hỏi (người dùng chốt 02/12/2026, sửa 03/12/2026):** đơn chỉ **1 câu** → gửi tin theo mẫu bên dưới (một tin, một ảnh). Đơn **từ 2 câu trở lên** → KHÔNG gửi nhiều tin: chạy `python -I pdf_hoi.py <thư mục đơn>` (cùng thư mục skill) ra `ai\<mã>-hoi-xac-nhan-VI.pdf` (chỉ câu chưa có `tra_loi`, thêm `--tat-ca` nếu cần đủ; mỗi câu: Qn, tấm, nội dung, đề xuất, ảnh `anh`), rồi gửi **một** tin ngắn tag phụ trách đính PDF đó (`--file`). **Chỉ làm tiếng Việt** cho phụ trách / người trích đơn; bản tiếng Nhật `<mã>-hoi-xac-nhan-JA.pdf` chỉ làm khi người dùng bảo gửi khách (tiết kiệm token). Vẫn cho người dùng duyệt nguyên tin + PDF + đường dẫn tuyệt đối trước khi gửi.
+3. **Mỗi câu hỏi một tin nhắn riêng, một ảnh** (chỉ khi đơn có đúng 1 câu; quy chuẩn 02/12/2026): ảnh lấy từ `ai\` (giữ lại, không xoá sau khi tách; tên tệp ghi ở mục `anh` của câu trong `ai\hoi_dap.json` và nhắc tên đó trong tin). Không gộp nhiều câu vào một tin. Khi trình người dùng duyệt, nêu kèm **đường dẫn ảnh tuyệt đối** của từng câu để xem ngay. Phần đính ảnh sẽ do OhtaTeams làm bằng code; đến khi có thì dùng `--image` như bước 4.
    **Tin** (tiếng Việt, giữ nguyên từ Nhật trên bản vẽ), đọc `chat read <mã> --json` trước để không hỏi lại điều đã trả lời
    (trả lời mới làm đổi bản vẽ thì báo người dùng). Mẫu:
    ```
@@ -41,6 +42,29 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
    B：<案>
    添付図をご確認のうえ、どちらが正しいかご指示をお願いいたします。
    ```
+   **Mẫu hỏi đường kính lỗ không ghi (người dùng chốt 02/12/2026, đơn 131601)** — phần Nhật giữ nguyên chữ, chỉ thay mã báo giá / tên hàng / vật liệu / kích thước / mã đơn; phần Việt 1 câu cho phụ trách:
+   ```
+   @<tên tag>
+   [AI-<model>(<mức nỗ lực>)]
+   Đơn <mã>, câu Qn: nhờ <xưng hô> hỏi khách giúp. Tấm <tên> (<vật liệu> <t>, <kích thước>) không ghi đường kính <số> lỗ (khung đỏ trong ảnh).
+
+   Câu để chuyển khách:
+   <công ty> <người liên hệ> 様
+
+   いつもお世話になっております。
+   ご注文ありがとうございます。
+   御見積No.<mã báo giá>（品名 <tên hàng>、<材質 板厚>、<kích thước>）の図面について確認させてください。
+   <N>か所の穴の直径が図面に記載されておりません。
+   添付図の赤枠の穴について、直径（φ）をご指示をお願いいたします。
+
+   オオタNo.　<mã đơn>
+
+   よろしくお願いいたします。
+
+          ㈱オオタ　藤本
+                            チャック
+   ```
+   Ảnh: khoanh đỏ đúng các lỗ đang hỏi. Loại thiếu số khác (rãnh, bán kính…): giữ khung này, đổi dòng nêu chỗ thiếu và "（φ）".
    Cho người dùng xem nguyên tin + ảnh + kênh + người tag; chờ duyệt. Lưu tin vào `ai\tin_hoi_<Qn>.txt`.
 4. **Gửi** (`--text "$(cat ai/tin_hoi_<Qn>.txt)"` trong bash): `chat reply <mã> --channel <channel_id> --tag "<tên tag>" --image ai\hoi_<Qn>.png --text "@<tên tag> …<tin>"`.
    - `--channel` là **mã kênh** (`channel_id` của chuỗi OHTA-日本 trong `orders get … --json` → `hoi_thoai`), không phải tên nhóm.
