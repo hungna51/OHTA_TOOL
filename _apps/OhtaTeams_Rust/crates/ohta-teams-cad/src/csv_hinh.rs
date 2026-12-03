@@ -1099,7 +1099,7 @@ static RX_TAPU: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)\u{30BF}\u{30
 static RX_MA_MTEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\[A-OQ-Za-z][^;\\]*;|[{}]").unwrap());
 static RX_TICH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*[-‐−–ー]").unwrap());
 static RX_DAU_SO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\d+)\s*(?:[-‐−–ー]|[xX×*]\s*[∅φΦØøMm%])").unwrap());
-static RX_DONG_LO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\d+\s*(?:[xX×*]\s*\d+\s*)?[-‐−–ーxX×*]\s*(?:[∅φΦØø]|%%[Cc]|[Mm]\d)").unwrap());
+static RX_DONG_LO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\d+\s*(?:[xX×*]\s*\d+\s*)?[-‐−–ーxX×*]\s*(?:[∅φΦØø]|%%[Cc]|[Mm]\d|<>)").unwrap());
 static RX_CHO_SO: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(\\d+)\\s*(?:\u{7B87}\u{6240}|\u{30F6}\u{6240}|\u{304B}\u{6240}|\u{30AB}\u{6240}|\u{30B1}\u{6240}|\u{500B}\u{6240})").unwrap());
 
@@ -1385,6 +1385,8 @@ mod tests {
         assert_eq!(dem_sara(&s(&["皿小ネジ"])), 0);
         assert_eq!(dem_tapu(&s(&["4-M5タップ", "5×2-M12タップ"])), 14);
         assert_eq!(dem_tapu(&s(&["ﾀｯﾌﾟ"])), 1);
+        // nhan dim cua to-mau-tapu: "8-<>" (<> = do phi) xuong dong "M8-タップ"
+        assert_eq!(dem_tapu(&s(&[r"8-<>\PM8-タップ"])), 8);
     }
 
     #[test]
