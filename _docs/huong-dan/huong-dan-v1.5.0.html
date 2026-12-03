@@ -47,7 +47,22 @@ th{background:#eef1f5}
 .note{border-left:4px solid var(--warn);background:#fdf6ea;padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
 .good{border-left-color:var(--ok);background:#eaf5ef}
 .calc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:820px){nav{display:none}.calc{grid-template-columns:1fr}main{padding:16px}}
+@media(max-width:820px){.wrap{display:block}nav{display:flex;width:auto;height:auto;position:static;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap;width:auto}.calc{grid-template-columns:1fr}main{padding:16px}}
+.sim{max-width:460px;border:2px solid #2b3340;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.sim .ttl{background:#1d2430;color:#fff;padding:6px 12px;font-size:13px;display:flex;justify-content:space-between}
+.sim .bar button{font-size:13px}
+.sim .body{min-height:380px;max-height:520px;overflow:auto;padding:10px 12px;font-size:13.5px}
+.sim .foot{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:#f3f5f8}
+.sim .foot button,.sim .body button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.sim .body button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sim .tam{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;cursor:pointer}
+.sim .tam.sel{border-color:var(--acc2);box-shadow:0 0 0 2px #cfe6f5}
+.sim .tam input{width:64px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;font:inherit}
+.sim .err{border-left:4px solid var(--bad);background:#fdeeee;padding:6px 8px;margin:6px 0;border-radius:0 6px 6px 0;cursor:pointer}
+.sim .err.w{border-color:var(--warn);background:#fdf6ea}
+.sim .st{font-size:12.5px;color:var(--mut);margin-top:8px;min-height:32px}
+.sim .st.bad{color:var(--bad);font-weight:600}
+.simwrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 .calc label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}
 .calc input,.calc select{width:110px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
 .calc fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:6px 12px 10px}
@@ -111,6 +126,34 @@ summary{cursor:pointer;font-weight:600}
   <h3>Lỗi: đọc thế nào</h3>
   <div class="card">
     Bấm một dòng ở phần <b>Error</b>: bản vẽ zoom tới chỗ lỗi và khoanh cloud đỏ tạm (không lưu, không in). Bấm tiếp để sang vị trí kế. Mỗi tấm báo đủ mọi lỗi trong một lần quét. Lỗi chặn xuất CSV tới khi sửa và quét lại; cảnh báo thì không chặn.
+  </div>
+</section>
+
+<section id="s-thu">
+  <h2>Thử giao diện tab CSV (giả lập)</h2>
+  <p class="lead">Bảng bên trái là bản mô phỏng tab CSV, không nối với CAD. Thử theo thứ tự: chọn công ty → bấm Quét → sửa lỗi → sửa thẻ tấm → xem file CSV. Giá dùng bảng giá ví dụ.</p>
+  <div class="simwrap">
+    <div class="sim">
+      <div class="ttl"><span>OHTA · CSV</span><span id="simDwg">131190-s.dxf</span></div>
+      <div class="mock"><div class="bar" id="simBar"></div></div>
+      <div class="body" id="simBody"></div>
+      <div class="foot"><button id="fCsv">File CSV</button><button id="fData">File data</button><button id="fA">File A</button><button id="fPdf">PDF</button></div>
+    </div>
+    <div style="flex:1;min-width:260px">
+      <div class="card"><b>Việc nên thử</b>
+        <ol id="simTodo" style="padding-left:18px;margin:6px 0 0">
+          <li data-k="scan">Bấm <b>Quét toàn bản vẽ</b></li>
+          <li data-k="err">Vào <b>Error</b>, bấm một dòng để thấy tấm khoanh đỏ</li>
+          <li data-k="fix">Sửa hết lỗi rồi quét lại</li>
+          <li data-k="edit">Vào <b>List</b>, đổi số lượng hoặc độ dày, xem giá đổi</li>
+          <li data-k="mode">Đổi chế độ Thường / Gia công / VL khách ở Home</li>
+          <li data-k="lock">Tick "Excel đang mở file" rồi quét: tab từ chối</li>
+        </ol></div>
+      <div class="card"><b>Xem trước <code>&lt;đơn&gt;.csv</code></b>
+        <pre id="simCsv" style="margin:6px 0 0;font:12px Consolas,monospace;white-space:pre-wrap;word-break:break-all"></pre></div>
+      <div class="card"><b>Tấm đang chọn trên bản vẽ</b>
+        <svg id="simSvg" viewBox="0 0 300 150" width="100%" style="background:#fff;border:1px solid #dfe3ea;border-radius:8px"></svg></div>
+    </div>
   </div>
 </section>
 
@@ -226,7 +269,7 @@ summary{cursor:pointer;font-weight:600}
 const $=s=>document.querySelector(s);
 const el=(t,a={},h='')=>{const e=document.createElement(t);Object.assign(e,a);if(h)e.innerHTML=h;return e};
 
-const SECTIONS=[['s-tong','Tổng quan v1.5.0'],['s-more','Tab More (KT, VN, S2A, XT)'],['s-csv','Tab CSV'],['s-gia','Cách tính tiền'],['s-caidat','Phần cài đặt'],['s-guro','Guro'],['s-google','Google Sheet / Fname']];
+const SECTIONS=[['s-tong','Tổng quan v1.5.0'],['s-more','Tab More (KT, VN, S2A, XT)'],['s-csv','Tab CSV'],['s-thu','Thử giao diện CSV'],['s-gia','Cách tính tiền'],['s-caidat','Phần cài đặt'],['s-guro','Guro'],['s-google','Google Sheet / Fname']];
 function show(id){
   SECTIONS.forEach(([i])=>{$('#'+i).classList.toggle('on',i===id)});
   [...$('#nav').children].forEach((b,k)=>b.classList.toggle('on',SECTIONS[k][0]===id));
@@ -412,6 +455,101 @@ tabber($('#guroTabs'),$('#guroPanes'),[
   <li>AutoCAD: hết lỗi "bad DXF group (7 . T)" ở bước xếp cụm.</li>
   <li>Không còn hộp thoại DCL, bảng DST rời, GROCD, GRODLGNET.</li></ul>`}
 ]);
+
+/* ---------- Giả lập tab CSV ---------- */
+(function(){
+  const T={ss:{dg:150,ty:7.85,hs:1.3},sus:{dg:400,ty:7.93,hs:1.3},cat:60,lo:40,tapu:150,uon:500,vat:1800,min:250,bu:5000};
+  const r10=x=>Math.floor(x/10+.5)*10, fm=n=>Math.round(n).toLocaleString('vi-VN');
+  const base=()=>[
+   {n:'131190-1',m:'SS400',t:3.2,x:400,y:300,q:5,lon:4,lol:1,tapu:2,sara:0,be:[2,300],vat:0,mode:null,tay:'',err:[]},
+   {n:'131190-2',m:'SUS304',t:2,x:250,y:120,q:10,lon:6,lol:0,tapu:0,sara:0,be:[1,120],vat:0,mode:null,tay:'',err:[]},
+   {n:'131190-3',m:'SS400',t:6,x:800,y:500,q:1,lon:0,lol:0,tapu:0,sara:0,be:[0,0],vat:0,mode:null,tay:'',err:[]}];
+  const ERR0={'131190-2':[{id:'z',w:1,t:'Z= khác Z của mác SUS304',fix:'Sửa theo bảng'}],'131190-3':[{id:'ho',w:0,t:'Nét 0-KAKOU hở ở góc trên phải',fix:'Đã nối nét'}]};
+  let st,tab='Home',sel=0,scanned=false,done={},company='Công ty A',mode=0,lock=false,msg='';
+  const hsKL=k=>k<40?1:k<100?1.5:2, hsCD=d=>{const m=d/1000;return m<3?1:m<4?2.5:m<5?3:m<6?3.5:4.5};
+  function price(p){
+    const inox=p.m.startsWith('SUS'),c=inox?T.sus:T.ss,md=p.mode==null?mode:p.mode;
+    const kl=(p.x+10)*(p.y+10)*p.t*c.ty/1e6,vlt=kl*c.dg,vl=vlt*c.hs,cat=T.cat*p.t*((p.x+p.y)/1000)*2;
+    const lo=(p.lon+p.lol*1.5)*T.lo,tp=(p.tapu+p.sara)*T.tapu;
+    const be=p.be[1]>0?p.be[0]*Math.max(p.be[1]/1000*T.uon*Math.max(hsKL(kl),hsCD(p.be[1])),300):0;
+    const gc=lo+tp+be+p.vat/1000*T.vat,tong=vl+cat+gc,ti=vlt/tong;
+    let g=(!inox&&ti>.55)?vlt*20/11:(inox&&ti>.68)?vlt*25/17:tong;g=r10(g);
+    if(md===1)g=r10(vl*.15+gc-lo);else if(md===2)g=r10(vl*.15+cat+gc);
+    if(g<T.min)g=Math.min(T.min,Math.floor((g+T.bu/p.q)/10+1e-9)*10);
+    if(p.tay!==''&&+p.tay>0)g=+p.tay;
+    return g;
+  }
+  const todo=k=>{if(done[k])return;done[k]=1;const li=document.querySelector('#simTodo [data-k="'+k+'"]');if(li)li.style.cssText='text-decoration:line-through;color:#1E7F4F'};
+  const nErr=()=>st.reduce((a,p)=>a+p.err.filter(e=>!e.w).length,0),nWarn=()=>st.reduce((a,p)=>a+p.err.filter(e=>e.w).length,0);
+  function csv(){
+    if(!scanned)return'(chưa quét)';
+    if(nErr())return'(còn '+nErr()+' lỗi đỏ: file CSV giữ nguyên bản cũ)';
+    return'エクスポート用,数量,材質,板厚,noと安全,曲げ,X,Y,,単価\n'+st.map(p=>[p.n,p.q,p.m,p.t,'131190-',p.be[0]>0?'m':'',Math.max(p.x,p.y),Math.min(p.x,p.y),'',price(p)].join(',')).join('\n');
+  }
+  function svg(){
+    const p=st[sel],box=document.getElementById('simSvg'),bad=p.err.length>0,w=Math.min(240,240*p.x/Math.max(p.x,p.y)),h=Math.min(110,110*p.y/Math.max(p.x,p.y));
+    box.innerHTML='<rect x="'+(150-w/2)+'" y="'+(75-h/2)+'" width="'+w+'" height="'+h+'" fill="#f3f5f8" stroke="#1d2430" stroke-width="2"/>'
+     +'<text x="150" y="78" text-anchor="middle">'+p.n+' · '+p.x+'×'+p.y+'</text>'
+     +(p.err.some(e=>!e.w)?'<ellipse cx="'+(150+w/2)+'" cy="'+(75-h/2)+'" rx="22" ry="14" fill="none" stroke="#c62828" stroke-width="2.5"/>':'');
+  }
+  function render(){
+    const b=document.getElementById('simBody'),tot=scanned&&!nErr()?st.reduce((a,p)=>a+price(p)*p.q,0):0;
+    [...document.getElementById('simBar').children].forEach(x=>x.classList.toggle('on',x.dataset.k===tab));
+    document.getElementById('simBar').children[1].textContent='List ('+(scanned?st.length:0)+')';
+    document.getElementById('simBar').children[2].textContent='Error ('+(scanned?nErr()+nWarn():0)+')';
+    let h='';
+    if(tab==='Home'){
+      h='<b>Công ty</b><br><select id="sCo" style="width:100%;padding:4px;margin:4px 0 8px"><option>Công ty A</option><option>Công ty B (tính theo khối lượng)</option></select>'
+       +'<b>Chế độ tính</b><br>'+['Thường','Gia công','VL khách'].map((n,i)=>'<button data-md="'+i+'" class="'+(mode===i?'pri':'')+'">'+n+'</button>').join(' ')
+       +'<div style="margin:10px 0"><button class="pri" data-a="quet">Quét toàn bản vẽ</button> <button data-a="vung">Quét theo vùng</button></div>'
+       +'<label><input type="checkbox" id="sLock" '+(lock?'checked':'')+'> Excel đang mở file CSV</label>'
+       +'<div class="st'+(msg.startsWith('!')?' bad':'')+'">'+msg.replace(/^!/,'')+'</div>'
+       +(scanned?'<div class="card" style="margin:8px 0"><b>Tổng đơn:</b> '+(nErr()?'chưa tính (còn lỗi)':fm(tot)+' ¥')+'</div>':'');
+    }else if(tab==='List'){
+      h=scanned?st.map((p,i)=>{const bad=p.err.some(e=>!e.w);return'<div class="tam'+(i===sel?' sel':'')+'" data-i="'+i+'"><b>'+p.n+'</b> · '+p.m+' · T'+p.t+' · '+p.x+'×'+p.y+(p.be[0]?' · bẻ '+p.be[0]+'×'+p.be[1]:'')+(bad?' <span class="tag old">lỗi</span>':'')
+        +'<br>SL <input data-f="q" data-i="'+i+'" type="number" value="'+p.q+'"> T <input data-f="t" data-i="'+i+'" type="number" step=".1" value="'+p.t+'"> Giá tay <input data-f="tay" data-i="'+i+'" type="number" placeholder="auto" value="'+p.tay+'">'
+        +'<br><b>'+(bad?'—':fm(price(p))+' ¥/tấm · '+fm(price(p)*p.q)+' ¥')+'</b>'+(p.tay!==''&&+p.tay>0?' <span class="tag warn">giá sửa tay</span>':'')+'</div>'}).join(''):'<p style="color:#5d6878">Chưa có tấm. Vào Home bấm Quét.</p>';
+    }else if(tab==='Error'){
+      const all=[];st.forEach((p,i)=>p.err.forEach(e=>all.push([p,i,e])));
+      h=scanned?(all.length?all.map(a=>'<div class="err'+(a[2].w?' w':'')+'" data-i="'+a[1]+'"><b>'+a[0].n+'</b>: '+a[2].t+'<br><button data-fix="'+a[1]+':'+a[2].id+'">'+a[2].fix+'</button></div>').join('')+'<div class="st">Bấm một dòng để zoom và khoanh đỏ tấm. Lỗi đỏ chặn xuất CSV, cảnh báo vàng thì không.</div>':'<div class="good note">Không còn lỗi hay cảnh báo.</div>'):'<p style="color:#5d6878">Chưa quét.</p>';
+    }else{
+      h='<table><tr><th>Vật liệu</th><th>Dày</th><th>Giá VL</th></tr><tr><td>SS400</td><td>3.2 · 6</td><td>có trong database</td></tr><tr><td>SUS304</td><td>2</td><td>có trong database</td></tr></table><div class="note">Vật liệu + độ dày không có trong database sẽ hiện "cần bổ sung" ở đây và chưa tính tiền.</div>';
+    }
+    b.innerHTML=h;svg();
+    document.getElementById('simCsv').textContent=csv();
+  }
+  function scan(whole){
+    if(lock){msg='!Đóng file CSV đang mở trong Excel rồi quét lại. Tab không quét khi file đang bị khoá.';todo('lock');render();return}
+    st=base();st.forEach(p=>{p.err=(ERR0[p.n]||[]).filter(e=>!done['f'+p.n+e.id]).map(e=>Object.assign({},e))});
+    scanned=true;msg='Quét xong '+st.length+' tấm'+(nErr()?', còn '+nErr()+' lỗi: file CSV chưa cập nhật.':'. File CSV đã cập nhật.');
+    todo('scan');if(!nErr()&&scanned&&done["f131190-3ho"])todo('fix');render();
+  }
+  const bar=document.getElementById('simBar');
+  ['Home','List','Error','Giá VL'].forEach(k=>{const b=document.createElement('button');b.textContent=k;b.dataset.k=k;b.onclick=()=>{tab=k;render()};bar.append(b)});
+  st=base();
+  const body=document.getElementById('simBody');
+  body.onclick=e=>{
+    const t=e.target;
+    if(t.dataset.md!=null){mode=+t.dataset.md;todo('mode');render();return}
+    if(t.dataset.a){scan(t.dataset.a==='quet');return}
+    if(t.dataset.fix){const [i,id]=t.dataset.fix.split(':');done['f'+st[i].n+id]=1;st[i].err=st[i].err.filter(x=>x.id!==id);msg='Đã sửa. Quét lại để cập nhật file.';if(!nErr()&&scanned&&done["f131190-3ho"])todo('fix');sel=+i;render();return}
+    const c=t.closest('[data-i]');
+    if(c&&t.tagName!=='INPUT'){sel=+c.dataset.i;if(tab==='Error')todo('err');render()}
+  };
+  body.onchange=e=>{
+    const t=e.target;
+    if(t.id==='sLock'){lock=t.checked;return}
+    if(t.id==='sCo'){company=t.value;msg='Công ty: '+company+(t.selectedIndex?' · tag Công ty đặc biệt, Tính theo khối lượng (giá mô phỏng không đổi).':'.');render();return}
+    if(t.dataset.f){
+      if(lock){msg='!Đóng file CSV đang mở trong Excel trước khi sửa.';todo('lock');tab='Home';render();return}
+      const p=st[+t.dataset.i],v=t.value;
+      if(t.dataset.f==='tay')p.tay=v;else if(+v>0)p[t.dataset.f]=+v;
+      todo('edit');render();
+    }
+  };
+  ['fCsv','fData','fA','fPdf'].forEach((id,i)=>document.getElementById(id).onclick=()=>{msg=['Mở <đơn>.csv','Mở data\\<đơn>-data.csv','Mở <đơn>-A.dxf (chỉ tạo khi không còn lỗi)','Mở <đơn>.pdf'][i].replace(/</g,'(').replace(/>/g,')');tab='Home';render()});
+  render();
+})();
 
 /* ---------- khởi động ---------- */
 show(SECTIONS.some(s=>'#'+s[0]===location.hash)?location.hash.slice(1):'s-tong');
