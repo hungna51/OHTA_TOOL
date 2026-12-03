@@ -64,3 +64,4 @@ Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trá
 - Tab "Dữ liệu của khách": điền `khach` từ `files list` (tệp trong đơn) và `chat read` (tệp mới trong chat, kèm người gửi); PDF tải về mở luôn, tệp khác có nút mở trên Teams.
 - Vẫn cho người dùng duyệt nguyên tin và tệp trước khi gửi, kèm đường dẫn tuyệt đối của tệp HTML.
 - Đơn chỉ 1 câu hỏi người trong công ty vẫn theo bước 3 (một tin, một ảnh, ADR 0015).
+- Câu hỏi luôn gửi thành tin riêng, không gộp chung vào tin gửi check (ohta-gui) hay báo kết quả check; một câu thì một tin một ảnh, nhiều câu thì một tin ngắn đính trang HTML.
