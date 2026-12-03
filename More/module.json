@@ -14,7 +14,10 @@
     "lisp/ke.lsp",
     "lisp/SegmentCurveV1-1.lsp",
     "lisp/kiem_tra_kin_ho.lsp",
-    "lisp/GOMDXF.lsp"
+    "lisp/GOMDXF.lsp",
+    "lisp/Tao_ky_hieu_be(VN)_ZW.lsp",
+    "lisp/tao file catia va file a tu file s(s2a,s2c).lsp",
+    "lisp/TXTEXP_nhieu_doi_tuong (xt) ZW.lsp"
   ],
   "groups": [
     "Xử lý nét",
@@ -82,6 +85,33 @@
       "command": "SEGS",
       "lispFile": "lisp/SegmentCurveV1-1.lsp",
       "description": "chia cung thành các đoạn line nối liền"
+    },
+    {
+      "id": "u_vn",
+      "category": "Dim",
+      "name": "Tạo ký hiệu bẻ",
+      "badge": "VN",
+      "command": "VN",
+      "lispFile": "lisp/Tao_ky_hieu_be(VN)_ZW.lsp",
+      "description": "Tạo ký hiệu bẻ VN theo góc bẻ"
+    },
+    {
+      "id": "u_s2a",
+      "category": "Xử lý nét",
+      "name": "File S to File a",
+      "badge": "S2A",
+      "command": "S2A",
+      "lispFile": "lisp/tao file catia va file a tu file s(s2a,s2c).lsp",
+      "description": "Tạo file a nhanh từ file s"
+    },
+    {
+      "id": "u_xt",
+      "category": "Xử lý nét",
+      "name": "EXPTEXT nhiều text",
+      "badge": "XT",
+      "command": "XT",
+      "lispFile": "lisp/TXTEXP_nhieu_doi_tuong (xt) ZW.lsp",
+      "description": "EXPTEXT nhiều text cùng lúc nhưng không bị lỗi nét"
     }
   ]
 }

@@ -2,6 +2,12 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
+## v1.5.0
+
+- **Tab CSV mở cho mọi máy, bỏ nhãn beta** (v6.1): quét theo vùng / toàn bản vẽ, tính giá tự động, file A, PDF, kiểm Fname, báo lỗi theo từng tấm. Cần chuỗi kết nối bảng giá (⚙ của tab CSV) mới tính được tiền; xin quản lý.
+- **Tab More thêm 3 lệnh**: **`VN`** tạo ký hiệu bẻ theo góc bẻ, **`S2A`** tạo file A nhanh từ file S, **`XT`** EXPTEXT nhiều text cùng lúc không lỗi nét (ZWCAD). Lệnh **`KT`** kiểm tra kín hở vẫn ở tab More.
+- **Web hướng dẫn tương tác** `_docs\huong-dan\huong-dan-v1.5.0.html`: KT / VN / S2A / XT, quy trình CSV, cách tính tiền (có máy tính thử), phần cài đặt, Guro và Google Sheet (Fname), so bản mới với bản cũ. Mở bằng trình duyệt, không cần mạng.
+
 ## Chưa phát hành
 
 - **Kiểm dim bắt được dim đặt sai chỗ**: `kiem_dim.py` của skill `ohta-ve` so thêm hướng đo, phía đặt đường dim, hai chân dim và tâm dim Ø / R theo từng tấm, báo `SAI VI TRI`; trước đây dim đúng số nhưng nằm sai phía vẫn qua.
