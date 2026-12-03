@@ -62,3 +62,4 @@
 
 ## Khung_IN
 - LWPOLYLINE kín 4 đỉnh, bao hết tấm + dim + ケガキ + F-name, lề tối thiểu 30, nới đều cho đủ tỉ lệ **khổ A nằm ngang (√2 : 1)**.
+- **PCD (Pitch Circle Diameter, đường kính vòng chia)**: `dim_khach` `{"loai": "pcd", "gia_tri": d, "tu", "den"}` (tâm; 0 = tâm khung bao) → `moi_truong.vong_pcd`: vòng Ø d nét CENTER + dim Ø chữ `PCD<>` (1-SUNPOU); có `pcd` thì không tự dựng chuỗi dim toạ độ lỗ. Dim Ø / R ghi `actual_measurement` (ezdxf không ghi → CSV đọc -1).

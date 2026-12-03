@@ -72,6 +72,7 @@ class NenVe:
     def __init__(self, tep_moi_truong):
         self.doc = ezdxf.readfile(tep_moi_truong)
         self.msp = self.doc.modelspace()
+        self.doc.header["$PDMODE"] = 1
         for e in list(self.msp):
             self.msp.delete_entity(e)
         self.moc_x, self.moc_y = [], []
@@ -195,19 +196,24 @@ class NenVe:
         self.diem_kegaki += dinh[1:] + [((dinh[1][0] + dinh[2][0]) / 2.0, (dinh[1][1] + dinh[2][1]) / 2.0)]
         return dinh
 
-    def leader(self, diem, noi_dung):
+    def rong_chu(self, noi_dung, cao):
+        """Bề rộng chữ (mm) đo bằng font thật của kiểu chữ vẽ."""
+        st = self.doc.styles.get(self.kieu_chu) if self.kieu_chu in self.doc.styles else None
+        return do_rong_chu(noi_dung, cao, (st.dxf.font if st is not None and st.dxf.get("font") else "MS PGothic.ttf"))
+
+    def leader(self, diem, noi_dung, cao=None):
         """Leader 1-SUNPOU: mũi tên diem[0] (mép lỗ / điểm chỉ) → gãy tại diem[1] → đoạn ngang dài bằng chữ làm GẠCH CHÂN (bản sửa 18/11);
         chữ MTEXT nằm trên gạch chân, hướng theo diem[-1] (trái / phải của điểm gãy). Chữ gắn vào leader (annotation) — kéo chữ trong CAD leader theo."""
         (x, y), huong = diem[1], (-1 if len(diem) > 2 and diem[-1][0] < diem[1][0] else 1)
-        st = self.doc.styles.get(self.kieu_chu) if self.kieu_chu in self.doc.styles else None
-        rong = do_rong_chu(noi_dung, self.cao_chu, (st.dxf.font if st is not None and st.dxf.get("font") else "MS PGothic.ttf")) + 4 * self.ti_le
-        mt = self.msp.add_mtext(noi_dung, dxfattribs={"layer": LOP_DIM, "style": self.kieu_chu, "char_height": self.cao_chu,
+        cao = self.cao_chu if cao is None else cao
+        rong = self.rong_chu(noi_dung, cao) + 4 * self.ti_le
+        mt = self.msp.add_mtext(noi_dung, dxfattribs={"layer": LOP_DIM, "style": self.kieu_chu, "char_height": cao,
                                                      "insert": (x + huong * 2, y + 3), "attachment_point": 7 if huong > 0 else 9})
         ld = self.msp.add_leader([diem[0], (x, y), (x + huong * rong, y)], dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": LOP_DIM})
         ld.dxf.annotation_type = 0
         ld.dxf.annotation_handle = mt.dxf.handle
         ld.dxf.has_hookline = 0
-        ld.dxf.text_height = self.cao_chu
+        ld.dxf.text_height = cao
         ld.dxf.text_width = rong
         mt.append_reactor_handle(ld.dxf.handle)
         return mt
@@ -248,6 +254,7 @@ class NenVe:
         d = self.msp.add_radius_dim(center=tam, radius=r, angle=goc, location=vi_tri, text=chu,
                                     dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
         d.render()
+        d.dimension.dxf.actual_measurement = float(r)  # ezdxf không ghi số đo: Lisp / CSV đọc ra -1 (đơn 131303-1)
         return d
 
     def dim_phi(self, x, y, d, goc=60.0, le=LE_DIM, chu="<>", chu_ngang=False, lop=LOP_DIM):
@@ -256,7 +263,14 @@ class NenVe:
         d2 = self.msp.add_diameter_dim(center=(x, y), radius=r, angle=goc, text=chu, location=(x + (r + 2 * le) * math.cos(a), y + (r + 2 * le) * math.sin(a)),
                                        dimstyle=self.kieu_dim, override=self.ov(dict({"dimtmove": 0}, **({"dimtoh": 1} if chu_ngang else {}))), dxfattribs={"layer": lop})
         d2.render()
+        d2.dimension.dxf.actual_measurement = float(d)  # như dim_r: không có thì CSV lấy X, Y = -1
         return d2
+
+    def vong_pcd(self, x, y, d, goc=225.0, le=None, lop=LOP_DIM):
+        """PCD (Pitch Circle Diameter, đường kính vòng chia): vòng tròn tưởng tượng qua tâm một nhóm lỗ quanh tâm chung.
+        Vẽ vòng Ø d nét CENTER + dim Ø ghi "PCD<giá trị>" (cả hai trên 1-SUNPOU) — thay cho chuỗi dim toạ độ từng lỗ."""
+        self.msp.add_circle((x, y), d / 2.0, dxfattribs={"layer": lop, "linetype": "CENTER" if "CENTER" in self.doc.linetypes else "Continuous"})
+        return self.dim_phi(x, y, d, goc=goc, le=LE_DIM * self.ti_le if le is None else le, chu="PCD<>", lop=lop)
 
     def fname(self, x, y_dau, dong):
         """F-name: mỗi dòng một TEXT trên 2-F-NAME (N=, M=, T=, Q=, V=, Z=); y_dau = chân dòng đầu, các dòng cách KHOANG_FNAME."""
@@ -268,6 +282,12 @@ class NenVe:
         return self.msp.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={"layer": LOP_KHUNG})
 
     def luu(self, tep):
+        for e in self.msp.query("DIMENSION LEADER"):
+            e.dxf.linetype = "Continuous"  # layer 1-SUNPOU là CENTER, đường dim hiện nét đứt nếu để BYLAYER
+            blk = self.doc.blocks.get(e.dxf.get("geometry")) if e.dxftype() == "DIMENSION" and e.dxf.get("geometry") else None
+            for x in blk or []:
+                if x.dxftype() in ("LINE", "ARC") and not x.dxf.hasattr("linetype"):
+                    x.dxf.linetype = "ByBlock"  # nét trong khối dim thuộc layer 0 → BYLAYER sẽ lấy CENTER của layer chứa dim
         self.doc.saveas(tep)
 
 
@@ -318,16 +338,33 @@ def khung_a(x0, y0, x1, y1):
     return x0, y0 - them, x1, y1 + them
 
 
-def bao_tat_ca(nen):
-    """Hộp bao mọi thứ đã vẽ (viền, dim, chữ, ケガキ) — để đặt Khung_IN."""
+def bao_tat_ca(nen, ds=None):
+    """Hộp bao mọi thứ đã vẽ (viền, dim, chữ, ケガキ) — để đặt Khung_IN. ds: chỉ các đối tượng này."""
     from ezdxf import bbox
     b = bbox.BoundingBox()
-    for e in nen.msp:
+    for e in (nen.msp if ds is None else ds):
         try:
             b.extend(bbox.extents([e], fast=True))
         except Exception as ex:
             print("bao_tat_ca: bỏ %s (%s)" % (e.dxftype(), ex), file=sys.stderr)
     return (b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y)
+
+
+def ve_khoi_tren(nen, ve_khoi, hop_duoi, khe, cx):
+    """Xếp một khối (vd mặt cắt cuộn + dim + ghi chú) NGAY TRÊN hộp hop_duoi (x0, y0, x1, y1), tâm ngang cx, cách khe — không chạm nhau.
+    ve_khoi(cx, cy) vẽ khối quanh tâm (cx, cy): vẽ nháp tại (0, 0) để đo hộp bao thật (cả chữ dim), xoá nháp, rồi vẽ thật. → cy."""
+    cu = {e.dxf.handle for e in nen.msp}
+    ve_khoi(0.0, 0.0)
+    nhap = [e for e in nen.msp if e.dxf.handle not in cu]
+    day = bao_tat_ca(nen, nhap)[1]
+    for e in nhap:
+        khoi = e.dxf.get("geometry") if e.dxftype() in ("DIMENSION", "ARC_DIMENSION") else None
+        nen.msp.delete_entity(e)
+        if khoi and khoi in nen.doc.blocks:
+            nen.doc.blocks.delete_block(khoi, safe=False)
+    cy = hop_duoi[3] + khe - day
+    ve_khoi(cx, cy)
+    return cy
 
 
 def khung_bao(nen):
