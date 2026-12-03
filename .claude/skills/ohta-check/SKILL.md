@@ -35,3 +35,12 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
   `cli-anything-ohta-teams.exe chat reply <mã> --text "[AI-<tên model>(<mức nỗ lực>)] <nội dung> @<tên người triển khai>" --tag "<tên người triển khai>" --json`
 
 > **Bẻ đặc biệt:** tấm SUS dày **đúng 14**, bẻ L 90°, lỗ nằm trong vùng Lmin sát đường bẻ → đọc `ohta-lamdon/be-dac-biet/00-gioi-thieu.md` (khoảng 300 token) rồi gợi ý người dùng; chỉ mở file ca khi được đồng ý (đơn 131352).
+
+## Check hàng loạt đơn hoàn thành trong ngày (thêm 04/12/2026)
+
+Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm nay (hoặc hôm qua)".
+1. Liệt kê: `python -I <thư mục skill>\don_trong_ngay.py --ngay DD/MM/YYYY` (cột "Dữ liệu hoàn thành" bắt đầu bằng ngày đó; `--json` để xử lý tiếp, `--khong-lam-moi` dùng cache). Tên người: Giang / Lộc / Tuấn = "Nhóm nhân viên mới" (báo cáo vẫn ghi tên người), Nguyễn A Hùng = "AI làm", đơn không có người check = "Guro".
+2. Mỗi đơn, theo thứ tự: CSV so S so PDF khách (có bản 訂正版 trong chat thì lấy bản đó); `python -I <thư mục skill>\kiem_file_a.py <thư mục đơn>` (Q/M/T từng tấm so CSV, layer ngoài 0-KAKOU / 3-KEGAKI / 4-SHT / 2-F-NAME, đối tượng cấm, đầu mút nét hở hoặc chồng).
+3. Quy chuẩn đã chốt: không xét luật "tấm thon dài để đứng"; "1 bộ = N chi tiết" nhân chéo số lượng; tấm bẻ và 展開図 O-1 là cùng một chi tiết; giá trống là bình thường khi đơn không có "Công ty (cấp 1)"; đơn repeat không có file S / A; kín hở dùng tool CSV / libkt / KT ở tab More, không soi bằng mắt.
+4. Báo cáo: bảng cột mã đơn | người làm | người check | vấn đề | độ chắc chắn; vấn đề ≥ 50% phải chỉ rõ tấm nào, file nào, kèm ảnh để người dùng kiểm; liệt kê cả vấn đề còn tồn từ hôm trước.
+5. Hỏi lại người phụ trách trên Teams chỉ sau khi người dùng duyệt tin (đơn ≥ 2 câu: dùng `ohta-hoi/hoi_html.py`).

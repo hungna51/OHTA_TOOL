@@ -1,0 +1,126 @@
+{
+  "mau": true,
+  "don": "131548",
+  "muc": "chan",
+  "gui_cho": [
+    "Nguyễn Hoàng Anh",
+    "Nguyễn Tuấn Toàn"
+  ],
+  "neu_khong_tra_loi": "Trả lời đủ 3 câu thì bấm Sao chép.",
+  "khach": [
+    {
+      "ten": "131548.zip",
+      "nguon": "don",
+      "url": "https://kohtavn.sharepoint.com/sites/msteams_3bcaea/Lists/Tt c cc mc/Attachments/3266/131548.zip"
+    },
+    {
+      "ten": "1201銀座１丁目ホテル訂正版.pdf",
+      "nguon": "chat",
+      "nguoi": "岡田",
+      "luc": "02/12 08:59",
+      "local": "anh/chat_1201_chinh_sua.pdf",
+      "url": "https://kohtavn.sharepoint.com/sites/msteams_3bcaea/Shared Documents/CHUNG/1201銀座１丁目ホテル訂正版.pdf"
+    }
+  ],
+  "cau_hoi": [
+    {
+      "tieu_de": "Tấm -5 và -6 có thừa không?",
+      "tom_tat": "Khách cần 66 chiếc, file đang có 88. Tấm -2 (trái) và tấm -5 (phải) đặt cạnh nhau để so.",
+      "so_sanh": {
+        "anh": [
+          "anh/dev_131548_2.jpg",
+          "anh/dev_131548_5.jpg"
+        ],
+        "nhan": [
+          "Tấm -2 (bẻ)",
+          "Tấm -5 (phẳng)"
+        ]
+      },
+      "phai_xem": true,
+      "xem": [
+        {
+          "file": "1201銀座１丁目ホテル訂正版.pdf",
+          "trang": 3,
+          "nhan": "Bản bẻ (trang 3)"
+        },
+        {
+          "file": "1201銀座１丁目ホテル訂正版.pdf",
+          "trang": 5,
+          "nhan": "Triển khai O-1 (trang 5)"
+        }
+      ],
+      "lua_chon": [
+        {
+          "ma": "A",
+          "chu": "Thừa, bỏ -5 và -6",
+          "de_xuat": true
+        },
+        {
+          "ma": "B",
+          "chu": "Cần làm cả hai cặp",
+          "hoi_them": "Vì sao cần làm cả hai?",
+          "bat_buoc": true
+        }
+      ],
+      "chi_tiet": [
+        "Dài 670.4 = 623 + 50 − 2.6; rộng 135.2 = 44 + 94 − 2×1.4.",
+        "Phiếu Hanwa: 1 bộ = 6 chi tiết, 11 bộ = 66 chiếc; CSV và file A có 88."
+      ]
+    },
+    {
+      "loai": "danh_dau",
+      "tieu_de": "Chỉ chỗ nghi sai trên bản vẽ",
+      "tom_tat": "Nếu thấy chỗ sai trên bản vẽ khách, bấm vào đúng vị trí.",
+      "anh": [
+        "anh/kh_131548_p6.jpg"
+      ],
+      "xem": [
+        {
+          "file": "1201銀座１丁目ホテル訂正版.pdf",
+          "trang": 3
+        }
+      ]
+    },
+    {
+      "loai": "bang",
+      "tieu_de": "Xử lý từng tấm t1.5",
+      "tom_tat": "Mỗi tấm chọn một cách xử lý.",
+      "hang": [
+        {
+          "ma": "-2",
+          "ten": "Tấm -2",
+          "de_xuat": "giu"
+        },
+        {
+          "ma": "-3",
+          "ten": "Tấm -3",
+          "de_xuat": "giu"
+        },
+        {
+          "ma": "-5",
+          "ten": "Tấm -5",
+          "de_xuat": "bo"
+        },
+        {
+          "ma": "-6",
+          "ten": "Tấm -6",
+          "de_xuat": "bo"
+        }
+      ],
+      "cot": [
+        {
+          "ma": "giu",
+          "chu": "Giữ"
+        },
+        {
+          "ma": "bo",
+          "chu": "Bỏ"
+        },
+        {
+          "ma": "hoi",
+          "chu": "Hỏi lại"
+        }
+      ]
+    }
+  ]
+}

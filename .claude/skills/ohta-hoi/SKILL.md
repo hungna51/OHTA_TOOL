@@ -54,3 +54,12 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 
 Có câu trả lời: sửa `chi_tiet.json` theo phương án được chọn; phương án khác cái đang làm → vẽ lại (ohta-ve) + xuất lại CSV, đã CAP rồi thì CAP lại (ohta-cap); bỏ "Câu hỏi - xác nhận" khỏi Trạng thái.
 Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trách), Trạng thái có thêm "Câu hỏi - xác nhận", `hoi_dap` ghi đang chờ.
+
+## Trang HTML cho đơn từ 2 câu trở lên (thêm 04/12/2026, theo yêu cầu người dùng)
+
+Dùng thay cho PDF tĩnh khi người nhận mở được tệp `.html` (ai không mở được thì dùng PDF). Ghi json câu hỏi theo [hoi_html.md](hoi_html.md) (mẫu [mau_hoi_html/mau.json](mau_hoi_html/mau.json)), chạy `python -I <thư mục skill>\hoi_html.py <json> --out ai\<mã>-hoi.html`, rồi gửi một tin ngắn tag người phụ trách đính tệp đó bằng `chat reply … --file`. Người nhận chọn đáp án, bấm "Sao chép câu trả lời" và dán vào chuỗi Teams; đọc lại `chat read <mã> --json` để lấy câu trả lời.
+- Tool tự giới hạn 3 câu, tiêu đề 60 và tóm tắt 140 ký tự: vượt thì rút gọn, phần dài vào `chi_tiet`.
+- Mỗi câu có ô bổ sung thông tin; dạng câu có nhánh, nhập số, xác nhận văn bản, chọn theo tấm, đánh dấu trên ảnh: xem `hoi_html.md`.
+- Tab "Dữ liệu của khách": điền `khach` từ `files list` (tệp trong đơn) và `chat read` (tệp mới trong chat, kèm người gửi); PDF tải về mở luôn, tệp khác có nút mở trên Teams.
+- Vẫn cho người dùng duyệt nguyên tin và tệp trước khi gửi, kèm đường dẫn tuyệt đối của tệp HTML.
+- Đơn chỉ 1 câu vẫn theo bước 3 (một tin, một ảnh, ADR 0015).
