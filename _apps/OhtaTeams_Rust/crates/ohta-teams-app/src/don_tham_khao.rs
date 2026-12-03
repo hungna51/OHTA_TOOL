@@ -32,6 +32,23 @@ fn in_pdf(_: &Path) -> Result<Vec<u8>, String> {
     Err("Bản build này không có CadCraft (feature cadcraft).".into())
 }
 
+/// Tấm gia công (cuộn, bẻ, tap, sara…) theo đúng định nghĩa của CAP; tấm chỉ cắt + mở lỗ là tấm đơn.
+#[cfg(feature = "cadcraft")]
+fn la_gia_cong(dxf: &Path) -> Result<bool, String> {
+    use ohta_teams_cad::{cap, csv_xuat::GiaDon};
+    ohta_teams_cad::thiet_lap_font_pub();
+    let (_, ds) = cap::quet(dxf, &cap::CaiDat::default(), &std::collections::HashMap::new(), &GiaDon::default(), &|_| true)?;
+    match ds.iter().find(|d| !d.bo_qua).and_then(|d| d.tam.as_ref()) {
+        Some(t) => Ok(cap::la_tam_gia_cong(&t.tt)),
+        None => Err(ds.iter().filter_map(|d| d.loi.clone()).collect::<Vec<_>>().join(" | ")),
+    }
+}
+
+#[cfg(not(feature = "cadcraft"))]
+fn la_gia_cong(_: &Path) -> Result<bool, String> {
+    Err("Bản build này không có CadCraft (feature cadcraft).".into())
+}
+
 fn dat(nguon: &Path, dich: &Path, k: &mut tk::ThamKhao, kq: &mut KetQua) -> Result<(), String> {
     let ten = dich.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let f = cho_ghi(dich, k.moc.get(&ten).copied().unwrap_or(-1));
@@ -86,18 +103,24 @@ pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
     let tam = tm.join("ai").join("tham_khao");
     std::fs::create_dir_all(&tam).map_err(|e| e.to_string())?;
 
-    let mut trang: Vec<PathBuf> = Vec::new();
+    // Thứ tự trang: tấm gia công (mới rồi repeat) trước, tấm đơn (mới rồi repeat) sau.
+    let (mut rep_g, mut rep_d): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     for (n, (ten, q, i)) in dong.iter().enumerate() {
         let u = k.tam[i[0]].ung_vien.iter().find(|u| &u.ten == ten).ok_or_else(|| format!("{ten}: mất thông tin đơn gốc — đối chiếu lại."))?;
         let dxf = tam.join(format!("{}_{}.dxf", n + 1, ten_an_toan(ten)));
         tk::py(goc, &["--q", &u.thu_muc.to_string_lossy(), ten, &q.to_string(), &dxf.to_string_lossy()]).map_err(|e| format!("{ten}: {e}"))?;
         let pdf = dxf.with_extension("pdf");
         ghi_an_toan(&pdf, &in_pdf(&dxf).map_err(|e| format!("{ten}: {e}"))?)?;
-        trang.push(pdf);
+        if la_gia_cong(&dxf).map_err(|e| format!("{ten}: không xác định được tấm gia công hay tấm đơn: {e}"))? {
+            rep_g.push(pdf);
+        } else {
+            rep_d.push(pdf);
+        }
     }
     let python = ai_don::kiem_python(goc, false).python;
     let pdf_moi = tam.join("ra.pdf");
     let mut co_cap = false;
+    let (mut cap_g, mut cap_d): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     if !het {
         let cap = tam.join("cap.pdf");
         let moc = |khoa: &str| k.moc.get(khoa).copied().unwrap_or(0);
@@ -105,13 +128,36 @@ pub fn tao_tep(goc: &Path, tm: &Path) -> Result<KetQua, String> {
             TrangCap::Khong => {}
             nguon => {
                 if nguon == TrangCap::Moi {
+                    // Số trang gia công chỉ đáng tin khi PDF vừa do CAP ghi (mốc khớp xuat_don.json), không phải bản gộp/bản người sửa.
+                    let m = moc_tep(&f_pdf);
+                    let vua_cap = m == xuat["moc_pdf"].as_i64().unwrap_or(-1) && m != moc("gop");
                     std::fs::copy(&f_pdf, &cap).map_err(|e| e.to_string())?;
+                    k.moc.insert("cap_gia_cong".into(), if vua_cap { xuat["trang_gia_cong"].as_i64().unwrap_or(-1) } else { -1 });
                 }
-                trang.insert(0, cap);
                 co_cap = true;
+                match k.moc.get("cap_gia_cong").copied().unwrap_or(-1) {
+                    n if n < 0 => {
+                        kq.canh_bao.push("Không biết tấm nào của PDF CAP là tấm gia công (PDF không do CAP ghi): để nguyên thứ tự, tấm repeat xếp sau.".into());
+                        cap_g.push(cap);
+                    }
+                    0 => cap_d.push(cap),
+                    n => {
+                        let tong = ohta_teams_ai::pdf_merge::so_trang(&cap)?;
+                        if n as u32 >= tong {
+                            cap_g.push(cap);
+                        } else {
+                            let (g, d) = (tam.join("cap_gia_cong.pdf"), tam.join("cap_don.pdf"));
+                            ohta_teams_ai::pdf_merge::cat_trang(&cap, 1, n as u32, &g)?;
+                            ohta_teams_ai::pdf_merge::cat_trang(&cap, n as u32 + 1, tong, &d)?;
+                            cap_g.push(g);
+                            cap_d.push(d);
+                        }
+                    }
+                }
             }
         }
     }
+    let trang: Vec<PathBuf> = cap_g.into_iter().chain(rep_g).chain(cap_d).chain(rep_d).collect();
     gop_pdf(&trang, &pdf_moi, python.as_deref())?;
     let csv = tam.join("rp.csv");
     ghi_an_toan(&csv, tk::csv_rp(&dong).as_bytes())?;

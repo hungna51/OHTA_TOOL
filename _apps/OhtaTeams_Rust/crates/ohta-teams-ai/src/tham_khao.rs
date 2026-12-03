@@ -157,6 +157,23 @@ pub fn ghi(tm: &Path, t: &ThamKhao) -> Result<(), String> {
 }
 
 pub fn py(goc: &Path, ts: &[&str]) -> Result<Value, String> {
+    py_giay(goc, ts, 180)
+}
+
+/// Đơn hoàn thành có -S.dxf mà chưa có data/<tấm>.dxf: tách ra (dạng như đơn 130255) trước khi đối chiếu.
+fn chuan_hoa_data(goc: &Path, tm: &Path) -> Result<(), String> {
+    let co_s = std::fs::read_dir(tm).map_err(|e| e.to_string())?.flatten().any(|e| e.file_name().to_string_lossy().to_lowercase().ends_with("-s.dxf"));
+    let co_data = std::fs::read_dir(tm.join("data")).map(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("dxf")))).unwrap_or(false);
+    if !co_s || co_data {
+        return Ok(());
+    }
+    let mt = ai_don::moi_truong_ve(goc).to_string_lossy().into_owned();
+    let j = py_giay(goc, &["--tach", &tm.to_string_lossy(), &mt], 900)?;
+    let loi: Vec<&str> = j.get("loi").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    if loi.is_empty() { Ok(()) } else { Err(format!("tạo thư mục data còn lỗi: {}", loi.join("; "))) }
+}
+
+fn py_giay(goc: &Path, ts: &[&str], giay: u64) -> Result<Value, String> {
     let tt = kiem_python(goc, false);
     if !tt.san_sang() {
         return Err(tt.loi);
@@ -165,7 +182,7 @@ pub fn py(goc: &Path, ts: &[&str]) -> Result<Value, String> {
     let f = ve_dxf.join("tham_khao.py").to_string_lossy().into_owned();
     let mut a: Vec<&str> = vec![&f];
     a.extend(ts);
-    let r = chay_lenh(&tt.python.unwrap_or_default(), &ve_dxf, &a, 180)?;
+    let r = chay_lenh(&tt.python.unwrap_or_default(), &ve_dxf, &a, giay)?;
     let cuoi = r.stdout.trim().rsplit('\n').next().unwrap_or("").trim().to_string();
     let v: Value = serde_json::from_str(&cuoi).map_err(|_| format!("tham_khao.py lỗi: {}", r.ra.trim()))?;
     match v.get("loi").and_then(Value::as_str) {
@@ -306,6 +323,9 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
             kq.don_neu.push(d);
             continue;
         };
+        if let Err(e) = chuan_hoa_data(goc, &tmd) {
+            kq.can_xem.push(format!("{m}: {e}"));
+        }
         let j = match py(goc, &["--doc", &tmd.to_string_lossy()]) {
             Ok(j) => j,
             Err(e) => {
@@ -349,6 +369,9 @@ pub fn doi_chieu(goc: &Path, tm: &Path, chu_y: &str, kho: &[PathBuf]) -> Result<
                 continue;
             };
             let tmg = tmg.clone();
+            if let Err(e) = chuan_hoa_data(goc, &tmg) {
+                kq.can_xem.push(format!("{don}: {e}"));
+            }
             match py(goc, &["--doc", &tmg.to_string_lossy()]) {
                 Ok(jg) => {
                     nghi_cong_ty(&jg, &mut kq.can_xem);

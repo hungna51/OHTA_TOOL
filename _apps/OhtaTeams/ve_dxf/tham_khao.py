@@ -62,6 +62,15 @@ def hop(e):
     return (b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y) if b.has_data else None
 
 
+def tam_x(e, b):
+    # Chữ: lấy điểm chèn, hộp bao của MTEXT đổi theo bản CAD đã lưu (đơn 123889: tâm lệch ra ngoài khung).
+    return e.dxf.insert.x if e.dxftype() in ("TEXT", "MTEXT") else (b[0] + b[2]) / 2
+
+
+def tam_y(e, b):
+    return e.dxf.insert.y if e.dxftype() in ("TEXT", "MTEXT") else (b[1] + b[3]) / 2
+
+
 def cac_khung(msp):
     """[(hộp khung, [đối tượng có tâm nằm trong khung, gồm cả khung])]"""
     hop_e = [(e, hop(e)) for e in msp]
@@ -71,7 +80,7 @@ def cac_khung(msp):
             continue
         trong = []
         for e, b in hop_e:
-            if b and kb[0] <= (b[0] + b[2]) / 2 <= kb[2] and kb[1] <= (b[1] + b[3]) / 2 <= kb[3] and (e is k or e.dxf.layer.lower() != LOP_KHUNG.lower()):
+            if b and kb[0] <= tam_x(e, b) <= kb[2] and kb[1] <= tam_y(e, b) <= kb[3] and (e is k or e.dxf.layer.lower() != LOP_KHUNG.lower()):
                 trong.append(e)
         ra.append((kb, trong))
     return ra
@@ -223,6 +232,12 @@ def tach_mot(tm, ten):
     for e in list(msp):
         if e.dxf.handle not in giu:
             msp.delete_entity(e)
+    for e in msp:
+        # Đơn cũ để dim ở lớp "<số>-XY" theo tấm (vd 5-XY); công cụ chỉ nhận 1-XY.
+        if re.fullmatch(r"\d+-XY", e.dxf.layer) and e.dxf.layer != LOP_XY:
+            if LOP_XY not in d.layers:
+                d.layers.add(LOP_XY)
+            e.dxf.layer = LOP_XY
     d.audit()
     return d
 

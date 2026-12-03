@@ -231,7 +231,13 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
             .filter(|y| y.is_finite())
             .fold(f64::MAX, f64::min);
         let day = if day == f64::MAX { ymin } else { day };
-        let kieu = d.header.str("DIMSTYLE", "Standard");
+        let kieu_goc = d.header.str("DIMSTYLE", "Standard");
+        let kieu_phi = format!("{kieu_goc}$4");
+        let kieu = if d.dim_style(&kieu_phi).is_some() { kieu_phi } else { kieu_goc };
+        // kiểu con $4 thiếu DIMDSEP trong tệp môi trường → CadCraft đọc thành "," rồi ghi 44; AutoCAD phải hiện 6.9
+        if let Some(st) = d.dim_styles.by_name_mut(&kieu) {
+            st.decimal_separator = ".".into();
+        }
         let mut hang = 0.0;
         for i in 0..10 {
             if dem[i] == 0 {
@@ -292,7 +298,9 @@ pub fn to_mau(d: &mut Drawing, cd: &CaiDat) -> KetQua {
                     ));
                 }
             }
-            moi_chu.push((chung(LOP_CHU, None), EntityKind::Dimension(dm)));
+            let mut c_dim = chung(LOP_CHU, None);
+            c_dim.linetype = "Continuous".to_string();
+            moi_chu.push((c_dim, EntityKind::Dimension(dm)));
         }
     }
     d.ensure_layer(LOP_HATCH);
@@ -346,10 +354,50 @@ pub fn them_nen_mtext(bytes: &[u8]) -> Vec<u8> {
     ra
 }
 
+/// CadCraft ghi nét trong khối dim (`*D…`) không có nhóm 6: BYLAYER lấy CENTER của layer 1-SUNPOU nên đường dim / đường dẫn
+/// hiện nét đứt (AutoCAD cũng vậy). Thêm nhóm 6 = ByBlock sau nhóm 8 của mỗi LINE trong khối dim để theo nét liền của dim.
+pub fn them_byblock_khoi_dim(bytes: &[u8]) -> Vec<u8> {
+    let dong: Vec<&[u8]> = bytes.split_inclusive(|&b| b == b'\n').collect();
+    let eol: &str = if dong.first().is_some_and(|d| d.ends_with(b"\r\n")) { "\r\n" } else { "\n" };
+    let sach = |d: &[u8]| -> String { String::from_utf8_lossy(d).trim().to_string() };
+    let (mut ra, mut i) = (Vec::with_capacity(bytes.len() + 256), 0);
+    let (mut trong_khoi, mut khoi_dim, mut la_line) = (false, false, false);
+    while i + 1 < dong.len() {
+        let (ma, gt) = (sach(dong[i]), sach(dong[i + 1]));
+        ra.extend_from_slice(dong[i]);
+        ra.extend_from_slice(dong[i + 1]);
+        match ma.as_str() {
+            "0" => {
+                la_line = gt == "LINE";
+                if gt == "SECTION" {
+                    trong_khoi = false;
+                }
+            }
+            "2" if gt == "BLOCKS" => trong_khoi = true,
+            "2" if trong_khoi => khoi_dim = gt.starts_with("*D"),
+            "8" if trong_khoi && khoi_dim && la_line => {
+                let da_co = i + 2 < dong.len() && sach(dong[i + 2]) == "6";
+                if !da_co {
+                    if !ra.ends_with(b"\n") {
+                        ra.extend_from_slice(eol.as_bytes());
+                    }
+                    ra.extend_from_slice(format!("6{eol}ByBlock{eol}").as_bytes());
+                }
+            }
+            _ => {}
+        }
+        i += 2;
+    }
+    for d in &dong[i..] {
+        ra.extend_from_slice(d);
+    }
+    ra
+}
+
 /// Ghi DXF (nguyên tử qua tệp tạm) kèm nền mặt nạ cho nhãn taro.
 pub fn ghi(d: &Drawing, f: &std::path::Path) -> Result<(), String> {
     let b = cadcraft_io::write(d, f).map_err(|e| e.to_string())?;
-    let b = them_nen_mtext(&b);
+    let b = them_byblock_khoi_dim(&them_nen_mtext(&b));
     let tam = f.with_extension("dxf.tmp");
     std::fs::write(&tam, b).and_then(|_| std::fs::rename(&tam, f)).map_err(|e| format!("{}: {e}", f.display()))
 }
