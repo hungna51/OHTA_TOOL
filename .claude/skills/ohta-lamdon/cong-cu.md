@@ -1,6 +1,6 @@
 # Công cụ làm đơn OHTA (phần chung, ngắn)
 
-Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới thư mục ⚙ Thư mục đơn của OhtaTeams, ≤ 3 cấp; thường `%USERPROFILE%\OneDrive - OFT\DTK\<mã>`). Thuật ngữ (tấm, hình, F-name, bango, CAP, file A, Người triển khai…) theo `GLOSSARY.md`. Trả lời tiếng Việt.
+Một đơn = một **thư mục đơn** (tên chứa mã đơn, nằm dưới thư mục ⚙ Thư mục đơn của OhtaTeams, ≤ 3 cấp; thường `%OneDrive%\DTK\<mã>`). Thuật ngữ (tấm, hình, F-name, bango, CAP, file A, Người triển khai…) theo `GLOSSARY.md`. Trả lời tiếng Việt.
 
 Mở thêm CHỈ khi cần: [cong-cu-lenh.md](cong-cu-lenh.md) (lệnh CLI / exe), [cong-cu-cad.md](cong-cu-cad.md) (xem / sửa DXF bằng MCP).
 
@@ -21,3 +21,4 @@ Mở thêm CHỈ khi cần: [cong-cu-lenh.md](cong-cu-lenh.md) (lệnh CLI / exe
 - **`nキリ`** (vd `17キリ`) = lỗ cắt Ø n như lỗ tròn thường (30/11/2026).
 - **Toạ độ / kích thước DWG lệch dưới 0.01 mm** so với số khách ghi → lấy số khách ghi (30/11/2026).
 - **Đơn có báo giá** (`見積No`, giá `@` từng mục): công ty tính giá = tên khách trên báo giá; giá CSV lấy đúng giá đã báo, không tính lại: chạy `lamdon cap-csv … --gia-bao-gia "131498-1=47000" --gia-bao-gia "131498-2=45200"` (mỗi tấm một cờ, ghi làm giá tay; không dùng thì công cụ tự tính và lệch báo giá) (30/11/2026, đơn 131498).
+- **Đọc kỹ chú thích lỗ trước khi hỏi** (đơn 131536, 02/12/2026): trước khi đặt câu hỏi về lỗ (số lượng, chia phần, vị trí bỏ, góc, PCD), render lại vùng chú thích ở độ phân giải cao và đọc nguyên văn (`n-Ød`, `chia n phần`, dấu bỏ, ký hiệu chỉ vị trí). Chỉ hỏi khi chú thích vẫn không xác định được; câu hỏi phải nêu chú thích đã đọc.

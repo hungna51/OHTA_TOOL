@@ -37,3 +37,15 @@ Xong khi: `thanh_cong: true`, hoặc lỗi còn lại cần người quyết.
 
 ### 3. Báo lại
 Liệt kê: tấm (mã, M, T, Q, X × Y, giá), các tệp đã tạo, lỗi / cảnh báo còn lại.
+
+## Chỉ bù A.dxf / PDF (không đụng CSV đã duyệt)
+
+Chỉ thiếu `<mã>-A.dxf` hoặc `<mã>.pdf` (CSV đã được người check duyệt) → **không chạy lại cả bộ**:
+- `lamdon cap-a <thư mục đơn>`: chỉ `<mã>-A.dxf`.
+- `lamdon cap-pdf <thư mục đơn>`: chỉ `<mã>.pdf`. Đơn có tấm repeat thì tự gộp lại trang repeat (không cần chạy `ref-build` sau).
+
+Hai lệnh không tính giá, không ghi data / CSV (chốt 02/12/2026). `send-done` và nút Gửi hoàn thành trong app cũng tự làm đúng việc này cho phần còn thiếu; `-s.dxf` mới hơn CSV / A / PDF thì hỏi người dùng chạy lại hay giữ nguyên (CLI: `--cap-lai` / `--giu-cu`). Menu chuột phải thư mục đơn có "Làm CAP" và "Xuất CSV…" (đơn Guro không có).
+
+## Thứ tự trang trong `<mã>.pdf`
+
+Tấm **gia công** đứng trước, tấm **đơn** sau. Tấm gia công = có cuộn, bẻ, M-タップ, sara (và pitchi, vát); tấm chỉ cắt và mở lỗ = tấm đơn. Đơn repeat một phần: tấm gia công (mới rồi repeat) → tấm đơn (mới rồi repeat). Không hỏi lại định nghĩa này.

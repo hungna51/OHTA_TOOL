@@ -135,7 +135,7 @@ namespace CsvTool.Tests
             Kiem("GiaCong: v= tinh la m", PhanTichHinh.LoaiGiaCong(new[] { new ChuHinh { NoiDung = "v=12" } }, false), "m");
             Kiem("GiaCong: khong co gi", PhanTichHinh.LoaiGiaCong(new[] { new ChuHinh { NoiDung = "N=A" } }, false), "");
 
-            string goc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive - OFT", "xxxxx");
+            string goc = Path.Combine(Environment.GetEnvironmentVariable("OneDrive") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive - OFT"), "xxxxx");
             foreach (string don in new[] { "125953", "127143" })
                 DoiChieuHinh(don, Path.Combine(goc, don, don + "-s.dxf"), Path.Combine(goc, don, don + ".csv"));
             foreach (string muc in (Environment.GetEnvironmentVariable("CSV_VANG_THEM") ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))

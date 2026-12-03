@@ -83,9 +83,11 @@ cli-anything-ohta-teams.exe lamdon redraw "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon render "C:\...\DTK\130819" --json   # CadCraft: <mã>-s.png / <mã>-A.png cạnh DXF, không sửa DXF
 cli-anything-ohta-teams.exe lamdon open "C:\...\DTK\130819" --json     # mở bản sao "<mã>-s (2).dxf" trong app CadCraft (người sửa tay), không đụng -s.dxf
 cli-anything-ohta-teams.exe lamdon cap-csv "C:\...\DTK\130819" "<công ty>" --no-file-a --no-pdf --json  # chỉ CSV + giá để gửi check (bỏ 2 cờ = đủ bộ CAP) bằng CadCraft, không cần ZWCAD; còn lỗi tấm thì ok=false kèm danh sách loi
+cli-anything-ohta-teams.exe lamdon cap-a "C:\...\DTK\130819" --json    # chỉ <mã>-A.dxf (CadCraft), không tính giá, không ghi CSV
+cli-anything-ohta-teams.exe lamdon cap-pdf "C:\...\DTK\130819" --json  # chỉ <mã>.pdf (không ghi CSV); đơn có tấm repeat thì tự gộp lại trang repeat, tấm gia công trước, tấm đơn sau
 cli-anything-ohta-teams.exe lamdon cap "C:\...\DTK\130819" --json
 cli-anything-ohta-teams.exe lamdon send-check 130819 --ai "Opus 5.5(high)" --tag "An" --dry-run --json
-cli-anything-ohta-teams.exe lamdon send-done 130819 --dry-run --json   # gửi hoàn thành: đính zip vào đơn + tag người phụ trách
+cli-anything-ohta-teams.exe lamdon send-done 130819 --dry-run --json   # gửi hoàn thành: tự CAP phần thiếu (A.dxf, PDF; CSV nếu chưa có), đính zip vào đơn + tag người phụ trách; -s.dxf mới hơn CSV/A/PDF thì cần --cap-lai hoặc --giu-cu
 ```
 
 `send-done`, `send-check` không `--dry-run` là gửi thật lên Teams — chỉ chạy sau khi người dùng duyệt bản chạy thử.

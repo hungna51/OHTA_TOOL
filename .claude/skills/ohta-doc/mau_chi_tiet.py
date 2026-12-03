@@ -6,7 +6,7 @@ import io
 import json
 import os
 
-TM = r"<thư mục đơn>"          # vd %USERPROFILE%\OneDrive - OFT\DTK\131464
+TM = r"<thư mục đơn>"          # vd %OneDrive%\DTK\131464
 TEP = "<tệp bản vẽ>.pdf"       # tên tệp trong ai\goc
 AI = os.path.join(TM, "ai")
 

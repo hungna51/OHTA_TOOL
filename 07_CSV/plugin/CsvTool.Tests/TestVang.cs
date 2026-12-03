@@ -12,7 +12,7 @@ namespace CsvTool.Tests
         private static void TestVang()
         {
             Console.WriteLine("[Vang - 3 don mau]");
-            string goc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive - OFT", "xxxxx");
+            string goc = Path.Combine(Environment.GetEnvironmentVariable("OneDrive") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive - OFT"), "xxxxx");
             foreach (string don in new[] { "129213", "125953", "127143" })
             {
                 string thu = Path.Combine(goc, don), dxf = Path.Combine(thu, don + "-s.dxf"), csv = Path.Combine(thu, don + ".csv");

@@ -23,6 +23,10 @@ Phiên này chỉ **điều phối**: mở phiên con, đọc báo cáo ngắn, 
 7. **Gửi check.** Phiên con đã làm xong mà chưa gửi (thiếu quyền, hoặc dừng ở `--dry-run`): phiên điều phối chạy `lamdon send-check <mã> --ai "<model>(<mức>)" --tag "<tên đầy đủ>" --json` lần lượt từng đơn, bằng `OHTA_TOOL\_apps\OhtaTeams_Rust\bin\cli-anything-ohta-teams.exe`. Đọc dòng "Đã gửi lên chuỗi đơn" và các cột đơn đã đổi (Người check, Trạng thái "Đang check"). Lệnh bị chặn quyền thì báo lý do, **không lách**; nhờ người dùng chạy hoặc cấp quyền.
 8. **Báo cuối lô** (mục dưới).
 
+**Luật chạy thẳng (người dùng chốt 02/12/2026):** đơn nào đọc xong mà **không còn câu hỏi nào cần xác nhận** (không có Q, hoặc mọi Q đã có `tra_loi`) thì phiên con **chạy thẳng** vẽ → tự kiểm → CSV → đóng tem 番号 → gửi check, không dừng chờ người dùng, rồi mới báo. Đơn còn câu hỏi thì dừng ở câu hỏi (kèm đường dẫn ảnh tuyệt đối), người dùng chốt xong thì phiên con cũng chạy thẳng tới gửi check. Chỉ dừng giữa chừng ở các chỗ "vẫn phải dừng" (công ty chưa có trong database giá, đơn STOP, tệp khách thiếu, mã không có) hoặc khi người dùng chưa nói người check / lệnh gửi (bước 2–3). Lời dặn mở phiên: không ghi "chỉ tới hết bước đọc" trừ khi người dùng bảo chốt câu hỏi trước khi vẽ.
+
+**Luật phản hồi xác nhận (người dùng chốt 02/12/2026):** mỗi khi một phiên con cần xác nhận (có câu hỏi Qn, phiên con báo "đang chờ người dùng", dừng ở nhóm "vẫn phải dừng", hoặc nhờ quyết định), phiên điều phối **phản hồi người dùng ngay trong lượt đó**, không để dồn lại tới cuối lô: nêu đơn, từng câu hỏi, đề xuất, **đường dẫn ảnh tuyệt đối** (và gửi tệp ảnh bằng SendUserFile), kết bằng một câu hỏi chốt. Trả lời của người dùng chép nguyên vào `tra_loi` rồi nhắn lại đúng phiên con. Phiên con chỉ báo "chờ gửi" (đã dry-run) thì không phải câu hỏi: phiên điều phối gửi thay như bước 7.
+
 ## Mẫu lời dặn cho phiên con
 
 Mỗi phiên con nhận (thay `<mã>`, `<người check>`):
