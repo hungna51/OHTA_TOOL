@@ -34,6 +34,7 @@ namespace OhtaTool.Plugin
             {
                 BugCommands.WireGuard();
                 OhtaUpdateCommands.OnInitialize();
+                HookAutoLoadLisp();
                 try { BugLog.Write("PHIEN", "===== Nap OHTATOOL.dll =====" + Environment.NewLine + Services.BugContext.Describe().info.TrimEnd()); }
                 catch (Exception ex) { BugLog.Write("PHIEN", ex); }
                 CadCompat.WriteMessage(
@@ -400,12 +401,58 @@ namespace OhtaTool.Plugin
             }
         }
 
-        private static void LoadStartupLispFiles(ModuleManifest module)
+        private static readonly HashSet<CadDocument> _autoLispDocs = new HashSet<CadDocument>();
+        private static bool _autoLispHooked;
+
+        private static void HookAutoLoadLisp()
+        {
+            if (_autoLispHooked || CadApp.DocumentManager == null)
+                return;
+            _autoLispHooked = true;
+            try
+            {
+                CadApp.DocumentManager.DocumentCreated += (s, e) => AutoLoadLisp(e.Document);
+                CadApp.DocumentManager.DocumentToBeDestroyed += (s, e) => _autoLispDocs.Remove(e.Document);
+
+                EventHandler idle = null;
+                idle = (s, e) =>
+                {
+                    CadApp.Idle -= idle;
+                    foreach (CadDocument d in CadApp.DocumentManager)
+                        AutoLoadLisp(d);
+                };
+                CadApp.Idle += idle;
+            }
+            catch (System.Exception ex)
+            {
+                BugLog.Write("OHTA/AutoLoadLisp", ex);
+            }
+        }
+
+        private static void AutoLoadLisp(CadDocument doc)
+        {
+            if (doc == null || !_autoLispDocs.Add(doc))
+                return;
+            try
+            {
+                string rootDir = CadCompat.GetRootDirectory();
+                if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
+                    return;
+                foreach (ModuleManifest module in ModuleDiscovery.DiscoverModules(rootDir))
+                    LoadStartupLispFiles(module, doc);
+            }
+            catch (System.Exception ex)
+            {
+                BugLog.Write("OHTA/AutoLoadLisp", ex);
+            }
+        }
+
+        private static void LoadStartupLispFiles(ModuleManifest module, CadDocument doc = null)
         {
             if (module?.StartupLisp == null || module.StartupLisp.Count == 0)
                 return;
 
-            CadDocument doc = CadCompat.ActiveDocument;
+            doc = doc ?? CadCompat.ActiveDocument;
             if (doc == null)
                 return;
 
