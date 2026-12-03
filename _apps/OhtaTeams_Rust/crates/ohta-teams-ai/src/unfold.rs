@@ -268,8 +268,9 @@ pub fn tinh_trien_khai<F, L>(
     let mut doan_x = Vec::new();
     let mut be_y = Vec::new();
     let mut doan_y = Vec::new();
-    tk.x_phang = trai_td(&td_x, "X", tk, tra_v, t_nom, t_thuc, &mut be_x, &mut doan_x);
-    tk.y_phang = trai_td(&td_y, "Y", tk, tra_v, t_nom, t_thuc, &mut be_y, &mut doan_y);
+    let ngoai = mat_ngoai(tam);
+    tk.x_phang = trai_td(&td_x, "X", tk, tra_v, t_nom, t_thuc, ngoai, &mut be_x, &mut doan_x);
+    tk.y_phang = trai_td(&td_y, "Y", tk, tra_v, t_nom, t_thuc, ngoai, &mut be_y, &mut doan_y);
     tk.be_x = be_x;
     tk.doan_phang_x = doan_x;
     tk.be_y = be_y;
@@ -282,6 +283,12 @@ pub fn tinh_trien_khai<F, L>(
         tk.canh_bao.push("Chưa có tiết diện hướng Y.".into());
     }
     tk.ky_hieu = ky_hieu(tam, &tat_ca_uon);
+}
+
+/// Mặt オモテ = ngoài (Out): `mat` = "Out" hoặc tham_so `m=1` (như mẫu cuon.py). Không ghi → In.
+fn mat_ngoai(tam: &TamAi) -> bool {
+    matches!(tam.mat.trim().to_lowercase().as_str(), "out" | "o" | "ngoai" | "ngoài")
+        || parse_tham_so(&tam.tham_so).get("m") == Some(&1.0)
 }
 
 fn doan_canh_be(td: &TietDien) -> Vec<f64> {
@@ -303,6 +310,7 @@ fn trai_td<F>(
     tra_v: &F,
     t_nom: f64,
     t_thuc: f64,
+    ngoai: bool,
     vi_tri_be: &mut Vec<f64>,
     doan_phang: &mut Vec<f64>,
 ) -> Option<f64>
@@ -407,7 +415,9 @@ where
                         .push(format!("{huong} chỗ {}: cuộn chưa có góc cung.", i + 1));
                     return None;
                 }
-                let cung = (u.r + 0.5 * t_thuc) * u.cung * std::f64::consts::PI / 180.0;
+                // R khách cho: In = R trong, Out = R ngoài → R trung hoà = R ± T thực / 2
+                let nua_t = if ngoai { -0.5 * t_thuc } else { 0.5 * t_thuc };
+                let cung = (u.r + nua_t) * u.cung * std::f64::consts::PI / 180.0;
                 tong += cung;
                 cho.push((0.0, cung, 0.0));
                 dong.push_str(&format!(
@@ -1253,5 +1263,32 @@ mod tests {
         let ma_du = "from moi_truong import LE_DIM\nMO_TA = \"a\"\nTHAM_SO = [(\"x\", \"dai\", \"tự tính\")]\nVI_DU = {\"x\": 1}\ndef ve(nen, t):\n    pass\n";
         assert!(kiem_mau("mau_a", ma_du, &[]).is_ok());
         assert!(kiem_mau("mau_a", &ma_du.replace("VI_DU = {\"x\": 1}\n", ""), &[]).is_err());
+    }
+
+    #[test]
+    fn cuon_trai_theo_mat_in_out() {
+        // trả chiều dài cung (2 số lẻ) trong dòng "cuộn R… cung …°: + L"
+        let trai = |td_x: &str, mat: &str, tham_so: &str| -> f64 {
+            let mut tk = TamTrienKhai {
+                kieu: "cuon".into(),
+                x: doc_chu_td(td_x).unwrap(),
+                y: doc_chu_td("1058").unwrap(),
+                ..Default::default()
+            };
+            let tam = TamAi { t: "4.5".into(), mat: mat.into(), tham_so: tham_so.into(), ..Default::default() };
+            tinh_trien_khai(&mut tk, &tam, &|_| Vec::new(), 4.2, &|_| None);
+            let d = &tk.chi_tiet[0];
+            let l: f64 = d[d.find(": + ").unwrap() + 4..].split_whitespace().next().unwrap().parse().unwrap();
+            assert!((tk.x_phang.unwrap() - l).abs() <= 0.06, "{d}");
+            l
+        };
+        let gan = |a: f64, b: f64| assert!((a - b).abs() <= 0.01, "{a} != {b}");
+        gan(trai("0 c360r900 0", "In", ""), 5668.06);
+        gan(trai("0 c360r904.5 0", "Out", ""), 5669.95);
+        gan(trai("0 c360r904.5 0", "", "x=5668.1; y=1058; m=1"), 5669.95);
+        gan(trai("0 c180r900 0", "In", ""), 2834.03);
+        gan(trai("0 c180r904.5 0", "Out", ""), 2834.97);
+        gan(trai("0 c360r900 0", "", ""), 5668.06); // không có mặt → In
+        gan(trai("0 c360r900 0", "", "m=0"), 5668.06);
     }
 }

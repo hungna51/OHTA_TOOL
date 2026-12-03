@@ -544,6 +544,10 @@ impl AiWorkspace {
                 Err(e) => loi.push(format!("không gộp được 番号.PDF: {e}")),
             }
         }
+        match crate::chat_don::lay_chat(don, tm, gc).await {
+            Ok((_, _, cb)) => loi.extend(cb),
+            Err(e) => loi.push(format!("không lấy được chat Teams: {e}")),
+        }
         loi.extend(crate::pricing::canh_bao_cong_ty_moi(&self.dong_cong_ty(), &crate::intake::cot_cong_ty_cap1(&don.tat_ca)));
         Ok((tn.tep.len(), da_gop, loi))
     }

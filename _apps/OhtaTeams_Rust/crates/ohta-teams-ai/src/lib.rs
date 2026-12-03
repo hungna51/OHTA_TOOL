@@ -3,6 +3,7 @@ pub mod ai_don_ai;
 pub mod ai_refine;
 pub mod ai_schema;
 pub mod cau_hoi;
+pub mod chat_don;
 pub mod corner_cutout;
 pub mod dossier;
 pub mod dxf_text;
