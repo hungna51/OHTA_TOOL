@@ -18,6 +18,8 @@ pub struct CaiDat {
     pub tao_file_a: bool,
     pub in_pdf: bool,
     pub pdf_mau: bool,
+    /// false: không ghi data/CSV (chỉ làm file A và PDF, giữ CSV đã duyệt).
+    pub ghi_csv: bool,
 }
 
 impl Default for CaiDat {
@@ -33,6 +35,7 @@ impl Default for CaiDat {
             tao_file_a: false,
             in_pdf: false,
             pdf_mau: true,
+            ghi_csv: true,
         }
     }
 }
@@ -61,6 +64,8 @@ pub struct KetQua {
     pub moc_a: i64,
     pub pdf: Option<PathBuf>,
     pub moc_pdf: i64,
+    /// Số trang đầu của PDF là tấm gia công (cuộn, bẻ, tap, sara…); phần còn lại là tấm đơn.
+    pub trang_gia_cong: usize,
     pub loi: Vec<String>,
     pub canh_bao: Vec<String>,
     pub canh_bao_gia: Vec<String>,
@@ -252,19 +257,23 @@ pub fn xuat_csv(
     if let Some(f) = tinh_gia {
         kq.canh_bao_gia.extend(f(&mut tam, &gia));
     }
-    let con: std::collections::HashSet<&str> = tam.iter().map(|t| t.khung.n.as_str()).collect();
-    if cu.keys().any(|n| !con.contains(n.as_str())) {
-        std::fs::copy(&f_data, csv_xuat::duong_data_truoc_quet(&tm, &ma)).map_err(|e| format!("Không sao lưu được file data, chưa ghi: {e}"))?;
+    if cd.ghi_csv {
+        let con: std::collections::HashSet<&str> = tam.iter().map(|t| t.khung.n.as_str()).collect();
+        if cu.keys().any(|n| !con.contains(n.as_str())) {
+            std::fs::copy(&f_data, csv_xuat::duong_data_truoc_quet(&tm, &ma)).map_err(|e| format!("Không sao lưu được file data, chưa ghi: {e}"))?;
+        }
+        csv_xuat::ghi_cac_file(&tm, &[(f_data.clone(), csv_xuat::noi_dung_data(&tam))])?;
+        kq.data = Some(f_data);
     }
-    csv_xuat::ghi_cac_file(&tm, &[(f_data.clone(), csv_xuat::noi_dung_data(&tam))])?;
-    kq.data = Some(f_data);
     if !kq.loi.is_empty() {
-        kq.trang_thai = format!("Chưa cập nhật {ma}.csv: còn {} lỗi.", kq.loi.len());
+        kq.trang_thai = if cd.ghi_csv { format!("Chưa cập nhật {ma}.csv: còn {} lỗi.", kq.loi.len()) } else { format!("Còn {} lỗi, chưa tạo file A và PDF.", kq.loi.len()) };
         return Ok(kq);
     }
-    csv_xuat::ghi_cac_file(&tm, &[(f_cuoi.clone(), csv_xuat::noi_dung_cuoi(&ma, &tam))])?;
-    kq.trang_thai = format!("Đã cập nhật {ma}.csv ({} tấm).", tam.len());
-    kq.csv = Some(f_cuoi);
+    if cd.ghi_csv {
+        csv_xuat::ghi_cac_file(&tm, &[(f_cuoi.clone(), csv_xuat::noi_dung_cuoi(&ma, &tam))])?;
+        kq.trang_thai = format!("Đã cập nhật {ma}.csv ({} tấm).", tam.len());
+        kq.csv = Some(f_cuoi);
+    }
     if !cd.tao_file_a && !cd.in_pdf {
         return Ok(kq);
     }
@@ -304,6 +313,7 @@ pub fn xuat_csv(
         }) {
             Ok(()) => {
                 kq.moc_pdf = moc_tep(&f_pdf);
+                kq.trang_gia_cong = theo_thu_tu.iter().filter(|x| gia_cong(x)).count();
                 kq.trang_thai += &format!(" Đã in {} ({} trang).", ten(&f_pdf), khung.len());
                 kq.pdf = Some(f_pdf);
             }

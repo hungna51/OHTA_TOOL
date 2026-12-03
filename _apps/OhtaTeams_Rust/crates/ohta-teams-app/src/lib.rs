@@ -11,5 +11,6 @@ pub mod tai_chat;
 pub mod icons;
 pub mod don_tham_khao;
 pub mod lam_don;
+pub mod tu_cap;
 pub mod repl;
 pub mod theme;

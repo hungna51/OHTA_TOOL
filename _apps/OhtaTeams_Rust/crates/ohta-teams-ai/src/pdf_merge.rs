@@ -37,6 +37,23 @@ pub fn gop_pdf(vao: &[PathBuf], ra: &Path, python_exe: Option<&str>) -> Result<(
     }
 }
 
+/// Cắt `vao` lấy các trang `tu..=den` (đếm từ 1) ghi ra `ra`.
+pub fn cat_trang(vao: &Path, tu: u32, den: u32, ra: &Path) -> Result<(), String> {
+    let mut doc = Document::load(vao).map_err(|e| format!("Không đọc được PDF {}: {e}", vao.display()))?;
+    let bo: Vec<u32> = doc.get_pages().keys().copied().filter(|n| *n < tu || *n > den).collect();
+    if bo.len() == doc.get_pages().len() {
+        return Err(format!("{}: không có trang {tu}-{den}", vao.display()));
+    }
+    doc.delete_pages(&bo);
+    doc.prune_objects();
+    doc.save(ra).map(|_| ()).map_err(|e| format!("Không ghi được {}: {e}", ra.display()))
+}
+
+/// Số trang của một PDF.
+pub fn so_trang(f: &Path) -> Result<u32, String> {
+    Document::load(f).map(|d| d.get_pages().len() as u32).map_err(|e| format!("Không đọc được PDF {}: {e}", f.display()))
+}
+
 fn gop_pdf_lopdf(vao: &[PathBuf], ra: &Path) -> Result<(), String> {
     let mut max_id = 1u32;
     let mut documents_pages: BTreeMap<ObjectId, Object> = BTreeMap::new();
@@ -224,6 +241,25 @@ mod tests {
         });
         doc.trailer.set("Root", catalog_id);
         doc.save(path).unwrap();
+    }
+
+    #[test]
+    fn cat_trang_lay_dung_so_trang() {
+        let dir = std::env::temp_dir().join(format!("ohta_pdf_cat_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, ab) = (dir.join("a.pdf"), dir.join("b.pdf"), dir.join("ab.pdf"));
+        tao_pdf_don_gian(&a);
+        tao_pdf_don_gian(&b);
+        gop_pdf(&[a.clone(), b, a], &ab, None).unwrap();
+        assert_eq!(so_trang(&ab).unwrap(), 3);
+        let dau = dir.join("dau.pdf");
+        cat_trang(&ab, 1, 2, &dau).unwrap();
+        assert_eq!(so_trang(&dau).unwrap(), 2);
+        let sau = dir.join("sau.pdf");
+        cat_trang(&ab, 3, 3, &sau).unwrap();
+        assert_eq!(so_trang(&sau).unwrap(), 1);
+        assert!(cat_trang(&ab, 4, 9, &dir.join("x.pdf")).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

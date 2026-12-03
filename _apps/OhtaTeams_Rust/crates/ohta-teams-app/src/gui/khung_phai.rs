@@ -163,6 +163,45 @@ fn nut_dong(mut state: GuiState, p: PathBuf) -> Element {
     }
 }
 
+const BUOC: [&str; 5] = ["Chờ…", "CAP", "Gộp repeat", "Zip", "Gửi"];
+
+/// Thanh tiến độ cạnh tên thư mục đơn khi đang CAP / gửi nền; lỗi thì hiện đỏ, bấm để xem.
+fn thanh_tien_do(mut state: GuiState, p: PathBuf) -> Element {
+    let Some(t) = (state.tien_do_don)().get(&p).cloned() else { return rsx! {} };
+    if let Some(l) = t.loi.clone() {
+        let p2 = p.clone();
+        let viec = t.viec.clone();
+        return rsx! {
+            span {
+                style: "color:#B42318;background:#FEF3F2;border-radius:4px;padding:0 6px;font-size:11px;white-space:nowrap;",
+                title: "{l}",
+                onclick: move |e| {
+                    e.stop_propagation();
+                    let mut m = (state.tien_do_don)();
+                    m.remove(&p2);
+                    state.tien_do_don.set(m);
+                    if viec == "Gửi hoàn thành" {
+                        state.gui_don.set(Some((p2.clone(), crate::gui_don::Loai::HoanThanh)));
+                    } else {
+                        state.bao(l.clone(), true);
+                    }
+                },
+                "⚠ {t.viec} lỗi — bấm xem"
+            }
+        };
+    }
+    let i = BUOC.iter().position(|b| *b == t.buoc).unwrap_or(0);
+    let pt = (i + 1) * 100 / BUOC.len();
+    rsx! {
+        span { style: "display:flex;align-items:center;gap:4px;font-size:11px;color:#3E4C59;white-space:nowrap;",
+            span { style: "width:54px;height:6px;border-radius:3px;background:#E4E7EB;overflow:hidden;display:inline-block;",
+                span { style: "display:block;height:100%;width:{pt}%;background:#3B49DF;" }
+            }
+            "{t.viec} · {t.buoc}"
+        }
+    }
+}
+
 fn dong_don(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d: Option<DonTeams>) -> Element {
     let dang_mo = mo().contains(&p);
     let ten = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -206,6 +245,7 @@ fn dong_don(mut state: GuiState, mut mo: Signal<HashSet<PathBuf>>, p: PathBuf, d
                 },
                 "{ten}"
             }
+            {thanh_tien_do(state, p.clone())}
             span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7B8794;font-size:11px;", "{phu}" }
             {nut_dong(state, p.clone())}
         }

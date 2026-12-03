@@ -110,6 +110,20 @@ pub struct GuiState {
     pub cay_rong: Signal<u32>,
     pub menu_don: Signal<Option<gui_don_modal::MenuDon>>,
     pub gui_don: Signal<Option<(std::path::PathBuf, crate::gui_don::Loai)>>,
+    /// Việc nền theo thư mục đơn (CAP, gửi hoàn thành): thanh tiến độ cạnh tên thư mục.
+    pub tien_do_don: Signal<std::collections::BTreeMap<std::path::PathBuf, TienDoDon>>,
+    /// Tên gói zip đã đính vào đơn nhưng chưa gửi được tin (thử lại không đính lần nữa).
+    pub dinh_don: Signal<std::collections::BTreeMap<std::path::PathBuf, String>>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct TienDoDon {
+    /// Việc đang làm, ví dụ "Gửi hoàn thành" / "Làm CAP" / "Xuất CSV".
+    pub viec: String,
+    /// Bước hiện tại: Chờ…, CAP, Gộp repeat, Zip, Gửi.
+    pub buoc: String,
+    /// Có lỗi thì giữ lại để dòng thư mục hiện đỏ.
+    pub loi: Option<String>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -301,6 +315,8 @@ fn ohta_teams_app_root() -> Element {
         cay_rong: Signal::new(config::doc_reg("cay_rong", "320").parse().unwrap_or(320)),
         menu_don: Signal::new(None),
         gui_don: Signal::new(None),
+        tien_do_don: Signal::new(Default::default()),
+        dinh_don: Signal::new(Default::default()),
     });
 
     use_effect(move || {

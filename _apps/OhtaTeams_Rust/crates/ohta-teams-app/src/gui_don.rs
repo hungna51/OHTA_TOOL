@@ -32,6 +32,8 @@ pub struct KeHoach {
     pub cot: Vec<(String, String)>,
     pub chan: Option<String>,
     pub can_xac_nhan: bool,
+    /// Gửi hoàn thành đơn thường: file thiếu (tự làm) và file cũ hơn -s.dxf (hỏi chạy lại / giữ nguyên).
+    pub cap: crate::tu_cap::PhanTich,
 }
 
 pub fn kiem_check(tm: &Path, ma: &str, guro: bool, cty: &str) -> Option<String> {
@@ -69,27 +71,35 @@ pub fn kiem_tep(tm: &Path, ma: &str, guro: bool) -> Option<String> {
     if ohta_teams_ai::tham_khao::repeat_het(tm) {
         return None;
     }
+    if !guro {
+        return None; // đơn thường: thiếu / cũ file CSV, A, PDF do tự CAP lo (tu_cap), kiểm lại bằng kiem_sau_cap
+    }
     let ten = ten_an_toan(ma);
-    let thieu = |t: String| (!tm.join(&t).is_file()).then(|| format!("Thiếu {t}. CAP lại rồi gửi."));
-    if let Some(l) = thieu(format!("{ten}.csv")) {
-        return Some(l);
+    if !tm.join(format!("{ten}.csv")).is_file() {
+        return Some(format!("Thiếu {ten}.csv. CAP lại rồi gửi."));
     }
-    if guro {
-        let co_pdf = tin_chuoi_don::tep_dong_goi(tm).iter().any(|f| {
-            let n = f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-            n.ends_with(".pdf") && n.starts_with(&ten.to_lowercase()) && !n.contains("番号")
-        });
-        return (!co_pdf).then(|| format!("Gói gửi chưa có PDF của đơn ({ten}….pdf; tên có \" (\" không được đóng gói)."));
+    let co_pdf = tin_chuoi_don::tep_dong_goi(tm).iter().any(|f| {
+        let n = f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        n.ends_with(".pdf") && n.starts_with(&ten.to_lowercase()) && !n.contains("番号")
+    });
+    (!co_pdf).then(|| format!("Gói gửi chưa có PDF của đơn ({ten}….pdf; tên có \" (\" không được đóng gói)."))
+}
+
+/// Đơn thường sau khi tự CAP: đủ CSV, A.dxf, PDF mới được gửi.
+pub fn kiem_sau_cap(tm: &Path, ma: &str) -> Option<String> {
+    let ten = ten_an_toan(ma);
+    [format!("{ten}.csv"), format!("{ten}-A.dxf"), format!("{ten}.pdf")].into_iter().find(|t| !tm.join(t).is_file()).map(|t| format!("Thiếu {t} sau khi CAP. CAP lại rồi gửi."))
+}
+
+/// Chạy tu_cap::chay ở luồng nền, đẩy nhãn từng bước về `tien_do` (luồng giao diện).
+pub async fn chay_cap_nen(tm: &Path, y: crate::tu_cap::YeuCau, tien_do: &mut dyn FnMut(&str)) -> Result<Vec<String>, String> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let tm = tm.to_path_buf();
+    let h = tokio::task::spawn_blocking(move || crate::tu_cap::chay(&tm, y, &mut |s| drop(tx.send(s.to_string()))));
+    while let Some(m) = rx.recv().await {
+        tien_do(&m);
     }
-    let a = format!("{ten}-A.dxf");
-    if let Some(l) = thieu(a.clone()).or_else(|| thieu(format!("{ten}.pdf"))) {
-        return Some(l);
-    }
-    let luc = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    match (luc(ai_don::file_s(tm, ma)), luc(tm.join(&a))) {
-        (Some(s), Some(a_luc)) if s > a_luc => Some(format!("{ten}-s.dxf mới hơn {a}. CAP lại rồi gửi.")),
-        _ => None,
-    }
+    h.await.map_err(|e| format!("CAP dừng giữa chừng: {e}"))?
 }
 
 fn dem_csv(tm: &Path, ma: &str) -> Option<DemTam> {
@@ -165,13 +175,15 @@ pub async fn chuan_bi(gc: &GraphClient, g: &Path, ma: &str, loai: Loai, tm: &Pat
     let (tab, cots, ds, don) = crate::cs_cli::tim_don(gc, ma).await?;
     let ma = don.title.trim().to_string();
     let tt = trang_thai(&cots, &don);
+    let guro = la_guro(&cots, &don);
     let chan = if dang_stop(&tt) {
         Some("Đơn đang STOP, không gửi được.".into())
     } else if loai == Loai::HoanThanh {
-        kiem_tep(tm, &ma, la_guro(&cots, &don))
+        kiem_tep(tm, &ma, guro)
     } else {
         None
     };
+    let cap = if loai == Loai::HoanThanh && chan.is_none() && !guro && !ohta_teams_ai::tham_khao::repeat_het(tm) { crate::tu_cap::phan_tich(tm, &ma) } else { Default::default() };
     let zip = format!("{}.zip", ten_an_toan(&ma));
     let (tag, noi_dung, goi, cot) = match loai {
         Loai::Check => {
@@ -188,7 +200,7 @@ pub async fn chuan_bi(gc: &GraphClient, g: &Path, ma: &str, loai: Loai, tm: &Pat
         }
     };
     let can_xac_nhan = loai == Loai::HoanThanh && con_cau_hoi(&tt);
-    Ok(KeHoach { loai, tm: tm.to_path_buf(), tab, cots, ds, don, tag, noi_dung, goi, cot, chan, can_xac_nhan })
+    Ok(KeHoach { loai, tm: tm.to_path_buf(), tab, cots, ds, don, tag, noi_dung, goi, cot, chan, can_xac_nhan, cap })
 }
 
 async fn ten_tep_don(gc: &GraphClient, tab: &TabDaChon, d: &DonTeams) -> Result<Vec<String>, String> {
@@ -201,7 +213,20 @@ async fn tai_lai(gc: &GraphClient, k: &KeHoach) -> Result<Option<DonTeams>, Stri
     Ok(doc_don(&js, &k.cots, &khop_cot(&k.cots), &|id| format!("#{id}")).into_iter().next())
 }
 
-pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &str, chi: &[String], da_tra_loi: bool, da_dinh: &mut Option<String>) -> Result<Vec<String>, String> {
+/// `chay_lai`: trả lời câu hỏi "file S mới hơn" (None = chưa trả lời; bắt buộc khi có file cũ).
+/// `tien_do`: nhận nhãn từng bước (Chờ…, CAP, Gộp repeat, Zip, Gửi).
+#[allow(clippy::too_many_arguments)]
+pub async fn gui(
+    gc: &GraphClient,
+    k: &KeHoach,
+    ten_tag: &[String],
+    noi_dung: &str,
+    chi: &[String],
+    da_tra_loi: bool,
+    chay_lai: Option<bool>,
+    da_dinh: &mut Option<String>,
+    tien_do: &mut dyn FnMut(&str),
+) -> Result<Vec<String>, String> {
     if ten_tag.is_empty() {
         return Err("Chọn ít nhất một người tag.".into());
     }
@@ -225,10 +250,26 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
     }
     let (_, _, db) = gc.nguoi_cong_ty_va_site(&k.tab.list_url).await.map_err(|e| e.to_string())?;
     let tags = chon_tag(&db, ten_tag)?;
-    let mut don = DonTeams { etag: d.etag.clone(), ..k.don.clone() };
     let mut bao = Vec::new();
+    if k.loai == Loai::HoanThanh && !guro && !ohta_teams_ai::tham_khao::repeat_het(&k.tm) {
+        let pt = crate::tu_cap::phan_tich(&k.tm, ma);
+        if pt.cu.any() && chay_lai.is_none() {
+            return Err(format!("{}-s.dxf mới hơn {}: chọn chạy lại hoặc giữ nguyên.", ten_an_toan(ma), pt.cu.ten_tep(ma)));
+        }
+        let y = pt.thieu.hop(if chay_lai == Some(true) { pt.cu } else { Default::default() });
+        if y.any() {
+            let ds = y.ten_tep(ma);
+            bao.extend(chay_cap_nen(&k.tm, y, tien_do).await?);
+            bao.push(format!("Đã CAP: {ds}."));
+        }
+        if let Some(l) = kiem_sau_cap(&k.tm, ma) {
+            return Err(l);
+        }
+    }
+    let mut don = DonTeams { etag: d.etag.clone(), ..k.don.clone() };
     let kq_cot = match k.loai {
         Loai::Check => {
+            tien_do("Zip");
             let zip = tin_chuoi_don::dong_goi_tep(&k.tm, ma, &tin_chuoi_don::tep_gui_check(&k.tm, ma, guro))?;
             bao.push(gui_chuoi(gc, &k.tab, &k.cots, &k.ds, &don, &ghep_tag(&tags, noi_dung), &tags, &[], &[zip]).await?);
             cap_nhat_moc_don(gc, &k.tab, &d.id, GUI_CHECK, Some(&tags[0].ten), false, Some(chi)).await
@@ -237,6 +278,7 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
             let ten = match da_dinh {
                 Some(t) => t.clone(),
                 None => {
+                    tien_do("Zip");
                     let zip = tin_chuoi_don::dong_goi(&k.tm, ma)?;
                     let co = ten_tep_don(gc, &k.tab, &d).await?;
                     let t = gc.them_tep_don(&k.tab.list_url, &k.tab.list_id, &d.id, &zip, &co).await.map_err(|e| format!("Chưa đính được gói vào đơn, chưa gửi tin: {e}"))?;
@@ -245,6 +287,7 @@ pub async fn gui(gc: &GraphClient, k: &KeHoach, ten_tag: &[String], noi_dung: &s
                 }
             };
             bao.push(format!("Đã đính {ten} vào đơn {ma}."));
+            tien_do("Gửi");
             if let Some(x) = tai_lai(gc, k).await? {
                 don.etag = x.etag;
             }
@@ -310,21 +353,21 @@ mod tests {
     fn chan_khi_thieu_hoac_cu() {
         let tm = std::env::temp_dir().join(format!("ohta_gui_don_{}", std::process::id()));
         std::fs::create_dir_all(&tm).unwrap();
-        assert!(kiem_tep(&tm, "999999", false).unwrap().contains("999999.csv"));
+        // đơn Guro: vẫn chặn cứng khi thiếu CSV / PDF
+        assert!(kiem_tep(&tm, "999999", true).unwrap().contains("999999.csv"));
         ghi(&tm, "999999.csv", 0);
         ghi(&tm, "999999-番号.pdf", 0);
         ghi(&tm, "999999-20261127 (1).pdf", 0);
         assert!(kiem_tep(&tm, "999999", true).is_some());
         ghi(&tm, "999999-20261127.pdf", 0);
         assert_eq!(kiem_tep(&tm, "999999", true), None);
-        assert!(kiem_tep(&tm, "999999", false).unwrap().contains("-A.dxf"));
-        ghi(&tm, "999999-A.dxf", 10);
-        assert!(kiem_tep(&tm, "999999", false).unwrap().contains("999999.pdf"));
-        ghi(&tm, "999999.pdf", 10);
-        ghi(&tm, "999999-s.dxf", 5);
+        // đơn thường: thiếu / cũ do tự CAP lo, kiem_tep không chặn; kiem_sau_cap kiểm lại sau khi CAP
         assert_eq!(kiem_tep(&tm, "999999", false), None);
-        ghi(&tm, "999999-s.dxf", 20);
-        assert!(kiem_tep(&tm, "999999", false).unwrap().contains("mới hơn"));
+        assert!(kiem_sau_cap(&tm, "999999").unwrap().contains("-A.dxf"));
+        ghi(&tm, "999999-A.dxf", 10);
+        assert!(kiem_sau_cap(&tm, "999999").unwrap().contains("999999.pdf"));
+        ghi(&tm, "999999.pdf", 10);
+        assert_eq!(kiem_sau_cap(&tm, "999999"), None);
         std::fs::remove_dir_all(&tm).unwrap();
     }
 }
