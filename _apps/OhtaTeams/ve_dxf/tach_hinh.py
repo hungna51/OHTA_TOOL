@@ -34,7 +34,8 @@ import ve
 TOL = 0.1
 TOL_LO = 0.5
 NUT = 0.05
-SAI_CHAN = 0.01
+SAI_CHAN = 0.05
+HO_GIONG = 5.0
 TAM_GIAC_NHO = 8.0
 NOI = 30.0
 DAU_CHU_DAN = re.compile(r"(Ø|ø|φ|∅|C\d|R\d|キリ|M\d|タップ|マーキング|ケガキ|罫書|長孔|皿|面取)")
@@ -350,6 +351,23 @@ def chan_dim_cua(e):
     return [(e.dxf.get(a).x, e.dxf.get(a).y) for a in ten if e.dxf.hasattr(a)]
 
 
+def huong_do(e):
+    loai = e.dimtype & 7
+    if loai not in (0, 1):
+        return None
+    d = e.dxf
+    g = d.get("angle", 0.0) if loai == 0 else math.degrees(math.atan2(d.defpoint3.y - d.defpoint2.y, d.defpoint3.x - d.defpoint2.x))
+    g = (g + 45) % 180 - 45
+    return next((i for i, hg in enumerate((0.0, 90.0)) if abs(g - hg) < 0.5), None)
+
+
+def chan_trong_hop(p, i, h):
+    if trong(p, h, 1.0):
+        return True
+    j = 1 - i
+    return h[i] - 1.0 <= p[i] <= h[i + 2] + 1.0 and h[j] - HO_GIONG <= p[j] <= h[j + 2] + HO_GIONG
+
+
 def kieu_vong(v):
     return collections.Counter(d[2][-1] for d in v).most_common(1)[0][0]
 
@@ -403,7 +421,8 @@ def ung_vien(k, W, H, t):
         dim, bo, bo_vong = [], [], []
         for e in k.dims:
             chan = chan_dim_cua(e)
-            n = sum(trong(p, h, 1.0) for p in chan)
+            i = huong_do(e)
+            n = sum(trong(p, h, 1.0) if i is None else chan_trong_hop(p, i, h) for p in chan)
             if n and n == len(chan):
                 dim.append(e)
             elif n:
@@ -611,7 +630,19 @@ def goc_dim(e):
     return c, tia[0], tia[1], q
 
 
-def ma_dim(e, x0, y0, W, H, tong):
+def dat_chan(p, i, dt, h):
+    """Chan ngoai tam (dau duong tam) -> tam lo / dinh co cung toa do theo huong do; khong co thi giu nguyen."""
+    j = 1 - i
+    if h[j] - TOL <= p[j] <= h[j + 2] + TOL:
+        return p
+    that, _, cung = dt
+    tam = [c for c in cung if abs(c[i] - p[i]) <= SAI_CHAN]
+    ung = [q for q in that if abs(q[i] - p[i]) <= SAI_CHAN
+           and not any(abs(math.dist(q, c[:2]) - c[2]) <= SAI_CHAN and q != c[:2] for c in tam)]
+    return min(ung, key=lambda q: abs(q[j] - p[j]), default=p)
+
+
+def ma_dim(e, x0, y0, W, H, tong, dt=None):
     """Mot DIMENSION khach -> dong lenh ve (toa do doi ve goc tam); None = khong chep duoc."""
     d, loai = e.dxf, e.dimtype & 7
     P = lambda v: (v.x - x0, v.y - y0)
@@ -628,6 +659,8 @@ def ma_dim(e, x0, y0, W, H, tong):
         for i, (huong, co) in enumerate(((0.0, W), (90.0, H))):
             if abs(goc - huong) < 0.5:
                 j = 1 - i
+                if dt:
+                    p2, p3 = (tuple(c - o for c, o in zip(dat_chan((p[0] + x0, p[1] + y0), i, dt, (x0, y0, x0 + W, y0 + H)), (x0, y0))) for p in (p2, p3))
                 a, b = sorted((p2[i], p3[i]))
                 lop = ""
                 if huong not in tong and abs(a) <= TOL and abs(b - co) <= TOL:
@@ -734,7 +767,7 @@ def viet_ma(u, t, W, H):
     tong = set()
     nhom_nghi, lam_tron = {}, []
     for e in u["dim"]:
-        dong = ma_dim(e, x0, y0, W, H, tong)
+        dong = ma_dim(e, x0, y0, W, H, tong, dt)
         if not dong:
             bao.append("bo dim kieu %d (%s): chua chep duoc" % (e.dimtype & 7, e.get_measurement()))
             continue
@@ -1194,6 +1227,31 @@ def tu_kiem():
                 "dim chan chi o duong tam lech tam lo + dim hien 27 do 17 = 2 dim nghi: %s" % kq["canh_bao"])
             mau = [round(float(e.get_measurement()), 2) for e in ezdxf.readfile(ra3).modelspace().query("DIMENSION") if e.dxf.get("color", 256) == 2]
             can(sorted(mau) == [15.0, 17.0], "dim nghi to vang: %s" % mau)
+        doc5 = ezdxf.new(setup=True)
+        for st in doc5.dimstyles:
+            st.dxf.dimlfac = 1
+        m5, X5 = doc5.modelspace(), 6000
+        for a, b in [((0, 0), (200, 0)), ((200, 0), (200, 65)), ((200, 65), (0, 65)), ((0, 65), (0, 0))]:
+            m5.add_line((X5 + a[0], a[1]), (X5 + b[0], b[1]))
+        for cx in (80, 150):
+            m5.add_circle((X5 + cx, 20), 9.5)
+            m5.add_line((X5 + cx, -2.15), (X5 + cx, 42.15), dxfattribs={"linetype": "CENTER"})
+        for k5, (a, b, ya, yb, yd) in enumerate([(0, 80, 0, -2.15, -20), (80, 150, -2.15, -2.15, -35), (150, 200, -2.15, 0, -20), (0, 200, 0, 0, -50)]):
+            m5.add_linear_dim(base=(X5 + a, yd), p1=(X5 + a, ya), p2=(X5 + b, yb)).render()
+        m5.add_linear_dim(base=(X5 + 220, 0), p1=(X5 + 200, 0), p2=(X5 + 200, 65), angle=90).render()
+        goc5 = os.path.join(tm, "goc5.dxf")
+        doc5.saveas(goc5)
+        py5, ra5 = os.path.join(tm, "ho_so", "T-5.py"), os.path.join(tm, "ban_ve", "T-5.dxf")
+        kq = tach([goc5], {"ten": "T-5", "td_x": "200", "td_y": "65",
+                           "lo": [{"d": 19, "so_luong": 2, "vi_tri": [{"x": 80, "y": 20}, {"x": 150, "y": 20}]}]}, mtr, py5, ra5)
+        can(kq.get("ok"), "tach T-5: %s" % kq.get("ly_do"))
+        if kq.get("ok"):
+            ds5 = list(ezdxf.readfile(ra5).modelspace().query("DIMENSION"))
+            do5 = sorted(round(float(e.get_measurement()), 2) for e in ds5)
+            can(all(v in do5 for v in (50.0, 70.0, 80.0, 200.0)), "chan dim tren dau duong tam ngoai tam 2.15: du 80/70/50/200: %s %s" % (do5, kq["canh_bao"]))
+            chan5 = [(round(q.x, 2), round(q.y, 2)) for e in ds5 for q in (e.dxf.defpoint2, e.dxf.defpoint3) if abs(e.get_measurement() - 70) < 0.01]
+            can(chan5 == [(80.0, 20.0), (150.0, 20.0)], "chan dim 70 dat ve tam lo, khong de o dau duong tam: %s" % chan5)
+            can(not any(q.y < -0.01 for e in ds5 for q in (e.dxf.defpoint2, e.dxf.defpoint3)), "khong chan dim nao ngoai tam")
         don2 = os.path.join(tm, "don2")
         os.makedirs(os.path.join(don2, "ai", "goc"))
         doc.saveas(os.path.join(don2, "ai", "goc", "kh.dxf"))
