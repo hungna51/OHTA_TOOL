@@ -551,6 +551,12 @@ async fn gui_hoan_thanh(g: &Path, args: &[String]) -> Result<i32, String> {
         if let Some(l) = &k.chan {
             bao(&format!("[THỬ] Chưa gửi được: {l}"));
         }
+        if k.cap.thieu.any() {
+            bao(&format!("[THỬ] Sẽ tự CAP: {}", k.cap.thieu.ten_tep(&k.don.title)));
+        }
+        if k.cap.cu.any() {
+            bao(&format!("[THỬ] -s.dxf mới hơn {}: cần --cap-lai hoặc --giu-cu.", k.cap.cu.ten_tep(&k.don.title)));
+        }
         if k.can_xac_nhan && !da_tra_loi {
             bao("[THỬ] Đơn còn Câu hỏi - xác nhận: cần --da-tra-loi.");
         }
@@ -560,7 +566,8 @@ async fn gui_hoan_thanh(g: &Path, args: &[String]) -> Result<i32, String> {
         return Err(l);
     }
     let chi: Vec<String> = k.cot.iter().map(|c| c.0.clone()).collect();
-    for b in crate::gui_don::gui(&gc, &k, &tag, &chu, &chi, da_tra_loi, &mut None).await? {
+    let chay_lai = if args.iter().any(|a| a == "--cap-lai") { Some(true) } else if args.iter().any(|a| a == "--giu-cu") { Some(false) } else { None };
+    for b in crate::gui_don::gui(&gc, &k, &tag, &chu, &chi, da_tra_loi, chay_lai, &mut None, &mut |s| bao(&format!("… {s}"))).await? {
         bao(&b);
     }
     Ok(0)

@@ -340,6 +340,8 @@ pub enum CadAction {
 #[derive(Subcommand, Debug)]
 pub enum ChatAction {
     Read { id_or_title: String },
+    /// Tải lại chat của đơn vào ai\chat + ai\chat.md, in tin mới so với lần trước.
+    Sync { id_or_title: String },
     Download {
         id_or_title: String,
         #[arg(long = "message")]
@@ -984,6 +986,14 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         }
                     }
                     Ok((json!({ "id": d.id, "title": d.title, "threads": kq }), lines.join("\n")))
+                }
+                ChatAction::Sync { id_or_title } => {
+                    let d = tim_don(&ds, &id_or_title)?;
+                    let tm = ohta_teams_ai::intake::thu_muc_don(&config::thu_muc_goc(), &d.title)
+                        .ok_or_else(|| format!("Chưa có thư mục đơn {}.", d.title))?;
+                    let (tong, moi, canh_bao) = ohta_teams_ai::chat_don::lay_chat(d, &tm, &gc).await?;
+                    let dong = if moi.is_empty() { "Không có tin mới.".to_string() } else { format!("{} tin mới:\n{}", moi.len(), moi.join("\n")) };
+                    Ok((json!({ "id": d.id, "tong": tong, "moi": moi, "canh_bao": canh_bao }), dong))
                 }
                 ChatAction::Download { id_or_title, messages, latest, all_channels, out_dir } => {
                     let d = tim_don(&ds, &id_or_title)?;

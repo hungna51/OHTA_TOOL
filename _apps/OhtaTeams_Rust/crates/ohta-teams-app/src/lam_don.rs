@@ -20,6 +20,16 @@ pub enum OrderAction {
     },
     Redraw { dir: PathBuf },
     Render { dir: PathBuf },
+    /// Chỉ làm <mã>-A.dxf (không tính giá, không ghi CSV).
+    CapA {
+        dir: PathBuf,
+    },
+    /// Chỉ làm <mã>.pdf (không tính giá, không ghi CSV). Đơn repeat một phần: gộp lại trang repeat.
+    CapPdf {
+        dir: PathBuf,
+        #[arg(long)]
+        pdf_gro: bool,
+    },
     CapCsv {
         dir: PathBuf,
         company: Option<String>,
@@ -119,6 +129,8 @@ pub fn tham_so_cs(a: &OrderAction) -> Vec<String> {
         OrderAction::Render { .. }
         | OrderAction::Open { .. }
         | OrderAction::CapCsv { .. }
+        | OrderAction::CapA { .. }
+        | OrderAction::CapPdf { .. }
         | OrderAction::Ref { .. }
         | OrderAction::RefDecide { .. }
         | OrderAction::RefSkip { .. }
@@ -225,8 +237,15 @@ fn tim_exe_cs() -> Result<PathBuf, String> {
 pub fn chay_order(a: OrderArgs) -> Result<(Value, String), String> {
     if let OrderAction::CapCsv { dir, company, no_price, no_file_a, no_pdf, pdf_gro, gia_bao_gia } = &a.action {
         let gia_bao_gia = doc_gia_bao_gia(gia_bao_gia)?;
-        let tuy_chon = TuyChonCap { tinh_gia: !no_price, tao_file_a: !no_file_a, in_pdf: !no_pdf, pdf_mau: !pdf_gro, gia_bao_gia };
+        let tuy_chon = TuyChonCap { tinh_gia: !no_price, tao_file_a: !no_file_a, in_pdf: !no_pdf, pdf_mau: !pdf_gro, ghi_csv: true, gia_bao_gia };
         return cap_csv_json(dir, company.as_deref().unwrap_or(""), &tuy_chon);
+    }
+    if let OrderAction::CapA { dir } = &a.action {
+        return cap_csv_json(dir, "", &TuyChonCap { tinh_gia: false, tao_file_a: true, in_pdf: false, pdf_mau: true, ghi_csv: false, gia_bao_gia: Vec::new() });
+    }
+    if let OrderAction::CapPdf { dir, pdf_gro } = &a.action {
+        let tc = TuyChonCap { tinh_gia: false, tao_file_a: false, in_pdf: true, pdf_mau: !pdf_gro, ghi_csv: false, gia_bao_gia: Vec::new() };
+        return cap_pdf_json(dir, &tc);
     }
     use ohta_teams_ai::tham_khao as tk;
     let tra_tk = |tm: &Path, k: tk::ThamKhao| {
@@ -354,7 +373,7 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         return Err(format!("Chưa có {} — vẽ lại (lamdon redraw) trước.", s.display()));
     }
     let (sap_xep, che_do_tinh, khong_toi_thieu_kg) = nguon_gia::cai_dat_may();
-    let cd = cap::CaiDat { sap_xep: KieuSapXep::tu_so(sap_xep), che_do_tinh: che_do_tinh as i32, tao_file_a: tc.tao_file_a, in_pdf: tc.in_pdf, pdf_mau: tc.pdf_mau, ..Default::default() };
+    let cd = cap::CaiDat { sap_xep: KieuSapXep::tu_so(sap_xep), che_do_tinh: che_do_tinh as i32, tao_file_a: tc.tao_file_a, in_pdf: tc.in_pdf, pdf_mau: tc.pdf_mau, ghi_csv: tc.ghi_csv, ..Default::default() };
     let cat = ohta_teams_ai::fname_store::FnameCatalogData::load_from_module_dir(&crate::cs_cli::goc().join("01_Fname"), None);
     let khong_can_z = |m: &str| cat.find_material(m).is_some_and(|x| x.z.trim().is_empty());
     let gia_vl = ohta_teams_cad::tinh_gia::doc_gia_vl(&ohta_teams_cad::csv_xuat::duong_gia_vl(tm, &ma))?;
@@ -412,6 +431,7 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         if let Some(f) = &kq.pdf {
             v["pdf"] = json!(f.to_string_lossy());
             v["moc_pdf"] = json!(kq.moc_pdf);
+            v["trang_gia_cong"] = json!(kq.trang_gia_cong);
         }
         let _ = std::fs::create_dir_all(tm.join("ai"));
         let _ = ohta_teams_ai::ai_don::ghi_an_toan(&fj, serde_json::to_string_pretty(&v).unwrap_or_default().as_bytes());
@@ -424,6 +444,8 @@ pub struct TuyChonCap {
     pub tao_file_a: bool,
     pub in_pdf: bool,
     pub pdf_mau: bool,
+    /// false: giữ nguyên data/CSV đã có (chỉ làm file A và PDF).
+    pub ghi_csv: bool,
     pub gia_bao_gia: Vec<(String, f64)>,
 }
 
@@ -447,11 +469,24 @@ fn cap_csv_json(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<(Value, Str
         .collect::<Vec<_>>()
         .join("\n");
     let v = serde_json::to_value(&kq).map_err(|e| e.to_string())?;
-    if kq.csv.is_some() {
+    let xong = if tc.ghi_csv { kq.csv.is_some() } else { (!tc.tao_file_a || kq.file_a.is_some()) && (!tc.in_pdf || kq.pdf.is_some()) };
+    if xong {
         Ok((v, human))
     } else {
         Err(format!("{} | ket_qua: {v}", kq.trang_thai))
     }
+}
+
+/// Làm <mã>.pdf; đơn có tấm repeat thì gộp lại trang repeat (tấm gia công trước, tấm đơn sau).
+fn cap_pdf_json(tm: &Path, tc: &TuyChonCap) -> Result<(Value, String), String> {
+    let (mut v, mut human) = cap_csv_json(tm, "", tc)?;
+    if ohta_teams_ai::tham_khao::co_repeat(tm) {
+        let r = crate::don_tham_khao::tao_tep(&crate::cs_cli::goc(), tm).map_err(|e| format!("Gộp PDF repeat lỗi: {e}"))?;
+        human.push_str(&format!("\nĐã gộp trang repeat vào {}.pdf", ohta_teams_ai::intake::ten_an_toan(&ohta_teams_ai::ai_don::ma_don_cua(tm))));
+        human.extend(r.canh_bao.iter().map(|c| format!("\n⚠ {c}")));
+        v["gop_repeat"] = json!(true);
+    }
+    Ok((v, human))
 }
 
 #[cfg(not(feature = "cadcraft"))]
