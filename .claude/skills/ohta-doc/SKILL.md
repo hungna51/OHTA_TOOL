@@ -39,3 +39,5 @@ Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình vi
 ### 3. Ghi `ai\chi_tiet.json`
 Chép [mau_chi_tiet.py](mau_chi_tiet.py) ra scratchpad, sửa danh sách tấm, `HOI_DAP`, `CAN_CHECK` (chỗ người check cần xem kỹ: hình vẽ tay, chỗ đã đoán), chạy bằng `python -I`.
 Xong khi: `python -I -c "import json;json.load(open(r'<tệp>',encoding='utf-8'))"` chạy được và số tấm đúng.
+
+> **Bẻ đặc biệt:** tấm SUS dày **đúng 14**, bẻ L 90°, lỗ nằm trong vùng Lmin sát đường bẻ → đọc `ohta-lamdon/be-dac-biet/00-gioi-thieu.md` (khoảng 300 token) rồi gợi ý người dùng; chỉ mở file ca khi được đồng ý (đơn 131352).
