@@ -91,6 +91,7 @@
         (list
           (if dwg (strcat (ohta--bo-gach-cuoi dwg) "\\OHTA_TOOL") nil)
           (if dwg (ohta--bo-gach-cuoi dwg) nil)
+          "D:\\OneDrive - OFT\\laptrinhlisp\\OHTA_TOOL"
           "C:\\Users\\oftby\\OneDrive - OFT\\laptrinhlisp\\OHTA_TOOL"
           "C:\\OHTA_TOOL"
           "D:\\OHTA_TOOL"
