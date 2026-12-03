@@ -9,7 +9,6 @@
         Background="#F5F7FA"
         FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <!-- Muc 196: them / sua / xoa mot tu khoa ghi chu (kieu hop thoai Fname) -->
     <Window.Resources>
         <Style x:Key="DialogSecondaryBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>

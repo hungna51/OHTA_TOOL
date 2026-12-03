@@ -9,58 +9,49 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Một tab của kênh. ListUrl = URL danh sách Microsoft Lists, null = loại tab chưa hỗ trợ.</summary>
     public sealed class TabTeams
     {
         public string Id, Ten, ListUrl, EntityId, WebUrl;
     }
 
-    /// <summary>Một cột của danh sách: Ten = tên nội bộ (khoá trong fields), TieuDe = tên hiển thị.</summary>
     public sealed class CotList
     {
-        public string Ten, TieuDe, Loai; // Loai: personOrGroup | dateTime | choice | lookup | boolean | number | text | khac
-        public List<string> LuaChon = new List<string>(); // choice: các lựa chọn
-        public bool ChonNhieu;  // choice hiện dạng ô tích (checkBoxes) / người allowMultipleSelection = chọn nhiều
-        public bool CoGio;      // dateTime có giờ (format = dateTime)
-        public bool ChuHtml;    // text dạng richText — chưa sửa được (sẽ mất định dạng)
-        public bool NhieuDong;  // text nhiều dòng
+        public string Ten, TieuDe, Loai;
+        public List<string> LuaChon = new List<string>();
+        public bool ChonNhieu;
+        public bool CoGio;
+        public bool ChuHtml;
+        public bool NhieuDong;
 
-        /// <summary>Cột OhtaTeams sửa được. Tra cứu / chữ có định dạng: chỉ xem (sửa trên Teams).</summary>
         public bool SuaDuoc =>
             Loai == "number" || Loai == "choice" || Loai == "boolean" || Loai == "dateTime" || Loai == "personOrGroup" || (Loai == "text" && !ChuHtml);
     }
 
-    /// <summary>Tên nội bộ các cột chính của danh sách đơn (null = danh sách không có cột đó).</summary>
     public sealed class CotChinh
     {
         public string Han, TrangThai, StatusJp, TrienKhai, Check;
     }
 
-    /// <summary>Một đơn = một dòng của danh sách Lists.</summary>
     public sealed class DonTeams
     {
         public string Id, WebUrl, Title, TrangThai, StatusJp, TrienKhai, Check;
-        public string ETag; // phiên bản dòng — gửi kèm khi sửa để không ghi đè sửa của người khác
+        public string ETag;
         public DateTime? Han;
         public bool DaXong;
-        /// <summary>Giá trị thô theo tên nội bộ cột (chuỗi / số / bool / mảng) — điền sẵn vào form sửa.</summary>
         public Dictionary<string, object> Tho = new Dictionary<string, object>();
-        public string HoiThoaiMeta = ""; // cột ẩn teamsConversationMetadata_*: các chuỗi chat Teams gắn với đơn (TraoDoi.DocHoiThoai)
-        public string HoiThoaiCot = "";  // tên nội bộ cột ẩn đó (ghi thêm chuỗi khi tạo trao đổi mới); "" = đơn chưa có giá trị
-        public bool CoTep;               // Attachments = true: đơn có tệp đính kèm
-        /// <summary>Mọi cột có giá trị, theo thứ tự cột của danh sách: (tên hiển thị, giá trị).</summary>
+        public string HoiThoaiMeta = "";
+        public string HoiThoaiCot = "";
+        public bool CoTep;
         public List<KeyValuePair<string, string>> TatCa = new List<KeyValuePair<string, string>>();
 
         public bool CuaToi(string ten) =>
             !string.IsNullOrEmpty(ten) && ((TrienKhai ?? "").Contains(ten) || (Check ?? "").Contains(ten));
     }
 
-    /// <summary>Phân tích JSON trả về của Microsoft Graph (logic thuần, test không cần CAD / mạng).</summary>
     public static class PhanTichTeams
     {
         private static List<object> Mang(object o, string key) => (o as JsonObject)?.Get(key) as List<object> ?? new List<object>();
 
-        /// <summary>Đọc teams.json {"tenantId","clientId"}; thiếu khoá = "" (bỏ khoảng trắng thừa khi dán).</summary>
         public static (string Tenant, string Client) DocMa(string json)
         {
             var o = JsonLite.Parse(json) as JsonObject;
@@ -75,7 +66,6 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(o);
         }
 
-        /// <summary>Danh sách {id, displayName} (joinedTeams, channels).</summary>
         public static List<KeyValuePair<string, string>> DocDanhSach(string json)
         {
             return Mang(JsonLite.Parse(json), "value").OfType<JsonObject>()
@@ -83,10 +73,8 @@ namespace TeamsTool.Core
                 .Where(kv => !string.IsNullOrEmpty(kv.Key)).ToList();
         }
 
-        /// <summary>@odata.nextLink của một trang kết quả (null = hết).</summary>
         public static string TrangSau(string json) => (JsonLite.Parse(json) as JsonObject)?.GetString("@odata.nextLink");
 
-        /// <summary>Tabs của kênh; tab nào có URL .../Lists/... trong cấu hình là tab Lists.</summary>
         public static List<TabTeams> DocTab(string json)
         {
             var kq = new List<TabTeams>();
@@ -110,11 +98,8 @@ namespace TeamsTool.Core
 
         private static readonly Regex ThamSoFileBrowser = new Regex(@"[?&]fileBrowser=([^&]+)", RegexOptions.IgnoreCase);
 
-        /// <summary>URL danh sách SharePoint ("https://x.sharepoint.com/sites/A/Lists/B") trong chuỗi cấu hình tab (có thể bị mã hoá URL nhiều lớp).</summary>
         public static string TimUrlList(string s)
         {
-            // Tab Lists của Teams: ...FileBrowser.aspx?fileBrowser={"entry":{"sharePoint":{"byPath":{"list":"/sites/A/Lists/B","web":"https://x/sites/A"}}}}
-            // "list" có thể là đường dẫn tương đối và có dấu cách
             Match fb = ThamSoFileBrowser.Match(s ?? "");
             if (fb.Success)
             {
@@ -129,7 +114,7 @@ namespace TeamsTool.Core
                         if (Uri.TryCreate(web, UriKind.Absolute, out Uri w)) return w.Scheme + "://" + w.Host + list;
                     }
                 }
-                catch (Exception) { } // không phải JSON → thử cách dưới
+                catch (Exception) { }
             }
             for (int i = 0; i < 4 && !string.IsNullOrEmpty(s); i++)
             {
@@ -142,7 +127,6 @@ namespace TeamsTool.Core
             return null;
         }
 
-        /// <summary>Tách URL danh sách thành (host, đường dẫn site) để gọi /sites/{host}:{path}.</summary>
         public static (string Host, string DuongSite) TachSite(string listUrl)
         {
             var u = new Uri(listUrl);
@@ -153,7 +137,6 @@ namespace TeamsTool.Core
 
         private static string ChuanUrl(string s) => Uri.UnescapeDataString(s ?? "").TrimEnd('/').ToLowerInvariant();
 
-        /// <summary>Id của danh sách có webUrl trùng URL tab (trong /sites/{id}/lists).</summary>
         public static string TimListId(string json, string listUrl)
         {
             string can = ChuanUrl(listUrl);
@@ -161,7 +144,6 @@ namespace TeamsTool.Core
                 .FirstOrDefault(l => ChuanUrl(l.GetString("webUrl")) == can)?.GetString("id");
         }
 
-        /// <summary>Id danh sách người dùng của site (User Information List, URL .../_catalogs/users) trong /lists?$select=id,webUrl,system.</summary>
         public static string TimListNguoi(string json) =>
             Mang(JsonLite.Parse(json), "value").OfType<JsonObject>()
                 .FirstOrDefault(l => (l.GetString("webUrl") ?? "").TrimEnd('/').EndsWith("/_catalogs/users", StringComparison.OrdinalIgnoreCase))?.GetString("id");
@@ -169,7 +151,6 @@ namespace TeamsTool.Core
         private static readonly string[] CotHeThong ={ "Attachments", "ContentType", "_ColorTag", "ComplianceAssetId", "Edit", "LinkTitle", "LinkTitleNoMenu", "DocIcon", "ItemChildCount", "FolderChildCount", "AppAuthor", "AppEditor" };
         private static readonly string[] LoaiCot ={ "personOrGroup", "dateTime", "choice", "lookup", "boolean", "number", "text" };
 
-        /// <summary>Cột hiển thị được của danh sách (bỏ cột ẩn và cột hệ thống chỉ đọc trừ Title).</summary>
         public static List<CotList> DocCot(string json)
         {
             var kq = new List<CotList>();
@@ -198,7 +179,6 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        /// <summary>Chữ thường, bỏ dấu tiếng Việt (đ → d) để so tên cột.</summary>
         public static string BoDau(string s)
         {
             var sb = new StringBuilder();
@@ -207,7 +187,6 @@ namespace TeamsTool.Core
             return sb.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd').Replace('Đ', 'D').ToLowerInvariant().Trim();
         }
 
-        /// <summary>Tìm cột chính theo tên hiển thị (Hạn hoàn thành, Trạng thái, ステータス, Người triển khai, Người check…).</summary>
         public static CotChinh KhopCot(List<CotList> cots)
         {
             string Tim(Func<string, bool> khop, string uuTienLoai = null) =>
@@ -223,7 +202,6 @@ namespace TeamsTool.Core
             };
         }
 
-        /// <summary>Giá trị một cột của dòng thành chữ. tenNguoi: LookupId → tên (cột người).</summary>
         public static string GiaTri(JsonObject f, CotList c, Func<string, string> tenNguoi)
         {
             object v = f.Get(c.Ten);
@@ -238,7 +216,7 @@ namespace TeamsTool.Core
                 case List<object> ds:
                     return string.Join(", ", ds.Select(x => x is JsonObject o ? o.GetString("LookupValue") ?? o.GetString("Email") : x?.ToString())
                                                .Where(x => !string.IsNullOrEmpty(x)));
-                case JsonObject o: // cột người một giá trị: {LookupId, LookupValue, Email}
+                case JsonObject o:
                     return o.GetString("LookupValue") ?? o.GetString("Email") ?? tenNguoi(o.Get("LookupId")?.ToString());
                 case bool b:
                     return b ? "Có" : "Không";
@@ -251,23 +229,13 @@ namespace TeamsTool.Core
             }
         }
 
-        /// <summary>Ngày ISO UTC của SharePoint → ngày giờ máy.</summary>
         public static DateTime? DocNgay(string s) =>
             DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime d)
                 ? d.ToLocalTime() : (DateTime?)null;
 
-        /// <summary>
-        /// Graph trả webUrl của listItem dạng .../Lists/TenList/123_.000 (đường dẫn nội bộ SharePoint, mở trình duyệt bị 404)
-        /// → đổi đuôi /123_.000 thành /DispForm.aspx?ID=123 để mở thẳng đơn trên Microsoft Lists.
-        /// </summary>
         public static string UrlMoDon(string webUrl) =>
             string.IsNullOrEmpty(webUrl) ? webUrl : Regex.Replace(webUrl, @"/(\d+)_\.000$", "/DispForm.aspx?ID=$1");
 
-        /// <summary>
-        /// Deep link mở thẳng đơn trong ứng dụng Microsoft Teams (tab Lists của kênh, không bật trình duyệt ra SharePoint):
-        /// https://teams.microsoft.com/l/entity/&lt;appId&gt;/&lt;entityId&gt;?webUrl=...&amp;label=...&amp;context={"subEntityId":"&lt;itemId&gt;","channelId":"&lt;kenhId&gt;"}.
-        /// Thiếu thông tin tab hoặc id đơn → lùi về UrlMoDon(dispFormUrl).
-        /// </summary>
         public static string UrlTeamsMoDon(TabTeams tab, string kenhId, string itemId, string dispFormUrl, string title = null)
         {
             string urlDon = UrlMoDon(dispFormUrl);
@@ -310,7 +278,6 @@ namespace TeamsTool.Core
                        + "&context=" + Uri.EscapeDataString(ctxJson);
         }
 
-        /// <summary>Một trang /items?$expand=fields → đơn.</summary>
         public static List<DonTeams> DocDon(string json, List<CotList> cots, CotChinh chinh, Func<string, string> tenNguoi)
         {
             var kq = new List<DonTeams>();
@@ -335,13 +302,10 @@ namespace TeamsTool.Core
                     Check = Gt(chinh.Check),
                     Han = chinh.Han == null ? null : DocNgay(f.GetString(chinh.Han)),
                 };
-                // TRẠNG THÁI chọn nhiều giá trị ("Đã hoàn thành, Đã nhập giá") → xong nếu có "Đã hoàn thành" / "STOP";
-                // ステータス "完了" / "キャンセル" cũng ẩn như đơn xong
                 d.DaXong = d.TrangThai.Split(',').Any(x => BoDau(x) == "da hoan thanh" || BoDau(x) == "stop")
                         || d.StatusJp.Split(',').Any(x => x.Trim() == "完了" || x.Trim() == "キャンセル");
                 foreach (CotList c in cots)
                 {
-                    // cột người: [{LookupId, LookupValue, Email}] hoặc chỉ có <tên>LookupId
                     object tho = f.Get(c.Ten) ?? (c.Loai == "personOrGroup" ? f.Get(c.Ten + "LookupId") : null);
                     if (c.SuaDuoc && tho != null) d.Tho[c.Ten] = tho;
                     string g = GiaTri(f, c, tenNguoi);
@@ -352,17 +316,12 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        /// <summary>JSON thô của một danh sách: cột, các trang người dùng (User Information List), các trang dòng.</summary>
         public sealed class ThoList
         {
             public string Cot = "";
             public List<string> Nguoi = new List<string>(), Dong = new List<string>();
         }
 
-        /// <summary>
-        /// LookupId người mà các dòng chỉ trả id (cột người không kèm LookupValue) — chỉ tra những người này,
-        /// không tải cả User Information List (~17.000 người, 18 trang).
-        /// </summary>
         public static List<string> IdNguoiCan(ThoList t)
         {
             var cotNguoi = new HashSet<string>(DocCot(t.Cot).Where(c => c.Loai == "personOrGroup").Select(c => c.Ten + "LookupId"));
@@ -378,7 +337,6 @@ namespace TeamsTool.Core
             return kq.OrderBy(x => x, StringComparer.Ordinal).ToList();
         }
 
-        /// <summary>Phân tích trọn danh sách (chạy được ở luồng nền: không đụng giao diện).</summary>
         public static List<DonTeams> DocToanBo(ThoList t)
         {
             var cots = DocCot(t.Cot);
@@ -392,7 +350,6 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        /// <summary>User Information List của site: LookupId → tên hiển thị (cột người chỉ trả LookupId).</summary>
         public static Dictionary<string, string> DocNguoi(string json)
         {
             var kq = new Dictionary<string, string>();
@@ -404,24 +361,78 @@ namespace TeamsTool.Core
             return kq;
         }
 
-        /// <summary>HTML (cột chữ nhiều dòng) → chữ thường (bỏ thẻ, giải mã &amp;, gộp khoảng trắng).</summary>
         public static string BoHtml(string html)
         {
             if (string.IsNullOrEmpty(html)) return "";
             string s = Regex.Replace(html, @"<(br|/p|/div)\s*/?>", "\n", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, "<[^>]+>", "");
-            s = WebUtility.HtmlDecode(s).Replace('\u00A0', ' '); // &nbsp; → khoảng trắng thường
+            s = WebUtility.HtmlDecode(s).Replace('\u00A0', ' ');
             s = Regex.Replace(s, @"[ \t ]+", " ");
             s = Regex.Replace(s, @"\s*\n\s*", "\n");
             return s.Trim();
         }
 
-        /// <summary>Đọc access_token / refresh_token / expires_in từ phản hồi token của Entra ID.</summary>
         public static (string Access, string Refresh, int HetSau) DocToken(string json)
         {
             var o = JsonLite.Parse(json) as JsonObject;
             int.TryParse(o?.Get("expires_in")?.ToString(), out int het);
             return (o?.GetString("access_token"), o?.GetString("refresh_token"), het);
+        }
+
+        private static readonly HashSet<string> ScopeHeThong = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "offline_access", "openid", "profile", "email",
+        };
+
+        public static string DocScopeToken(string json)
+        {
+            try { return (JsonLite.Parse(json ?? "") as JsonObject)?.GetString("scope") ?? ""; }
+            catch (Exception) { return ""; }
+        }
+
+        public static List<string> ThieuQuyen(string scopeTraVe, string scopeYeuCau)
+        {
+            var thieu = new List<string>();
+            if (string.IsNullOrWhiteSpace(scopeTraVe) || string.IsNullOrWhiteSpace(scopeYeuCau)) return thieu;
+            var daCap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in scopeTraVe.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                daCap.Add(raw);
+                int slash = raw.LastIndexOf('/');
+                if (slash >= 0 && slash < raw.Length - 1) daCap.Add(raw.Substring(slash + 1));
+            }
+            foreach (string raw in scopeYeuCau.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ScopeHeThong.Contains(raw) || raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!daCap.Contains(raw)) thieu.Add(raw);
+            }
+            return thieu;
+        }
+
+        public static string DocLoiGraph(string text, string reasonPhrase = null)
+        {
+            string kq = null;
+            try
+            {
+                if (JsonLite.Parse(text ?? "") is JsonObject o && o.Get("error") is JsonObject e)
+                {
+                    string code = (e.GetString("code") ?? "").Trim();
+                    string msg = (e.GetString("message") ?? "").Trim();
+                    string inner = ((e.Get("innerError") as JsonObject)?.GetString("message") ?? "").Trim();
+                    var parts = new List<string>();
+                    if (code.Length > 0 && (msg.Length == 0 || msg.IndexOf(code, StringComparison.OrdinalIgnoreCase) < 0))
+                        parts.Add("[" + code + "]");
+                    if (msg.Length > 0) parts.Add(msg);
+                    if (inner.Length > 0 && (msg.Length == 0 || msg.IndexOf(inner, StringComparison.OrdinalIgnoreCase) < 0))
+                        parts.Add(inner);
+                    if (parts.Count > 0) kq = string.Join(" ", parts);
+                }
+            }
+            catch (Exception) { }
+            if (string.IsNullOrWhiteSpace(kq)) kq = string.IsNullOrWhiteSpace(text) ? (reasonPhrase ?? "") : text.Trim();
+            if (kq.Length > 400) kq = kq.Substring(0, 400) + "…";
+            return kq;
         }
     }
 }

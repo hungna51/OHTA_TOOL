@@ -1,0 +1,52 @@
+[package]
+name = "ohta-teams-cad"
+version.workspace = true
+edition.workspace = true
+
+# Chỉ crate này phụ thuộc CadCraft (ADR 0012). Đổi `rev` thì chép lại khối [patch.crates-io] ở Cargo.toml gốc.
+[dependencies]
+cadcraft-doc = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-io = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-fonts = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-mcp = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+cadcraft-engine = { git = "https://github.com/storytold/cadcraft", rev = "348ab510b46c41018cad630b5aade8d279acf26e" }
+serde.workspace = true
+regex.workspace = true
+lopdf.workspace = true
+ohta-teams-core = { path = "../ohta-teams-core" }
+winreg.workspace = true
+base64.workspace = true
+urlencoding.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+# bảng giá: Postgres của web price-calc, bắt buộc TLS (nguon_gia.rs)
+tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
+postgres-native-tls = "0.5"
+native-tls = "0.2"
+unicode-normalization.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "kiem-cong-dxf"
+path = "src/bin/kiem_cong_dxf.rs"
+
+[[bin]]
+name = "so-csv-khung"
+path = "src/bin/so_csv_khung.rs"
+
+[[bin]]
+name = "so-cap"
+path = "src/bin/so_cap.rs"
+
+[[bin]]
+name = "kiem-round-trip"
+path = "src/bin/kiem_round_trip.rs"
+
+[[bin]]
+name = "ohta-cad-mcp"
+path = "src/bin/ohta_cad_mcp.rs"
+
+[[bin]]
+name = "to-mau-tapu"
+path = "src/bin/to_mau_tapu.rs"

@@ -5,7 +5,6 @@ using CsvTool.Core;
 
 namespace CsvTool.ViewModels
 {
-    /// <summary>Một dòng danh sách lỗi: bấm lần lượt để đi qua từng vị trí lỗi trên bản vẽ.</summary>
     public sealed class DongLoi : INotifyPropertyChanged
     {
         public DongTam Dong { get; }
@@ -17,13 +16,9 @@ namespace CsvTool.ViewModels
         public int SoViTri => Goc?.ViTri.Count ?? 0;
         private int _dangXem = -1;
 
-        /// <summary>Cảnh báo thiếu giá: dòng có nút Nhập giá sang tab Giá VL.</summary>
         public bool LaThieuGia { get; }
-        /// <summary>Thiếu số pitchi: dòng có ô nhập nhanh ngay trên thẻ lỗi.</summary>
         public bool LaThieuPitchi => NoiDung == PhanTichKhung.LoiThieuPitchi;
-        /// <summary>Cảnh báo về giá: không chặn tạo file A và PDF.</summary>
         public bool LaGia { get; set; }
-        /// <summary>F-name lệch dữ liệu Fname: nút Sửa theo bảng (có dòng đúng) hoặc Bổ sung (vật liệu / độ dày chưa có).</summary>
         public GoiYFname GoiY { get; set; }
         public bool CoSuaFname => GoiY?.DongMoi != null;
         public bool CoBoSung => GoiY?.BoSung == true;
@@ -35,7 +30,6 @@ namespace CsvTool.ViewModels
 
         public string NhanViTri => SoViTri == 0 ? "Xem khung" : "Vị trí " + (_dangXem < 0 ? 1 : _dangXem + 1) + "/" + SoViTri;
 
-        /// <summary>Vị trí kế tiếp (quay vòng); gọi khi SoViTri &gt; 0.</summary>
         public (double MinX, double MinY, double MaxX, double MaxY) Tiep()
         {
             _dangXem = (_dangXem + 1) % SoViTri;
@@ -46,7 +40,6 @@ namespace CsvTool.ViewModels
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
-    /// <summary>Một loại đường bẻ trên thẻ tấm. Đủ số đường và chiều dài mới được lưu.</summary>
     public sealed class DongBe : INotifyPropertyChanged
     {
         private readonly DongTam _tam;
@@ -74,10 +67,6 @@ namespace CsvTool.ViewModels
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
-    /// <summary>
-    /// Một dòng danh sách tấm: bọc TamXuat (đọc được) hoặc chỉ có lỗi. Ô sửa được gọi ngược
-    /// CsvTabViewModel.Sua — ghi bản vẽ hỏng thì giá trị cũ hiện lại (PropertyChanged).
-    /// </summary>
     public sealed class DongTam : INotifyPropertyChanged
     {
         private readonly CsvTabViewModel _vm;
@@ -92,16 +81,12 @@ namespace CsvTool.ViewModels
         }
 
         public bool CoLoi => _loi != null;
-        /// <summary>Khung chú thích: hiện để người dùng thấy nhưng không chặn Xuất CSV.</summary>
         public bool BoQua { get; set; }
-        /// <summary>Lỗi hình học của lượt quét gần nhất: giữ qua các lần sửa ô, tới khi quét lại khung này.</summary>
         public string LoiQuet { get; set; }
-        /// <summary>Lỗi ngoài hình học (F-name, dim, tên trùng, thiếu vát / pitchi) để danh sách lỗi hiện cùng lúc.</summary>
         public string LoiKhac { get; set; }
         public bool SuaDuoc => Tam != null;
         public string Loi { get => _loi; set { _loi = value; Bao(nameof(Loi)); Bao(nameof(CoLoi)); } }
 
-        // F-name → SuaFname
         public string N { get => Tam?.N ?? PhanTichKhung.TenKhung(Khung) ?? "(chưa có tên)"; set => SuaF('N', value, v => Tam.N = v); }
         public string Q { get => Tam?.Q; set => SuaF('Q', value, v => Tam.Q = v); }
         public string M { get => Tam?.M; set => SuaF('M', value, v => Tam.M = v); }
@@ -114,7 +99,7 @@ namespace CsvTool.ViewModels
                 string v = PhanTichKhung.ChuanDoDay(value);
                 if (v == null) _vm.BaoLoi("\"" + value + "\" không phải độ dày hợp lệ.");
                 else SuaF('T', v, x => Tam.T = x);
-                Bao(nameof(T));   // gõ 6 khi đang là 6.0 cũng phải hiện lại 6.0
+                Bao(nameof(T));
             }
         }
 
@@ -123,7 +108,6 @@ namespace CsvTool.ViewModels
         public string LoNho => Tam?.Tt.LoNho.ToString();
         public string LoLon => Tam?.Tt.LoLon.ToString();
 
-        // ── Đường bẻ: mỗi loại 1 dòng, tối đa 8 loại vì data CSV có 8 cặp cột ──
         private const int ToiDaBe = 8;
         public ObservableCollection<DongBe> Be { get; } = new ObservableCollection<DongBe>();
 
@@ -159,10 +143,8 @@ namespace CsvTool.ViewModels
             if (Tam.Tt.DuongBe != moi) DungBe();
         }
 
-        // ── Tiền vật liệu 1 tấm: hiện số đang tính, gõ số khác thì giá = số đó + cắt + gia công ──
         public bool LaVlTay => Tam != null && !string.IsNullOrWhiteSpace(Tam.Tt.TienVatLieu);
         public bool ChoSuaTienVl => Tam != null;
-        /// <summary>Dòng nhắc dưới thẻ: giá của tấm này có số do người dùng tự nhập.</summary>
         public string GhiChuGia => LaGiaTay ? (LaVlTay ? "Giá tấm sửa tay. Giá VL nhập tay không được tính." : "Giá tấm sửa tay.")
             : LaVlTay ? "Giá VL nhập tay." : null;
         public bool CoGhiChuGia => GhiChuGia != null;
@@ -179,7 +161,7 @@ namespace CsvTool.ViewModels
             {
                 if (!ChoSuaTienVl) return;
                 string v = (value ?? "").Trim();
-                if (v == TienVl) return;   // Tab qua ô không được biến số đang tính thành số nhập tay
+                if (v == TienVl) return;
                 double d = 0;
                 if (v != "" && (!TinhGia.SoTien(v, out d) || d < 0)) { _vm.BaoLoi("Giá VL phải là số từ 0 trở lên."); Bao(null); return; }
                 string moi = v == "" ? "" : d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), cu = Tam.Tt.TienVatLieu ?? "";
@@ -191,14 +173,12 @@ namespace CsvTool.ViewModels
             }
         }
 
-        // ── Chế độ tính riêng từng tấm ──
         public string[] DsCheDo => CsvTabViewModel.DsCheDoTinh;
         public int CheDoChon
         {
             get => int.TryParse(Tam?.Tt.CheDoTinh, out int m) && m >= 0 && m <= 2 ? m : 0;
             set
             {
-                // ComboBox đẩy -1 khi thẻ bị dựng lại: không được coi là người dùng chọn
                 if (Tam == null || value < 0 || value == CheDoChon || BiKhoa()) return;
                 GiaTam g = _vm.GiaCua(Tam.N);
                 if (g == null) { _vm.BaoLoi("Chưa đọc được dữ liệu giá của đơn, quét lại."); Bao(null); return; }
@@ -226,8 +206,6 @@ namespace CsvTool.ViewModels
             }
         }
 
-        // ── Tính giá ──
-        /// <summary>Lý do chưa tính được giá; hiện ở danh sách cảnh báo, không chặn Xuất CSV.</summary>
         public string CanhBaoGia { get; set; }
         public bool LaGiaTay => Tam != null && !string.IsNullOrEmpty(Tam.Tt.GiaBaoGia) && Tam.Tt.GiaTay;
         public string NhanGia => LaGiaTay ? "Giá sửa tay" : "Giá tiền";
@@ -235,14 +213,12 @@ namespace CsvTool.ViewModels
         public string LoaiPitchi
         {
             get => Tam == null ? null : CsvXuat.LoaiPitchiCua(Tam.Tt.LoaiGiaCong);
-            // ComboBox đẩy null khi thẻ bị dựng lại: không được coi là người dùng chọn. Loại pitchi ghi vào mã m(...)
             set { if (Tam != null && value != null && value != LoaiPitchi) LoaiGiaCong = CsvXuat.DatLoaiPitchi(Tam.Tt.LoaiGiaCong, value); }
         }
         public string[] DsLoaiCuon => TinhGia.DsLoaiCuon;
         public string LoaiCuonGia
         {
             get => Tam == null ? null : TinhGia.DsLoaiCuon[int.Parse(CsvXuat.LoaiCuon(Tam.Tt.LoaiGiaCong))];
-            // chọn tay = sửa r1 / r2 trong mã gia công; sửa mã gia công thì ô này đổi theo
             set { if (Tam != null && value != null && value != LoaiCuonGia) LoaiGiaCong = CsvXuat.DatCuon(Tam.Tt.LoaiGiaCong, value); }
         }
 
@@ -250,7 +226,6 @@ namespace CsvTool.ViewModels
 
         public string MaMage => Tam == null ? "" : CsvXuat.MaMage(Tam.Tt.LoaiGiaCong);
 
-        // thông tin tấm → data CSV (không còn text trên bản vẽ)
         public string Tappu
         {
             get => Tam?.Tt.Tappu.ToString();
@@ -282,7 +257,7 @@ namespace CsvTool.ViewModels
                 if (truong == 'N') _vm.DoiTenGia(tenCu, giaTri);
                 _vm.TinhLaiNeuCo();
                 _vm.DanhGiaLai();
-                if (_vm.LuuData()) _vm.SauThayDoi();   // hỏng thì đã báo; bản vẽ đúng, CSV đồng bộ lại ở lần quét sau
+                if (_vm.LuuData()) _vm.SauThayDoi();
             }
             Bao(truong.ToString());
         }
@@ -292,7 +267,7 @@ namespace CsvTool.ViewModels
             if (Tam == null) return;
             if (!int.TryParse((giaTri ?? "").Trim(), out int so) || so < 0) _vm.BaoLoi("\"" + giaTri + "\" không phải số nguyên ≥ 0.");
             else if (so != cu && !BiKhoa()) Luu(() => gan(so), () => gan(cu.Value));
-            Bao(null);   // trả mọi ô về giá trị đang có
+            Bao(null);
         }
 
         private void SuaChu(string giaTri, string cu, System.Action<string> gan)
@@ -303,7 +278,6 @@ namespace CsvTool.ViewModels
             Bao(null);
         }
 
-        /// <summary>Đổi trong bộ nhớ → ghi data CSV; ghi hỏng (Excel đang mở) thì trả giá trị cũ.</summary>
         private void Luu(System.Action doi, System.Action hoan)
         {
             doi();
@@ -312,7 +286,6 @@ namespace CsvTool.ViewModels
             else { hoan(); _vm.TinhLaiNeuCo(); }
         }
 
-        /// <summary>File đang mở: bỏ thay đổi, trả ô về giá trị cũ sau khi binding xong (ComboBox không nhận nếu trả ngay).</summary>
         private bool BiKhoa()
         {
             if (_vm.ChoPhepSua()) return false;

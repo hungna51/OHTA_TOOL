@@ -58,7 +58,7 @@ namespace CsvTool.Tests
                  "ABC-01,SPCC,1.6,300,200,2,4,1,2,0,0,0,\"m, t\",150,2,150,1,80,0,0,0,0,0,0,0,0,0,0,0,0,0,,,0");
             Kiem("TieuDe34 du 34 cot", CsvXuat.TieuDe34.Split(',').Length, 34);
             var nhieuBe = abc.Tt.DuongBe; abc.Tt.DuongBe = Enumerable.Range(1, 9).Select(i => (i * 10, 1)).ToList();
-            Kiem("Dong34 qua 8 duong be -> 34 cot", CsvXuat.Dong34(abc).Split(',').Length, 35); // +1 vì "m, t" có dấu phẩy trong nháy
+            Kiem("Dong34 qua 8 duong be -> 34 cot", CsvXuat.Dong34(abc).Split(',').Length, 35);
             abc.Tt.DuongBe = nhieuBe;
 
             var ds = new[] { Tam("A-10", 30, 5), Tam("A-2", 10, 50), Tam("A-1", 20, 20) };

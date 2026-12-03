@@ -5,13 +5,10 @@ using System.Linq;
 
 namespace CsvTool.Core
 {
-    /// <summary>TEXT/MTEXT thô nằm trọn trong khung. NoiDung = chuỗi thô (MText.Contents / DXF 3+1).</summary>
     public sealed class TextTho { public string Lop, NoiDung; public bool LaMtext; }
 
-    /// <summary>DIMENSION thô: Co70 = mã DXF 70 (32/160 = dim thẳng, 33/161 = dim Aligned, 3/35/163 = dim phi), DoDai = mã 42, DX / DY = hướng 2 điểm gióng (mã 13 → 14).</summary>
     public sealed class DimTho { public string Lop; public int Co70; public double DoDai; public int Dimdec; public double DX, DY; }
 
-    /// <summary>Một khung tấm cùng mọi TEXT/MTEXT/DIMENSION nằm trọn trong nó (theo thứ tự CAD trả về).</summary>
     public sealed class KhungTho
     {
         public double MinX, MinY, MaxX, MaxY;
@@ -20,16 +17,14 @@ namespace CsvTool.Core
         public List<DimTho> Dim = new List<DimTho>();
     }
 
-    /// <summary>Một tấm đã đọc đủ dữ liệu để ghi CSV.</summary>
     public sealed class TamXuat
     {
         public string N, M, T, Q, X, Y;
         public ThongTinTam Tt;
-        public double DiemX, DiemY;   // pointss của lisp: (MinX, MaxY) — dùng để sắp xếp
+        public double DiemX, DiemY;
         public long HandleKhung;
     }
 
-    /// <summary>Một lỗi (chặn xuất) hoặc cảnh báo của lượt quét, kèm các vị trí trên bản vẽ (WCS).</summary>
     public sealed class LoiQuet
     {
         public long Handle;
@@ -38,7 +33,6 @@ namespace CsvTool.Core
         public List<(double MinX, double MinY, double MaxX, double MaxY)> ViTri = new List<(double, double, double, double)>();
     }
 
-    /// <summary>Chép đúng hành vi CSV--analyze-one-frame (EXPORT, không chạy hình học).</summary>
     public static class PhanTichKhung
     {
         public const string LopFname = "2-F-NAME";
@@ -49,11 +43,6 @@ namespace CsvTool.Core
 
         public const string LoiChuaCoThongTin = "Chưa có thông tin tấm. Bấm Quét.";
 
-        /// <summary>
-        /// Luồng quét của tab: F-name + dim lấy từ bản vẽ; thông tin tấm theo thứ tự: kết quả vừa quét
-        /// (theo handle khung) → data CSV (theo tên N).
-        /// Thiếu vát / pitchi → tấm vẫn có (sửa được) kèm cảnh báo trong Loi.
-        /// </summary>
         public static (TamXuat Tam, string Loi) Ghep(KhungTho k, string lopDim, int dimzin,
                                                      IReadOnlyDictionary<string, ThongTinTam> cu,
                                                      IReadOnlyDictionary<long, ThongTinTam> quet)
@@ -67,10 +56,6 @@ namespace CsvTool.Core
             return (tam, KiemTra(tam.Tt));
         }
 
-        /// <summary>
-        /// Quét lại: bẻ, cuộn, Tapu, Sara lấy hoàn toàn theo bản vẽ (người dùng không phải nhớ số nào là sửa tay).
-        /// Chỉ giữ số không đo được từ hình: pitchi (cả loại pitchi), vát, giá, cờ giá tay, tiền vật liệu.
-        /// </summary>
         private static ThongTinTam GiuGiaTriNhapTay(ThongTinTam moi, ThongTinTam cu)
         {
             if (cu == null) return moi;
@@ -88,13 +73,11 @@ namespace CsvTool.Core
         private static void ThemLoai(ThongTinTam tt, string loai) =>
             tt.LoaiGiaCong = string.IsNullOrEmpty(tt.LoaiGiaCong) ? loai : tt.LoaiGiaCong + ", " + loai;
 
-        /// <summary>Góc và denta của các dòng V= trong F-name, để trừ độ dãn khi mặt cắt cuộn có chân bẻ.</summary>
         public static List<(double Goc, double Denta)> BeTuFname(IEnumerable<string> dong) =>
             dong.Select(x => KiemTraFname.DocV(x, out _, out double denta, out string goc) &&
                              double.TryParse(goc, NumberStyles.Float, CultureInfo.InvariantCulture, out double g) ? (g, denta) : (-1.0, 0.0))
                 .Where(x => x.Item1 > 0).ToList();
 
-        /// <summary>Tấm vừa quét chưa có r1 / r2: thêm nếu trong khung có mặt cắt cuộn khớp kích thước tấm.</summary>
         public static void ThemCuonTuHinh(TamXuat t, IReadOnlyList<CungHinh> cung, IReadOnlyList<NetBe> doan = null, IReadOnlyList<(double Goc, double Denta)> be = null)
         {
             if (CsvXuat.LoaiCuon(t.Tt.LoaiGiaCong) != "0") return;
@@ -105,38 +88,25 @@ namespace CsvTool.Core
             if (r != null) ThemLoai(t.Tt, r);
         }
 
-        /// <summary>Tên N để hiện ở danh sách lỗi, kể cả khi F-name chưa đủ trường; không có → null.</summary>
         public static string TenKhung(KhungTho k) =>
             DongFname(k).Where(d => d.StartsWith("N=") && d.Length > 2).Select(d => d.Substring(2)).FirstOrDefault();
 
-        /// <summary>Mọi dòng F-name của khung (MTEXT tách theo dòng, đã bỏ mã định dạng).</summary>
         public static List<string> DongFname(KhungTho k) =>
             k.Text.Where(t => CungLop(t.Lop, LopFname))
                   .SelectMany(t => t.LaMtext ? ThongTinTamParser.TachDong(t.NoiDung, true) : new List<string> { t.NoiDung ?? "" }).ToList();
 
-        /// <summary>Khung có text trên layer F-name (khung chú thích không có → không phải tấm).</summary>
         public static bool CoFname(KhungTho k) => k.Text.Any(t => CungLop(t.Lop, LopFname));
 
         public const string LoiKhungChuThich = "Bỏ qua: khung chú thích, không tính vào CSV.";
 
-        /// <summary>
-        /// Khung chú thích của bản vẽ mẫu: có từ 2 dòng "N=" trên layer F-name (một tấm chỉ có 1 F-name).
-        /// Tab vẫn hiện nó (để không lặng lẽ bỏ sót) nhưng không chặn Xuất CSV.
-        /// </summary>
         public static bool LaKhungChuThich(KhungTho k) => SoDongN(k) >= 2;
 
-        /// <summary>Số dòng "N=" trên layer F-name; chỉ khung có đúng 1 dòng mới được phân tích hình học.</summary>
         public static int SoDongN(KhungTho k) =>
             k.Text.Where(t => CungLop(t.Lop, LopFname))
                   .Sum(t => t.LaMtext
                       ? ThongTinTamParser.TachDong(t.NoiDung, true).Count(d => d.StartsWith("N="))
                       : (t.NoiDung ?? "").StartsWith("N=") ? 1 : 0);
 
-        /// <summary>
-        /// Số dòng F-name của 1 tấm: N, M, T, Q, Z mỗi trường đúng 1 dòng, các dòng còn lại phải là dòng F-name hợp lệ
-        /// theo tab Fname (V=, V1..3=, U=, シマ目…, 裏から見た図, 内R…, …発押し). Đúng → null, sai → lời báo.
-        /// khongCanZ(M): vật liệu có trong danh sách M–Z nhưng không có Z → được thiếu dòng Z=.
-        /// </summary>
         public static string KiemTraDongFname(IEnumerable<string> dong, Func<string, bool> khongCanZ = null)
         {
             var ds = dong.Select(x => (x ?? "").Trim()).Where(x => x != "").ToList();
@@ -156,10 +126,6 @@ namespace CsvTool.Core
             return "F-name có " + ds.Count + " dòng" + (la.Count > 0 ? ", cần " + can : "") + ": " + string.Join(", ", loi) + ". Xoá chữ thừa trên layer " + LopFname + " trong khung.";
         }
 
-        /// <summary>
-        /// So các dòng F-name trong file A với F-name trên bản vẽ S (không kể thứ tự, %%d = °, \U+ giải mã).
-        /// Khớp → null, lệch → "thiếu ..., thừa ...".
-        /// </summary>
         public static string SoDongFname(IEnumerable<string> mongDoi, IEnumerable<string> thucTe)
         {
             string Chuan(string x) => ThongTinTamParser.ChuanHoa((x ?? "").Replace("%%d", "°").Replace("%%D", "°")).Trim();
@@ -172,13 +138,11 @@ namespace CsvTool.Core
             return string.Join(", ", new[] { thieu.Count > 0 ? "thiếu \"" + string.Join("\", \"", thieu) + "\"" : null, thua.Count > 0 ? "thừa \"" + string.Join("\", \"", thua) + "\"" : null }.Where(x => x != null)) + ".";
         }
 
-        /// <summary>Tấm gia công (in PDF trước): có bẻ, pitchi, vát, Tapu, Sara hoặc cuộn. Chỉ có lỗ thì không tính.</summary>
         public static bool LaTamGiaCong(ThongTinTam t) =>
             t.DuongBe.Count > 0 || t.PitchiSoLan > 0 || t.Vat > 0 || t.Tappu > 0 || t.Sara > 0 || CsvXuat.LoaiCuon(t.LoaiGiaCong) != "0";
 
         public const string LoiThieuPitchi = "Có gia công pitchi, chưa nhập số lần hoặc chiều dài.";
 
-        /// <summary>Đưa ds về đúng thứ tự của moi mà giữ phần tử còn lại, để ô đang nhập trên giao diện không bị dựng lại.</summary>
         public static void DongBoDs<T>(System.Collections.ObjectModel.ObservableCollection<T> ds, IList<T> moi) where T : class
         {
             for (int i = ds.Count - 1; i >= 0; i--) if (!moi.Contains(ds[i])) ds.RemoveAt(i);
@@ -190,10 +154,8 @@ namespace CsvTool.Core
             }
         }
 
-        /// <summary>Có gia công k mà chưa có vát / m(pitchi) mà thiếu số lần hoặc chiều dài → lời cảnh báo.</summary>
         public static string KiemTra(ThongTinTam tt)
         {
-            // so từng mã: m(kakumaru) có chữ k nhưng không phải vát
             if (CsvXuat.TachMa(tt.LoaiGiaCong).Any(x => x.Equals("k", StringComparison.OrdinalIgnoreCase)) && tt.Vat <= 0)
                 return "Có gia công vát (k), chưa nhập chiều dài vát.";
             if (CsvXuat.CoPitchi(tt.LoaiGiaCong) && (tt.PitchiSoLan <= 0 || tt.PitchiDai <= 0))
@@ -201,11 +163,9 @@ namespace CsvTool.Core
             return null;
         }
 
-        /// <summary>Như lisp trước khi ghi CSV: m(pitchi) → m, bỏ loại trùng (chỉ còn để so với CSV lisp cũ trong test).</summary>
         public static string ChuanHoaGiaCong(string gc) =>
             string.Join(", ", (gc ?? "").Replace("m(pitchi)", "m").Split(new[] { ", " }, StringSplitOptions.None).Distinct()).Trim(' ');
 
-        /// <summary>F-name (N, M, T, Q) + dim tổng (X ≥ Y) của khung; Tt để trống.</summary>
         public static (TamXuat Tam, string Loi) DocFnameDim(KhungTho k, string lopDim, int dimzin)
         {
             var fnMtext = k.Text.Where(t => CungLop(t.Lop, LopFname) && t.LaMtext).ToList();
@@ -217,7 +177,6 @@ namespace CsvTool.Core
             if (fnMtext.Count > 0)
             {
                 if (fnMtext.Count > 1) return (null, "Khung có nhiều hơn 1 F-name.");
-                // làm phẳng trước: đổi font giữa dòng ("M=SUS30}{\f...;4 No.1") không được lọt vào tên vật liệu
                 string c = ThongTinTamParser.BoBocMtext(ThongTinTamParser.MtextPhang(fnMtext[0].NoiDung ?? ""));
                 if (!new[] { "N=", "M=", "Q=", "T=", "Z=" }.Any(c.Contains)) return (null, LoiKhongFname);
                 if (c.Contains("\r")) c = c.Replace("\r", ",").Replace("\n", "").Replace("\\P", "");
@@ -227,12 +186,12 @@ namespace CsvTool.Core
                 n = ExportA2b(c, "N=", ","); m = ExportA2b(c, "M=", ",");
                 t = ExportA2b(c, "T=", ","); q = ExportA2b(c, "Q=", ",");
             }
-            else if (fnText.Count >= 4)   // lisp bỏ qua cả vòng khi dưới 4 TEXT
+            else if (fnText.Count >= 4)
             {
                 foreach (var x in fnText)
                 {
                     string s = x.NoiDung ?? "";
-                    if (s.StartsWith("N=")) n = s.TrimStart('N', '=');   // vl-string-left-trim cắt theo tập ký tự
+                    if (s.StartsWith("N=")) n = s.TrimStart('N', '=');
                     if (s.StartsWith("M=")) m = s.TrimStart('M', '=');
                     if (s.StartsWith("T=")) t = s.TrimStart('T', '=');
                     if (s.StartsWith("Q=")) q = s.TrimStart('Q', '=');
@@ -242,10 +201,9 @@ namespace CsvTool.Core
             if (n == "" || m == "" || t == "" || q == "") return (null, "F-name có trường bị trống.");
 
             var thang = k.Dim.Where(d => CungLop(d.Lop, lopDim) && (d.Co70 == 32 || d.Co70 == 160)).ToList();
-            if (thang.Count == 0)   // bản vẽ chỉ dùng dim Aligned: đúng 2 cái mới là X, Y, để không lấn nhánh dim phi
+            if (thang.Count == 0)
             {
                 var canh = k.Dim.Where(d => CungLop(d.Lop, lopDim) && (d.Co70 == 33 || d.Co70 == 161)).ToList();
-                // Aligned đo theo đường nối 2 điểm, nên chỉ là X, Y khi 1 cái nằm ngang và 1 cái thẳng đứng (lệch tối đa ~0.1°)
                 bool ngang(DimTho d) => Math.Abs(d.DY) <= 0.002 * Math.Abs(d.DX);
                 bool dung(DimTho d) => Math.Abs(d.DX) <= 0.002 * Math.Abs(d.DY);
                 if (canh.Count == 2 && canh.Any(ngang) && canh.Any(dung)) thang = canh;
@@ -274,9 +232,6 @@ namespace CsvTool.Core
             }, null);
         }
 
-        /// <summary>
-        /// rtos mode 2 với soLe chữ số; bit 8 của DIMZIN bỏ số 0 cuối, bit 4 bỏ số 0 đầu (rtos chịu ảnh hưởng DIMZIN).
-        /// </summary>
         public static string Rtos(double v, int soLe, int dimzin)
         {
             if (soLe < 0) soLe = 0;
@@ -290,7 +245,6 @@ namespace CsvTool.Core
             return s;
         }
 
-        /// <summary>export-string-a2b: chuỗi giữa lần gặp đầu của a và lần gặp b kế tiếp (tìm b từ sau ký tự đầu của a).</summary>
         public static string ExportA2b(string str, string a, string b)
         {
             int i = a == "" ? 0 : str.IndexOf(a, StringComparison.Ordinal);
@@ -301,7 +255,6 @@ namespace CsvTool.Core
             return str.Substring(batDau, j - batDau);
         }
 
-        /// <summary>Độ dày người dùng gõ → ít nhất 1 số lẻ (6 → 6.0, 3,2 → 3.2), không làm tròn số lẻ có sẵn (1.25). Sai → null.</summary>
         public static string ChuanDoDay(string s)
         {
             s = (s ?? "").Trim().Replace(',', '.');
@@ -309,14 +262,9 @@ namespace CsvTool.Core
                 ? d.ToString("0.0#####", CultureInfo.InvariantCulture) : null;
         }
 
-        /// <summary>
-        /// Thay giá trị trường F-name (N/M/T/Q) trong nội dung thô của 1 TEXT/MTEXT; trường không có
-        /// trong text này → null. MTEXT giữ nguyên khối định dạng "{\...;" đầu và "}" cuối.
-        /// </summary>
         public static string ThayTruongFname(string noiDung, bool laMtext, char truong, string giaTri) =>
             ThayDongFname(noiDung, laMtext, d => d.StartsWith(truong + "=", StringComparison.Ordinal), truong + "=" + giaTri);
 
-        /// <summary>Thay dòng đầu tiên thoả khop bằng dongMoi; không có dòng nào → null. MTEXT giữ khối định dạng đầu / cuối.</summary>
         public static string ThayDongFname(string noiDung, bool laMtext, Func<string, bool> khop, string dongMoi)
         {
             noiDung = noiDung ?? "";

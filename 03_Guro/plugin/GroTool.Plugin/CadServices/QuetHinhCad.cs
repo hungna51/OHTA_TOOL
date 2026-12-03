@@ -15,11 +15,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 172 (GĐ 5a): phần CAD của quét hình — đọc nét 0-KAKOU ở Model Space (thay
-    /// <c>ssget "X"</c> + <c>gro--bbox</c>), gọi <see cref="QuetHinh.Gom"/>, trả kết quả cho lisp
-    /// đúng cấu trúc <c>gro--quet-hinh-primitives</c>: <c>((id (ename...) (x1 y1 x2 y2) (cx cy)) ...)</c>.
-    /// </summary>
     public static class QuetHinhCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -28,11 +23,6 @@ namespace ZwCadPlugin.CadServices
             e is Line || e is Arc || e is Circle || e is Ellipse || e is Spline ||
             e is Polyline || e is Polyline2d || e is Polyline3d;
 
-        /// <summary>
-        /// Đọc nét 0-KAKOU (Model Space) theo THỨ TỰ CSDL. Lisp: ssget "X" của ZWCAD trả NGƯỢC CSDL,
-        /// rồi cons đảo lại -> lisp duyệt XUÔI CSDL. Đã chốt bằng so A/B thật (mục 172): đảo thứ tự
-        /// thì id các hình cùng diện tích lệch lisp.
-        /// </summary>
         public static List<(ObjectId id, Hop bb)> DocNet(Database db)
         {
             var ds = new List<(ObjectId, Hop)>();
@@ -51,18 +41,13 @@ namespace ZwCadPlugin.CadServices
                         Extents3d x = e.GeometricExtents;
                         ds.Add((id, new Hop(x.MinPoint.X, x.MinPoint.Y, x.MaxPoint.X, x.MaxPoint.Y)));
                     }
-                    catch { /* lisp: gro--bbox nil -> bo qua */ }
+                    catch {  }
                 }
                 tr.Commit();
             }
             return ds;
         }
 
-        /// <summary>
-        /// Chạy cả bước. duLieu: "K|x1,y1,x2,y2" (khung phạm vi), "P|x,y" (điểm chèn ghi chú).
-        /// cheDo "ab": ghi bản ghi so sánh vào phiên ("ab_quethinh"). Trả ResultBuffer cho lisp:
-        /// (hinh loi-khung) hoặc chuỗi "KHONG_KAKOU" khi 0-KAKOU không có nét nào.
-        /// </summary>
         public static object Chay(Document doc, string cheDo, IList<string> duLieu)
         {
             var kBoxes = new List<Hop>();
@@ -84,7 +69,6 @@ namespace ZwCadPlugin.CadServices
             var dauVao = nets.Select((t, i) => new NetKakou(i, t.bb)).ToList();
             QuetHinh.KetQua kq = QuetHinh.Gom(dauVao, kBoxes, diem);
 
-            // dump de phat lai ngoai CAD
             var d = new DumpBuoc("quethinh");
             foreach (Hop k in kBoxes) d.Dong("K", So(k.X1), So(k.Y1), So(k.X2), So(k.Y2));
             foreach (Diem p in diem) d.Dong("P", So(p.X), So(p.Y));
@@ -99,7 +83,6 @@ namespace ZwCadPlugin.CadServices
                 p.Dat<object>("absai_quethinh", 0.01);
             }
 
-            // ResultBuffer: (hinh loi-khung)
             var rb = new ResultBuffer();
             rb.Add(new TypedValue((int)LispDataType.ListBegin));
             foreach (HinhPrim h in kq.Hinh)
@@ -112,7 +95,6 @@ namespace ZwCadPlugin.CadServices
                 rb.Add(new TypedValue((int)LispDataType.ListEnd));
             }
             rb.Add(new TypedValue((int)LispDataType.ListEnd));
-            // loi-khung: ((ename...) (x1 y1 x2 y2) dien-tich) - dung dang shape so bo cua lisp
             rb.Add(new TypedValue((int)LispDataType.ListBegin));
             foreach (HinhPrim h in kq.LoiKhung)
             {
@@ -126,7 +108,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        /// <summary>Bản ghi so A/B: khoá = handle NHỎ NHẤT (so chuỗi thứ tự mã) của hình.</summary>
         public static List<SoSanh.BanGhi> BanGhi(IEnumerable<HinhPrim> hinh, List<(ObjectId id, Hop bb)> nets)
         {
             var ds = new List<SoSanh.BanGhi>();

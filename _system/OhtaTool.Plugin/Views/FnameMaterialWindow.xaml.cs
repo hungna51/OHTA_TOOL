@@ -14,10 +14,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Cửa sổ thêm vật liệu mới / bổ sung độ dày (tab catalog) và bổ sung T thực theo độ dày (tab tam, khoá loại + T,
-    /// kèm người xác nhận + ghi chú + 1–3 ảnh), gửi ngược lên Google Sheet. Mỗi T thực là 1 yêu cầu duyệt riêng.
-    /// </summary>
     public partial class FnameMaterialWindow : Window
     {
         public delegate Task<(bool ok, string message)> SubmitHandler(string m, string loai, string z, List<string> thicknesses);
@@ -27,7 +23,6 @@ namespace OhtaTool.Plugin.Views
         private readonly SubmitHandler _submit;
         private readonly SubmitTamHandler _submitTam;
 
-        // Ô nhập T thực đang hiện, theo độ dày (giữ chữ đã gõ khi danh sách T được dựng lại)
         private readonly Dictionary<string, TextBox> _tamInputs = new Dictionary<string, TextBox>();
         private readonly Dictionary<string, string> _tamTyped = new Dictionary<string, string>();
 
@@ -84,7 +79,6 @@ namespace OhtaTool.Plugin.Views
             CmbZ.Text = zText;
         }
 
-        /// <summary>Mác có sẵn: điền Loai / Z hiện tại và cho xem độ dày đang có.</summary>
         private void OnMTextChanged()
         {
             string m = (CmbM.Text ?? string.Empty).Trim();
@@ -111,9 +105,7 @@ namespace OhtaTool.Plugin.Views
             RebuildTamRows();
         }
 
-        // ---------- T thực theo độ dày ----------
 
-        /// <summary>Loại dùng cho bảng tam: Loai của form, cộng "SIMA" khi tên mác có 縞板 / SIMA.</summary>
         private string TamLoai()
         {
             string loai = (CmbLoai.Text ?? string.Empty).Trim();
@@ -124,7 +116,6 @@ namespace OhtaTool.Plugin.Views
             return sima && TraVThuData.NormalizeLoai(loai).IndexOf("SIMA", StringComparison.Ordinal) < 0 ? loai + " SIMA" : loai;
         }
 
-        /// <summary>Độ dày đang xét: chỉ các T người dùng gõ trong ô Độ dày (bỏ trùng, xếp tăng dần) — không liệt kê cả mác cho đỡ rối.</summary>
         private List<string> CurrentThicknesses()
         {
             var list = new List<string>();
@@ -211,7 +202,6 @@ namespace OhtaTool.Plugin.Views
 
         private static readonly Brush Hint = (Brush)new BrushConverter().ConvertFrom("#64748B");
 
-        /// <summary>Các T thực đang được nhập (độ dày, chuỗi đã gõ).</summary>
         private List<KeyValuePair<string, string>> TamEntries() =>
             _tamInputs.Where(kv => kv.Value.Text.Trim().Length > 0)
                 .Select(kv => new KeyValuePair<string, string>(kv.Key, kv.Value.Text.Trim())).ToList();
@@ -221,7 +211,6 @@ namespace OhtaTool.Plugin.Views
             PanelEvidence.Visibility = TamEntries().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // ---------- Gửi ----------
 
         private async void OnSubmitClick(object sender, RoutedEventArgs e)
         {
@@ -232,7 +221,6 @@ namespace OhtaTool.Plugin.Views
             if (m.Length == 0) { ShowStatus("Chưa nhập tên vật liệu M=.", false); CmbM.Focus(); return; }
             if (loai.Length == 0) { ShowStatus("Chưa nhập loại vật liệu.", false); CmbLoai.Focus(); return; }
 
-            // Phần catalog: ô Độ dày trống thì không gửi; mác đã có đủ (cùng Loai / Z) thì cũng không gửi
             List<string> ts = new List<string>();
             bool catalogNeeded = false;
             if ((TxtT.Text ?? string.Empty).Trim().Length > 0)
@@ -249,7 +237,6 @@ namespace OhtaTool.Plugin.Views
                 catalogNeeded = spec == null || !(sameLoai && sameZ && ts.All(t => FnameCatalogData.ContainsThickness(spec.Thicknesses, t)));
             }
 
-            // Phần T thực: số hợp lệ + bằng chứng đủ
             var tamEntries = TamEntries();
             foreach (var kv in tamEntries)
                 if (!(TraVThuData.ParseNumber(kv.Value) > 0))
@@ -309,7 +296,7 @@ namespace OhtaTool.Plugin.Views
                     allOk &= ok;
                     lines.Add((ok ? "✔ " : "✕ ") + message);
                     if (ok)
-                        _tamTyped.Remove(kv.Key);   // gửi được -> dòng chuyển sang "bổ sung · chờ duyệt"
+                        _tamTyped.Remove(kv.Key);
                 }
                 if (allOk && tamEntries.Count > 0)
                 {
@@ -319,7 +306,7 @@ namespace OhtaTool.Plugin.Views
                 FillOptions(null);
                 OnMTextChanged();
             }
-            catch (Exception ex) // async void: lỗi lọt ra ngoài sẽ làm sập CAD
+            catch (Exception ex)
             {
                 lines.Add("Lỗi: " + ex.GetBaseException().Message);
                 ShowStatus(string.Join("\n", lines), false);

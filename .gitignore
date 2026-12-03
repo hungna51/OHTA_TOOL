@@ -1,6 +1,7 @@
-# Ket qua build .NET (tao lai bang build_ohta.ps1)
+# Ket qua build .NET / Rust (tao lai bang build_ohta.ps1 / build_rust.ps1)
 bin/
 obj/
+target/
 *.pdb
 OHTATOOL.old_*
 
@@ -30,6 +31,8 @@ module.json.bak
 05_AI/log/
 # Tab Teams: Tenant/Client ID gui rieng tung may (ADR 0008)
 06_Teams/data/teams.json
+# Bang nguoi phu trach (ten that cua nguoi, repo PUBLIC) - dong bo qua OneDrive
+06_Teams/data/nguoi_phu_trach.json
 
 # Ban sao luu du lieu Sheet truoc khi chuyen doi
 _backup/
@@ -42,3 +45,6 @@ _apps/OhtaTeams/data/quy_chuan/
 
 # Python tu sinh khi chay thu vien ve DXF (phong 4)
 __pycache__/
+
+# bin/ ở trên là thư mục thành phẩm; src/bin/ của Cargo là mã nguồn (điểm vào exe) phải được commit
+!**/src/bin/

@@ -15,19 +15,8 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Quét bản vẽ ra danh sách tấm cho palette DST.
-    ///
-    /// MỖI DÒNG LÀ MỘT TEXT BANGO, không phải một khung: một khung Khung_IN có thể chứa
-    /// nhiều tấm (cặp 本図/逆図 của cùng một ghi chú) — bản cũ (cả lisp lẫn C#) chỉ lấy số
-    /// đầu tiên trong khung nên mất tấm. Mã khắc và F-name được ghép vào bango theo ĐOẠN SỐ
-    /// CUỐI ("I-1-3", "N=xxx-1-3" -> 3) và theo vị trí, đúng như lệnh GRO đặt chúng.
-    ///
-    /// Duyệt thẳng Model Space — không phụ thuộc tầm nhìn (mục 58).
-    /// </summary>
     public static class CadDrawingScanner
     {
-        /// <summary>Layer khung tấm — người dùng đặt trong ⚙ Cài đặt GURO (mục 194).</summary>
         private static string LayerKhung => GroRegistry.LayerKhungTam();
         private const string LayerCoDon = "CANH_BAO_CO_DON";
         private const string LayerBango = "0";
@@ -38,7 +27,6 @@ namespace ZwCadPlugin.CadServices
         private const string AppNameGroMetadata = "GRO_METADATA";
         private const string AppNameGroChupCopy = "GRO_CHUP_COPY";
 
-        /// <summary>Số khung Khung_IN không có tấm nào ở lần quét gần nhất (để báo).</summary>
         public static int SoKhungTrong { get; private set; }
 
         public static List<PlateItem> ScanPlates()
@@ -50,7 +38,7 @@ namespace ZwCadPlugin.CadServices
 
             DocumentLock docLock = null;
             try { docLock = doc.LockDocument(); }
-            catch { /* dang trong ngu canh lenh: da khoa san */ }
+            catch {  }
 
             try
             {
@@ -156,7 +144,6 @@ namespace ZwCadPlugin.CadServices
                 }
 
                 var scannedPlates = GhepTam(khungs, texts).ToList();
-                // Tấm do GRO tạo (bango có XData GRO_METADATA): ghi chú TIN XData — không có là không có.
                 var coXData = new HashSet<PlateItem>();
                 foreach (PlateItem p in scannedPlates)
                 {
@@ -168,7 +155,6 @@ namespace ZwCadPlugin.CadServices
                             p.CustomerNote = JapanNoteTranslator.Translate(JapanNoteTranslator.ChuanHoaGhiChuGro(xd.note));
                         coXData.Add(p);
                         if (xd.noShape) p.NoCuttingShape = true;
-                        // Mục 117: cờ mã khắc (chưa vào hình / đè ケガキ / thu nhỏ) -> cột Ghi chú
                         if (!string.IsNullOrEmpty(xd.flags) && xd.flags.IndexOf(DatMaKhac.CoChuaDat, StringComparison.OrdinalIgnoreCase) >= 0)
                             p.CoMkChuaDat = true;
                         BangSoLieu.DocCoMaKhac(xd.flags, out var cbMk, out var gcMk);
@@ -187,7 +173,6 @@ namespace ZwCadPlugin.CadServices
                             }
                             else
                             {
-                                // Neu khung bao cat giao voi net cat, chac chan tam da co hinh cat
                                 p.NoCuttingShape = false;
                             }
                         }
@@ -206,13 +191,10 @@ namespace ZwCadPlugin.CadServices
                 docLock?.Dispose();
             }
 
-            // Trung bango: canh bao tren tung dong (viec CHAN luu nam o KiemTraTruocKhiLuu)
             var trung = BangSoLieu.BangoTrung(plates.Where(p => !p.IsOrphan).Select(p => p.Bango));
             foreach (PlateItem p in plates.Where(p => !p.IsOrphan && trung.Contains(p.Bango)))
                 p.TrungBango = true;
 
-            // CSV cua GRO: cot GC lay tu day (F-name khong phan biet duoc m / k / *), va doi
-            // chieu Q - bang, ban ve va CSV phai noi cung mot chuyen.
             string duongCsv = CsvService.DuongDan();
             CsvGro csv = CsvService.TryDoc(duongCsv, out _);
             int khongCoCsv = 0;
@@ -228,7 +210,6 @@ namespace ZwCadPlugin.CadServices
                         continue;
                     }
                     p.GC = csv.LayGC(i);
-                    // Doi chieu Q / T voi CSV nam trong PlateItem.TinhLoi (to do neu lech).
                     p.CsvQ = csv.LayQ(i);
                     p.CsvT = csv.LayT(i);
                 }
@@ -248,7 +229,6 @@ namespace ZwCadPlugin.CadServices
             return kq;
         }
 
-        // ------------------------------------------------------------------
 
         private static IEnumerable<PlateItem> GhepTam(List<Khung> khungs, List<Chu> texts)
         {
@@ -256,7 +236,6 @@ namespace ZwCadPlugin.CadServices
             var maKhacs = texts.Where(t => Cung(t.Layer, LayerMaKhac)).ToList();
             var fnames = texts.Where(t => Cung(t.Layer, LayerFname)).ToList();
 
-            // Ung vien bango: TEXT (khong phai MTEXT) tren layer "0", chuoi so nguyen duong.
             var ungVien = texts.Where(t => !t.LaMText && t.Layer == LayerBango && GroText.LaBangoHopLe(t.Goc))
                                .ToList();
 
@@ -267,7 +246,6 @@ namespace ZwCadPlugin.CadServices
                 Khung k = KhungChua(khungIn, b.X, b.Y);
                 double cao = b.Cao > 0 ? b.Cao : 10.0;
 
-                // Pham vi tim ma khac / F-name: trong khung neu co khung, khong thi quanh bango.
                 Func<Chu, bool> trongPhamVi = k != null
                     ? (Func<Chu, bool>)(t => ThuocHop(t, k.Hop))
                     : (t => Math.Abs(t.X - b.X) <= 20 * cao && Math.Abs(t.Y - b.Y) <= 20 * cao);
@@ -279,11 +257,7 @@ namespace ZwCadPlugin.CadServices
                 List<Chu> khoiFn = TimKhoiFname(fnames.Where(trongPhamVi).ToList(), so, b);
 
                 bool coBangChung = mk != null || khoiFn.Count > 0;
-                // Ngoai khung ma khong co ma khac / F-name di kem -> nhieu kha nang la chu
-                // cua khach (so do tren layer 0). Bo qua de khong ra dong rac.
                 if (k == null && !coBangChung) continue;
-                // Trong khung: giu giong lisp (so tren layer 0 la bango), nhung chi lay chu
-                // MAU DO hoac co bang chung - layer 0 cua khach hay co so ghi chu.
                 if (k != null && !coBangChung && b.Mau != 1) continue;
 
                 var p = new PlateItem
@@ -296,8 +270,6 @@ namespace ZwCadPlugin.CadServices
                 };
                 p.FnameTextIds.AddRange(khoiFn.Select(t => t.Id));
                 DocFname(p, khoiFn);
-                // Zoom toi CHINH tam (bango + ma khac + F-name), KHONG phai ca khung Khung_IN:
-                // khung in co the la ca to ban ve nhieu tam -> ban cu zoom ra ca to (muc 86).
                 p.BoundingBox = HopKhoi(b, mk, khoiFn);
 
                 var thieu = new List<string>();
@@ -311,12 +283,6 @@ namespace ZwCadPlugin.CadServices
             SoKhungTrong = khungIn.Count(k => !daCoTam.Contains(k));
         }
 
-        /// <summary>
-        /// Khối F-name của một bango.
-        ///   GRO: mỗi dòng một TEXT, cùng X, xếp dọc bắt đầu bằng "N=...-&lt;bango&gt;".
-        ///   FN cũ: một MTEXT chứa cả khối, các dòng nối bằng \P.
-        /// Không có dòng N= khớp số -> rỗng (người gọi coi là thiếu F-name).
-        /// </summary>
         private static List<Chu> TimKhoiFname(List<Chu> fn, string so, Chu b)
         {
             var kq = new List<Chu>();
@@ -338,8 +304,6 @@ namespace ZwCadPlugin.CadServices
                 return kq;
             }
 
-            // Cot TEXT cung x' voi dong N= TRONG HE TRUC CUA NO (cum co the bi xoay, muc 117),
-            // di XUONG cho toi dong N= ke tiep hoac mot khoang ho lon.
             var dsText = fn.Where(t => !t.LaMText).ToList();
             var dong = dsText.Select(t => new BangSoLieu.DongChu
             {
@@ -368,8 +332,6 @@ namespace ZwCadPlugin.CadServices
                     }
                 }
             }
-            // Lenh GRO chi ghi dong "V=" khi tam co BE ("m" hoac "*"), "k" (vat) thi khong ghi.
-            // Day chi la gia tri tam - co CSV thi cot GC lay tu CSV (chinh xac hon).
             p.GC = be ? "m" : string.Empty;
         }
 
@@ -388,7 +350,6 @@ namespace ZwCadPlugin.CadServices
             };
         }
 
-        // ------------------------------------------------------------------
 
         private static bool Cung(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -450,8 +411,6 @@ namespace ZwCadPlugin.CadServices
             var honzus = new List<PlateItem>();
             var gyakus = new List<PlateItem>();
 
-            // Mục 127: mỗi chữ ghi chú chỉ thuộc MỘT tấm (hộp chứa tâm chữ / gần nhất),
-            // khung các tấm chồng nhau không còn chia một ghi chú cho cả hai tấm.
             var hopTams = validPlates.Select(p => p.BoundingBox == null ? null
                 : new[] { p.BoundingBox.MinPoint.X, p.BoundingBox.MinPoint.Y, p.BoundingBox.MaxPoint.X, p.BoundingBox.MaxPoint.Y }).ToList();
             var chuCuaTam = new Dictionary<int, List<Chu>>();
@@ -466,13 +425,8 @@ namespace ZwCadPlugin.CadServices
             for (int ip = 0; ip < validPlates.Count; ip++)
             {
                 var p = validPlates[ip];
-                // Cac ghi chu thuoc rieng tam p
                 var gcTam = chuCuaTam.TryGetValue(ip, out var dsGc) ? dsGc : new List<Chu>();
 
-                // Trich xuat CustomerNote neu chua co tu XData
-                // Mục 126: chỉ dò ghi chú từ chữ quanh tấm khi tấm KHÔNG có XData GRO (bản vẽ cũ).
-                // Có XData mà trống = tấm không có ghi chú. Từ khi mã khắc vào trong hình (mục 117),
-                // hộp tấm to ra và chạm ghi chú tấm bên cạnh -> tấm 21 nhận nhầm "khắc kegaki" của tấm 23.
                 if (string.IsNullOrEmpty(p.CustomerNote) && gcTam.Count > 0 && !coXData.Contains(p))
                 {
                     foreach (var g in gcTam)
@@ -489,7 +443,6 @@ namespace ZwCadPlugin.CadServices
                     }
                 }
 
-                // Neu chua co Role tu XData thi nhan dien qua text
                 if (string.IsNullOrEmpty(p.Role))
                 {
                     bool coHon = gcTam.Any(g => g.Doc.Contains("本図") || g.Goc.Contains("本図"));
@@ -500,7 +453,6 @@ namespace ZwCadPlugin.CadServices
                 }
             }
 
-            // Ghep cap Honzu va Gyakuzu cho cac tam chua co Role
             foreach (var g in gyakus)
             {
                 var hon = honzus.FirstOrDefault(h => h.FrameId == g.FrameId && h.FrameId != ObjectId.Null)
@@ -541,13 +493,11 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>Chữ thuộc khung: hộp chữ CHẠM hộp khung (như ssget "C"); không có hộp thì xét điểm chèn.</summary>
         private static bool ThuocHop(Chu t, double[] hop)
         {
             return t.Hop != null ? BangSoLieu.HopGiao(t.Hop, hop) : BangSoLieu.DiemTrongHop(t.X, t.Y, hop);
         }
 
-        /// <summary>Khung chứa điểm; nhiều khung lồng nhau thì lấy khung NHỎ nhất.</summary>
         private static Khung KhungChua(List<Khung> ks, double x, double y)
         {
             return ks.Where(k => BangSoLieu.DiemTrongHop(x, y, k.Hop))
@@ -584,12 +534,9 @@ namespace ZwCadPlugin.CadServices
             public ObjectId Id;
             public string Layer;
             public bool LaMText;
-            /// <summary>Chuỗi GỐC: TextString / MText.Contents (còn mã định dạng, \P).</summary>
             public string Goc;
-            /// <summary>Chuỗi để ĐỌC: TextString / MText.Text (đã bỏ mã định dạng).</summary>
             public string Doc;
             public double X, Y, Cao;
-            /// <summary>Góc xoay (radian) — cụm mã khắc + F-name có thể bị xoay khi đặt vào trong hình (mục 117).</summary>
             public double Xoay;
             public int Mau;
             public double[] Hop;

@@ -13,12 +13,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 215 (GĐ 5b-a): đọc dữ liệu lisp gửi, gọi <see cref="GhepHinhChieu.Chay"/>. Không đụng bản vẽ —
-    /// lisp tự áp các lần ghép. Tham số: tat-ca ((sid x1 y1 x2 y2 vid|-1) ...), cho (sid ...),
-    /// cum ((tid vid|-1 (sid ...)) ...) hình mới ghép đứng đầu, max-ray, co-vung 1/0, so-vung, ds-cat ((6 số) ...).
-    /// Trả (so-lan ((sid tid d loai) ...)) — luôn khác nil.
-    /// </summary>
     public static class GhepHinhChieuCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;

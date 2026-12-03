@@ -14,11 +14,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 176 (GĐ 5c-b): phần CAD của vòng lọc đầu thu thập Dim. Lisp gửi chính ss-all-dims (giữ thứ tự
-    /// ssname), note-bbs (list số thực thật) và all-k-ents (ename). C# đọc LINE / ARC / DIMENSION, hộp bao
-    /// = GeometricExtents (lisp: vla-GetBoundingBox — so A/B để chốt), trả (lines-cont arcs-cont native-dims).
-    /// </summary>
     public static class LocDimNetCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -92,7 +87,6 @@ namespace ZwCadPlugin.CadServices
             return rb;
         }
 
-        /// <summary>Bản ghi so A/B: khoá = nhóm (L/A/D) + handle, trường i = vị trí trong danh sách lisp.</summary>
         public static List<SoSanh.BanGhi> BanGhi(LocDimNet.KetQua kq)
         {
             var r = new List<SoSanh.BanGhi>();

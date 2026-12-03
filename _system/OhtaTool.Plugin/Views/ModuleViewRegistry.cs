@@ -7,20 +7,11 @@ using OhtaTool.Plugin.ViewModels;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Giao diện hỗ trợ cuộn chuột mượt mà khi con trỏ nằm trên Tab của PaletteSet.
-    /// </summary>
     public interface IOhtaScrollableTabView
     {
         void ScrollByMouseWheel(int wheelDelta);
     }
 
-    /// <summary>
-    /// Điểm mở rộng cho các mục con về sau:
-    /// Mặc định mọi thư mục con dùng ModuleTabControl (danh sách nút bấm kiểu Tool Palettes đọc từ module.json).
-    /// Khi một mục con cần giao diện WPF chuyên biệt (bảng dữ liệu, form nhập thông số riêng),
-    /// chỉ cần đăng ký vào ModuleViewRegistry theo module.Id hoặc module.FolderName.
-    /// </summary>
     public static class ModuleViewRegistry
     {
         private static readonly Dictionary<string, Func<ModuleManifest, Action, FrameworkElement>> CustomFactories =
@@ -38,7 +29,6 @@ namespace OhtaTool.Plugin.Views
             Register("fname", fnameFactory);
             Register("01_Fname", fnameFactory);
 
-            // Tab Guro: giao diện nằm trong GROTOOL.dll (ADR 0003); không nạp được thì dùng danh sách nút
             Func<ModuleManifest, Action, FrameworkElement> guroFactory = (manifest, reloadCallback) =>
                 DllTabLoader.TaoGiaoDien(manifest, "GROTOOL", "ZwCadPlugin.GuroOhtaTab", "Guro") ??
                 new ModuleTabControl(new ModuleTabViewModel(manifest, reloadCallback));
@@ -46,14 +36,12 @@ namespace OhtaTool.Plugin.Views
             Register("guro", guroFactory);
             Register("03_Guro", guroFactory);
 
-            // Tab PRINT (lệnh OI v2.0) — ADR 0005
             Func<ModuleManifest, Action, FrameworkElement> printFactory = (manifest, reloadCallback) =>
                 new PrintTabControl(new PrintTabViewModel(manifest));
 
             Register("print", printFactory);
             Register("04_In", printFactory);
 
-            // Tab AI: giao diện nằm trong AITOOL.dll (ADR 0006, đang thử nghiệm)
             Func<ModuleManifest, Action, FrameworkElement> aiFactory = (manifest, reloadCallback) =>
                 DllTabLoader.TaoGiaoDien(manifest, "AITOOL", "AiTool.AiOhtaTab", "AI") ??
                 new ModuleTabControl(new ModuleTabViewModel(manifest, reloadCallback));
@@ -61,7 +49,6 @@ namespace OhtaTool.Plugin.Views
             Register("ai", aiFactory);
             Register("05_AI", aiFactory);
 
-            // Tab Teams: nhận đơn từ kênh Microsoft Teams, giao diện trong TEAMSTOOL.dll (ADR 0008)
             Func<ModuleManifest, Action, FrameworkElement> teamsFactory = (manifest, reloadCallback) =>
                 DllTabLoader.TaoGiaoDien(manifest, "TEAMSTOOL", "TeamsTool.TeamsOhtaTab", "Teams") ??
                 new ModuleTabControl(new ModuleTabViewModel(manifest, reloadCallback));
@@ -69,7 +56,6 @@ namespace OhtaTool.Plugin.Views
             Register("teams", teamsFactory);
             Register("06_Teams", teamsFactory);
 
-            // Tab CSV: xuất thông tin tấm + EXPORT CSV, giao diện trong CSVTOOL.dll (thay lisp xuat_csv v5.0.1)
             Func<ModuleManifest, Action, FrameworkElement> csvFactory = (manifest, reloadCallback) =>
                 DllTabLoader.TaoGiaoDien(manifest, "CSVTOOL", "CsvTool.CsvOhtaTab", "CSV") ??
                 new ModuleTabControl(new ModuleTabViewModel(manifest, reloadCallback));

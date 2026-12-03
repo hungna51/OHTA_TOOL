@@ -27,7 +27,7 @@ def doc_dinh(ds):
             kq.append(q)
     if len(kq) > 1 and math.hypot(kq[0][0] - kq[-1][0], kq[0][1] - kq[-1][1]) <= SAI_SO:
         kq.pop()
-    if len(kq) < 3 and not (len(kq) == 2 and all(abs(q[2]) > SAI_SO for q in kq)):   # 2 đỉnh + 2 cạnh cung = tấm tròn / bầu dục
+    if len(kq) < 3 and not (len(kq) == 2 and all(abs(q[2]) > SAI_SO for q in kq)):
         raise ValueError("ô dinh chỉ còn %d đỉnh khác nhau — cần ≥ 3 (tấm tròn: 2 đỉnh đối nhau, cả hai có R)" % len(kq))
     return kq
 
@@ -61,13 +61,13 @@ def tam_cung(a, b, r, ngoai_ben_phai):
     if R < c / 2.0 - SAI_SO:
         raise ValueError("cung R%g ngắn hơn nửa dây cung %g (đỉnh (%g, %g) → (%g, %g))" % (R, c / 2.0, a[0], a[1], b[0], b[1]))
     h = math.sqrt(max(R * R - c * c / 4.0, 0.0))
-    nx, ny = -dy / c, dx / c                       # pháp tuyến bên trái a → b
-    phong_phai = (r > 0) == ngoai_ben_phai         # cung phồng sang phải a → b
-    s = 1.0 if phong_phai else -1.0                # phồng phải → tâm bên trái (cung nhỏ)
+    nx, ny = -dy / c, dx / c
+    phong_phai = (r > 0) == ngoai_ben_phai
+    s = 1.0 if phong_phai else -1.0
     tam = ((a[0] + b[0]) / 2.0 + s * nx * h, (a[1] + b[1]) / 2.0 + s * ny * h)
     ga = math.degrees(math.atan2(a[1] - tam[1], a[0] - tam[0]))
     gb = math.degrees(math.atan2(b[1] - tam[1], b[0] - tam[0]))
-    return (tam, ga, gb) if phong_phai else (tam, gb, ga)   # tâm bên trái: a → b ngược chiều kim đồng hồ
+    return (tam, ga, gb) if phong_phai else (tam, gb, ga)
 
 
 def ve(nen, t):
@@ -77,7 +77,7 @@ def ve(nen, t):
     if cat:
         raise ValueError("viền tự cắt: cạnh từ đỉnh %d cắt cạnh từ đỉnh %d — thứ tự đỉnh sai" % cat)
     dien_tich = sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts))) / 2.0
-    ngoai_ben_phai = dien_tich > 0                 # đi ngược chiều kim đồng hồ: trong hình bên trái
+    ngoai_ben_phai = dien_tich > 0
     n = len(pts)
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
@@ -88,7 +88,7 @@ def ve(nen, t):
             nen.duong((a[0], a[1]), (b[0], b[1]))
     bx0, by0, bx1, by1 = mt.khung_bao(nen)
     x, y = float(t.get("x") or 0), float(t.get("y") or 0)
-    if abs(bx0) > SAI_SO or abs(by0) > SAI_SO:   # xét trên viền đã vẽ (kể cả cung): tấm tròn có đỉnh ở y = R
+    if abs(bx0) > SAI_SO or abs(by0) > SAI_SO:
         raise ValueError("viền phải bắt đầu từ góc trái dưới khung bao (0, 0), đang ở (%g, %g) — tính lại đỉnh từ góc trái dưới của cả hình" % (bx0, by0))
     if x > 0 and y > 0 and (abs(bx1 - x) > SAI_SO or abs(by1 - y) > SAI_SO):
         raise ValueError("đỉnh không khớp kích thước %g × %g: viền vẽ ra %g × %g — kiểm ô dinh / kich_thuoc" % (x, y, bx1, by1))
@@ -96,14 +96,13 @@ def ve(nen, t):
         nen.duong_be((v, 0.0), (v, by1))
 
 
-# ---------- tự kiểm ----------
 assert doc_dinh([[0, 0], [10, 0], [10, 0], [10, 5], [0, 0]]) == [(0.0, 0.0, 0.0), (10.0, 0.0, 0.0), (10.0, 5.0, 0.0)]
-assert len(doc_dinh([[0, 250, 250], [500, 250, 250]])) == 2                              # tấm tròn Ø500: 2 nửa cung
-assert tu_cat([(0, 0, 0), (10, 10, 0), (10, 0, 0), (0, 10, 0)]) is not None          # hình nơ: thứ tự đỉnh sai
+assert len(doc_dinh([[0, 250, 250], [500, 250, 250]])) == 2
+assert tu_cat([(0, 0, 0), (10, 10, 0), (10, 0, 0), (0, 10, 0)]) is not None
 assert tu_cat([(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)]) is None
-_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), 40, True)   # tai chữ T bo bán nguyệt R40 (đa giác ngược chiều kim đồng hồ, cạnh đi sang trái)
-assert abs(_tam[0] - 116) < 1e-9 and abs(_tam[1] - 252) < 1e-9 and round(_g0) == 0 and round(_g1) == 180   # lồi lên trên
-_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), -40, True)  # cùng cạnh, lõm xuống
-assert round(_g0) == 180 and round(_g1) % 360 == 0                                   # quét 180° → 360°: nửa dưới
-_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), 50, True)   # R50 > nửa dây 40: cung nhỏ, tâm dưới dây 30
+_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), 40, True)
+assert abs(_tam[0] - 116) < 1e-9 and abs(_tam[1] - 252) < 1e-9 and round(_g0) == 0 and round(_g1) == 180
+_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), -40, True)
+assert round(_g0) == 180 and round(_g1) % 360 == 0
+_tam, _g0, _g1 = tam_cung((156, 252), (76, 252), 50, True)
 assert abs(_tam[1] - 222) < 1e-9 and round(_g0, 2) == 36.87 and round(_g1, 2) == 143.13

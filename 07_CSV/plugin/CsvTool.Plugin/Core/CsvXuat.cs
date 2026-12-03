@@ -7,18 +7,12 @@ using System.Text;
 
 namespace CsvTool.Core
 {
-    /// <summary>Thứ tự dòng CSV (= csvmode của lisp).</summary>
     public enum KieuSapXep { TraiSangPhai = 1, TrenXuongDuoi = 2, ChuCai = 3 }
 
-    /// <summary>Ráp dòng, đọc / ghi data CSV (34 cột, chung với web price-calc) và file cuối &lt;đơn&gt;.csv (10 cột).</summary>
     public static class CsvXuat
     {
         public const string TieuDe10 = "エクスポート用,数量,材質,板厚,noと安全,曲げ,X,Y,,単価";
 
-        /// <summary>
-        /// File data chung với web price-calc. Loại pitchi và cuộn ghi trong cột Loai gia cong (m(non), r1, r2…),
-        /// cột cuối Gia tay = 1 khi Gia bao gia là giá sửa tay.
-        /// </summary>
         public const string TieuDe34 =
             "Ten tam,Vat lieu,Do day,X (mm),Y (mm),So luong," +
             "Lo nho,Lo lon,Lo Tappu,Lo Sara," +
@@ -30,7 +24,6 @@ namespace CsvTool.Core
             "Be7 - So duong,Be7 - Dai (mm),Be8 - So duong,Be8 - Dai (mm)," +
             "Che do tinh,Gia bao gia,Tien vat lieu(nhap san),Gia tay";
 
-        /// <summary>Data cũ (lisp, tới 11/2026): còn cột Loai cuon và Uu dai(%). Chỉ để nhận và chuyển file cũ.</summary>
         public const string TieuDe35 =
             "Ten tam,Vat lieu,Do day,X (mm),Y (mm),So luong," +
             "Lo nho,Lo lon,Lo Tappu,Lo Sara," +
@@ -42,7 +35,6 @@ namespace CsvTool.Core
             "Be7 - So duong,Be7 - Dai (mm),Be8 - So duong,Be8 - Dai (mm)," +
             "Che do tinh,Gia bao gia,Tien vat lieu(nhap san),Uu dai(%)";
 
-        /// <summary>CSV--csv-field: bọc nháy kép khi có dấu phẩy hoặc nháy.</summary>
         public static string O(string s)
         {
             s = s ?? "";
@@ -51,7 +43,6 @@ namespace CsvTool.Core
 
         private static string O(int n) => n.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>Mã cột 曲げ gửi nhà máy: 1 loại → mã của nó, từ 2 loại → "*", không có → "".</summary>
         public static string MaMage(string loaiGiaCong)
         {
             var ma = new List<string>();
@@ -65,16 +56,13 @@ namespace CsvTool.Core
             return ma.Count == 0 ? "" : ma.Count == 1 ? ma[0] : "*";
         }
 
-        /// <summary>CSV--coil-type: "R2" → "2", "R1" → "1", không có → "0".</summary>
         public static string LoaiCuon(string loaiGiaCong)
         {
             string u = (loaiGiaCong ?? "").ToUpperInvariant();
             return u.Contains("R2") ? "2" : u.Contains("R1") ? "1" : "0";
         }
 
-        // ── Mã gia công (cột Loai gia cong): "m, m(non), r1, t, s, k" ──
 
-        /// <summary>Tên trong mã m(...), cùng thứ tự TinhGia.DsLoaiPitchi.</summary>
         public static readonly string[] MaPitchi = { "pitchi", "non", "nonlech", "kakumaru", "kakumarulech" };
 
         public static List<string> TachMa(string gc) =>
@@ -84,7 +72,6 @@ namespace CsvTool.Core
 
         public static bool CoPitchi(string gc) => TachMa(gc).Any(LaMaPitchi);
 
-        /// <summary>m(non) → "Non" (tên trong TinhGia.DsLoaiPitchi); không có hoặc lạ → "Pitchi".</summary>
         public static string LoaiPitchiCua(string gc)
         {
             string ma = TachMa(gc).FirstOrDefault(LaMaPitchi);
@@ -92,7 +79,6 @@ namespace CsvTool.Core
             return TinhGia.DsLoaiPitchi[Math.Max(i, 0)];
         }
 
-        /// <summary>Đặt loại pitchi: thay mã m(...) đang có, chưa có thì thêm sau "m".</summary>
         public static string DatLoaiPitchi(string gc, string loai)
         {
             string ma = "m(" + MaPitchi[Math.Max(Array.IndexOf(TinhGia.DsLoaiPitchi, loai), 0)] + ")";
@@ -103,7 +89,6 @@ namespace CsvTool.Core
             return string.Join(", ", ds);
         }
 
-        /// <summary>Cuộn chọn tay: "Không" bỏ r1 / r2, "Nửa hình" → r1, "Cả hình" → r2.</summary>
         public static string DatCuon(string gc, string cuon)
         {
             var ds = TachMa(gc).Where(x => !x.Equals("r1", StringComparison.OrdinalIgnoreCase) && !x.Equals("r2", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -113,7 +98,7 @@ namespace CsvTool.Core
         }
 
         public static string Dong34(TamXuat t) =>
-            string.Join(",", O(t.N), O(t.M), O(t.T), t.X, t.Y, O(t.Q)) + "," + DuoiDong(t.Tt);   // X, Y ghi thẳng như dimcsv
+            string.Join(",", O(t.N), O(t.M), O(t.T), t.X, t.Y, O(t.Q)) + "," + DuoiDong(t.Tt);
 
         private static string DuoiDong(ThongTinTam tt)
         {
@@ -147,7 +132,6 @@ namespace CsvTool.Core
             }
         }
 
-        /// <summary>has-duplicates: tên N trùng đầu tiên.</summary>
         public static string TenTrung(IEnumerable<TamXuat> ds)
         {
             var thay = new HashSet<string>();
@@ -156,7 +140,6 @@ namespace CsvTool.Core
             return null;
         }
 
-        /// <summary>Ô tìm kiếm: mọi từ khoá phải có trong thẻ, không phân biệt hoa thường / dấu. Thẻ lỗi (t = null) tìm theo nội dung lỗi.</summary>
         public static bool KhopTim(TamXuat t, string loi, string tim)
         {
             string the = ThongTinTamParser.ChuanHoa(string.Join(" ", t?.N, t?.M, t?.T, t?.Q, t?.X, t?.Y, t?.Tt?.LoaiGiaCong, loi));
@@ -170,7 +153,6 @@ namespace CsvTool.Core
         public static string DuongDataCu(string thuMucDwg, string maDon) => Path.Combine(thuMucDwg, "data", maDon + "-data.cu.csv");
         public static string DuongDataTruocQuet(string thuMucDwg, string maDon) => Path.Combine(thuMucDwg, "data", maDon + "-data.truoc-quet.csv");
 
-        /// <summary>File đầu tiên đang bị chương trình khác giữ (Excel...); không có → null. File chưa tồn tại không tính.</summary>
         public static string TepDangMo(params string[] tep)
         {
             foreach (string f in tep)
@@ -183,19 +165,13 @@ namespace CsvTool.Core
             return null;
         }
 
-        /// <summary>
-        /// Ghi &lt;đơn&gt;.csv và data\&lt;đơn&gt;-data.csv (UTF-8 BOM, CRLF). Mở độc quyền cả hai trước;
-        /// một file bị khoá (Excel đang mở) thì ném IOException và không file nào bị đổi.
-        /// </summary>
         public static void GhiHaiFile(string thuMucDwg, string maDon, IReadOnlyList<TamXuat> dsDaSapXep) =>
             GhiCacFile(thuMucDwg, (DuongCuoi(thuMucDwg, maDon), NoiDungCuoi(maDon, dsDaSapXep)),
                                   (DuongData(thuMucDwg, maDon), NoiDungData(dsDaSapXep)));
 
-        /// <summary>Nút Quét / sửa ô: chỉ ghi data\&lt;đơn&gt;-data.csv (34 cột).</summary>
         public static void GhiData(string thuMucDwg, string maDon, IReadOnlyList<TamXuat> dsDaSapXep) =>
             GhiCacFile(thuMucDwg, (DuongData(thuMucDwg, maDon), NoiDungData(dsDaSapXep)));
 
-        /// <summary>Nút Xuất CSV: chỉ ghi file cuối &lt;đơn&gt;.csv (10 cột gửi nhà máy).</summary>
         public static void GhiCuoi(string thuMucDwg, string maDon, IReadOnlyList<TamXuat> dsDaSapXep) =>
             GhiCacFile(thuMucDwg, (DuongCuoi(thuMucDwg, maDon), NoiDungCuoi(maDon, dsDaSapXep)));
 
@@ -204,7 +180,6 @@ namespace CsvTool.Core
 
         private static IEnumerable<string> NoiDungData(IEnumerable<TamXuat> ds) => new[] { TieuDe34 }.Concat(ds.Select(Dong34));
 
-        /// <summary>Ghi lại data\&lt;đơn&gt;-data.csv đã chuyển sang dạng 34 cột (xem ChuyenDataCu).</summary>
         public static void GhiDataDaChuyen(string thuMucDwg, string maDon, IEnumerable<string> dong) =>
             GhiCacFile(thuMucDwg, (DuongData(thuMucDwg, maDon), dong));
 
@@ -221,17 +196,13 @@ namespace CsvTool.Core
             catch
             {
                 foreach (var l in luong) l.Dispose();
-                foreach (string f in moi) try { File.Delete(f); } catch { }   // không để lại file rỗng vừa tạo
+                foreach (string f in moi) try { File.Delete(f); } catch { }
                 throw;
             }
             for (int i = 0; i < tep.Length; i++)
                 using (luong[i]) Ghi(luong[i], tep[i].Dong);
         }
 
-        /// <summary>
-        /// Đọc data\&lt;đơn&gt;-data.csv → thông tin tấm theo tên N (ngược của Dong34). Đọc được cả dạng cũ 35 cột;
-        /// dòng cũ lấy cờ giá tay, loại pitchi, cuộn chọn tay từ -gia.json cũ (don). Dòng thiếu cột bị bỏ.
-        /// </summary>
         public static Dictionary<string, ThongTinTam> DocData(string noiDung, GiaDon don = null)
         {
             var kq = new Dictionary<string, ThongTinTam>();
@@ -239,10 +210,8 @@ namespace CsvTool.Core
             return kq;
         }
 
-        /// <summary>Có dòng nào còn dạng 35 cột cũ (còn Loai cuon, Uu dai) không.</summary>
         public static bool LaDataCu(string noiDung) => Dong(noiDung).Any(o => o.Count >= 35);
 
-        /// <summary>Chuyển nội dung data cũ sang 34 cột (dòng đã ở dạng mới giữ nguyên nghĩa).</summary>
         public static List<string> ChuyenDataCu(string noiDung, GiaDon don) =>
             new[] { TieuDe34 }.Concat(DocDong(noiDung, don).Select(r => string.Join(",", r.Dau.Select(O)) + "," + DuoiDong(r.Tt))).ToList();
 
@@ -256,13 +225,12 @@ namespace CsvTool.Core
             }
         }
 
-        // đường bẻ "0,0" là ô trống của lisp nên bỏ qua
         private static IEnumerable<(List<string> Dau, ThongTinTam Tt)> DocDong(string noiDung, GiaDon don)
         {
             foreach (List<string> o in Dong(noiDung))
             {
                 bool cu = o.Count >= 35;
-                int d = cu ? 1 : 0;   // dạng cũ còn cột Loai cuon sau Loai gia cong
+                int d = cu ? 1 : 0;
                 int I(int i) => ThongTinTamParser.Atoi(o[i]);
                 var tt = new ThongTinTam
                 {
@@ -280,10 +248,6 @@ namespace CsvTool.Core
             }
         }
 
-        /// <summary>
-        /// Dòng data cũ + -gia.json cũ: giá tay = có giá mà json không đánh dấu tự động; lisp ghi m(pitchi) thành "m"
-        /// nên có số lần pitchi thì dựng lại mã m(...) theo loại đã chọn ("m" chỉ còn khi có đường bẻ); cuộn chọn tay → r1 / r2.
-        /// </summary>
         private static void ApDungGiaCu(ThongTinTam tt, GiaTam g)
         {
             tt.GiaTay = !string.IsNullOrEmpty(tt.GiaBaoGia) && g?.TuDong != true;
@@ -297,7 +261,6 @@ namespace CsvTool.Core
                 tt.LoaiGiaCong = DatCuon(tt.LoaiGiaCong, g.DonGiaCuon >= TinhGia.GiaCuonCaHinh ? TinhGia.DsLoaiCuon[2] : g.DonGiaCuon > 0 ? TinhGia.DsLoaiCuon[1] : TinhGia.DsLoaiCuon[0]);
         }
 
-        /// <summary>Tách 1 dòng CSV, ô có nháy kép (do O() bọc) giữ nguyên dấu phẩy bên trong.</summary>
         public static List<string> TachO(string dong)
         {
             var kq = new List<string>();
@@ -338,7 +301,6 @@ namespace CsvTool.Core
             s.Write(b, 0, b.Length);
         }
 
-        /// <summary>compare-fname của lisp, dạng Comparison.</summary>
         private static int SoTen(TamXuat a, TamXuat b) => TruocTen(a.N, b.N) ? -1 : TruocTen(b.N, a.N) ? 1 : 0;
 
         private static bool TruocTen(string a, string b)
@@ -361,7 +323,6 @@ namespace CsvTool.Core
             return SoDau(sa) < SoDau(sb);
         }
 
-        /// <summary>atof: phần số ở đầu chuỗi.</summary>
         private static double SoDau(string s)
         {
             int i = 0;

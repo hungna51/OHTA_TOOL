@@ -5,7 +5,6 @@ using TeamsTool.Core;
 
 namespace TeamsTool.Tests
 {
-    /// <summary>Test PhanTichTeams bằng JSON mẫu dạng Microsoft Graph. Mã thoát 1 nếu có ca hỏng.</summary>
     internal static class Program
     {
         private static int _ok, _fail;
@@ -56,7 +55,6 @@ namespace TeamsTool.Tests
             "  0\nMTEXT\n  3\n{\\fArial|b0;\\U+66F2}\n  1\n\\PR5\n" +
             "  0\nENDSEC\n  0\nEOF\n";
 
-        /// <summary>3 phòng (12/11): đọc một lượt (tiết diện + nghi vấn), tiết diện dạng chữ, luật tiết diện, bài học.</summary>
         private static void TestBaPhong()
         {
             Console.WriteLine("-- 3 phong: doc mot luot / tiet dien chu / bai hoc --");
@@ -69,7 +67,6 @@ namespace TeamsTool.Tests
             Kiem("td chu: sai ket thuc bang uon", PhongTrienKhai.DocChuTd("50 b90", out loi) == null && loi.Contains("kết thúc"), true);
             Kiem("td chu: sai ky hieu", PhongTrienKhai.DocChuTd("50 x90 50", out loi) == null && loi.Contains("x90"), true);
 
-            // Phản hồi đọc bản vẽ một lượt: tiết diện cấu trúc → chữ, nghi vấn → VanDe nguồn "doc"
             string text = "{\"tam\":[{\"so_ban_ve\":\"A-1\",\"ten\":\"L\",\"M\":\"SPCC\",\"Z\":\"\",\"T\":\"1.6\",\"Q\":\"2\",\"mat\":\"\",\"kich_thuoc\":\"100x50\",\"dung_sai\":\"\",\"ghi_chu_jp\":\"\",\"ghi_chu_vi\":\"\",\"trang\":\"1\",\"canh\":[],\"lo\":[],\"khong_chac\":[],"
                  + "\"kieu_td\":\"be\",\"x\":{\"doan\":[50,30],\"uon\":[{\"kieu\":\"be\",\"goc\":90,\"r_trong\":0,\"cung\":0}]},\"y\":{\"doan\":[200],\"uon\":[]},\"ghi_chu_td\":\"bẻ V\",\"bien_dang\":\"be\",\"mo_ta_bien_dang\":\"\"}],"
                  + "\"van_de\":[{\"tam\":\"A-1\",\"muc\":\"do\",\"nhom\":\"khach\",\"muc_qc\":\"\",\"noi_dung\":\"Lỗ M5 cách mép bao nhiêu?\",\"lien_lac\":false}]}";
@@ -80,7 +77,6 @@ namespace TeamsTool.Tests
             Kiem("schema doc co van_de + x", PhongDocBanVe.Body("claude-opus-5-5", "d", "q", "A.pdf", null, null, "Thư viện").Contains("\"van_de\"")
                  && PhongDocBanVe.Body("claude-opus-5-5", "d", "q", "A.pdf", null, null, "Thư viện biên dạng").Contains("Thư viện biên dạng"), true);
 
-            // Lưu / đọc chi_tiet.json giữ tiết diện, giá trị AI, nghi vấn, bài học
             t.Tep = "A.pdf";
             t.GiaTriAi["T"] = "1.6"; t.T = "2.0"; t.DaSua.Add("T"); t.LyDoSua = "khách sửa";
             var ct = new ChiTiet { Tam = { t }, NghiVan = ph.VanDe, BaiHoc = { new DeXuatBaiHoc { NoiDung = "Khi …", TrangThai = "" } } };
@@ -89,13 +85,11 @@ namespace TeamsTool.Tests
             TamAi t2 = ct2.Tam[0];
             Kiem("chi_tiet: giu td + gia tri AI", t2.TdX + "|" + t2.KieuTd + "|" + t2.GiaTriAi["T"] + "|" + t2.LyDoSua, "50 b90 30|be|1.6|khách sửa");
             Kiem("chi_tiet: giu nghi van + bai hoc", ct2.NghiVan.Count + "|" + ct2.NghiVan[0].Nguon + "|" + ct2.BaiHoc.Count + "|" + ct2.DaRutBaiHoc.Count, "1|doc|1|1");
-            // Đọc lại: ô đã sửa giữ giá trị người + giá trị AI gốc
             var moi = PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { PhongDocBanVe.DocPhanHoi("{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":" + OhtaTool.Plugin.Core.JsonLite.Serialize(text) + "}]}").Tam[0] } })).Tam;
             moi[0].Tep = "A.pdf";
             var gop = PhongDocBanVe.Gop(ct2.Tam, moi, new HashSet<string> { "A.pdf" });
             Kiem("gop: giu o sua + gia tri AI", gop[0].T + "|" + gop[0].GiaTriAi["T"] + "|" + gop[0].LyDoSua, "2.0|1.6|khách sửa");
 
-            // Chỗ sửa → bài học
             var cs = PhongBaiHoc.CacChoSua(ct2);
             Kiem("cho sua: T 1.6 -> 2.0", cs.Count + "|" + cs[0].O + "|" + cs[0].Ai + "|" + cs[0].Dung, "1|T|1.6|2.0");
             ct2.DaRutBaiHoc.Add(cs[0].ChuKy);
@@ -110,7 +104,6 @@ namespace TeamsTool.Tests
                 OhtaTool.Plugin.Core.JsonLite.Serialize("{\"bai_hoc\":[{\"noi_dung\":\"Khi ghi t= thì…\",\"gop_voi\":\"\",\"ly_do\":\"nhầm\"},{\"noi_dung\":\" \",\"gop_voi\":\"\",\"ly_do\":\"\"}]}") + "}]}");
             Kiem("phan hoi bai hoc: bo dong rong", bh.BaiHoc.Count + "|" + bh.BaiHoc[0].LyDo + "|" + (bh.Loi ?? "null"), "1|nhầm|null");
 
-            // Luật tiết diện + dựng triển khai từ bảng
             var sai = new TamAi { SoBanVe = "S", M = "SPCC", T = "1.6", Q = "1", KieuTd = "be", TdX = "50 b90" };
             var thieu = new TamAi { SoBanVe = "K", M = "SPCC", T = "1.6", Q = "1", KieuTd = "be" };
             var cu = new TamAi { SoBanVe = "C", M = "SPCC", T = "1.6", Q = "1" };
@@ -128,7 +121,6 @@ namespace TeamsTool.Tests
             PhongTrienKhai.ChepVaoTam(tk, chep);
             Kiem("chep td vao bang (don cu)", chep.TdX + "|" + chep.KieuTd, "50 b90 30|be");
 
-            // Bản chuẩn xưởng (12/11): ケガキ đọc + gửi ve.py, N= bango, T có phần thập phân
             var tamK = PhongDocBanVe.DocPhanHoi("{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":" + OhtaTool.Plugin.Core.JsonLite.Serialize(
                 text.Replace("\"mo_ta_bien_dang\":\"\"}", "\"mo_ta_bien_dang\":\"\",\"ke_gaki\":[{\"x\":120,\"y\":27.5},{\"x\":180}]}")) + "}]}").Tam[0];
             Kiem("ke gaki: doc + bo dau thieu y", PhongTrienKhai.KeGaki(tamK).Count + "|" + tamK.TomTatKeGaki + "|" + PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { tamK } })).Tam[0].KeGakiJson.Contains("120"), "1|2 ケガキ|True");
@@ -136,11 +128,13 @@ namespace TeamsTool.Tests
             Kiem("fname: N= bango, T=12.0", string.Join(",", PhongTrienKhai.DongFname(tamF, new TamTrienKhai(), "test-1")), "N=test-1,M=SS400,T=12.0,Q=2,Z=SS400");
             tamF.T = "1.6"; tamF.SoBanVe = "A-1";
             Kiem("fname: N= luon ten tam (khong lay so BV), T=1.6 giu", string.Join(",", PhongTrienKhai.DongFname(tamF, new TamTrienKhai(), "x-1").Take(3)), "N=x-1,M=SS400,T=1.6");
+            Kiem("fname: tam SIMA ghi 裏から見た図 ngay duoi Z=", string.Join("|", new[] { ("ムキ 縞板", "SS400-SIMA"), ("SUS304 縞板", "SUS-N2"), ("SS400", "ss400-sima"), ("SS400", "SS400") }
+                .Select(v => string.Join(",", PhongTrienKhai.DongFname(new TamAi { M = v.Item1, T = "3.2", Q = "1", Z = v.Item2 }, new TamTrienKhai(), "x-1").Skip(4)))),
+                "Z=SS400-SIMA,裏から見た図|Z=SUS-N2,裏から見た図|Z=ss400-sima,裏から見た図|Z=SS400");
             tamK.Moi = true;
             tamK.DimKhachJson = "[{\"loai\":\"ngang\",\"gia_tri\":120,\"tu\":0,\"den\":120}]";
             Kiem("dim khach: luu + tom tat + schema", PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { tamK } })).Tam[0].TomTatDimKhach + "|"
                  + PhongDocBanVe.Body("claude-opus-5-5", "d", "q", "A.pdf", null, null).Contains("\"dim_khach\""), "1 dim|True");
-            // Hồ sơ tấm (12/11): đánh số <đơn>-n chỉ tấm Mới, câu hỏi theo tấm, md có ảnh / mô tả / trả lời, _don.md
             var a1 = new TamAi { Tep = "a.pdf", SoBanVe = "A1", M = "SS400", T = "3.2", Q = "1", MoTa = "Tấm L" };
             var rp = new TamAi { Tep = "a.pdf", SoBanVe = "A2", Moi = false };
             var b1 = new TamAi { Tep = "b.pdf", Ten = "Nắp", VungJson = "{\"x0\":0.1,\"y0\":0.1,\"x1\":0.5,\"y1\":0.5}" };
@@ -150,7 +144,7 @@ namespace TeamsTool.Tests
             var vLuat = new VanDe { Ma = "luat|" + a1.Khoa + "|thieu_q", NoiDung = "Thiếu Q" };
             var vTen = new VanDe { Ma = "ai|a.pdf|a1|x", Tam = "A1", NoiDung = "Lỗ?" };
             var vMotTep = new VanDe { Ma = "ai|b.pdf||y", Tam = "", NoiDung = "R?" };
-            var vChung = new VanDe { Ma = "ai|c.pdf||z", Tam = "", NoiDung = "Hạn giao?" }; // tệp không có tấm nào → chung
+            var vChung = new VanDe { Ma = "ai|c.pdf||z", Tam = "", NoiDung = "Hạn giao?" };
             Kiem("ho so: cau hoi thuoc tam (luat / ten / tep 1 tam / chung)",
                  PhongHoSo.CuaTam(vLuat, a1, ctH) + "|" + PhongHoSo.CuaTam(vLuat, b1, ctH) + "|" + PhongHoSo.CuaTam(vTen, a1, ctH) + "|" + PhongHoSo.CuaTam(vMotTep, b1, ctH) + "|" + PhongHoSo.CuaTam(vChung, a1, ctH),
                  "True|False|True|True|False");
@@ -161,7 +155,6 @@ namespace TeamsTool.Tests
             Kiem("ho so _don: ghi chu chung + cau chung + cac tam", mdDon.Contains("下図の手配") + "|" + mdDon.Contains("Hạn giao?") + "|" + mdDon.Contains("D-1, D-2"), "True|True|True");
             Kiem("doc lai: vung + mo ta giu", PhongDocBanVe.Doc(PhongDocBanVe.Ghi(ctH)).Tam[2].VungJson.Contains("0.5") + "|" + PhongDocBanVe.Doc(PhongDocBanVe.Ghi(ctH)).Tam[0].MoTa + "|"
                  + PhongDocBanVe.Doc(PhongDocBanVe.Ghi(ctH)).GhiChuDon["a.pdf"], "True|Tấm L|下図の手配をお願いします");
-            // Thông số mẫu (12/11): AI trả mảng {ten, gia_tri} → chữ; chữ → dict cho ve.py; mẫu mới phải khai THAM_SO + VI_DU
             var tamTs = PhongDocBanVe.DocPhanHoi("{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":" + OhtaTool.Plugin.Core.JsonLite.Serialize(
                 text.Replace("\"mo_ta_bien_dang\":\"\"}", "\"mo_ta_bien_dang\":\"\",\"tham_so\":[{\"ten\":\"r1\",\"gia_tri\":20},{\"ten\":\"r2\",\"gia_tri\":27.5}]}")) + "}]}").Tam[0];
             Kiem("tham so: doc AI + luu lai", tamTs.ThamSo + "|" + PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { tamTs } })).Tam[0].ThamSo, "r1=20; r2=27.5|r1=20; r2=27.5");
@@ -169,7 +162,6 @@ namespace TeamsTool.Tests
             string maDu = "from moi_truong import LE_DIM\nMO_TA = \"a\"\nTHAM_SO = [(\"x\", \"dai\", \"tự tính\")]\nVI_DU = {\"x\": 1}\ndef ve(nen, t):\n    pass\n";
             Kiem("kiem mau: thieu THAM_SO / VI_DU bi tu choi", (PhongTrienKhai.KiemMau("mau_a", maDu, null) ?? "null") + "|"
                  + (PhongTrienKhai.KiemMau("mau_a", maDu.Replace("VI_DU = {\"x\": 1}\n", ""), null) ?? "null").StartsWith("Mã thiếu THAM_SO"), "null|True");
-            // Lỗ (12/11): vị trí tâm gửi ve.py; nhóm lỗ thiếu vị trí → luật vàng; sửa lỗ dạng JSON qua Lay / Dat
             var tamLo = new TamAi { SoBanVe = "LO", M = "SS400", T = "3.2", Q = "1", KieuTd = "phang", TdX = "200", TdY = "100", BienDang = "phang",
                                     LoJson = "[{\"d\":10,\"so_luong\":2,\"vi_tri\":[{\"x\":50,\"y\":50},{\"x\":150,\"y\":50}]},{\"d\":6,\"so_luong\":1,\"taro\":\"M6\"}]" };
             var luatLo = PhongKiemTra.Luat(new[] { tamLo }, new List<PhongKiemTra.DongTv>(), "");
@@ -179,7 +171,6 @@ namespace TeamsTool.Tests
             var tkLo = PhongTrienKhai.TuTam(tamLo); tkLo.XPhang = 200; tkLo.YPhang = 100;
             string viecLo = System.Text.RegularExpressions.Regex.Replace(PhongTrienKhai.ViecVe("D", new List<(TamAi, TamTrienKhai)> { (tamLo, tkLo) }, "m", "r", new[] { "t" }), @"\s", "");
             Kiem("viec ve: gui lo kem vi tri", viecLo.Contains("\"lo\":[{\"d\":10,\"so_luong\":2,\"vi_tri\":[{\"x\":50,\"y\":50}"), true);
-            // Schema gọn (12/11, lỗi "compiled grammar is too large"): tiết diện / thông số là chữ, toạ độ là cặp số, không enum
             string textGon = "{\"tam\":[{\"so_ban_ve\":\"G\",\"ten\":\"\",\"M\":\"SS400\",\"Z\":\"\",\"T\":\"3\",\"Q\":\"1\",\"mat\":\"\",\"kich_thuoc\":\"\",\"dung_sai\":\"\",\"ghi_chu_jp\":\"\",\"ghi_chu_vi\":\"\",\"mo_ta\":\"\",\"trang\":\"1\","
                 + "\"canh\":[],\"lo\":[{\"d\":10,\"so_luong\":2,\"taro\":\"\",\"sara\":false,\"d_sara\":0,\"ghi_chu\":\"\",\"cach_duong_be\":-1,\"loai\":\"tron\",\"rong\":0,\"dai\":0,\"goc\":0,\"vi_tri\":[[50,20],[150,20]]}],"
                 + "\"khong_chac\":[],\"kieu_td\":\"be\",\"td_x\":\"50 b90 100\",\"td_y\":\"200\",\"ghi_chu_td\":\"\",\"bien_dang\":\"be\",\"mo_ta_bien_dang\":\"\",\"tham_so\":\"r1=5\","
@@ -201,7 +192,6 @@ namespace TeamsTool.Tests
             var canhTd = PhongKiemTra.CanhTuTd(new TamAi { KieuTd = "be", TdX = "50 b90 100 a90r10 40", TdY = "200" });
             Kiem("luat: cho be suy tu tiet dien", canhTd.Count + "|" + ((OhtaTool.Plugin.Core.JsonObject)canhTd[1]).GetString("kieu") + "|" + System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(canhTd[0]), @"\s", "").Contains("\"dai_ngoai\":[50,100]")
                  + "|" + new TamAi { KieuTd = "be", TdX = "50 b90 100 a90r10 40" }.TomTatCanh, "2|an_1_lan|True|2 chỗ bẻ");
-            // Lượt phóng to: áp kết quả, giữ ô người sửa, lọc khong_chac về tên ô, bỏ nghi vấn đã rõ
             var tPt = new TamAi { Tep = "p.pdf", KichThuoc = "1400 x 600", T = "9", TdX = "1400", TdY = "600", LoJson = "[]" };
             tPt.DaSua.Add("T");
             var ndPt = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse("{\"M\":\"\",\"T\":\"10\",\"Q\":\"\",\"kich_thuoc\":\"140 x 600\",\"td_x\":\"140\",\"td_y\":\"600\",\"tham_so\":\"\",\"mo_ta\":\"\","
@@ -212,7 +202,6 @@ namespace TeamsTool.Tests
                  string.Join(",", doiPt) + "|" + tPt.T + "|" + tPt.KichThuoc + "|" + System.Text.RegularExpressions.Regex.Replace(tPt.LoJson, @"\s", "").Contains("\"rong\":18,\"dai\":30,\"goc\":90")
                  + "|" + string.Join(",", tPt.KhongChac.OrderBy(x => x)) + "|" + string.Join(",", PhongPhongTo.NghiVanDaRo(ndPt)),
                  "kich_thuoc,td_x,lo|9|140 x 600|True|kich_thuoc,lo|2");
-            // 25/11: mẫu chung da_giac — ô dinh (đỉnh viền [x, y] / [x, y, R]) + dim khách xiên / góc theo điểm (diem)
             var tDg = new TamAi { Tep = "d.png", KichThuoc = "110 x 160", TdX = "110", TdY = "160", KieuTd = "phang", LoJson = "[]" };
             var ndDg = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse("{\"bien_dang\":\"da_giac\",\"dinh\":[[0,0],[10,0],[110,150],[110,160],[0,160,0]],"
                 + "\"dim_khach\":[{\"loai\":\"xien\",\"gia_tri\":180.28,\"tu\":0,\"den\":0,\"tai\":0,\"diem\":[[10,0],[110,150]]}],\"khong_chac\":[\"dinh\"],\"lo\":[],\"ke_gaki\":[]}");
@@ -226,7 +215,6 @@ namespace TeamsTool.Tests
             string schDg = System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(PhongPhongTo.Schema()), @"\s", "");
             string sch1 = System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(PhongDocBanVe.Schema()), @"\s", "");
             Kiem("schema: buoc 2 co dinh + diem, buoc 1 co diem", schDg.Contains("\"dinh\":") + "|" + schDg.Contains("\"diem\":") + "|" + sch1.Contains("\"diem\":"), "True|True|True");
-            // 25/11: ケガキ tam giác [x, y, cạnh, hướng] + スリット [x1, y1, x2, y2] → lưu → viec.json
             var tSl = new TamAi { Tep = "s.png", KichThuoc = "242.6 x 242.6", TdX = "242.6", TdY = "242.6", KieuTd = "phang", LoJson = "[]" };
             var ndSl = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse("{\"ke_gaki\":[[121.3,216.8,30,270,24.869],[50,50]],\"slit\":[[121.3,0,121.3,45.45]],\"duong_tam\":[[10,25,60,75]],\"lo\":[]}");
             var doiSl = PhongPhongTo.ApDung(tSl, ndSl);
@@ -239,12 +227,10 @@ namespace TeamsTool.Tests
             var tCh = new TamAi { Tep = "c.png", LoJson = "[]" };
             PhongPhongTo.ApDung(tCh, (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse("{\"dinh\":\"[[0,0],[10,0],[10,5]]\",\"slit\":\"[[0,1,2,1]]\",\"ke_gaki\":\"[]\",\"duong_tam\":\"hong\",\"lo\":[]}"));
             Kiem("4 o hinh hoc dang chuoi JSON (schema gon) -> mang", System.Text.RegularExpressions.Regex.Replace(tCh.DinhJson + "|" + tCh.SlitJson + "|" + tCh.DuongTamJson, @"\s", ""), "[[0,0],[10,0],[10,5]]|[[0,1,2,1]]|[]");
-            // 05_AI/rules/01-schema-ai.md: mảng-số-lồng làm grammar structured output phình (API 400 "compiled grammar is too large", 25/11) — đo: 6 lỗi, 4 qua
             int soCap = System.Text.RegularExpressions.Regex.Matches(schDg, System.Text.RegularExpressions.Regex.Escape("{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}}")).Count;
             Kiem("schema buoc 2: ngan sach grammar (mang so long <= 4, o moi -> chuoi)", soCap >= 1 && soCap <= 4, true);
             Kiem("schema buoc 2 co slit + duong_tam", schDg.Contains("\"slit\":") && schDg.Contains("\"duong_tam\":"), true);
             Kiem("prompt: net chua ro khong bo + tam phang uu tien da_giac", PhongPhongTo.LoiDan.Contains("NÉT CHƯA RÕ") && PhongPhongTo.LoiDan.Contains("MẪU CHO TẤM PHẲNG"), true);
-            // 25/11: chua_chac — giá trị AI tự suy (khách không ghi số) → lưu, gửi viec.json (bỏ mục ô người đã sửa = đã xác nhận)
             var tCc = new TamAi { Tep = "c.png", KichThuoc = "455 x 370", TdX = "455", TdY = "370", KieuTd = "phang", LoJson = "[]" };
             var ndCc = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse("{\"khoet\":\"□240x240 R10 @ 240,185\",\"lo\":[],\"ke_gaki\":[],\"dim_khach\":[],"
                 + "\"chua_chac\":[{\"o\":\"khoet.r\",\"so\":1,\"noi_dung\":\"R10 bo góc khoét: khách không ghi\"},{\"o\":\"lo\",\"so\":1,\"noi_dung\":\"vị trí y lỗ Ø50 lấy giữa\"}]}");
@@ -258,7 +244,6 @@ namespace TeamsTool.Tests
             Kiem("chua chac: viec bo muc o nguoi da sua", viecCc.Contains("\"o\":\"lo\"") + "|" + viecCc.Contains("khoet.r") + "|" + string.Join(" / ", PhongPhongTo.CanXacNhan(tCc2)),
                  "True|False|vị trí y lỗ Ø50 lấy giữa");
             Kiem("schema buoc 2: co chua_chac", System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(PhongPhongTo.Schema()), @"\s", "").Contains("\"chua_chac\":"), true);
-            // 25/11: ghi chú người dùng gửi kèm ảnh (thắng hình) + mâu thuẫn ghi chú ↔ hình
             var tGc = new TamAi { Tep = "g.png", KichThuoc = "300 x 200", GhiChuNguoi = "Bo R5 tất cả góc khoét" };
             Kiem("ghi chu nguoi: vao dau vao AI", PhongPhongTo.DauVao(tGc, new List<(string, string)>(), new List<VanDe>()).Contains("Bo R5 tất cả góc khoét"), true);
             Kiem("ghi chu nguoi: khong co thi khong in muc", PhongPhongTo.DauVao(new TamAi(), new List<(string, string)>(), new List<VanDe>()).Contains("GHI CHÚ CỦA NGƯỜI DÙNG"), false);
@@ -270,7 +255,6 @@ namespace TeamsTool.Tests
             Kiem("schema buoc 2: co mau_thuan", System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(PhongPhongTo.Schema()), @"\s", "").Contains("\"mau_thuan\":"), true);
             Kiem("phong to: body co anh png", PhongPhongTo.Body("claude-opus-5-5", "q", "QUJD", "dv").Contains("\"media_type\":\"image/png\"")
                  || System.Text.RegularExpressions.Regex.Replace(PhongPhongTo.Body("claude-opus-5-5", "q", "QUJD", "dv"), @"\s", "").Contains("\"media_type\":\"image/png\""), true);
-            // 18/11: luồng suy nghĩ — body streaming + ghép SSE thành phản hồi thường (đọc được bằng bộ đọc cũ)
             var nghi = new System.Text.StringBuilder();
             var gl = new GhepLuong(x => nghi.Append(x));
             foreach (string dl in new[] {
@@ -295,7 +279,6 @@ namespace TeamsTool.Tests
             glLoi.Them("data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}");
             Kiem("luong suy nghi: su kien error -> JSON loi", (glLoi.Loi != null) + "|" + glLoi.KetQua().Contains("overloaded_error"), "True|True");
             Kiem("cli: tach anh tu body", AiCli.TachBody(PhongPhongTo.Body("claude-opus-5-5", "q", "QUJD", "dv")).AnhBase64 + "|" + AiCli.LoiNhan(false, true).Contains(AiCli.TepAnh), "QUJD|True");
-            // Ling (12/11): body Claude → chat/completions kèm schema trong lời dặn; có PDF / ảnh → không gửi Ling; phản hồi → dạng Claude
             string bodyChu = PhongKiemTra.Body("claude-opus-5-5", "QC3", null, "dau vao", null, PhongKiemTra.LoiDanChu);
             var bl = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse(AiCli.BodyLing(bodyChu, ""));
             var tinL = (List<object>)bl.Get("messages");
@@ -310,7 +293,6 @@ namespace TeamsTool.Tests
             int truoc = coGoc();
             tGoc.Goc = "trai_duoi C10; phai_duoi C10";
             Kiem("luat: mo ta vat goc ma thieu c / r", truoc + "|" + coGoc(), "1|0");
-            // 🔄 Cập nhật theo câu trả lời: áp ô theo tên tấm, lo JSON, ô lạ / tấm lạ báo ⚠, câu đã xử lý, không tính bài học
             var tCn = new TamAi { Tep = "c.pdf", SoBanVe = "C1", M = "SS400", T = "9", KieuTd = "phang", TdX = "600", TdY = "140", BienDang = "phang", ThamSo = "" };
             tCn.GiaTriAi["M"] = "SS400";
             var dsCn = new List<(TamAi, string)> { (tCn, "D-1") };
@@ -324,7 +306,6 @@ namespace TeamsTool.Tests
                  "c1=10; c2=10|SUS304|True|2|1,3|1|lo,M,tham_so");
             var ctCn = new ChiTiet { Tam = { tCn } };
             Kiem("cap nhat theo tra loi: khong rut bai hoc, giu khi luu", PhongBaiHoc.CacChoSua(ctCn).Count + "|" + string.Join(",", PhongDocBanVe.Doc(PhongDocBanVe.Ghi(ctCn)).Tam[0].TheoTraLoi.OrderBy(x => x)), "0|lo,M,tham_so");
-            // Góc vát / bo + khoét trong + ケガキ dạng chữ gọn (12/11)
             string loiG;
             var g1 = PhongGocKhoet.DocGoc("1 C10; trai_tren r5; 120 , 40 C5; k1.2 R3", out loiG);
             Kiem("goc: doc 4 kieu dinh", string.Join("|", g1.Select(g => g.Dinh + g.Kieu + g.GiaTri)) + "|" + (loiG ?? "null"), "1C10|trai_trenR5|120,40C5|k1.2R3|null");
@@ -349,7 +330,6 @@ namespace TeamsTool.Tests
             string schema = System.Text.RegularExpressions.Regex.Replace(OhtaTool.Plugin.Core.JsonLite.Serialize(PhongDocBanVe.Schema()), @"\s", "");
             Console.WriteLine("  (do dai schema doc ban ve: " + schema.Length + ")");
             Kiem("schema gon: khong enum, khong tiet dien long", schema.Contains("\"enum\"") + "|" + schema.Contains("\"uon\"") + "|" + (schema.Length < 6000), "False|False|True");
-            // 13/11: bước 1 chưa chọn mẫu; bước 2 (đọc kỹ) chọn mẫu từ thư viện gửi kèm
             string schema2 = OhtaTool.Plugin.Core.JsonLite.Serialize(PhongPhongTo.Schema());
             var tB2 = new TamAi { SoBanVe = "B2" };
             var tB2Sua = new TamAi { SoBanVe = "B2S", BienDang = "be" }; tB2Sua.DaSua.Add("bien_dang");
@@ -357,7 +337,6 @@ namespace TeamsTool.Tests
                  schema.Contains("\"bien_dang\"") + "|" + schema2.Contains("\"bien_dang\"") + "|" + PhongPhongTo.DauVao(tB2, new[] { ("4canh", "[tam_don] tấm chữ nhật") }, new List<VanDe>()).Contains("- 4canh: [tam_don]")
                  + "|" + PhongPhongTo.CanBuoc2(tB2) + "|" + PhongPhongTo.CanBuoc2(tGk) + "|" + PhongPhongTo.CanBuoc2(tB2Sua) + "|" + PhongPhongTo.CanBuoc2(new TamAi { DaPhongTo = true }),
                  "False|True|True|True|False|True|False");
-            // 18/11: tấm phẳng AI để trống td_x / td_y → lấy dim ngang / dọc lớn nhất, không có thì kich_thuoc
             var tTd = new TamAi { KieuTd = "phang", KichThuoc = "635 x 460", DimKhachJson = "[{\"loai\":\"ngang\",\"gia_tri\":150},{\"loai\":\"ngang\",\"gia_tri\":635},{\"loai\":\"doc\",\"gia_tri\":460}]" };
             var tKt = new TamAi { KichThuoc = "300 x 120" };
             Kiem("td phang trong: tu dim khach / kich thuoc, co td thi giu",
@@ -407,7 +386,6 @@ namespace TeamsTool.Tests
                  PhongTrienKhai.DeltaTuChu("V=32-4(90°)") + "|" + PhongTrienKhai.DeltaTuChu("シマ目外 V32引代 4.1 (90°)") + "|" + PhongTrienKhai.DeltaTuChu("V12x-1.95(60°)") + "|" + (PhongTrienKhai.DeltaTuChu("abc") == null),
                  "4|4.1|1.95|True");
 
-            // TraV giả: SS t4.5 (QC: V32 δ4)
             List<UngVienV> TraV(double goc) => goc == 90
                 ? new List<UngVienV> { new UngVienV { V = "V25", Delta = 3.7 }, new UngVienV { V = "V32", Delta = 4 }, new UngVienV { V = "V40", Delta = 4.2 } }
                 : new List<UngVienV>();
@@ -448,7 +426,6 @@ namespace TeamsTool.Tests
             var tk8 = new TamTrienKhai { Kieu = "be", X = L(50, 100, "be", 120), Y = Phang(200) };
             PhongTrienKhai.Tinh(tk8, tam, TraV, 4.2, Lmin);
             Kiem("goc TV khong co -> canh bao tra tay", (tk8.XPhang == null) + "|" + tk8.CanhBao.Any(c => c.Contains("bảng TV không có góc 120")), "True|True");
-            // loại biên dạng mặc định + F-name + tệp việc vẽ ezdxf
             var phangBd = new TamTrienKhai { X = Phang(300), Y = Phang(150) };
             PhongTrienKhai.Tinh(phangBd, tam, TraV, 4.2, Lmin);
             var cuonBd = new TamTrienKhai { X = new TietDien { Doan = { 0, 0 }, Uon = { new Uon { Kieu = "cuon", R = 100, Cung = 360 } } }, Y = Phang(500) };
@@ -468,7 +445,6 @@ namespace TeamsTool.Tests
                  vt.Count + "|" + v0.GetString("bango") + "|" + v1.GetString("bango") + "|" + v1.GetString("bien_dang") + "|" + ((OhtaTool.Plugin.Core.JsonNumber)v0.Get("x")).Raw + "|" +
                  ((List<object>)v0.Get("fname")).Count + "|" + ((List<object>)vj.Get("thu_vien")).Count + "|" + vj.GetString("moi_truong"), "2|130672-1|130672-3|hop|142|6|2|m.dxf");
 
-            // mẫu mới AI đề xuất: kiểm an toàn trước khi chạy
             const string maTot = "\"\"\"x\"\"\"\nimport math\nfrom moi_truong import LE_DIM\n\nMO_TA = \"Chu U\"\nTHAM_SO = [(\"x\", \"dai\", \"tự tính\"), (\"y\", \"rong\", \"tự tính\")]\nVI_DU = {\"x\": 100, \"y\": 50}\n\n\ndef ve(nen, t):\n    nen.chu_nhat(0, 0, t[\"x\"], t[\"y\"])\n";
             string[] daCo = { "be", "hop", "phang", "cuon" };
             Kiem("kiem mau: tot / ten sai / trung / thieu ve / import os / open / os. / subprocess",
@@ -491,7 +467,6 @@ namespace TeamsTool.Tests
             string tt = PhongTrienKhai.TomTat("130672", new List<(TamAi, TamTrienKhai)> { (tam, tk2), (tam, tk6) });
             Kiem("tom tat gui chuoi don", tt.Contains("1. A-1 — SS400 t4.5 ×3 — 142 × 200 — V32 [*]") + "|" + tt.Contains("2. A-1 — SS400 t4.5 ×3 — LÀM TAY"), "True|True");
 
-            // phản hồi AI + ghép + JSON
             string text = "{\"tam\":[{\"so_ban_ve\":\"B-2\",\"ten\":\"\",\"kieu\":\"be\",\"x\":{\"doan\":[15,210],\"uon\":[{\"kieu\":\"be\",\"goc\":90,\"r_trong\":0,\"cung\":0}]},\"y\":{\"doan\":[145],\"uon\":[]},\"ghi_chu\":\"bẻ V\"}," +
                           "{\"so_ban_ve\":\"A-1\",\"ten\":\"x\",\"kieu\":\"phang\",\"x\":{\"doan\":[300],\"uon\":[]},\"y\":{\"doan\":[150],\"uon\":[]},\"ghi_chu\":\"\"}]}";
             var ph = PhongTrienKhai.DocPhanHoi("{\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3},\"content\":[{\"type\":\"text\",\"text\":" + OhtaTool.Plugin.Core.JsonLite.Serialize(text) + "}]}");
@@ -554,7 +529,6 @@ namespace TeamsTool.Tests
                  PhongKiemTra.Luat(new[] { tamCu }, tv, catalog).Any(x => x.Ma.EndsWith("|thieu_cach")) + "|" + vd.Any(x => x.Ma.EndsWith("|thieu_cach")), "True|False");
             Kiem("luat: khong co bang TV -> 1 canh bao, bo Lmin", PhongKiemTra.Luat(new[] { tam }, new List<PhongKiemTra.DongTv>(), catalog).Count(x => x.Ma.Contains("canh_") || x.Ma.Contains("khong_bang_tv")), 1);
 
-            // gộp: giữ trạng thái theo mã
             var lan1 = PhongKiemTra.Luat(new[] { tam }, tv, catalog);
             lan1.First(x => x.Ma.EndsWith("|canh_1")).TrangThai = VanDe.Xong;
             lan1.First(x => x.Ma.EndsWith("|canh_1")).DaGui = true;
@@ -567,7 +541,6 @@ namespace TeamsTool.Tests
                  dv.Contains("KHÔNG hỏi lại") + "|" + dv.Contains("trả lời: Khách đồng ý thêm phần thừa 5 mm") + "|" + PhongKiemTra.DauVao("a.pdf", "", new[] { tam }, new VanDe[0], lan1.Where(x => x.TraLoi.Length == 0)).Contains("KHÔNG hỏi lại"),
                  "True|True|False");
 
-            // bản nháp
             var khach = new List<VanDe>
             {
                 new VanDe { Nhom = VanDe.Khach, Tam = "A-1", NoiDung = "thiếu R", CauHoiJp = "Rをご指示ください。" },
@@ -579,7 +552,6 @@ namespace TeamsTool.Tests
                  PhongKiemTra.BanNhap("130672", khach, false) + "#" + PhongKiemTra.BanNhap("130672", khach, true).Split('\n')[1] + "#" + PhongKiemTra.CauHoiNoiBo("130672", khach).Split('\n')[1] + "#" + PhongKiemTra.BanNhap("x", new List<VanDe>(), false),
                  "【お問い合わせ】130672\n1. [A-1] thiếu R#1. [A-1] rạch slit#1. 🟡 [A-1] xác nhận máy#");
 
-            // JSON + phản hồi AI
             var kt = new KiemTra { TuXacNhan = "2026-11-11 17:47", Tien = 0.05m, VanDe = lan2 };
             var kt2 = PhongKiemTra.Doc(PhongKiemTra.Ghi(kt));
             Kiem("kiem_tra.json ghi roi doc", kt2.TuXacNhan + "|" + kt2.Tien + "|" + kt2.VanDe.Count + "|" + kt2.VanDe.First(x => x.Ma.EndsWith("|canh_1")).TrangThai + "|" + kt2.DoConMo + "|" + kt2.VanDe.First(x => x.Ma.EndsWith("|canh_1")).TraLoi,
@@ -616,7 +588,6 @@ namespace TeamsTool.Tests
             var tepB = new List<TepDon> { new TepDon { Ten = "b.pdf", Loai = "ban_ve" }, new TepDon { Ten = "a.pdf", Loai = "ban_ve" }, new TepDon { Ten = "z.pdf", Loai = "don_hang" }, new TepDon { Ten = "c.dxf", Loai = "ban_ve" }, new TepDon { Ten = "k.pdf", Loai = "khac" } };
             Kiem("thu tu bango: don hang truoc, chi pdf", string.Join(",", PhongTiepNhan.ThuTuBango(tepB).Select(t => t.Ten)), "z.pdf,a.pdf,b.pdf");
             Kiem("ten bango", PhongTiepNhan.TenBango("081106/15"), "08110615-番号.PDF");
-            // 18/11: cấu trúc thư mục đơn mới — 番号.PDF + <đơn>.csv ra thư mục đơn, hồ sơ mỗi tấm một thư mục; đơn cũ tự chuyển
             string tmCu = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_hoso_" + Guid.NewGuid().ToString("N"));
             string hsCu = System.IO.Path.Combine(tmCu, "ai", "ho_so");
             System.IO.Directory.CreateDirectory(hsCu);
@@ -625,11 +596,39 @@ namespace TeamsTool.Tests
                 System.IO.File.WriteAllText(System.IO.Path.Combine(tmCu, f), f);
             int soChuyen = PhongHoSo.ChuyenCauTrucCu(tmCu, "130996");
             bool Co(string f) => System.IO.File.Exists(System.IO.Path.Combine(tmCu, f));
-            Kiem("cau truc don moi: chuyen tep don cu", soChuyen + "|" + Co("130996-番号.PDF") + "|" + Co("130996.csv") + "|" + Co("ai\\ho_so\\_don.md") + "|" + Co("ai\\ho_so\\anh.json")
+            Kiem("cau truc don moi: chuyen tep don cu", soChuyen + "|" + Co("130996-番号.PDF") + "|" + Co("ai\\130996-ai.csv") + "|" + Co("ai\\ho_so\\_don.md") + "|" + Co("ai\\ho_so\\anh.json")
                  + "|" + Co("ai\\ho_so\\130996-1\\130996-1.md") + "|" + Co("ai\\ho_so\\130996-1\\130996-1-dinh.png") + "|" + Co("ai\\ho_so\\130996-12\\130996-12.png") + "|" + Co("ai\\ho_so\\khac.txt")
                  + "|" + PhongHoSo.ChuyenCauTrucCu(tmCu, "130996"),
                  "6|True|True|True|False|True|True|True|True|0");
             try { System.IO.Directory.Delete(tmCu, true); } catch (System.IO.IOException) { }
+            string tmCsv = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_csv_" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(tmCsv, "ai"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(tmCsv, "1.csv"), PhongTrienKhai.TieuDeCsv + "\r\n1-1,5,SUS304,6,,68,35\r\n", new System.Text.UTF8Encoding(true));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(tmCsv, "2.csv"), "STT,N,Q\r\n", new System.Text.UTF8Encoding(true));
+            PhongHoSo.ChuyenCauTrucCu(tmCsv, "1");
+            PhongHoSo.ChuyenCauTrucCu(tmCsv, "2");
+            bool CoC(string f) => System.IO.File.Exists(System.IO.Path.Combine(tmCsv, f));
+            Kiem("csv AI goc -> ai\\-ai.csv, csv tinh tien giu", CoC("1.csv") + "|" + CoC("ai\\1-ai.csv") + "|" + CoC("2.csv") + "|" + CoC("ai\\2-ai.csv"), "False|True|True|False");
+            try { System.IO.Directory.Delete(tmCsv, true); } catch (System.IO.IOException) { }
+            string catVl = "M,Loai,Z,T_list\nSS400,SS,SS400,3.2 4.5 6.0\nSUS304 2B,SUS,SUS-N2,0.5 1.0 2.0 3.0 6.0\nSUS304 No.1,SUS,SUS-N2,3.0 6.0 9.0\nSUS304 縞板,SUS,SUS-N2,3.0 6.0\nAL5052,AL,AL,2.0\n";
+            string Vl(string m, string t) { var r = PhongKiemTra.VatLieu(m, t, catVl); return r.M + "|" + r.Z + "|" + r.Doan + "|" + (r.Loi != null); }
+            Kiem("vat lieu: dung ten (hoa thuong, khoang trang)", Vl("sus304  no.1", "6"), "SUS304 No.1|SUS-N2|False|False");
+            Kiem("vat lieu: SUS304 t6 -> No.1 doan", Vl("SUS304", "6"), "SUS304 No.1|SUS-N2|True|False");
+            Kiem("vat lieu: SUS304 t1 -> 2B doan", Vl("SUS304", "1"), "SUS304 2B|SUS-N2|True|False");
+            Kiem("vat lieu: SUS304 t9 -> chi No.1 co t9", Vl("SUS304", "9"), "SUS304 No.1|SUS-N2|True|False");
+            Kiem("vat lieu: AL5052 t2 dung, SPCC ngoai bang -> loi", Vl("AL5052", "2") + " / " + Vl("SPCC", "1"), "AL5052|AL|False|False / ||False|True");
+            var tVl = new TamAi { Moi = true, M = "SUS304", Z = "SUS304", T = "6" };
+            tVl.DaSua.Add("M");
+            int nVl = PhongKiemTra.ChuanHoaVatLieu(new[] { tVl }, catVl);
+            Kiem("chuan hoa vat lieu: doi M + Z, danh dau khong chac M", nVl + "|" + tVl.M + "|" + tVl.Z + "|" + tVl.KhongChac.Contains("M") + "|" + tVl.DaSua.Contains("M") + "|" + PhongKiemTra.ChuanHoaVatLieu(new[] { tVl }, catVl),
+                 "1|SUS304 No.1|SUS-N2|True|False|0");
+            Kiem("luat: M ngoai bang -> do", PhongKiemTra.Luat(new[] { new TamAi { Moi = true, M = "SPCC", T = "1", Q = "1" } }, new List<PhongKiemTra.DongTv>(), catVl).Any(v => v.Ma.EndsWith("|m_ngoai_bang") && v.Muc == VanDe.Do), true);
+            Kiem("cot cong ty: 'Công ty' / 'CÔNG TY', khong co -> rong",
+                 PhongTiepNhan.CotCongTy(new[] { C2("Mã đơn hàng", "1"), C2("Công ty", " 大田工業 ") }) + "|" + PhongTiepNhan.CotCongTy(new[] { C2("CÔNG TY", "ABC") }) + "|" + PhongTiepNhan.CotCongTy(new[] { C2("Công ty đặc biệt", "x") }),
+                 "大田工業|ABC|");
+            var tnCt = PhongTiepNhan.Doc(PhongTiepNhan.Ghi(new TiepNhan { CongTyCot = "ota", CongTyGia = "大田工業" }));
+            Kiem("tiep_nhan: luu cong ty cot + cong ty gia", tnCt.CongTyCot + "|" + tnCt.CongTyGia + "|" + PhongTiepNhan.Doc("{\"loai_don\":\"moi\"}").CongTyGia, "ota|大田工業|");
+            Kiem("bang vat lieu cho AI", PhongKiemTra.BangVatLieuChoAi(catVl).Contains("- M=SUS304 No.1 → Z=SUS-N2 (t 3 6 9)"), true);
 
             string goc = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ohta_test_tm_" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(System.IO.Path.Combine(goc, "2026", "11", "Don 081106-15 Kozai"));
@@ -675,7 +674,6 @@ namespace TeamsTool.Tests
             Kiem("body: haiku khong fallback, dxf chi co chu",
                  ((OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse(PhongDocBanVe.Body("claude-haiku-5-5", "d", "q", "a.dxf", null, "DXF: a"))).ContainsKey("fallbacks"), false);
 
-            // Gộp: giữ ô người dùng sửa, tấm của tệp không đọc lại giữ nguyên
             var cu1 = new TamAi { Tep = "a.pdf", SoBanVe = "A-1", Ten = "X", M = "SPCC", Moi = false };
             cu1.DaSua.Add("M");
             var cu2 = new TamAi { Tep = "b.pdf", SoBanVe = "B-1" };
@@ -704,7 +702,6 @@ namespace TeamsTool.Tests
             Kiem("Tab Bai dang khong phai Lists", tabs[0].ListUrl, null);
             Kiem("Tab Lists: URL giai ma tu dest=", tabs[1].ListUrl, "https://kohtavn.sharepoint.com/sites/OHTA/Lists/2026");
             Kiem("Tab web khong phai Lists", tabs[2].ListUrl, null);
-            // Cấu hình thật của tab Lists trong Teams (11/2026): "list" tương đối, có dấu cách
             Kiem("Tab Lists that: list tuong doi + web",
                  PhanTichTeams.TimUrlList("https://kohtavn.sharepoint.com/sites/OHTA-OFT/_layouts/15/FileBrowser.aspx?fileBrowser=%7B%22sdk%22%3A%228%2E0%22%2C%22entry%22%3A%7B%22sharePoint%22%3A%7B%22byPath%22%3A%7B%22list%22%3A%22%2Fsites%2FOHTA%2DOFT%2FLists%2F2024%22%2C%22web%22%3A%22https%3A%2F%2Fkohtavn%2Esharepoint%2Ecom%2Fsites%2FOHTA%2DOFT%22%7D%7D%7D%7D&app=Teams&scenario=Lists&auth=none&teamId={teamId}"),
                  "https://kohtavn.sharepoint.com/sites/OHTA-OFT/Lists/2024");
@@ -748,7 +745,6 @@ namespace TeamsTool.Tests
             Kiem("TrangSau", PhanTichTeams.TrangSau(Items), "https://graph.microsoft.com/v1.0/next");
             Kiem("DocNguoi", PhanTichTeams.DocNguoi(@"{""value"":[{""id"":""12"",""fields"":{""Title"":""Mai Trung Nam""}}]}")["12"], "Mai Trung Nam");
 
-            // Dạng thật của danh sách 注文書2026.1 (11/2026)
             var don2 = PhanTichTeams.DocDon(@"{""value"":[{""id"":""9"",""fields"":{""Title"":""126165"",
                 ""NguoiTK"":{""LookupId"":296,""LookupValue"":""Đỗ Văn Quang"",""Email"":""q@x""},
                 ""TrangThai"":[""Đã hoàn thành"",""Đã nhập giá""]}}]}", cots, chinh, id => "#" + id);
@@ -783,7 +779,6 @@ namespace TeamsTool.Tests
             var thieu = PhanTichTeams.DocMa(@"{""tenantId"":""t""}");
             Kiem("teams.json thieu clientId -> rong", thieu.Tenant + "|" + thieu.Client, "t|");
 
-            // dang_lam.json (ung dung OhtaTeams ghi, tab CAD doc)
             var dA = new DonTeams { Id = "1", Title = "2026-1234 \"A\"", Han = new DateTime(2026, 11, 12), TrangThai = "Đang triển khai", TrienKhai = "Nam", WebUrl = "https://x" };
             dA.TatCa.Add(new KeyValuePair<string, string>("注意", "dòng 1\ndòng 2"));
             var dB = new DonTeams { Id = "2", Title = "xong", DaXong = true };
@@ -801,7 +796,6 @@ namespace TeamsTool.Tests
             Kiem("dang_lam file hong -> null", PhanTichDangLam.Doc("{ hong") == null, true);
             Kiem("dang_lam thieu mang don -> null", PhanTichDangLam.Doc(@"{""luc"":""x""}") == null, true);
 
-            // Khop ban ve <-> don
             var kh = new DangLam { ThuMucGoc = @"D:\Don\", DonChon = "9", Don = new List<DonTeams> {
                 new DonTeams { Id = "1", Title = "C1291" }, new DonTeams { Id = "2", Title = "C129192" },
                 new DonTeams { Id = "3", Title = "Tấm Đế" }, new DonTeams { Id = "4", Title = "A" }, new DonTeams { Id = "9", Title = "Don ghim" } } };
@@ -821,7 +815,6 @@ namespace TeamsTool.Tests
             Kiem("dang lam: khong khop, khong ghim -> null", PhanTichDangLam.DonDangLam(@"E:\x.dwg", kh).Don == null, true);
             Kiem("dang lam: chua co file -> null", PhanTichDangLam.DonDangLam(@"E:\x.dwg", null).Don == null, true);
 
-            // Sua don: cot thuc te cua Lists (displayAs checkBoxes = chon nhieu, format dateTime/dateOnly)
             var cs = PhanTichTeams.DocCot(@"{ ""value"": [
   { ""name"": ""Title"", ""displayName"": ""Title"", ""text"": { ""allowMultipleLines"": false } },
   { ""name"": ""TT"", ""displayName"": ""Trạng thái đơn hàng"", ""choice"": { ""choices"": [""Đang triển khai"",""Đang check"",""Đã hoàn thành""], ""displayAs"": ""checkBoxes"" } },
@@ -867,7 +860,6 @@ namespace TeamsTool.Tests
             Kiem("sua body: so, bool, choice rong = null, chu bo cach cuoi", b.Get("So") + "|" + b.Get("Sao") + "|" + (b.ContainsKey("MD") && b.Get("MD") == null) + "|" + b.GetString("CY"), "3|False|True|dong 1\ndong 2");
             Kiem("sua body: chi cot doi", b.Items.Count, 7);
 
-            // Cot nguoi: danh ba nhan vien + giao don
             var dN = PhanTichTeams.DocDon(@"{""value"":[
   {""id"":""1"",""eTag"":""e1"",""fields"":{""Title"":""A"",""Ng"":[{""LookupId"":28,""LookupValue"":""Bùi Hoàng Vũ""},{""LookupId"":40,""LookupValue"":""Nguyễn Văn Hoàng""}],""Ng1"":{""LookupId"":12,""LookupValue"":""Mai Trung Nam""}}},
   {""id"":""2"",""eTag"":""e2"",""fields"":{""Title"":""B"",""NgLookupId"":[""28"",""55""]}}]}", cs, PhanTichTeams.KhopCot(cs), id => "#" + id);
@@ -880,7 +872,6 @@ namespace TeamsTool.Tests
                 new KeyValuePair<CotList, object>(C("Ng"), new List<string> { "12", "40" }),
                 new KeyValuePair<CotList, object>(C("Ng1"), new List<string>()) }));
             Kiem("nguoi body: nhieu nguoi = LookupId collection", bN.GetString("NgLookupId@odata.type") + "|" + string.Join("+", (List<object>)bN.Get("NgLookupId")), "Collection(Edm.String)|12+40");
-            // Bang don kieu Lists
             var homNay = new DateTime(2026, 11, 10);
             string Mau(string tt, DateTime? han, bool xong = false) => BangDon.MauDong(new DonTeams { TrangThai = tt, Han = han, DaXong = xong }, homNay) ?? "-";
             Kiem("mau dong: qua han chua xong = hong (ke ca cau hoi)", Mau("Đang triển khai", new DateTime(2026, 11, 9)) + "|" + Mau("Câu hỏi - xác nhận", new DateTime(2026, 11, 1)), "hong|hong");
@@ -910,7 +901,6 @@ namespace TeamsTool.Tests
             CotList Cf(string ten, string tieuDe) => new CotList { Ten = ten, TieuDe = tieuDe, Loai = "text" };
             Kiem("phan form: Title + ten chu Nhat = OHTA COMPANY", string.Join("|", new[] { Cf("Title", "Title"), Cf("a", "受注日"), Cf("b", "ステータス"), Cf("c", "注意 (Chú Ý)") }.Select(BangDon.PhanForm).Distinct()), "OHTA COMPANY");
             Kiem("phan form: ten Viet / Anh = OFT BY OHTA", string.Join("|", new[] { Cf("d", "HẠN HOÀN THÀNH"), Cf("e", "Note"), Cf("f", "GURO - TẤM ĐƠN") }.Select(BangDon.PhanForm).Distinct()), "OFT BY OHTA");
-            // Trao doi: chat + tep dinh kem (du lieu dang that cua don 130819)
             var hts = TraoDoi.DocHoiThoai(@"{""v1"":[{""conversationId"":""1794293920171"",""channelId"":""19:771e@thread.tacv2"",""teamId"":""19:A20w@thread.tacv2""},{""conversationId"":""x""},{""conversationId"":1794292715769,""channelId"":""19:5o3@thread.tacv2"",""teamId"":""19:5o3@thread.tacv2""}]}");
             Kiem("chat: doc metadata, bo phan tu thieu, id so", string.Join(",", hts.Select(h => h.ConvId + "@" + h.ChannelId)), "1794293920171@19:771e@thread.tacv2,1794292715769@19:5o3@thread.tacv2");
             Kiem("chat: metadata rong / hong -> rong", TraoDoi.DocHoiThoai("").Count + TraoDoi.DocHoiThoai("{hong").Count, 0);
@@ -958,7 +948,6 @@ namespace TeamsTool.Tests
             Kiem("url teams mo don: tab khong co webUrl /l/entity/ -> dung appId Lists",
                  PhanTichTeams.UrlTeamsMoDon(tabKhongEntityUrl, "19:c@thread.tacv2", "99", "https://kohtavn.sharepoint.com/sites/OHTA/Lists/2026/99_.000", "C99"),
                  "https://teams.microsoft.com/l/entity/2a527703-1f6f-4559-a332-d8a7d288cd88/009936cf?webUrl=https%3A%2F%2Fkohtavn.sharepoint.com%2Fsites%2FOHTA%2FLists%2F2026%2FDispForm.aspx%3FID%3D99&label=C99&context=%7B%22subEntityId%22%3A%2299%22%2C%22channelId%22%3A%2219%3Ac%40thread.tacv2%22%7D");
-            // Tag @ trong chat
             var tg = new List<NguoiTag> { new NguoiTag { Id = "u1", Ten = "Nguyễn Văn" }, new NguoiTag { Id = "u2", Ten = "Nguyễn Văn Khải" }, new NguoiTag { Id = "u3", Ten = "Lê Gia Vinh" } };
             var (hTag, mTag) = TraoDoi.TagHtml("@Nguyễn Văn Khải và @Lê Gia Vinh <xem>, @Lê Gia Vinh nhé", tg);
             Kiem("tag: ten dai truoc, lap lai cung id, ma hoa HTML", hTag, "<at id=\"0\">Nguyễn Văn Khải</at> và <at id=\"1\">Lê Gia Vinh</at> &lt;xem&gt;, <at id=\"1\">Lê Gia Vinh</at> nhé");
@@ -968,7 +957,6 @@ namespace TeamsTool.Tests
             Kiem("tag: khong tag -> khong co mentions", ((OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse(TraoDoi.BodyTraLoi("ok", tg))).ContainsKey("mentions"), false);
             Kiem("tag: doan dang go sau @", TraoDoi.DoanTag("chao @le g", 10).Tim + "|" + TraoDoi.DoanTag("a@b", 3).ViTri + "|" + TraoDoi.DoanTag("@", 1).Tim + "|" + TraoDoi.DoanTag("@ab\ncd", 6).ViTri, "le g|-1||-1");
             Kiem("tag: doc nguoi tag tu /users", string.Join(",", TraoDoi.DocNguoiTag(@"{""value"":[{""id"":""a"",""displayName"":""Vinh"",""accountEnabled"":true},{""id"":""b"",""displayName"":""Tắt"",""accountEnabled"":false},{""id"":""c"",""displayName"":""An""}]}").Select(n => n.Id + "=" + n.Ten)), "c=An,a=Vinh");
-            // Chuyen tiep chat 受注 → 日本
             var kenhTin = ChuyenTiep.DocTinKenh(@"{""value"":[
   {""id"":""100"",""messageType"":""message"",""createdDateTime"":""2026-11-10T06:42:50Z"",""from"":{""user"":{""displayName"":""谷本""}},""body"":{""contentType"":""html"",""content"":""<p>OK</p><attachment id=\""tab::x\""></attachment>""},
    ""replies"":[{""id"":""101"",""replyToId"":""100"",""messageType"":""message"",""createdDateTime"":""2026-11-11T00:41:40Z"",""from"":{""user"":{""displayName"":""岡田""}},""body"":{""contentType"":""html"",""content"":""<p>データが届きました</p>""}},
@@ -1043,10 +1031,120 @@ namespace TeamsTool.Tests
             TestPhongTrienKhai();
             TestAiCli();
             TestBaPhong();
+            TestTinhChinh();
+            TestQuyenVaLoiGraph();
+            TestDinhKemVaLocNhanh();
 
             Console.WriteLine();
             Console.WriteLine("Tong: {0} OK, {1} FAIL", _ok, _fail);
             return _fail == 0 ? 0 : 1;
+        }
+
+        private static void TestTinhChinh()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== PhongTinhChinh & AiCli 2 anh ===");
+            string body2 = PhongTinhChinh.Body("claude-opus-5-5", "QC", "QUJD", "WFla", PhongTinhChinh.DauVao(new TamAi { KichThuoc = "65 x 65", NhatKyTinhChinh = "abc" }, "TN-1", "def ve_tam(nen):\n    pass", "doi R2"));
+            var yc2 = AiCli.TachBody(body2);
+            Kiem("cli 2 anh: DanhSachAnh = 2, AnhBase64 = anh 1", yc2.DanhSachAnh.Count + "|" + yc2.AnhBase64 + "|" + yc2.DanhSachAnh[1], "2|QUJD|WFla");
+            Kiem("cli 2 anh: LoiNhan nhac anh_tam.png va anh_ve.png", AiCli.LoiNhan(false, true, 2).Contains(AiCli.TepAnh) && AiCli.LoiNhan(false, true, 2).Contains(AiCli.TepAnh2), true);
+
+            string maSach = "import math\nimport moi_truong as mt\n\ndef ve_tam(nen):\n    nen.chu_nhat(0, 0, 50, 50)\n";
+            Kiem("kiem ma tam sach -> null", PhongTinhChinh.KiemMaTam(maSach) == null, true);
+            Kiem("kiem ma tam thieu ve_tam -> loi", PhongTinhChinh.KiemMaTam("def f(): pass") != null, true);
+            Kiem("kiem ma tam import os -> loi", PhongTinhChinh.KiemMaTam("import os\ndef ve_tam(nen):\n    pass") != null, true);
+            Kiem("kiem ma tam open() -> loi", PhongTinhChinh.KiemMaTam("def ve_tam(nen):\n    open('x')\n") != null, true);
+
+            string respOk = "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"can_sua\\\":true,\\\"tom_tat\\\":\\\"Doi R2\\\",\\\"kich_thuoc\\\":\\\"65 x 65\\\",\\\"ma\\\":\\\"import moi_truong as mt\\\\ndef ve_tam(nen):\\\\n    nen.chu_nhat(0,0,65,65)\\\"}\"}],\"usage\":{\"input_tokens\":10,\"output_tokens\":20}}";
+            var kqTc = PhongTinhChinh.DocPhanHoi(respOk);
+            Kiem("doc phan hoi tinh chinh hop le", (kqTc.Loi == null) + "|" + kqTc.CanSua + "|" + kqTc.TomTat, "True|True|Doi R2");
+
+            var ctRt = PhongDocBanVe.Doc(PhongDocBanVe.Ghi(new ChiTiet { Tam = { new TamAi { Tep = "a.png", NhatKyTinhChinh = "Da sua lo" } } }));
+            Kiem("chi_tiet giu nhat_ky_tinh_chinh", ctRt.Tam[0].NhatKyTinhChinh, "Da sua lo");
+        }
+
+        private static void TestQuyenVaLoiGraph()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== PhanTichTeams: scope token & loi Graph ===");
+            Kiem("doc scope token", PhanTichTeams.DocScopeToken(@"{""scope"":""ChannelMessage.Read.All ChannelMessage.Send""}"), "ChannelMessage.Read.All ChannelMessage.Send");
+            Kiem("doc scope token thieu / hong -> rong", PhanTichTeams.DocScopeToken(@"{""access_token"":""x""}") + "|" + PhanTichTeams.DocScopeToken("{hong"), "|");
+            Kiem("thieu quyen: du -> rong", PhanTichTeams.ThieuQuyen("ChannelMessage.Read.All ChannelMessage.Send", "offline_access ChannelMessage.Send").Count, 0);
+            Kiem("thieu quyen: chi co Read, thieu Send", string.Join(",", PhanTichTeams.ThieuQuyen("ChannelMessage.Read.All", "offline_access ChannelMessage.Send")), "ChannelMessage.Send");
+            Kiem("thieu quyen: URL Graph + khong phan biet hoa thuong", PhanTichTeams.ThieuQuyen("https://graph.microsoft.com/channelmessage.send", "offline_access ChannelMessage.Send").Count, 0);
+            Kiem("thieu quyen: bo qua SharePoint URL + scope rong", PhanTichTeams.ThieuQuyen("User.Read", "offline_access https://kohtavn.sharepoint.com/AllSites.Read").Count + "|" + PhanTichTeams.ThieuQuyen("", "ChannelMessage.Send").Count, "0|0");
+            Kiem("doc loi Graph: code + message", PhanTichTeams.DocLoiGraph(@"{""error"":{""code"":""Forbidden"",""message"":""Missing scope permissions on the request.""}}"), "[Forbidden] Missing scope permissions on the request.");
+            Kiem("doc loi Graph: message rong + innerError", PhanTichTeams.DocLoiGraph(@"{""error"":{""code"":""Forbidden"",""message"":"""",""innerError"":{""message"":""User not in channel""}}}"), "[Forbidden] User not in channel");
+            Kiem("doc loi Graph: text thuong + reasonPhrase", PhanTichTeams.DocLoiGraph("Bad Gateway") + "|" + PhanTichTeams.DocLoiGraph("", "Forbidden"), "Bad Gateway|Forbidden");
+        }
+
+        private static void TestDinhKemVaLocNhanh()
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== TraoDoi dinh kem & BangDon loc nhanh ===");
+            Kiem("ten tep khong trung: chua co -> giu nguyen", TraoDoi.TenTepKhongTrung("ban:ve?.pdf", new[] { "khac.pdf" }), "banve.pdf");
+            Kiem("ten tep khong trung: trung khong phan biet hoa thuong", TraoDoi.TenTepKhongTrung("A.PDF", new[] { "a.pdf", "a (2).pdf" }), "A (3).PDF");
+            Kiem("url them tep SharePoint REST", TraoDoi.UrlThemTep("https://h/sites/s", "L1", "5", "a'b.pdf"),
+                 "https://h/sites/s/_api/web/lists(guid'L1')/items(5)/AttachmentFiles/add(FileName='a%27%27b.pdf')");
+            Kiem("ten tep & thu muc SharePoint bo ky tu cam", TraoDoi.TenTepSharePoint("a#b%c:d.pdf") + "|" + TraoDoi.ThuMucTepDon("130/819#1"),
+                 "a_b_c_d.pdf|Đơn 130_819_1");
+
+            var bodyDk = (OhtaTool.Plugin.Core.JsonObject)OhtaTool.Plugin.Core.JsonLite.Parse(
+                TraoDoi.BodyTinKemTep(
+                    "xem @Lê Gia Vinh",
+                    new[] { new NguoiTag { Id = "u3", Ten = "Lê Gia Vinh" } },
+                    new[] { new AnhChuyen { TamId = "1", LoaiNoiDung = "image/png", Byte = new byte[] { 1, 2 } } },
+                    new[] { new TepChuyen { Ten = "bv.dxf", Url = "https://h/bv.dxf", Id = "id-tep-1" } },
+                    theAdaptive: TraoDoi.TaoDinhKemTheAdaptive("130819", "https://h/DispForm.aspx?ID=5", "the-1")));
+            string htmlDk = ((OhtaTool.Plugin.Core.JsonObject)bodyDk.Get("body")).GetString("content");
+            var atts = (List<object>)bodyDk.Get("attachments");
+            Kiem("body tin kem tep: anh + the + tep + tag",
+                 htmlDk.Contains("<at id=\"0\">Lê Gia Vinh</at>")
+                 + "|" + htmlDk.Contains("../hostedContents/1/$value")
+                 + "|" + htmlDk.Contains("<attachment id=\"the-1\"></attachment>")
+                 + "|" + htmlDk.Contains("<attachment id=\"id-tep-1\"></attachment>")
+                 + "|" + atts.Count
+                 + "|" + ((List<object>)bodyDk.Get("hostedContents")).Count
+                 + "|" + ((List<object>)bodyDk.Get("mentions")).Count,
+                 "True|True|True|True|2|1|1");
+
+            var homNay = new DateTime(2026, 11, 27);
+            var dQh = new DonTeams { Han = new DateTime(2026, 11, 26), TrangThai = "Đang triển khai" };
+            var dCh = new DonTeams { Han = homNay, TrangThai = "Câu hỏi - xác nhận" };
+            var dCk = new DonTeams { Han = homNay, TrangThai = "Đang check" };
+            var dTk = new DonTeams { Han = homNay, TrangThai = "Đang triển khai" };
+            var dKh = new DonTeams { Han = homNay, TrangThai = "Chưa triển khai" };
+            var dXg = new DonTeams { Han = new DateTime(2026, 11, 20), DaXong = true };
+            Kiem("bang don nhom nhanh",
+                 BangDon.NhomNhanh(dQh, homNay) + "|" + BangDon.NhomNhanh(dCh, homNay) + "|" + BangDon.NhomNhanh(dCk, homNay)
+                 + "|" + BangDon.NhomNhanh(dTk, homNay) + "|" + BangDon.NhomNhanh(dKh, homNay) + "|" + BangDon.NhomNhanh(dXg, homNay),
+                 "qua_han|cau_hoi|dang_check|dang_tk|khac|xong");
+            Kiem("bang don khop loc nhanh",
+                 BangDon.KhopLocNhanh(dCh, BangDon.LocTatCa, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocCauHoi, homNay) + "|" + BangDon.KhopLocNhanh(dCh, BangDon.LocQuaHan, homNay),
+                 "True|True|False");
+
+            var donA1 = new DonTeams { Id = "1", ETag = "e1", Title = "130819", TrangThai = "Đang triển khai", Han = homNay, CoTep = false };
+            var donA2 = new DonTeams { Id = "1", ETag = "e1", Title = "130819", TrangThai = "Đang triển khai", Han = homNay, CoTep = false };
+            var donB = new DonTeams { Id = "1", ETag = "e2", Title = "130819", TrangThai = "Đang check", Han = homNay, CoTep = true };
+            Kiem("dau van tay danh sach",
+                 (BangDon.DauVanTayDanhSach(new[] { donA1 }) == BangDon.DauVanTayDanhSach(new[] { donA2 }))
+                 + "|" + (BangDon.DauVanTayDanhSach(new[] { donA1 }) == BangDon.DauVanTayDanhSach(new[] { donB }))
+                 + "|" + (BangDon.DauVanTayDanhSach(null) == ""),
+                 "True|False|True");
+
+            var tep1 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" } };
+            var tep2 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" } };
+            var tep3 = new[] { new TepDinhKem { Ten = "a.pdf", DuongDan = "/s/a.pdf" }, new TepDinhKem { Ten = "b.dxf", DuongDan = "/s/b.dxf" } };
+            Kiem("dau van tay tep",
+                 (TraoDoi.DauVanTayTep(tep1) == TraoDoi.DauVanTayTep(tep2)) + "|" + (TraoDoi.DauVanTayTep(tep1) == TraoDoi.DauVanTayTep(tep3)),
+                 "True|False");
+
+            var tin1 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay } };
+            var tin2 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay } };
+            var tin3 = new[] { new TinNhan { Id = "m1", Nguoi = "A", Chu = "x", Luc = homNay }, new TinNhan { Id = "m2", Nguoi = "B", Chu = "y", Luc = homNay } };
+            Kiem("dau van tay chuoi chat",
+                 (TraoDoi.DauVanTayChuoi(tin1) == TraoDoi.DauVanTayChuoi(tin2)) + "|" + (TraoDoi.DauVanTayChuoi(tin1) == TraoDoi.DauVanTayChuoi(tin3)),
+                 "True|False");
         }
     }
 }

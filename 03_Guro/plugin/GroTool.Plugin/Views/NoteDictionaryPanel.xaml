@@ -3,9 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI" FontSize="12"
              UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <!-- Muc 195/196: tu dien ghi chu Nhat -> Viet, kieu bang "Danh sach goc be thu" cua Fname.
-         Dung chung cho tab Ghi chu (cai dat GURO) va hop thoai NoteDictionaryWindow (bang DST);
-         noi chua dat cac nut Them / Khoi phuc / Luu o thanh day. -->
     <UserControl.Resources>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
@@ -46,13 +43,12 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>   <!-- 0. Tim -->
-            <RowDefinition Height="Auto"/>   <!-- 1. Google Sheet -->
-            <RowDefinition Height="*"/>      <!-- 2. Bang -->
-            <RowDefinition Height="Auto"/>   <!-- 3. Dem / trang thai -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 0. Tim -->
         <Grid Grid.Row="0" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -64,7 +60,6 @@
                      ToolTip="Lọc theo cụm từ tiếng Nhật hoặc ý nghĩa tiếng Việt (nhiều từ cách nhau dấu cách)"/>
         </Grid>
 
-        <!-- 1. Google Sheet: mot thanh manh -->
         <Border Grid.Row="1" Background="#ECEFF1" BorderBrush="#CFD8DC" BorderThickness="1" CornerRadius="5"
                 Padding="8,6" Margin="0,0,0,8">
             <StackPanel>
@@ -93,7 +88,6 @@
             </StackPanel>
         </Border>
 
-        <!-- 2. Bang chi xem: bam dup de sua -->
         <DataGrid x:Name="DgrDictionary" Grid.Row="2"
                   AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E2E8F0"
@@ -107,7 +101,6 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <!-- 3. Dem -->
         <TextBlock x:Name="LblStatus" Grid.Row="3" FontSize="11" Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap"/>
     </Grid>
 </UserControl>

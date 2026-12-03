@@ -11,29 +11,16 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Đếm dữ liệu cho các popup layer của dialog gro. Duyệt thẳng Model Space trong cơ
-    /// sở dữ liệu — KHÔNG dùng phép chọn cửa sổ, nên không phụ thuộc tầm nhìn (mục 58).
-    /// Luật đếm nằm ở Core.LayerRanking để test được ngoài CAD.
-    /// </summary>
     public static class LayerQuery
     {
         public sealed class KetQuaDem
         {
-            /// <summary>Số khung kín, phẳng, ĐÚNG 4 đỉnh trên từng layer (khung bao).</summary>
             public Dictionary<string, int> Khung4 { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
-            /// <summary>Số khung kín, phẳng, TỪ 3 đỉnh trên từng layer (vùng).</summary>
             public Dictionary<string, int> Khung3 { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
-            /// <summary>Số đối tượng Model Space trên từng layer (xử lý nét).</summary>
             public Dictionary<string, int> DoiTuong { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
-            /// <summary>Mọi layer trong bảng layer.</summary>
             public List<string> TatCaLayer { get; } = new List<string>();
         }
 
-        /// <summary>
-        /// Một lượt duyệt cho cả ba popup — gộp lại thay vì quét ba lần (lisp quét
-        /// riêng: gro--dem-khung-layer một lần, gro--dem-doi-tuong-layer một lần).
-        /// </summary>
         public static KetQuaDem Dem(Database db)
         {
             var kq = new KetQuaDem();
@@ -73,10 +60,6 @@ namespace ZwCadPlugin.CadServices
             d[k] = n + 1;
         }
 
-        /// <summary>
-        /// Đọc một polyline như gro--pl-dinh / gro--pl-kin-p / gro--oz-p: LWPOLYLINE và
-        /// POLYLINE nặng (2D và 3D). False nếu không phải polyline.
-        /// </summary>
         private static bool TryDocKhung(Transaction tr, Entity ent, out int soDinh, out bool kin, out bool phang)
         {
             var dinh = new List<double[]>();
@@ -110,7 +93,6 @@ namespace ZwCadPlugin.CadServices
                     if (v != null) dinh.Add(new[] { v.Position.X, v.Position.Y });
                 }
                 kin = p3.Closed;
-                // POLYLINE 3D không có group 210 nên gro--oz-p coi là phẳng - giữ nguyên.
                 phang = true;
             }
             else

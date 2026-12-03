@@ -50,7 +50,7 @@ Mỗi thư mục con trong `OHTA_TOOL/` tương ứng với một **Tab sườn 
 | `stage` | Tùy chọn | Giai đoạn hiện sau phiên bản, vd `"beta"` → `v1.1 (beta)`. Bỏ trường khi tab ổn định. |
 | `description` | Tùy chọn | Dòng mô tả nhiệm vụ của nhóm nằm dưới tiêu đề Header. |
 | `accentColor` | Tùy chọn | Mã màu Hex (`#RRGGBB`, ví dụ `#1E88E5`, `#2E7D32`, `#EF6C00`, `#6A1B9A`) làm màu nhận diện Header & Icon Badge của nhóm. |
-| `startupLisp` | Tùy chọn | Danh sách đường dẫn tương đối (tính từ thư mục mục con) của các file `.lsp` muốn tự nạp sẵn khi mở bảng `OHTA`. |
+| `startupLisp` | Tùy chọn | Danh sách đường dẫn tương đối (tính từ thư mục mục con) của các file `.lsp` muốn tự nạp sẵn: lúc CAD khởi động, mỗi khi mở/tạo bản vẽ mới, và khi mở bảng `OHTA` (nên gõ lệnh tắt không cần bấm nút). |
 | `tools` | Tùy chọn | Danh sách các nút công cụ hiển thị trong Tab. Để mảng rỗng `[]` khi nhóm đang trong giai đoạn thiết kế ban đầu. |
 | `groups` | Tùy chọn | Thứ tự các nhóm lệnh (tên nhóm = `category` của nút). Nhóm chưa khai báo xếp sau; nút không có `category` vào nhóm "Khác" cuối tab. Do cửa sổ ⚙ ghi (ADR 0002). |
 

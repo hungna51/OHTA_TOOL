@@ -14,7 +14,6 @@ using OhtaTool.Plugin.Views;
 
 namespace OhtaTool.Plugin.ViewModels
 {
-    /// <summary>ViewModel tab PRINT (lệnh OI v2.0).</summary>
     public sealed class PrintTabViewModel : INotifyPropertyChanged
     {
         private static PrintTabViewModel _active;
@@ -105,7 +104,6 @@ namespace OhtaTool.Plugin.ViewModels
             {
                 if (!Set(ref _selectedDevice, value) || _suppress)
                     return;
-                // Đổi máy in tay: nạp lại khổ, giữ khổ đang chọn nếu máy mới có
                 string keep = _selectedMedia;
                 FillMedia(value);
                 SelectedMedia = MediaList.FirstOrDefault(m => string.Equals(m, keep, StringComparison.OrdinalIgnoreCase))
@@ -124,7 +122,6 @@ namespace OhtaTool.Plugin.ViewModels
         public Visibility FramesButtonsVisibility => _mode == "frames" && !_busy ? Visibility.Visible : Visibility.Collapsed;
         public Visibility PrintButtonVisibility => _mode != "frames" && !_busy ? Visibility.Visible : Visibility.Collapsed;
 
-        // --- Thanh tiến độ khi lệnh OIIN đang in ---
         public bool IsIdle => !_busy;
         public Visibility ProgressVisibility => _busy ? Visibility.Visible : Visibility.Collapsed;
         public double ProgressValue { get => _progressValue; set => Set(ref _progressValue, value); }
@@ -147,7 +144,6 @@ namespace OhtaTool.Plugin.ViewModels
         }
         public Visibility StatusVisibility => string.IsNullOrEmpty(_statusText) ? Visibility.Collapsed : Visibility.Visible;
 
-        /// <summary>Đọc lại bản vẽ đang mở, cài đặt và danh sách máy in, rồi áp quy tắc ưu tiên.</summary>
         public void Refresh()
         {
             try
@@ -277,8 +273,6 @@ namespace OhtaTool.Plugin.ViewModels
             if (_hooked)
                 return;
             _hooked = true;
-            // Gọi trên luồng chính của CAD (cùng luồng palette): cập nhật thẳng để kịp vẽ lại khi
-            // PrintRunner đẩy khung dispatcher giữa hai trang.
             PrintRunner.Finished += msg => OnUi(vm =>
             {
                 vm.SetBusy(false);
@@ -295,16 +289,26 @@ namespace OhtaTool.Plugin.ViewModels
             {
                 CadApp.DocumentManager.DocumentActivated += (s, e) =>
                 {
-                    PrintTabViewModel vm = _active;
-                    // Đang in thì không đọc lại bản vẽ (tránh đụng lệnh OIIN đang chạy)
-                    if (vm == null || PrintRunner.IsBusy)
+                    if (_choRanh)
                         return;
-                    vm._dispatcher.BeginInvoke(new Action(vm.Refresh));
+                    _choRanh = true;
+                    CadApp.Idle += DocLaiKhiRanh;
                 };
             }
             catch (Exception)
             {
             }
+        }
+
+        private static bool _choRanh;
+
+        private static void DocLaiKhiRanh(object sender, EventArgs e)
+        {
+            CadApp.Idle -= DocLaiKhiRanh;
+            _choRanh = false;
+            PrintTabViewModel vm = _active;
+            if (vm != null && !PrintRunner.IsBusy)
+                vm.Refresh();
         }
 
         private static void OnUi(Action<PrintTabViewModel> act)

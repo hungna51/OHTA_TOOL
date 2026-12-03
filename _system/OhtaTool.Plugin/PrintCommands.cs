@@ -22,21 +22,15 @@ using OhtaTool.Plugin.Views;
 
 namespace OhtaTool.Plugin
 {
-    /// <summary>Yêu cầu in do tab PRINT dựng, lệnh OIIN thực hiện.</summary>
     public sealed class PrintRequest
     {
-        /// <summary>"frames" (tất cả khung) | "pick" (chọn khung) | "window" (vùng quét) | "extents".</summary>
         public string Mode;
         public string Layer;
-        /// <summary>Thông số đã giải quyết (mọi trường khác null).</summary>
         public PrintParams Params;
-        /// <summary>Cài đặt ⚙: trùng tên thì tự lưu "(n)", không hỏi ghi đè.</summary>
         public bool SkipOverwritePrompt;
-        /// <summary>Cài đặt ⚙: tự thêm ô 材料寸法チェック khi in Theo khung.</summary>
         public bool AddCheckBox;
         public double CheckBoxWidthCad;
         public double CheckBoxHeightCad;
-        /// <summary>Tab CSV: danh sách trang đã xếp sẵn (thay cho gom khung) và file PDF cố định, ghi đè không hỏi.</summary>
         public List<PlotPage> Pages;
         public string TargetPath;
     }
@@ -44,16 +38,12 @@ namespace OhtaTool.Plugin
     public static class PrintRunner
     {
         public static PrintRequest Pending;
-        /// <summary>Báo kết quả cho tab (dòng trạng thái).</summary>
         public static event Action<string> Finished;
 
-        /// <summary>Tiến độ: (số trang đã xong, tổng số trang, chữ hiển thị). Gọi trên luồng chính của CAD.</summary>
         public static event Action<int, int, string> Progress;
 
-        /// <summary>Đang chạy lệnh OIIN (palette khoá ô, không tự đọc lại bản vẽ).</summary>
         public static bool IsBusy { get; internal set; }
 
-        /// <summary>Nút Huỷ trên palette đặt cờ này; lệnh in dừng ở chỗ giữa hai trang.</summary>
         public static volatile bool CancelRequested;
 
         internal static void Report(string message)
@@ -68,10 +58,6 @@ namespace OhtaTool.Plugin
             PumpUi();
         }
 
-        /// <summary>
-        /// Cho palette vẽ lại và nhận cú bấm (nút Huỷ) giữa hai trang: luồng chính đang bận in nên
-        /// WPF không tự vẽ. Đẩy một khung dispatcher tới mức Background (sau Render và Input).
-        /// </summary>
         private static void PumpUi()
         {
             try
@@ -93,7 +79,6 @@ namespace OhtaTool.Plugin
 
     public sealed class PrintCommands
     {
-        /// <summary>Lệnh nội bộ: tab PRINT ghi PrintRunner.Pending rồi gửi "_OIIN ".</summary>
         [CommandMethod("OIIN", CommandFlags.Modal)]
         public static void CmdPrint()
         {
@@ -154,7 +139,6 @@ namespace OhtaTool.Plugin
             tempDir = null;
             PrintParams p = req.Params;
 
-            // A3: bản vẽ chưa lưu thì không có thư mục để đặt PDF
             string blocked = PrintCore.PreflightError(
                 Convert.ToInt32(CadApp.GetSystemVariable("TILEMODE")),
                 Convert.ToInt32(CadApp.GetSystemVariable("DWGTITLED")));
@@ -168,7 +152,7 @@ namespace OhtaTool.Plugin
             if (areas == null)
             {
                 PrintRunner.Report("Đã huỷ in.");
-                return; // người dùng huỷ
+                return;
             }
             if (areas.Count == 0)
             {
@@ -180,7 +164,6 @@ namespace OhtaTool.Plugin
 
             string dir = (string)CadApp.GetSystemVariable("DWGPREFIX");
             string basePath = Path.Combine(dir, PrintCore.PdfBaseName((string)CadApp.GetSystemVariable("DWGNAME")) + ".pdf");
-            // Một trang thì luôn là <tên>.pdf, không thêm -1
             bool merge = (p.Merge ?? true) || areas.Count == 1 || req.TargetPath != null;
             if (req.TargetPath != null && File.Exists(req.TargetPath) && IsLocked(req.TargetPath))
             {
@@ -200,7 +183,6 @@ namespace OhtaTool.Plugin
             Directory.CreateDirectory(tempDir);
             var watch = Stopwatch.StartNew();
 
-            // Mỗi trang một file PDF tạm (driver máy in nạp một lần), gộp thì nối bằng PdfSharp
             var pages = new List<string>();
             for (int i = 0; i < areas.Count; i++)
                 pages.Add(Path.Combine(tempDir, (i + 1).ToString("D3") + ".pdf"));
@@ -215,7 +197,6 @@ namespace OhtaTool.Plugin
                     done = n;
                     CadCompat.WriteMessage($"\n[OI] Trang {n}/{areas.Count}");
                     PrintRunner.ReportProgress(n, areas.Count);
-                    // Huỷ sau trang cuối thì vẫn lưu (đã in xong hết)
                     return !PrintRunner.CancelRequested || n == areas.Count;
                 });
             }
@@ -264,10 +245,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        /// <summary>
-        /// Tab CSV (CSVTOOL.dll) gọi sau khi quét: in các khung tấm theo thứ tự đã xếp ra một file PDF.
-        /// Dữ liệu qua AppDomain "OHTA_CSV_PDF": dòng 1 tên profile, dòng 2 file PDF, mỗi dòng sau "xmin,ymin,xmax,ymax".
-        /// </summary>
         [CommandMethod("OHTA_CSV_PDF", CommandFlags.Modal)]
         public static void CmdCsvPdf()
         {
@@ -291,9 +268,13 @@ namespace OhtaTool.Plugin
                     return;
                 }
 
+                string ctb = dong.Skip(2).FirstOrDefault(x => x.StartsWith("#ctb=", StringComparison.Ordinal))?.Substring(5);
+                bool khongMo = dong.Skip(2).Contains("#khongmo");
                 var pages = new List<PlotPage>();
                 for (int i = 2; i < dong.Length; i++)
                 {
+                    if (dong[i].StartsWith("#", StringComparison.Ordinal))
+                        continue;
                     double[] v = dong[i].Split(',').Select(x => double.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : double.NaN).ToArray();
                     if (v.Length != 4 || v.Any(double.IsNaN))
                         continue;
@@ -323,10 +304,10 @@ namespace OhtaTool.Plugin
                     {
                         Device = r.Values.Device,
                         Media = r.Values.Media,
-                        StyleSheet = r.Values.StyleSheet ?? string.Empty,
+                        StyleSheet = ctb ?? r.Values.StyleSheet ?? string.Empty,
                         Lineweights = r.Values.Lineweights ?? true,
                         Merge = true,
-                        OpenAfter = r.Values.OpenAfter ?? true
+                        OpenAfter = !khongMo && (r.Values.OpenAfter ?? true)
                     }
                 };
                 CmdPrint();
@@ -382,7 +363,6 @@ namespace OhtaTool.Plugin
             return areas;
         }
 
-        /// <summary>Tên file đích (logic ở PrintCore.PlanTargets). null = người dùng huỷ.</summary>
         private static List<string> ResolveTargets(string basePath, int count, bool merge, bool skipPrompt)
         {
             TargetPlan plan = PrintCore.PlanTargets(basePath, count, merge, skipPrompt,

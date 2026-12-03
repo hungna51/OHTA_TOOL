@@ -3,10 +3,6 @@ using System.Globalization;
 
 namespace CsvTool.Core
 {
-    /// <summary>
-    /// Cài đặt tab CSV. Lưu ở HKCU\Software\OFT_Lisp\CSV; máy chưa có khoá mới thì đọc 1 lần
-    /// các khoá cũ của lisp ở HKCU\Software\Autodesk (csvmode, pop_1..3, ...).
-    /// </summary>
     public sealed class CaiDatCsv
     {
         public const string LopKhungMacDinh = "Khung_IN", LopDimMacDinh = "1-XY", LopTapuMacDinh = "TAPU_TMT";
@@ -16,9 +12,8 @@ namespace CsvTool.Core
         public string LopKhung = LopKhungMacDinh, LopDim = LopDimMacDinh, LopTapu = LopTapuMacDinh;
         public double BuocSpline = 1.0, DungSaiKheHo = 0.01;
         public int CheDoTinh;
-        public bool KhongToiThieuKg;   // tấm tính theo kg (khối lượng × đơn giá) không áp giá tối thiểu; chỉ lưu trên máy, web để riêng
+        public bool KhongToiThieuKg;
 
-        /// <summary>Lớp thực dùng khi chạy (bật "ưu tiên layer mặc định" thì bỏ qua lớp đã lưu).</summary>
         public string LopKhungDung => DungLopMacDinh ? LopKhungMacDinh : LopKhung;
         public string LopDimDung => DungLopMacDinh ? LopDimMacDinh : LopDim;
         public string LopTapuDung => DungLopMacDinh ? LopTapuMacDinh : LopTapu;
@@ -65,7 +60,6 @@ namespace CsvTool.Core
 
         private static KieuSapXep SapXepHopLe(int n) => n >= 1 && n <= 3 ? (KieuSapXep)n : KieuSapXep.TraiSangPhai;
 
-        // lisp lưu "0" khi chưa chọn lớp → coi như chưa có
         private static string LopCu(object v, string md) { string s = Chuoi(v, md); return s == "0" ? md : s; }
 
         private static string Chuoi(object v, string md) => v == null || v.ToString().Trim() == "" ? md : v.ToString().Trim();

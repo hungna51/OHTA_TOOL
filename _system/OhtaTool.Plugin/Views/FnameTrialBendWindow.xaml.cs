@@ -8,10 +8,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Cửa sổ bổ sung 1 góc bẻ thử (đo thực tế) vào bảng trav_thu, gửi vào hàng chờ duyệt trên Google Sheet.
-    /// Góc nội suy không nhập ở đây — tool tự tính và tự gửi khi đặt / cập nhật Fname.
-    /// </summary>
     public partial class FnameTrialBendWindow : Window
     {
         public delegate Task<(bool ok, string message)> SubmitHandler(TraVThuRecord record, string ghiChu, List<byte[]> jpegs);
@@ -35,12 +31,10 @@ namespace OhtaTool.Plugin.Views
             CmbDinhDanh.Items.Add(TraVThuRecord.NoiSuy);
             CmbDinhDanh.SelectedIndex = 0;
 
-            // Mác 縞板 cho 2 loại (SIMA Trong / Ngoài) -> lấy loại đầu, người dùng đổi nếu cần
             CmbLoai.Text = string.IsNullOrWhiteSpace(initialM) ? string.Empty : TraVCalculator.GetTraVMaterialKeys(initialM).FirstOrDefault() ?? string.Empty;
             TxtT.Text = initialT ?? string.Empty;
             TxtGoc.Text = initialAngle ?? string.Empty;
 
-            // Đổi loại / T / dao -> gợi ý lại 4 thông số dao
             foreach (var cmb in new[] { CmbLoai, CmbDao })
             {
                 cmb.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
@@ -56,10 +50,8 @@ namespace OhtaTool.Plugin.Views
             Loaded += (s, e) => (CmbLoai.Text.Length == 0 ? (UIElement)CmbLoai : TxtGoc).Focus();
         }
 
-        // Giá trị tool tự điền lần trước cho từng ô — ô người dùng đã sửa khác đi thì không ghi đè nữa
         private readonly Dictionary<System.Windows.Controls.TextBox, string> _dieAuto = new Dictionary<System.Windows.Controls.TextBox, string>();
 
-        // Thông số dao có sẵn trong dữ liệu cho đúng loại + T + dao (null = chưa có, người dùng tự nhập kèm bằng chứng)
         private TraVThuRecord _dieSuggestion;
 
         private TraVThuRecord TypedDie() => new TraVThuRecord
@@ -70,7 +62,6 @@ namespace OhtaTool.Plugin.Views
             Rend = TxtRend.Text.Trim()
         };
 
-        /// <summary>Thông số dao đang nhập khác dữ liệu có sẵn -> là số người dùng tự đưa vào, cần bằng chứng.</summary>
         private bool DieNeedsEvidence()
         {
             TraVThuRecord typed = TypedDie();
@@ -103,7 +94,6 @@ namespace OhtaTool.Plugin.Views
             }
 
             bool known = loai.Length > 0 && t.HasValue && dao.Length > 1;
-            // 最長 lấy theo dao V; Ｌ最低 / Ｚ最低 / Rend phải đúng loại + T + dao
             bool missingRest = known && (s == null || s.LSaitei.Length + s.ZSaitei.Length + s.Rend.Length == 0);
             string from = s != null ? $"Lấy theo {source}. " : string.Empty;
             TxtDieHint.Text = missingRest
@@ -145,7 +135,6 @@ namespace OhtaTool.Plugin.Views
                 ZSaitei = TxtZSaitei.Text.Trim(),
                 Rend = TxtRend.Text.Trim()
             };
-            // Thông số dao tuỳ chọn: đã nhập thì phải là số
             foreach (var (box, name) in new[] { (TxtSaichou, "最長"), (TxtLSaitei, "Ｌ最低"), (TxtZSaitei, "Ｚ最低"), (TxtRend, "Rend") })
                 if (box.Text.Trim().Length > 0 && !TraVThuData.ParseNumber(box.Text).HasValue)
                 {
@@ -164,7 +153,6 @@ namespace OhtaTool.Plugin.Views
                     ShowStatus("Góc này đã có trong dữ liệu, không cần gửi lại.", true);
                     return;
                 }
-                // Gửi lại dòng đã có mà để trống thông số dao thì giữ thông số dao cũ + bằng chứng của nó (không xoá mất)
                 if (!record.HasDieParams)
                     record.CopyDieParams(old);
                 string oldDie = old.HasDieParams ? " — " + string.Join(" - ", old.DieParts()) : string.Empty;
@@ -175,7 +163,6 @@ namespace OhtaTool.Plugin.Views
                     return;
             }
 
-            // Thông số dao: lấy từ dữ liệu có sẵn -> chép kèm bằng chứng gốc; tự nhập -> bắt buộc bằng chứng mới
             List<byte[]> images = null;
             if (DieNeedsEvidence() && !(old != null && record.SameDieParams(old)))
             {
@@ -202,10 +189,10 @@ namespace OhtaTool.Plugin.Views
                     TxtDenta.Clear();
                     TxtMaTam.Clear();
                     PanelEvidence.ClearImages();
-                    SuggestDie();   // số vừa gửi thành dữ liệu có sẵn -> ẩn khối bằng chứng
+                    SuggestDie();
                 }
             }
-            catch (Exception ex) // async void: lỗi lọt ra ngoài sẽ làm sập CAD
+            catch (Exception ex)
             {
                 ShowStatus("Lỗi: " + ex.GetBaseException().Message, false);
             }

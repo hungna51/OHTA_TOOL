@@ -6,7 +6,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Một nhóm nút lệnh trong tab (tên nhóm = ToolItem.Category).</summary>
     public sealed class ToolGroup
     {
         public string Name { get; set; }
@@ -14,10 +13,6 @@ namespace OhtaTool.Plugin.Core
         public List<ToolItem> Tools { get; } = new List<ToolItem>();
     }
 
-    /// <summary>
-    /// Gom nút lệnh thành nhóm (ADR 0002): thứ tự theo manifest.groups, nhóm chưa khai báo xếp sau
-    /// theo thứ tự xuất hiện, nút không có category vào nhóm "Khác" ở cuối.
-    /// </summary>
     public static class ModuleGrouping
     {
         public const string UngroupedName = "Khác";
@@ -64,13 +59,11 @@ namespace OhtaTool.Plugin.Core
                 }
             }
 
-            // Nhóm đã khai báo nhưng chưa có nút vẫn giữ (để chọn khi thêm lệnh), "Khác" chỉ hiện khi có nút
             if (ungrouped.Tools.Count > 0)
                 ordered.Add(ungrouped);
             return ordered;
         }
 
-        /// <summary>Tên các nhóm theo đúng thứ tự hiển thị (không gồm "Khác").</summary>
         public static List<string> GroupNames(IEnumerable<ToolItem> tools, IEnumerable<string> groupOrder)
         {
             return BuildGroups(tools, groupOrder).Where(g => !g.IsUngrouped).Select(g => g.Name).ToList();
@@ -80,10 +73,6 @@ namespace OhtaTool.Plugin.Core
             string.Equals((name ?? string.Empty).Trim(), UngroupedName, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Lưu nhóm nào đang thu gọn — riêng từng máy, không ghi vào module.json.
-    /// Mỗi dòng: moduleId|tên nhóm.
-    /// </summary>
     public sealed class GroupCollapseStore
     {
         private readonly string _filePath;
@@ -105,7 +94,6 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // File hỏng/khoá: coi như chưa thu gọn nhóm nào
             }
         }
 
@@ -128,7 +116,6 @@ namespace OhtaTool.Plugin.Core
             }
             catch
             {
-                // Không lưu được thì chỉ mất trạng thái thu gọn, không ảnh hưởng lệnh
             }
         }
 

@@ -3,22 +3,13 @@ using System.Collections.Generic;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Một khung in (phần tử kq-tk của lisp): tid + hộp.</summary>
     public sealed class KhungTg
     {
         public int Tid;
         public Hop Bb;
-        /// <summary>Entity sẽ dời theo khung (handle) — lisp tính từ gro--danh-sach-chi-tiet / khung.</summary>
         public List<string> Ents = new List<string>();
     }
 
-    /// <summary>
-    /// Mục 180 (GĐ 6f): chép <c>gro--tach-va-cham-khung-in</c> (mục 111 / 121) — lặp: tìm cặp khung in chồng
-    /// nhau có diện tích giao LỚN NHẤT (bỏ cặp cả hai ở cột xếp phải), tấm nhỏ hơn dời theo hướng ngắn nhất
-    /// trong 4 hướng mà tách khỏi MỌI khung (khe gap, <c>gro--tg-chon-huong</c>), không hướng nào sạch thì dời
-    /// theo cạnh ngắn của HCN giao. Thuần, không gọi ZWCAD. Trả chuỗi lần dời (vị trí trong danh sách
-    /// hiện tại, tid, dx, dy) đúng thứ tự để lisp cập nhật dữ liệu và lớp CAD dời entity.
-    /// </summary>
     public static class TachVaCham
     {
         public sealed class LanDoi { public int ViTri, Tid; public double Dx, Dy; public List<string> Ents; }
@@ -30,7 +21,6 @@ namespace ZwCadPlugin.Core
             public List<KhungTg> Cuoi;
         }
 
-        /// <summary>gro--bb-hcn-giao (giao phải rộng hơn 0.1 cả hai chiều).</summary>
         public static Hop HcnGiao(Hop a, Hop b)
         {
             if (a == null || b == null) return null;
@@ -42,7 +32,6 @@ namespace ZwCadPlugin.Core
 
         private static Hop Dich(Hop b, double dx, double dy) => new Hop(b.X1 + dx, b.Y1 + dy, b.X2 + dx, b.Y2 + dy);
 
-        /// <summary>gro--tg-can-dich</summary>
         public static double CanDich(Hop m, Hop o, double hx, double hy, double gap)
         {
             double v;
@@ -55,7 +44,6 @@ namespace ZwCadPlugin.Core
 
         private static readonly double[][] Huong = { new[] { 1.0, 0.0 }, new[] { -1.0, 0.0 }, new[] { 0.0, 1.0 }, new[] { 0.0, -1.0 } };
 
-        /// <summary>gro--tg-chon-huong: (dx dy) ngắn nhất, hoặc null.</summary>
         public static double[] ChonHuong(KhungTg mov, KhungTg fix, IList<KhungTg> khungs, double gap)
         {
             Hop bbM = mov.Bb;
@@ -78,7 +66,6 @@ namespace ZwCadPlugin.Core
             return bestDir == null ? null : new[] { bestDir[0] * bestS, bestDir[1] * bestS };
         }
 
-        /// <summary>gro--tg-dem-chong</summary>
         public static int DemChong(IList<KhungTg> khungs, ISet<int> boQua)
         {
             int n = 0;
@@ -134,7 +121,6 @@ namespace ZwCadPlugin.Core
                 else { dx = 0.0; dy = cyM < cyF ? 0.0 - (hI + gap) : hI + gap; }
 
                 kq.Doi.Add(new LanDoi { ViTri = cur.IndexOf(mov), Tid = mov.Tid, Dx = dx, Dy = dy, Ents = mov.Ents });
-                // moi khung cung tid -> CUNG mot phan tu moi (nhu mapcar cua lisp)
                 var moi = new KhungTg { Tid = mov.Tid, Bb = Dich(bbM, dx, dy), Ents = mov.Ents };
                 for (int i = 0; i < cur.Count; i++) if (cur[i].Tid == mov.Tid) cur[i] = moi;
             }

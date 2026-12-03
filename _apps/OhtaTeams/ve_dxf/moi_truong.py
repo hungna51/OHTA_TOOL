@@ -8,33 +8,32 @@ import sys
 
 import ezdxf
 
-# Layer / kiểu chữ / kiểu dim lấy theo moi-truong-ve.dxf (xem moi-truong-ve.md cạnh tệp đó)
-LOP_CAT = "0-KAKOU"       # viền cắt (kín) + đường bẻ (nét DASHED)
-LOP_DIM = "1-SUNPOU"      # dim, ghi chú
-LOP_FNAME = "2-F-NAME"    # F-name
-LOP_SLIT = "4-SHT"        # slit
-LOP_KHUNG = "Khung_IN"    # khung in bao tấm
-LOP_XY = "1-XY"           # dim tổng X, Y (bản chuẩn xưởng 12/11)
-LOP_KEGAKI = "3-KEGAKI"   # dấu khắc vạch ケガキ (chữ thập / tam giác)
+LOP_CAT = "0-KAKOU"
+LOP_DIM = "1-SUNPOU"
+LOP_FNAME = "2-F-NAME"
+LOP_SLIT = "4-SHT"
+LOP_KHUNG = "Khung_IN"
+LOP_XY = "1-XY"
+LOP_KEGAKI = "3-KEGAKI"
 NET_BE = "DASHED"
-KIEU_CHU = "Text"         # MS PGothic: chữ Nhật + Việt
+KIEU_CHU = "Text"
 KIEU_DIM = "ISO-26"
-CAO_FNAME = 24.0          # như mẫu F-name trong bản vẽ xưởng
+CAO_FNAME = 24.0
 CAO_GHI_CHU = 14.0
-LE_DIM = 80.0             # viền → chuỗi dim chi tiết (dưới / phải) — đo trên bản chuẩn xưởng (tấm lớn)
-BUOC_DIM = 44.0           # khoảng giữa các hàng dim (chuỗi → hàng dim khách thêm → dim tổng)
-LE_DIM_NHO = 32.0         # tấm nhỏ (bản chuẩn 130996-3, 80×80): chuỗi cách viền ~32, dim tổng ~64
+LE_DIM = 80.0
+BUOC_DIM = 44.0
+LE_DIM_NHO = 32.0
 BUOC_DIM_NHO = 32.0
-DACH_FNAME = 28.0         # F-name đặt bên phải: cách dim ngoài cùng (bản chuẩn 130996-3)
-MOC_TOI_DA = 12           # chuỗi dim quá 12 đoạn thì tách thêm hàng
-KHOANG_FNAME = 40.0       # khoảng giữa các dòng F-name
-LECH_FNAME = 100.0        # F-name: cách mép trái tấm
-DUOI_FNAME = 98.0         # F-name: dòng đầu dưới đường dim tổng X
-LE_KHUNG = 30.0           # lề tối thiểu của Khung_IN (rồi nới đủ tỉ lệ khổ A ngang)
-CO_TI_LE = 400.0          # tấm có cạnh lớn ≥ này: dim / chữ ghi chú cỡ gốc; nhỏ hơn thì thu theo (bản 100×50 18/11: dim quá to)
+DACH_FNAME = 28.0
+MOC_TOI_DA = 12
+KHOANG_FNAME = 40.0
+LECH_FNAME = 100.0
+DUOI_FNAME = 98.0
+LE_KHUNG = 30.0
+CO_TI_LE = 400.0
 TI_LE_NHO_NHAT = 0.35
 TI_LE_KHUNG = 2 ** 0.5
-CO_KEGAKI = 5.0           # nửa cạnh chữ thập ケガキ (10 mm)
+CO_KEGAKI = 5.0
 
 
 def ke_gaki_so(k):
@@ -58,32 +57,52 @@ assert ke_gaki_so([1, 2]) == (1.0, 2.0, 0.0, 90.0, 0.0) and ke_gaki_so({"x": 1, 
 assert [tuple(round(v, 3) for v in p) for p in dinh_tam_giac(0, 0, 30, 270, 24.869)] == [(0, 0), (15.0, 24.869), (-15.0, 24.869)]
 
 
+def _tt(lop, net=None, mau=None):
+    d = {"layer": lop}
+    if net is not None:
+        d["linetype"] = net
+    if mau is not None:
+        d["color"] = int(mau)
+    return d
+
+
 class NenVe:
     """Một bản vẽ: môi trường + Model để vẽ. Toạ độ mm, tấm đặt từ gốc (0, 0)."""
 
     def __init__(self, tep_moi_truong):
         self.doc = ezdxf.readfile(tep_moi_truong)
         self.msp = self.doc.modelspace()
-        for e in list(self.msp):  # môi trường phải trống; còn sót gì thì bỏ
+        self.doc.header["$PDMODE"] = 1
+        for e in list(self.msp):
             self.msp.delete_entity(e)
-        self.moc_x, self.moc_y = [], []  # mốc thêm vào chuỗi dim dưới / phải (vd tâm cung có dim R)
-        self.diem_kegaki = []            # tâm + đỉnh dấu ケガキ (chân dim được chạm)
-        self.duong_tam_khach = []        # đường tâm khách dim từ đó (vd đường tâm xiên 45°) — chân dim được chạm
+        self.moc_x, self.moc_y = [], []
+        self.diem_kegaki = []
+        self.duong_tam_khach = []
         for ten in (LOP_CAT, LOP_DIM, LOP_FNAME, LOP_SLIT, LOP_KHUNG, LOP_XY, LOP_KEGAKI):
             if ten not in self.doc.layers:
                 self.doc.layers.add(ten)
         self.kieu_chu = KIEU_CHU if KIEU_CHU in self.doc.styles else "Standard"
         self.kieu_dim = KIEU_DIM if KIEU_DIM in self.doc.dimstyles else "Standard"
         self.net_be = NET_BE if NET_BE in self.doc.linetypes else "Continuous"
-        # tỉ lệ dim theo cỡ tấm (18/11): nhân DIMSCALE của kiểu dim + cỡ chữ ghi chú + khoảng cách dim / nhãn; F-name giữ cỡ
         self.ti_le = 1.0
+        self.ti_le_fname = 1.0
         st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
+        if st is not None:
+            st.dxf.dimdsep, st.dxf.dimdec, st.dxf.dimzin = ord("."), 2, 8
         self.dimscale0 = float(st.dxf.get("dimscale", 1.0) or 1.0) if st is not None else 1.0
 
     def dat_ti_le(self, w, h):
-        """Đặt tỉ lệ dim theo cạnh lớn của tấm (gọi trước khi mẫu vẽ)."""
+        """Đặt tỉ lệ dim + F-name theo cạnh lớn của tấm (gọi trước khi mẫu vẽ)."""
         self.ti_le = ti_le_dim(w, h)
+        self.ti_le_fname = cao_fname(max(w, h)) / CAO_FNAME
         return self.ti_le
+
+    def dat_cao_chu_dim(self, h):
+        """Chu dim cao h mm (theo ban khach): ti le dim = h / (dimtxt * dimscale cua kieu dim)."""
+        st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
+        goc = float(st.dxf.get("dimtxt", 0) or 0) * self.dimscale0 if st is not None else 0.0
+        if goc > 0 and h > 0:
+            self.ti_le = h / goc
 
     def ov(self, them=None):
         """Override kiểu dim theo tỉ lệ (DIMSCALE gốc × ti_le) + override riêng."""
@@ -95,33 +114,28 @@ class NenVe:
     def cao_chu(self):
         return CAO_GHI_CHU * self.ti_le
 
-    # ---------- hình ----------
 
-    def vien(self, diem):
+    def vien(self, diem, mau=None):
         """Viền cắt kín (danh sách đỉnh, không lặp đỉnh đầu)."""
-        return self.msp.add_lwpolyline(diem, close=True, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_lwpolyline(diem, close=True, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def duong(self, a, b):
+    def duong(self, a, b, mau=None):
         """Một cạnh viền cắt rời (LINE 0-KAKOU) — viền có cung thì vẽ bằng duong + cung, không chia cung thành điểm."""
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def cung(self, tam, r, goc_dau, goc_cuoi, dim=False):
+    def cung(self, tam, r, goc_dau, goc_cuoi, dim=False, mau=None):
         """Cung viền cắt thật (ARC 0-KAKOU), góc độ ngược chiều kim đồng hồ từ goc_dau tới goc_cuoi.
         dim=True: thêm dim bán kính R ở giữa cung và đưa tâm vào chuỗi dim (như bản chuẩn xưởng)."""
-        a = self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs={"layer": LOP_CAT})
+        a = self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs=_tt(LOP_CAT, mau=mau))
         if dim:
-            # chữ R ra ngoài phía trên-phải (45°) như bản chuẩn — không đè dim tổng Y bên phải; cung không qua 45° thì giữa cung
             quet = (goc_cuoi - goc_dau) % 360
             goc = 45.0 if (45.0 - goc_dau) % 360 <= quet else goc_dau + quet / 2.0
-            ra = r + LE_DIM * self.ti_le
-            vi_tri = (tam[0] + ra * math.cos(math.radians(goc)), tam[1] + ra * math.sin(math.radians(goc)))
-            d = self.msp.add_radius_dim(center=tam, radius=r, angle=goc, location=vi_tri, dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": LOP_DIM})
-            d.render()
+            self.dim_r(tam, r, goc=goc)
             self.moc_x.append(tam[0])
         return a
 
-    def chu_nhat(self, x0, y0, x1, y1):
-        return self.vien([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    def chu_nhat(self, x0, y0, x1, y1, mau=None):
+        return self.vien([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], mau=mau)
 
     def dau_tam(self, x, y, nua_x, nua_y=None):
         """Dấu tâm lỗ: chữ thập trên 1-SUNPOU (nét theo layer), mỗi nhánh dài nua_x / nua_y từ tâm (bản sửa 18/11: r + 1.6)."""
@@ -138,51 +152,68 @@ class NenVe:
         """Đường tâm (nét CENTER) trên 1-SUNPOU — chỉ để đọc, không cắt / không khắc."""
         return self.msp.add_line(a, b, dxfattribs={"layer": LOP_DIM, "linetype": "CENTER" if "CENTER" in self.doc.linetypes else "Continuous"})
 
-    def duong_be(self, a, b):
+    def duong_be(self, a, b, mau=None):
         """Đường bẻ: LINE trên 0-KAKOU, nét DASHED."""
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_CAT, "linetype": self.net_be})
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_CAT, net=self.net_be, mau=mau))
 
-    def slit(self, a, b):
-        return self.msp.add_line(a, b, dxfattribs={"layer": LOP_SLIT})
+    def slit(self, a, b, mau=None):
+        return self.msp.add_line(a, b, dxfattribs=_tt(LOP_SLIT, mau=mau))
 
-    # ---------- chữ / dim ----------
+    def duong_lop(self, lop, a, b, net=None, mau=None):
+        """Vẽ đoạn thẳng trên layer chỉ định (vd 3-KEGAKI, 1-SUNPOU...)."""
+        return self.msp.add_line(a, b, dxfattribs=_tt(lop, net=net, mau=mau))
+
+    def cung_lop(self, lop, tam, r, goc_dau, goc_cuoi, net=None, mau=None):
+        """Vẽ cung tròn trên layer chỉ định."""
+        return self.msp.add_arc(tam, r, goc_dau, goc_cuoi, dxfattribs=_tt(lop, net=net, mau=mau))
+
+    def tron_lop(self, lop, x, y, d, net=None, mau=None):
+        """Vẽ đường tròn trên layer chỉ định."""
+        return self.msp.add_circle((x, y), d / 2.0, dxfattribs=_tt(lop, net=net, mau=mau))
+
 
     def chu(self, x, y, noi_dung, cao=None, lop=LOP_DIM):
         cao = self.cao_chu if cao is None else cao
         return self.msp.add_text(noi_dung, height=cao, dxfattribs={"layer": lop, "style": self.kieu_chu, "insert": (x, y)})
 
-    def lo_tron(self, x, y, d):
+    def lo_tron(self, x, y, d, mau=None):
         """Lỗ tròn cắt: CIRCLE trên 0-KAKOU (lệnh TMT / GRO nhận Ø)."""
-        return self.msp.add_circle((x, y), d / 2.0, dxfattribs={"layer": LOP_CAT})
+        return self.msp.add_circle((x, y), d / 2.0, dxfattribs=_tt(LOP_CAT, mau=mau))
 
-    def ke_gaki(self, x, y, canh=0.0, goc=90.0, cao=0.0, bo_day=False):
+    def ke_gaki(self, x, y, canh=0.0, goc=90.0, cao=0.0, bo_day=False, mau=None):
         """Dấu ケガキ trên 3-KEGAKI: canh = 0 → chữ thập 10 mm tâm (x, y); canh > 0 → tam giác đáy canh,
         MŨI tại (x, y) (khách dim tới mũi), mũi chỉ hướng goc (độ, 90 = lên; dấu quanh tâm tròn thì chỉ vào tâm),
         đáy lùi sau mũi một đoạn cao (0 = tam giác đều). bo_day: chỉ vẽ chữ V 2 nét (đáy là mép tấm — bản đúng 25/11). → các đỉnh (chữ thập: [])."""
         self.diem_kegaki.append((x, y))
+        tt = _tt(LOP_KEGAKI, mau=mau)
         if not canh or canh <= 0:
-            self.msp.add_line((x, y - CO_KEGAKI), (x, y + CO_KEGAKI), dxfattribs={"layer": LOP_KEGAKI})
-            self.msp.add_line((x - CO_KEGAKI, y), (x + CO_KEGAKI, y), dxfattribs={"layer": LOP_KEGAKI})
+            self.msp.add_line((x, y - CO_KEGAKI), (x, y + CO_KEGAKI), dxfattribs=tt)
+            self.msp.add_line((x - CO_KEGAKI, y), (x + CO_KEGAKI, y), dxfattribs=tt)
             return []
         dinh = dinh_tam_giac(x, y, canh, goc, cao)
         for a, b in ((dinh[0], dinh[1]), (dinh[0], dinh[2])) + (() if bo_day else ((dinh[1], dinh[2]),)):
-            self.msp.add_line(a, b, dxfattribs={"layer": LOP_KEGAKI})
+            self.msp.add_line(a, b, dxfattribs=tt)
         self.diem_kegaki += dinh[1:] + [((dinh[1][0] + dinh[2][0]) / 2.0, (dinh[1][1] + dinh[2][1]) / 2.0)]
         return dinh
 
-    def leader(self, diem, noi_dung):
+    def rong_chu(self, noi_dung, cao):
+        """Bề rộng chữ (mm) đo bằng font thật của kiểu chữ vẽ."""
+        st = self.doc.styles.get(self.kieu_chu) if self.kieu_chu in self.doc.styles else None
+        return do_rong_chu(noi_dung, cao, (st.dxf.font if st is not None and st.dxf.get("font") else "MS PGothic.ttf"))
+
+    def leader(self, diem, noi_dung, cao=None):
         """Leader 1-SUNPOU: mũi tên diem[0] (mép lỗ / điểm chỉ) → gãy tại diem[1] → đoạn ngang dài bằng chữ làm GẠCH CHÂN (bản sửa 18/11);
         chữ MTEXT nằm trên gạch chân, hướng theo diem[-1] (trái / phải của điểm gãy). Chữ gắn vào leader (annotation) — kéo chữ trong CAD leader theo."""
         (x, y), huong = diem[1], (-1 if len(diem) > 2 and diem[-1][0] < diem[1][0] else 1)
-        st = self.doc.styles.get(self.kieu_chu) if self.kieu_chu in self.doc.styles else None
-        rong = do_rong_chu(noi_dung, self.cao_chu, (st.dxf.font if st is not None and st.dxf.get("font") else "MS PGothic.ttf")) + 4 * self.ti_le
-        mt = self.msp.add_mtext(noi_dung, dxfattribs={"layer": LOP_DIM, "style": self.kieu_chu, "char_height": self.cao_chu,
-                                                     "insert": (x + huong * 2, y + 3), "attachment_point": 7 if huong > 0 else 9})  # 7 dưới-trái / 9 dưới-phải
+        cao = self.cao_chu if cao is None else cao
+        rong = self.rong_chu(noi_dung, cao) + 4 * self.ti_le
+        mt = self.msp.add_mtext(noi_dung, dxfattribs={"layer": LOP_DIM, "style": self.kieu_chu, "char_height": cao,
+                                                     "insert": (x + huong * 2, y + 3), "attachment_point": 7 if huong > 0 else 9})
         ld = self.msp.add_leader([diem[0], (x, y), (x + huong * rong, y)], dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": LOP_DIM})
-        ld.dxf.annotation_type = 0          # 0 = MTEXT
+        ld.dxf.annotation_type = 0
         ld.dxf.annotation_handle = mt.dxf.handle
-        ld.dxf.has_hookline = 0             # gạch chân đã là đoạn cuối của leader
-        ld.dxf.text_height = self.cao_chu
+        ld.dxf.has_hookline = 0
+        ld.dxf.text_height = cao
         ld.dxf.text_width = rong
         mt.append_reactor_handle(ld.dxf.handle)
         return mt
@@ -216,24 +247,47 @@ class NenVe:
         d.render()
         return d
 
+    def dim_r(self, tam, r, goc=45.0, le=None, lop=LOP_DIM, chu="<>"):
+        """Dim bán kính R của cung tròn."""
+        ra = r + (LE_DIM * self.ti_le if le is None else le)
+        vi_tri = (tam[0] + ra * math.cos(math.radians(goc)), tam[1] + ra * math.sin(math.radians(goc)))
+        d = self.msp.add_radius_dim(center=tam, radius=r, angle=goc, location=vi_tri, text=chu,
+                                    dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
+        d.render()
+        d.dimension.dxf.actual_measurement = float(r)  # ezdxf không ghi số đo: Lisp / CSV đọc ra -1 (đơn 131303-1)
+        return d
+
     def dim_phi(self, x, y, d, goc=60.0, le=LE_DIM, chu="<>", chu_ngang=False, lop=LOP_DIM):
         """Dim đường kính Ø một lỗ tròn, chữ ra ngoài theo góc goc (bản chuẩn 130996-3); chu "4-<>" = nhóm 4 lỗ (bản sửa 18/11)."""
         r, a = d / 2.0, math.radians(goc)
-        d2 = self.msp.add_diameter_dim(center=(x, y), radius=r, angle=goc, text=chu, location=(x + (r + 2 * le) * math.cos(a), y + (r + 2 * le) * math.sin(a)),  # chữ ra hẳn ngoài viền
-                                       dimstyle=self.kieu_dim, override=self.ov(dict({"dimtmove": 0}, **({"dimtoh": 1} if chu_ngang else {}))), dxfattribs={"layer": lop})  # đường dim kéo tới chữ; chu_ngang: chữ nằm ngang
+        d2 = self.msp.add_diameter_dim(center=(x, y), radius=r, angle=goc, text=chu, location=(x + (r + 2 * le) * math.cos(a), y + (r + 2 * le) * math.sin(a)),
+                                       dimstyle=self.kieu_dim, override=self.ov(dict({"dimtmove": 0}, **({"dimtoh": 1} if chu_ngang else {}))), dxfattribs={"layer": lop})
         d2.render()
+        d2.dimension.dxf.actual_measurement = float(d)  # như dim_r: không có thì CSV lấy X, Y = -1
         return d2
+
+    def vong_pcd(self, x, y, d, goc=225.0, le=None, lop=LOP_DIM):
+        """PCD (Pitch Circle Diameter, đường kính vòng chia): vòng tròn tưởng tượng qua tâm một nhóm lỗ quanh tâm chung.
+        Vẽ vòng Ø d nét CENTER + dim Ø ghi "PCD<giá trị>" (cả hai trên 1-SUNPOU) — thay cho chuỗi dim toạ độ từng lỗ."""
+        self.msp.add_circle((x, y), d / 2.0, dxfattribs={"layer": lop, "linetype": "CENTER" if "CENTER" in self.doc.linetypes else "Continuous"})
+        return self.dim_phi(x, y, d, goc=goc, le=LE_DIM * self.ti_le if le is None else le, chu="PCD<>", lop=lop)
 
     def fname(self, x, y_dau, dong):
         """F-name: mỗi dòng một TEXT trên 2-F-NAME (N=, M=, T=, Q=, V=, Z=); y_dau = chân dòng đầu, các dòng cách KHOANG_FNAME."""
         for i, s in enumerate(dong):
-            self.chu(x, y_dau - i * KHOANG_FNAME, s, CAO_FNAME, LOP_FNAME)
+            self.chu(x, y_dau - i * KHOANG_FNAME * self.ti_le_fname, s, CAO_FNAME * self.ti_le_fname, LOP_FNAME)
 
     def khung_in(self, x0, y0, x1, y1):
         """Khung_IN: LWPOLYLINE kín đúng 4 đỉnh."""
         return self.msp.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={"layer": LOP_KHUNG})
 
     def luu(self, tep):
+        for e in self.msp.query("DIMENSION LEADER"):
+            e.dxf.linetype = "Continuous"  # layer 1-SUNPOU là CENTER, đường dim hiện nét đứt nếu để BYLAYER
+            blk = self.doc.blocks.get(e.dxf.get("geometry")) if e.dxftype() == "DIMENSION" and e.dxf.get("geometry") else None
+            for x in blk or []:
+                if x.dxftype() in ("LINE", "ARC") and not x.dxf.hasattr("linetype"):
+                    x.dxf.linetype = "ByBlock"  # nét trong khối dim thuộc layer 0 → BYLAYER sẽ lấy CENTER của layer chứa dim
         self.doc.saveas(tep)
 
 
@@ -252,6 +306,12 @@ def ti_le_dim(w, h):
     return max(TI_LE_NHO_NHAT, min(1.0, max(w, h) / CO_TI_LE)) if max(w, h) > 0 else 1.0
 
 
+def cao_fname(canh_lon):
+    """Cao chữ F-name theo cạnh lớn tấm (bậc như bản người sửa 131464: 68×35 → 6, 125 / 190 → 12): < 100 → 6, < 400 → 12, còn lại 24."""
+    return 6.0 if canh_lon < 100 else 12.0 if canh_lon < 400 else CAO_FNAME
+
+
+assert cao_fname(68) == 6.0 and cao_fname(125) == 12.0 and cao_fname(190) == 12.0 and cao_fname(400) == 24.0
 assert ti_le_dim(635, 460) == 1.0 and ti_le_dim(100, 50) == 0.35 and ti_le_dim(200, 80) == 0.5
 
 
@@ -261,7 +321,7 @@ def do_rong_chu(s, cao, font="MS PGothic.ttf"):
     try:
         from ezdxf.fonts import fonts
         return float(fonts.make_font(font, cao).text_width(s))
-    except Exception:  # font / ezdxf.fonts không có: ước lượng
+    except Exception:
         return sum(cao * (1.0 if ord(c) >= 0x2E80 else 0.9) for c in s)
 
 
@@ -278,20 +338,37 @@ def khung_a(x0, y0, x1, y1):
     return x0, y0 - them, x1, y1 + them
 
 
-def bao_tat_ca(nen):
-    """Hộp bao mọi thứ đã vẽ (viền, dim, chữ, ケガキ) — để đặt Khung_IN."""
+def bao_tat_ca(nen, ds=None):
+    """Hộp bao mọi thứ đã vẽ (viền, dim, chữ, ケガキ) — để đặt Khung_IN. ds: chỉ các đối tượng này."""
     from ezdxf import bbox
     b = bbox.BoundingBox()
-    for e in nen.msp:
+    for e in (nen.msp if ds is None else ds):
         try:
             b.extend(bbox.extents([e], fast=True))
-        except Exception as ex:  # một đối tượng không tính được hộp bao không làm hỏng cả bản vẽ
+        except Exception as ex:
             print("bao_tat_ca: bỏ %s (%s)" % (e.dxftype(), ex), file=sys.stderr)
     return (b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y)
+
+
+def ve_khoi_tren(nen, ve_khoi, hop_duoi, khe, cx):
+    """Xếp một khối (vd mặt cắt cuộn + dim + ghi chú) NGAY TRÊN hộp hop_duoi (x0, y0, x1, y1), tâm ngang cx, cách khe — không chạm nhau.
+    ve_khoi(cx, cy) vẽ khối quanh tâm (cx, cy): vẽ nháp tại (0, 0) để đo hộp bao thật (cả chữ dim), xoá nháp, rồi vẽ thật. → cy."""
+    cu = {e.dxf.handle for e in nen.msp}
+    ve_khoi(0.0, 0.0)
+    nhap = [e for e in nen.msp if e.dxf.handle not in cu]
+    day = bao_tat_ca(nen, nhap)[1]
+    for e in nhap:
+        khoi = e.dxf.get("geometry") if e.dxftype() in ("DIMENSION", "ARC_DIMENSION") else None
+        nen.msp.delete_entity(e)
+        if khoi and khoi in nen.doc.blocks:
+            nen.doc.blocks.delete_block(khoi, safe=False)
+    cy = hop_duoi[3] + khe - day
+    ve_khoi(cx, cy)
+    return cy
 
 
 def khung_bao(nen):
     """Khung bao các đối tượng trên 0-KAKOU (để đặt dim, F-name, Khung_IN)."""
     from ezdxf import bbox
-    b = bbox.extents(nen.msp.query('*[layer=="%s"]' % LOP_CAT), fast=False)  # cung: chế độ nhanh vượt mép (điểm điều khiển Bezier)
+    b = bbox.extents(nen.msp.query('*[layer=="%s"]' % LOP_CAT), fast=False)
     return (b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y) if b.has_data else (0.0, 0.0, 0.0, 0.0)

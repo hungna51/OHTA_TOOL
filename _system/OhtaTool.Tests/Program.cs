@@ -12,7 +12,6 @@ namespace OhtaTool.Tests
         private static int _passed;
         private static int _failed;
 
-        // Test doc CSV mau trong 01_Fname/data, khong dung cache Google Sheet cua may
         private static readonly string FnameDir = Path.Combine(ModuleDiscovery.ResolveRootDirectory(AppContext.BaseDirectory) ?? "", "01_Fname");
         private static readonly string NoCache = Path.Combine(Path.GetTempPath(), "ohta_test_no_cache_" + Guid.NewGuid().ToString("N"));
 
@@ -213,7 +212,6 @@ namespace OhtaTool.Tests
             Check("Tu choi CSV co dau ngoac kep (dau phay thap phan)", !FnameDataStore.Validate("trav_90", new[] { "SS,\"3,2\",3,16,2.6,2.6,2" }, out _));
             Check("Tu choi bang rong / chi co tieu de", !FnameDataStore.Validate("catalog", new[] { "M,Z,T_list" }, out _));
 
-            // Cache dang bi mo (kieu Excel): van doc duoc; khoa cung thi quay ve CSV mau.
             string cache = Path.Combine(Path.GetTempPath(), "ohta_test_cache_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(cache);
             string file = Path.Combine(cache, "catalog.csv");
@@ -249,7 +247,6 @@ namespace OhtaTool.Tests
             Check("Parse list_requests (khong phai admin)", member != null && !member.IsAdmin && member.Requests.Count == 0);
             var plain = FnameSheetReply.Parse("{\"ok\":false,\"message\":\"Sai write_key\"}");
             Check("Parse tra loi khong co requests -> danh sach rong", plain != null && !plain.Ok && plain.Requests.Count == 0 && plain.Message == "Sai write_key");
-            // Bo sung cuc bo (catalog_local.csv): dung ngay tren may gui, tu xoa khi Sheet da co
             string cache = Path.Combine(Path.GetTempPath(), "ohta_local_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(cache);
             try
@@ -267,12 +264,10 @@ namespace OhtaTool.Tests
                     string.Join(" ", merged.FindMaterial("SPHC").Thicknesses) == "1.6 2.3 4.5 6.0" && merged.FindMaterial("SPHC").Z == "SPC"
                     && merged.FindMaterial("SUS430")?.Z == "SUS-N2");
 
-                // Sheet moi chi co SPHC du do day -> chi bo dong SPHC
                 var sheet = FnameCatalogData.Parse(new[] { "M,Loai,Z,T_list", "SPHC,SS,SPC,1.6 2.3 4.5 6.0" });
                 Check("Prune bo dong Sheet da co du, giu dong chua duyet",
                     FnameLocalAdditions.Prune(cache, sheet) == 1 && FnameLocalAdditions.Load(cache).Single().M == "SUS430");
 
-                // SUS430 van con trong hang cho -> giu; mat mang (null) -> giu; khong con trong hang cho (bi tu choi) -> bo
                 Check("Prune: yeu cau van cho duyet -> giu",
                     FnameLocalAdditions.Prune(cache, sheet, new List<string> { "sus430" }) == 0 && FnameLocalAdditions.Load(cache).Count == 1);
                 Check("Prune: khong doc duoc hang cho (null) -> giu",
@@ -300,7 +295,6 @@ namespace OhtaTool.Tests
             Check("MUKI SHIMAITA -> Z=SS400-SIMA", shima != null && shima.Z == "SS400-SIMA");
             Check("SUS304 2B -> Z=SUS-N2", sus != null && sus.Z == "SUS-N2");
 
-            // Cot Loai (loai vat lieu)
             Check("Loai: SUS304 No.1 -> SUS", cat.FindMaterial("SUS304 No.1")?.Loai == "SUS");
             Check("Loai: SS400 -> SS", ss400?.Loai == "SS");
             Check("Loai: SPHC -> SS", sphc?.Loai == "SS");
@@ -324,7 +318,6 @@ namespace OhtaTool.Tests
             Check("T thuc SUS304 No.1 T=3.0 qua Loai", TraVCalculator.GetRealThickness("SUS304 No.1", "3.0") != "");
             TraVCalculator.SetCatalog(null);
 
-            // Ghi nguoc vat lieu (them / cap nhat catalog)
             Check("Nhap do day '2.3 6; 3.2,1' -> 2.3 6.0 3.2 1.0",
                 FnameCatalogData.TryParseThicknessInput("2.3 6; 3.2,1", out var tin, out _) && string.Join(" ", tin) == "2.3 6.0 3.2 1.0",
                 string.Join(" ", tin));
@@ -355,7 +348,6 @@ namespace OhtaTool.Tests
             var invalidRec = new FnameRecord { N = "47079-1", M = "SS400", T = "6.0", Q = "2.5", Z = "SS400" };
             Check("Validate Q le (2.5) bi chan", !invalidRec.Validate(out string w2) && w2.Contains("Q="));
 
-            // Kiem tra loc ung vien M= va T= khi go phim
             var susMatches = cat.GetMatchingMaterials("sus");
             Check("Loc ung vien M='sus' tra ra cac mac SUS304",
                 susMatches.Count >= 6 && susMatches.All(m => m.StartsWith("SUS", StringComparison.OrdinalIgnoreCase)),
@@ -376,7 +368,6 @@ namespace OhtaTool.Tests
                 tMatchesSus.Count >= 4 && tMatchesSus[0] == "2.0" && tMatchesSus[1] == "2.5",
                 string.Join(" ", tMatchesSus));
 
-            // Kiem tra ValidateAgainstCatalog chan xuat Fname khi M/T/Z khong co trong du lieu va goi y vao Cai dat
             Check("ValidateAgainstCatalog hop le voi SS400 T=3.2",
                 rec.ValidateAgainstCatalog(cat, out string wCatOk, out bool missOk) && !missOk && string.IsNullOrEmpty(wCatOk));
 
@@ -395,7 +386,6 @@ namespace OhtaTool.Tests
                 !recUnknownZ.ValidateAgainstCatalog(cat, out string wUnknownZ, out bool missZ) && missZ && wUnknownZ.Contains("Cài đặt"),
                 wUnknownZ);
 
-            // Kiem tra 100% vat lieu trong danh muc deu co ma phoi Z de phuc vu khoa Z co dinh
             foreach (var m in cat.Materials)
             {
                 Check($"Vat lieu {m.M} co ma phoi Z hop le de khoa co dinh ({m.Z})", !string.IsNullOrWhiteSpace(m.Z));
@@ -404,7 +394,6 @@ namespace OhtaTool.Tests
 
         private static void TestFnameParserMultiFormatAndExtraPreservation()
         {
-            // 1. MTEXT co ma font va dong V= (BendLines) + dong sau Z= (ExtraAfterZ)
             string mtext = "{\\fArial|b0|i0;N=47079-1}\\PM=ムキ 縞板\\PT=4.5\\PQ=2\\Pシマ目内 V35\\PZ=SS400-SIMA\\P裏から見た図";
             FnameRecord r1 = FnameParser.Parse(new[] { mtext });
             Check("Parse MTEXT doc dung N, M, T, Q, Z",
@@ -413,13 +402,11 @@ namespace OhtaTool.Tests
                 r1.BendLines.Count == 1 && r1.BendLines[0] == "シマ目内 V35" &&
                 r1.ExtraAfterZ.Count == 1 && r1.ExtraAfterZ[0] == "裏から見た図");
 
-            // Khi sua Q=5 va BuildLines -> van giu nguyen dong be va dong phu!
             r1.Q = "5";
             List<string> rebuilt = r1.BuildLines(includePreservedExtras: true);
             Check("BuildLines sau khi sua Q giu nguyen 7 dong va thu tu chuan",
                 rebuilt.Count == 7 && rebuilt[3] == "Q=5" && rebuilt[4] == "シマ目内 V35" && rebuilt[5] == "Z=SS400-SIMA" && rebuilt[6] == "裏から見た図");
 
-            // 2. Dang 1 dong ngan cach dau phay
             FnameRecord r2 = FnameParser.Parse(new[] { "N=BRK-02,M=SPHC,T=2.3,Q=8,Z=SPC,V=V16" });
             Check("Parse Fname ngan cach dau phay doc dung 5 truong + V= vao BendLines",
                 r2.N == "BRK-02" && r2.M == "SPHC" && r2.T == "2.3" && r2.Q == "8" && r2.Z == "SPC" && r2.BendLines.Contains("V=V16"));
@@ -434,7 +421,6 @@ namespace OhtaTool.Tests
             Check("N mau tu ban ve 'D:\\x\\47079.dwg' -> '47079-1'", FnameParser.DefaultPartNameFromDrawing(@"D:\x\47079.dwg") == "47079-1");
             Check("N mau bo duoi -s / -A", FnameParser.DefaultPartNameFromDrawing("47079-s.dwg") == "47079-1" && FnameParser.DefaultPartNameFromDrawing("47079-A.dwg") == "47079-1");
             Check("N mau giu -sa (khong phai -s/-a)", FnameParser.DefaultPartNameFromDrawing("47079-sa.dwg") == "47079-sa-1");
-            // Kiem tra nhan dien ten ban ve tam (generic drawing name)
             Check("Drawing2.dwg la ten ban ve generic", FnameParser.IsGenericDrawingName("Drawing2.dwg"));
             Check("Drawing1 la ten ban ve generic", FnameParser.IsGenericDrawingName("Drawing1"));
             Check("Drawing 2 la ten ban ve generic", FnameParser.IsGenericDrawingName("Drawing 2"));
@@ -443,7 +429,6 @@ namespace OhtaTool.Tests
             Check("47079.dwg khong phai generic", !FnameParser.IsGenericDrawingName("47079.dwg"));
             Check("D:\\Works\\47079.dwg khong phai generic", !FnameParser.IsGenericDrawingName(@"D:\Works\47079.dwg"));
 
-            // Kiem tra nhan dien ten chi tiet tam (generic part name)
             Check("Drawing2-1 la ten chi tiet generic", FnameParser.IsGenericPartName("Drawing2-1"));
             Check("Drawing1-1 la ten chi tiet generic", FnameParser.IsGenericPartName("Drawing1-1"));
             Check("Drawing-1 la ten chi tiet generic", FnameParser.IsGenericPartName("Drawing-1"));
@@ -453,41 +438,34 @@ namespace OhtaTool.Tests
 
         private static void TestFnameComputeDraggedTextHeight()
         {
-            // 5 dong: blockHeightFactor = 4 * (5/3) + 1 = 23/3 = 7.6667 -> deltaY = -153.333 => H = 20.0
             double h20 = FnameParser.ComputeDraggedTextHeight(deltaX: 10.0, deltaY: -153.333, lineCount: 5, maxLineCharLength: 10);
             Check("Keo doc 5 dong 153.33 don vi -> cao chu = 20.0", Math.Abs(h20 - 20.0) < 0.05, $"h20={h20}");
 
-            // Keo ngang manh hon keo doc -> co chu phong theo be rong keo ngang
             double hHoriz = FnameParser.ComputeDraggedTextHeight(deltaX: 144.0, deltaY: -5.0, lineCount: 5, maxLineCharLength: 10);
             Check("Keo ngang 144 don vi (10 ky tu) -> cao chu = 20.0", Math.Abs(hHoriz - 20.0) < 0.05, $"hHoriz={hHoriz}");
 
-            // Keo rat nho -> chan duoi minHeight = 0.5
             double hMin = FnameParser.ComputeDraggedTextHeight(deltaX: 0.1, deltaY: -0.1, lineCount: 5, maxLineCharLength: 8, minHeight: 0.5);
             Check("Keo rat nho -> giu muc toi thieu minHeight = 0.5", Math.Abs(hMin - 0.5) < 0.001, $"hMin={hMin}");
         }
 
         private static void TestTraVCalculations()
         {
-            // 1. SS400 3.2mm tai 90 do
             var cands90 = TraVCalculator.GetBendOptionsForFname("SS400", "3.2", 90.0);
             Check("TraV SS400 T=3.2 tai 90 do tra ra cac lua chon V", cands90.Count >= 2, $"Count={cands90.Count}");
             Check("TraV SS400 T=3.2 goc 90 co V=16-2.6(90°)",
                 cands90.Exists(c => c.FormattedText == "V=16-2.6(90°)"),
                 string.Join(", ", cands90.ConvertAll(c => c.FormattedText)));
 
-            // 2. SS400 3.2mm tai 135 do (goc tu > 90)
             var cands135 = TraVCalculator.GetBendOptionsForFname("SS400", "3.2", 135.0);
             Check("TraV SS400 T=3.2 tai 135 do tra ra V=16",
                 cands135.Exists(c => c.FormattedText.StartsWith("V=16-") && c.FormattedText.EndsWith("(135°)")),
                 string.Join(", ", cands135.ConvertAll(c => c.FormattedText)));
 
-            // 3. SS400 3.2mm tai 75 do (goc nhon < 90 dung bang tra noi suy)
             var cands75 = TraVCalculator.GetBendOptionsForFname("SS400", "3.2", 75.0);
             Check("TraV SS400 T=3.2 tai 75 do tra ra U=18",
                 cands75.Exists(c => c.FormattedText.StartsWith("U=18-") && c.FormattedText.EndsWith("(75°)")),
                 string.Join(", ", cands75.ConvertAll(c => c.FormattedText)));
 
-            // 3b. Thong tin phu: khong lap ten dao V; 90 do co R; goc nhon bo R (giu Rend), co goc nho nhat o cuoi
             var v16 = cands90.Find(c => c.FormattedText == "V=16-2.6(90°)");
             Check("Thong tin phu 90 do khong bat dau bang ten dao V",
                 v16 != null && v16.DetailParts.Count > 0 && !v16.DetailParts[0].StartsWith("V") && v16.DetailParts.Exists(p => p.StartsWith("内R ")),
@@ -499,7 +477,6 @@ namespace OhtaTool.Tests
                 v12.Warning == "",
                 v12?.DetailInfo);
 
-            // V40 SS T=4.5 chi co so lieu den 42 do -> goc 35 van ra dong V40, kem canh bao do, thong tin khac van hien
             var v40 = TraVCalculator.GetBendOptionsForFname("SS400", "4.5", 35.0).Find(c => c.DieLabel == "V40");
             Check("Goc 35 < goc nho nhat 42 (V40 T=4.5): van co dong V40 + canh bao 42°",
                 v40 != null && v40.Warning.Contains("42°") && v40.DetailParts.Exists(p => p.StartsWith("最長 ")),
@@ -507,19 +484,16 @@ namespace OhtaTool.Tests
             var v40ok = TraVCalculator.GetBendOptionsForFname("SS400", "4.5", 42.0).Find(c => c.DieLabel == "V40");
             Check("Goc 42 = goc nho nhat: khong canh bao", v40ok != null && v40ok.Warning == "", v40ok?.Warning);
 
-            // 3c. Goc 88-90 nam tren goc lon nhat bang goc nhon -> noi suy voi goc 90 bang TraV (khong ngoai suy 88/86)
             var v8 = TraVCalculator.GetBendOptionsForFname("SS400", "1.0", 89.0).Find(c => c.DieLabel == "V8");
             Check("Goc 89 SS T=1.0 V8: noi suy 88 (0.92) va 90 (0.9) -> V=8-0.91(89°)",
                 v8 != null && v8.FormattedText == "V=8-0.91(89°)", v8?.FormattedText);
 
-            // 4. Vat lieu Sima (縞板) tra ra ca Shima me ngoai va me trong
             var candsSima = TraVCalculator.GetBendOptionsForFname("ムキ 縞板", "3.2", 90.0);
             Check("TraV Sima 3.2 tra ra cac tuy chon ca シマ目外 va シマ目内",
                 candsSima.Exists(c => c.FormattedText.Contains("シマ目外")) &&
                 candsSima.Exists(c => c.FormattedText.Contains("シマ目内")),
                 string.Join(", ", candsSima.ConvertAll(c => c.FormattedText)));
 
-            // 5. T thuc (Do day thuc) tra tu bang TraV OFT
             Check("T thuc SS400 T=3.2 tra ra '3'", TraVCalculator.GetRealThickness("SS400", "3.2") == "3");
             Check("T thuc SS400 T=1.6 tra ra '1.5'", TraVCalculator.GetRealThickness("SS400", "1.6") == "1.5");
             Check("T thuc SUS304 T=2 tra ra '1.9'", TraVCalculator.GetRealThickness("SUS304 2B", "2.0") == "1.9");
@@ -531,7 +505,6 @@ namespace OhtaTool.Tests
 
         private static void TestTamBoSung()
         {
-            // Ghi_chu nguoi go co dau phay / ngoac kep -> Sheet boc ngoac kep khi xuat CSV
             Check("SplitCsvLine doc o co ngoac kep, dau phay va \"\" ben trong",
                 string.Join("|", TamData.SplitCsvLine("SS,\"a, b\",\"x \"\"y\"\"\",")) == "SS|a, b|x \"y\"|");
             string[] sheet =
@@ -545,7 +518,6 @@ namespace OhtaTool.Tests
                 rec.GhiChu == "do thuoc kep, 3 diem" && rec.AnhLinks.Count == 2 && rec.IsBoSung && !rec.ChoDuyet, rec.GhiChu);
             Check("Clean bo dau phay / ngoac kep / xuong dong", TamData.Clean("a, \"b\"\nc") == "a  'b' c");
 
-            // Thong_so yeu cau + link anh Apps Script them vao
             var send = new TamRecord { Loai = "SUS SIMA", T = "6.0", THienThi = "7.3", NguoiXacNhan = "Anh Tu", GhiChu = "do | 3 diem" };
             string ps = FnameUpdateRequest.BuildTamParams(send) + " | Anh=https://drive.google.com/file/d/abc/view?usp=drivesdk";
             var req = new FnameUpdateRequest { Loai = FnameUpdateRequest.LoaiTam, ThongSo = ps };
@@ -557,7 +529,6 @@ namespace OhtaTool.Tests
             var reply = FnameSheetReply.Parse("{\"ok\":true,\"message\":\"x\",\"anh\":\"https://a https://b\"}");
             Check("Tra loi submit tam co link anh", reply != null && reply.Anh == "https://a https://b");
 
-            // Bo sung cuc bo: dung ngay (cho duyet), Sheet co roi / bi tu choi thi bo
             string cache = Path.Combine(Path.GetTempPath(), "ohta_tam_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(cache);
             try
@@ -587,7 +558,6 @@ namespace OhtaTool.Tests
 
         private static void TestTamTableAndConfig()
         {
-            // trav_90 doc theo ten cot: dao thu tu cot + bo T_hienthi van doc dung
             var t90 = TraVCalculator.ParseTable90(new[]
             {
                 "V,Mat,Ri,T,Denta90,T_thuc,HikiShiro_90",
@@ -598,7 +568,6 @@ namespace OhtaTool.Tests
             Check("trav_90 khong co dong tieu de -> doc theo thu tu mac dinh",
                 TraVCalculator.ParseTable90(new[] { "SS,3.2,3,16,2.6,2.6,2" }).Single().V == "16");
 
-            // Bang tam: SIMA 1 dong chung cho ca Trong / Ngoai
             Check("BaseLoai bo chieu SIMA, giu loai thuong",
                 TamData.BaseLoai("SUS SIMA Ngoài") == "SUS SIMA" && TamData.BaseLoai("sus sima trong") == "SUS SIMA" && TamData.BaseLoai("SS") == "SS");
             var tam = TamData.Parse(new[] { "T,Loai,T_hienthi,Nguon", "6.0,SUS SIMA,7.3,Bổ sung", "3.2,SS,3,OFT" });
@@ -607,12 +576,10 @@ namespace OhtaTool.Tests
                 && TamData.Find(tam, "SUS", 6) == null);
             Check("Tam: khong co dong tieu de -> khong doan cot", TamData.Parse(new[] { "SS,3.2,3" }).Count == 0);
 
-            // File mau: T thuc lay tu tam.csv
             Check("CSV mau tam.csv co du SIMA gop 1 dong",
                 TamData.Parse(FnameDataStore.ReadLines(FnameDir, "tam", NoCache)).Count(r => r.Loai == "SS SIMA") == 5);
             Check("T thuc SUS SIMA 3.0 lay tu tam = 4.5", TraVCalculator.GetRealThickness("SUS304 縞板", "3.0") == "4.5");
 
-            // Phien ban toi thieu (tab cau_hinh)
             var cfg = FnameSheetConfig.Parse(new[] { "Khoa,Gia_tri,Ghi_chu", "phien_ban_toi_thieu,1.3.0,x" });
             Check("cau_hinh: 1.2.0 < 1.3.0 -> phai cap nhat; 1.3.0 / 1.4 -> khong",
                 FnameVersionGate.IsOutdated("1.2.0", cfg) && !FnameVersionGate.IsOutdated("1.3.0", cfg) && !FnameVersionGate.IsOutdated("1.4", cfg));
@@ -621,7 +588,6 @@ namespace OhtaTool.Tests
                 !FnameVersionGate.IsOutdated("1.0", FnameSheetConfig.Parse(new[] { "Khoa,Gia_tri", "phien_ban_toi_thieu,abc" })));
             Check("cau_hinh: kiem tra tieu de", FnameSheetConfig.HasHeader(new[] { "Khoa,Gia_tri" }) && !FnameSheetConfig.HasHeader(new[] { "a,b" }));
 
-            // Kiem tra lien ket
             var cat = FnameCatalogData.Parse(new[] { "M,Loai,Z,T_list", "SS400,SS,SS400,3.2", "XX1,ZZZ,,1.0", "XX 縞板,SUS,,3.0" });
             var warn = FnameDataCheck.Check(cat, new[] { "SS", "SUS", "SUS SIMA Trong" },
                 TamData.Parse(new[] { "Loai,T,T_hienthi", "SUS SIMA,3,4.5", "SUS SIMA,3.0,4.6", "QQ,1,1" }));
@@ -659,7 +625,6 @@ namespace OhtaTool.Tests
                 Check("CSV trav_thu ghi / doc lai 4 cot dao",
                     TraVThuData.Parse(TraVThuData.ToCsvLines(new[] { back })).Single().Saichou == "2600");
 
-                // Goi y thong so dao cho form be thu
                 var s1 = TraVCalculator.SuggestDieParams("SUS", 9, "40", out string src1);
                 Check("Goi y: uu tien goc be thu cung loai + T + dao da co so", s1?.Saichou == "2600" && src1.Contains("85494-2-1"), src1);
                 var s2 = TraVCalculator.SuggestDieParams("SUS", 6, "V40", out string src2);
@@ -673,13 +638,11 @@ namespace OhtaTool.Tests
                 Check("Goi y: dao khong co trong du lieu -> null",
                     TraVCalculator.SuggestDieParams("SUS", 9, "V999", out _) == null);
 
-                // Goc be thu khong co thong so dao + trav_90 khong co dong -> bao thieu
                 var c70 = TraVCalculator.GetBendOptionsForFname("SUS304 2B", "9", 70).Find(c => c.DieLabel == "V40");
                 Check("Be thu thieu thong so dao -> 最長 theo dao V40 + bao 'Chua co thong so dao' cho L/Z/Rend",
                     c70 != null && c70.DetailParts.Count == 2 && c70.DetailParts[0].StartsWith("最長 ")
                     && c70.DetailParts[1].StartsWith("Chưa có thông số dao"), c70?.DetailInfo);
 
-                // Bang chung cua thong so dao di cung dong (chep sang dong noi suy, khu hoi qua Thong_so)
                 var ev = new TraVThuRecord { Loai = "SUS", T = "9", Goc = 60, Dao = "V40", Denta = "15", Saichou = "2600",
                     NguoiXacNhan = "Anh Tu", GhiChu = "do thuoc", Anh = "https://drive.google.com/file/d/abc/view" };
                 var evBack = TraVThuRecord.FromParams(FnameUpdateRequest.ParseParams(FnameUpdateRequest.BuildTrialParams(ev, "thay so cu")));
@@ -711,9 +674,9 @@ namespace OhtaTool.Tests
             {
                 File.WriteAllText(Path.Combine(cache, "trav_thu.csv"), string.Join("\n", new[]
                 {
-                    "Dinh_danh,Loai,T,Goc,Dao,Denta,Ma_tam", // thu tu cot tuy y
+                    "Dinh_danh,Loai,T,Goc,Dao,Denta,Ma_tam",
                     "Bẻ thử,SS SIMA Ngoài,3.2,70,V12,3.0,A1",
-                    "Bẻ thử,ss sima ngoai,3.2,80,12,3.4,B2",   // khong dau / thieu chu V van khop
+                    "Bẻ thử,ss sima ngoai,3.2,80,12,3.4,B2",
                     "Bẻ thử,SS SIMA Ngoài,3.2,60,V16,4.0,C3",
                     "Bẻ thử,SS SIMA Ngoài,3.2,85,V16,5.0,D4",
                     "Nội suy,SS SIMA Ngoài,3.2,72,V12,3.08,A1 / B2",
@@ -723,25 +686,22 @@ namespace OhtaTool.Tests
                     "Bẻ thử,SS SIMA Ngoài,3.2,74,V20,3.1,F6",
                     "Bẻ thử,SS SIMA Ngoài,3.2,70,V18,3.0,G7",
                     "Nội suy,SS SIMA Ngoài,3.2,80,V18,3.4,H8 (78°) / I9 (82°)",
-                    "Bẻ thử,SS SIMA Ngoài,3.2,86,V32,4.1,K1"   // V32 co so lieu 90 do trong bang TraV (4.5)
+                    "Bẻ thử,SS SIMA Ngoài,3.2,86,V32,4.1,K1"
                 }) + "\n");
                 TraVCalculator.Load(FnameDir, cache);
 
-                // Khong lam tron: goc le 70.3 -> noi suy 70/80 dung goc 70.3
                 var c703 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 70.3).Find(c => c.DieLabel == "V12");
                 Check("Goc le 70.3 -> noi suy 70/80 = 3.01, gui Sheet goc 70.3",
                     c703 != null && c703.FormattedText == "シマ目外 V12引代 3.01(70.3°)" && c703.Source == "Nội suy"
                     && Math.Abs(c703.NewTrialRecord.Goc - 70.3) < 1e-9,
                     c703?.FormattedText + " | " + c703?.SourceInfo);
 
-                // Goc goc cach goc can tra < 1 do -> khong hoi quan ly (du khoang 60/85 > 10 do)
                 var n605 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 60.5).Find(c => c.DieLabel == "V16");
                 Check("Noi suy 60.5 tu 60/85: cach 60 chi 0.5 do -> khong hoi quan ly",
                     n605 != null && !n605.NeedsManagerConfirm && n605.Warning == "", n605?.Warning);
                 var n61 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 61.0).Find(c => c.DieLabel == "V16");
                 Check("Noi suy 61 tu 60/85: cach dung 1 do -> van hoi quan ly", n61 != null && n61.NeedsManagerConfirm, n61?.Warning);
 
-                // Chi co goc 1 phia (72, 74) -> ngoai suy toi da 2 do, hoi quan ly tru khi cach goc do < 1 do
                 var e75 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 75.0).Find(c => c.DieLabel == "V20");
                 Check("Ngoai suy 75 tu 72/74 (V20) -> 3.15, nhan Ngoai suy, bat xac nhan",
                     e75 != null && e75.FormattedText == "シマ目外 V20引代 3.15(75°)" && e75.Source == "Ngoại suy" && e75.NeedsManagerConfirm
@@ -777,7 +737,6 @@ namespace OhtaTool.Tests
                 Check("Chi 1 phia (goc 50) -> khong ngoai suy",
                     !TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 50.0).Exists(c => c.DieLabel == "V12"));
 
-                // Khong du goc be thu -> dung ca goc noi suy lam goc, LUON hoi quan ly (ke ca khi cach < 1 do)
                 var g75 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 75.0).Find(c => c.DieLabel == "V18");
                 Check("Goc goc co dinh danh noi suy -> van tinh, bat xac nhan, ghi ro goc noi suy",
                     g75 != null && g75.FormattedText == "シマ目外 V18引代 3.2(75°)" && g75.NeedsManagerConfirm
@@ -787,7 +746,6 @@ namespace OhtaTool.Tests
                 var g705 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 70.5).Find(c => c.DieLabel == "V18");
                 Check("Goc noi suy lam goc: cach 70 chi 0.5 do van hoi quan ly", g705 != null && g705.NeedsManagerConfirm, g705?.Warning);
 
-                // Goc 90 cua bang TraV lam goc noi suy nhu 1 goc be thu: 88 tu 86 (K1, 4.1) va 90 (4.5) -> 4.3
                 var k88 = TraVCalculator.GetBendOptionsForFname("SS400 縞板", "3.2", 88.0).Find(c => c.DieLabel == "V32");
                 Check("Noi suy 88 tu be thu 86 va goc 90 bang TraV (V32) -> 4.3, khong hoi quan ly",
                     k88 != null && k88.FormattedText == "シマ目外 V32引代 4.3(88°)" && k88.Source == "Nội suy"
@@ -802,7 +760,6 @@ namespace OhtaTool.Tests
                     ss14.Count == 1 && ss14[0].FormattedText == "V=100-20.5(90°)" && ss14[0].Source == "Bẻ thử",
                     string.Join(", ", ss14.ConvertAll(c => c.FormattedText)));
 
-                // Yeu cau duyet + bo sung cuc bo
                 var rec = v12.NewTrialRecord;
                 string ps = FnameUpdateRequest.BuildTrialParams(rec, "x");
                 var back = TraVThuRecord.FromParams(FnameUpdateRequest.ParseParams(ps));
@@ -896,7 +853,6 @@ namespace OhtaTool.Tests
                 rebuilt[rebuilt.Count - 1] == "内R5-発押し110°",
                 rebuilt[rebuilt.Count - 1]);
 
-            // Test tam SIMA luon co dong 裏から見た図 duoi Z=
             var simaRec = new FnameRecord
             {
                 N = "47079-SIMA",

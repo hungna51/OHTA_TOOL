@@ -52,7 +52,6 @@
             <Setter Property="Padding" Value="10"/>
             <Setter Property="Margin" Value="10,8,10,0"/>
         </Style>
-        <!-- o gia tri trong the tam: TextBox khong vien, Enter = ghi -->
         <Style x:Key="O" TargetType="TextBox">
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Background" Value="#FFFFFF"/>
@@ -93,7 +92,6 @@
             </Setter>
         </Style>
 
-        <!-- 4 tab chia deu chieu ngang palette -->
         <Style TargetType="TabItem">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -133,14 +131,12 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <!-- o co vien cho dong duong be va gia VL -->
         <Style x:Key="OVien" TargetType="TextBox" BasedOn="{StaticResource O}">
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#B0BEC5"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Height" Value="24"/>
         </Style>
-        <!-- tag cong ty, cung bo mau voi web tinh tien -->
         <Style x:Key="TagCt" TargetType="Border">
             <Setter Property="CornerRadius" Value="3"/>
             <Setter Property="Padding" Value="5,1"/>
@@ -165,12 +161,11 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>   <!-- header -->
-            <RowDefinition Height="*"/>      <!-- 4 tab -->
-            <RowDefinition Height="Auto"/>   <!-- tong don + trang thai + 2 file -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header: cung kieu tab AI / Guro, nut cai dat nen trang banh rang to mau tab -->
         <Border Grid.Row="0" Background="{Binding AccentBrush}" Padding="12,10">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Command="{Binding CaiDatCmd}"
@@ -219,7 +214,6 @@
                     </ControlTemplate>
                 </TabControl.Template>
 
-                <!-- Thong tin chung: thay dialog thiet lap quet -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -285,7 +279,6 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <!-- tag cua cong ty dang chon, nhu web tinh tien -->
                                     <StackPanel Margin="0,3,0,0" Visibility="{Binding CoCongTyChon, Converter={StaticResource HienKhi}}">
                                         <TextBlock Text="{Binding CongTyChon.TiengNhat}" FontSize="11" Foreground="#607D8B" TextWrapping="Wrap"
                                                    Visibility="{Binding CongTyChon.CoTiengNhat, Converter={StaticResource HienKhi}}"/>
@@ -331,7 +324,6 @@
                                     <TextBlock Text="Giá tối thiểu (lấy từ web) luôn áp cho mọi tấm. Tích ô này thì tấm tính theo khối lượng × đơn giá giữ nguyên giá. Lưu trên máy, chung mọi đơn." FontSize="11" Foreground="#7B8794" Margin="20,2,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
-                            <!-- tao file A va PDF nhanh: chay sau khi quet neu khong con loi -->
                             <Border Height="1" Background="#E1E4E8" Margin="0,12,0,8"/>
                             <TextBlock Style="{StaticResource TieuMuc}" Text="Tạo file A và PDF nhanh:" Margin="0,0,0,6"/>
                             <CheckBox Content="Tạo file A" IsChecked="{Binding TaoFileA}"/>
@@ -364,7 +356,6 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- Danh sach tam -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -427,7 +418,6 @@
                     <ItemsControl ItemsSource="{Binding DongHien}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <!-- 1 the tam: hang tren ten + gia tien, thong so full ngang (palette hep). Nen xam + khe 1px = vien o -->
                                 <Border BorderBrush="#90A4AE" BorderThickness="1" CornerRadius="4" Margin="0,0,0,6"
                                         Background="#CFD8DC" PreviewMouseLeftButtonDown="TheBam">
                                     <Grid>
@@ -445,7 +435,6 @@
                                                      TextWrapping="Wrap" HorizontalContentAlignment="Left" VerticalAlignment="Center"/>
                                         </DockPanel>
 
-                                        <!-- o gia noi bat: vang = gia tu tinh, cam = gia sua tay -->
                                         <DockPanel Grid.Column="1" Margin="0,0,0,1">
                                             <DockPanel.Style>
                                                 <Style TargetType="DockPanel">
@@ -533,7 +522,6 @@
                                                         <TextBox Style="{StaticResource O}" Grid.Row="1" Grid.Column="3" Text="{Binding Sara}" ToolTip="Lỗ Sara"/>
                                                         <TextBox Style="{StaticResource O}" Grid.Row="1" Grid.Column="4" Text="{Binding Vat}"/>
                                                     </Grid>
-                                                    <!-- Be / uon: moi loai 1 dong -->
                                                     <StackPanel Background="#FFFFFF" Margin="0,0,1,1">
                                                         <DockPanel Margin="6,4,4,3">
                                                             <Button DockPanel.Dock="Right" Style="{StaticResource NutPhu}" Margin="0" Padding="7,2" FontSize="11"
@@ -558,7 +546,6 @@
                                                             </ItemsControl.ItemTemplate>
                                                         </ItemsControl>
                                                     </StackPanel>
-                                                    <!-- Pitchi: loai, so duong nhan, chieu dai canh nhau -->
                                                     <Grid>
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition/><ColumnDefinition Width="1.1*"/></Grid.ColumnDefinitions>
                                                         <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
@@ -570,7 +557,6 @@
                                                         <TextBox Style="{StaticResource O}" Grid.Row="1" Grid.Column="1" Text="{Binding PitchiSoLan}"/>
                                                         <TextBox Style="{StaticResource O}" Grid.Row="1" Grid.Column="2" Text="{Binding PitchiDai}"/>
                                                     </Grid>
-                                                    <!-- thong tin chi dung de tinh gia, luu o data\<don>-gia.json -->
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="1.3*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="*"/>
@@ -624,7 +610,6 @@
                     </DockPanel>
                 </TabItem>
 
-                <!-- Loi va canh bao: bam dong = zoom toi vi tri loi, bam tiep = vi tri ke -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -657,7 +642,6 @@
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Ten}" Foreground="#263238" FontWeight="SemiBold"/>
                                                     <TextBlock Text="{Binding NoiDung}" Foreground="#37474F" TextWrapping="Wrap"/>
-                                                    <!-- nhap nhanh pitchi: du so lan va chieu dai thi dong loi tu mat -->
                                                     <Border Margin="0,4,0,1" Background="#E1E4E8" Padding="1,1,0,0" Cursor="Arrow" MouseLeftButtonUp="ChanBam"
                                                             ToolTip="Nhập xong bấm Enter hoặc Tab để lưu"
                                                             Visibility="{Binding LaThieuPitchi, Converter={StaticResource HienKhi}}">
@@ -689,7 +673,6 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- Gia VL: gia tam luu o data\<don>-giavl.csv -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -744,7 +727,6 @@
             </TabControl>
         </Border>
 
-        <!-- Thanh duoi: tong don · trang thai · 2 file (CSV tu cap nhat) -->
         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="10,8,10,10">
             <StackPanel>
                 <TextBlock Text="{Binding NhanTongTien}" ToolTip="{Binding NhanTongTien}" FontWeight="SemiBold" Foreground="#1B5E20" Margin="0,0,0,5" TextTrimming="CharacterEllipsis"/>

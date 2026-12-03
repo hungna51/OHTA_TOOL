@@ -8,10 +8,6 @@ using CsvTool.Core;
 
 namespace CsvTool.Tests
 {
-    /// <summary>
-    /// Đọc DXF ASCII vừa đủ cho test vàng: khung (LWPOLYLINE kín trên lớp khung) và TEXT/MTEXT/DIMENSION
-    /// có điểm chèn nằm trong hộp khung — gần đúng "chọn trọn" của ssget W. Thứ tự = thứ tự trong file.
-    /// </summary>
     internal static class DxfThuGon
     {
         private sealed class ThucThe
@@ -22,7 +18,6 @@ namespace CsvTool.Tests
             public double So(int ma) => double.Parse(Lay(ma) ?? "0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Đọc file mẫu trên OneDrive kể cả khi Excel / CAD đang mở nó (chỉ đọc, cho chia sẻ).</summary>
         internal static byte[] DocChiaSe(string file)
         {
             using (var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -88,10 +83,6 @@ namespace CsvTool.Tests
             return (khung, dimzin);
         }
 
-        /// <summary>
-        /// Dữ liệu hình học của từng khung (cùng thứ tự với <paramref name="khung"/>). Chỉ hiểu LINE/ARC/CIRCLE/LWPOLYLINE
-        /// (đủ cho đơn mẫu). MTEXT trên 0-KAKOU bị bỏ qua: đó là chữ lỗi lisp ghi SAU lần xuất CSV. Hộp chữ = điểm chèn.
-        /// </summary>
         public static List<DuLieuHinh> DocHinh(string file, List<KhungTho> khung, string lopTapu)
         {
             string[] dong = Encoding.UTF8.GetString(DocChiaSe(file)).Split('\n');
@@ -204,7 +195,6 @@ namespace CsvTool.Tests
             d.Net.Add(n);
         }
 
-        /// <summary>DIMDEC: ghi đè trong XDATA ACAD (1070 271 → 1070 giá trị), không có thì theo kiểu dim, rồi $DIMDEC.</summary>
         private static int DimdecCuaDim(ThucThe e, Dictionary<string, int> kieu, int chung)
         {
             for (int i = 0; i + 1 < e.Ma.Count; i++)

@@ -16,14 +16,10 @@ using OhtaTool.Plugin.Views;
 
 namespace OhtaTool.Plugin.ViewModels
 {
-    /// <summary>
-    /// ViewModel chuyên biệt cho Tab 1 — Fname (chọn N=, M=, T=, Q=, Z= và thực thi các lệnh Fname).
-    /// </summary>
     public sealed class FnameTabViewModel : INotifyPropertyChanged
     {
         private const string RegSubKey = @"Software\OFT_Lisp\OhtaTool\Fname";
 
-        // N= nhớ riêng theo từng bản vẽ trong phiên CAD (static: sống qua OHTARELOAD tạo lại ViewModel)
         private static readonly Dictionary<string, string> NByDrawing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<CadDocument> _hookedDocs = new HashSet<CadDocument>();
         private static readonly object _hookedDocsLock = new object();
@@ -90,10 +86,9 @@ namespace OhtaTool.Plugin.ViewModels
 
             HookCadDocumentEvents();
 
-            _currentDrawing = null; // ViewModel mới (OHTARELOAD) -> nạp lại N= của bản vẽ hiện hành
+            _currentDrawing = null;
             SyncActiveDrawing();
 
-            // Số đỏ chờ duyệt: lấy theo lần kiểm tra gần nhất (registry), không gọi mạng
             PendingRequests = new ObservableCollection<FnameUpdateRequest>();
             _isApprovalAdmin = FnameSheetWriter.LoadIsAdmin();
             _pendingCount = FnameSheetWriter.LoadPendingCount();
@@ -106,12 +101,10 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        // ---------- Hàng chờ phê duyệt (tab "update" trên Google Sheet) ----------
 
         private bool _isApprovalAdmin;
         private int _pendingCount;
 
-        /// <summary>Yêu cầu chờ duyệt (chỉ có dữ liệu trên máy admin, sau khi bấm Tải lại / lần mở đầu ngày).</summary>
         public ObservableCollection<FnameUpdateRequest> PendingRequests { get; }
 
         public bool IsApprovalAdmin
@@ -145,17 +138,14 @@ namespace OhtaTool.Plugin.ViewModels
 
         public Visibility PendingBadgeVisibility => _isApprovalAdmin && _pendingCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        /// <summary>Dải đỏ khi bản đang chạy thấp hơn phien_ban_toi_thieu (tab cau_hinh) — mọi lệnh ghi lên Sheet bị khoá.</summary>
         public Visibility UpdateRequiredVisibility => FnameSheetWriter.IsUpdateRequired() ? Visibility.Visible : Visibility.Collapsed;
 
         public string UpdateRequiredText => FnameSheetWriter.IsUpdateRequired() ? "⚠ " + FnameSheetWriter.UpdateRequiredMessage() : string.Empty;
 
-        /// <summary>Cảnh báo liên kết dữ liệu (catalog / trav_90 / tam) của lần tải gần nhất — hiện trong Cài đặt.</summary>
         public List<string> DataWarnings { get; private set; } = new List<string>();
 
         public Visibility ApprovalTabVisibility => _isApprovalAdmin ? Visibility.Visible : Visibility.Collapsed;
 
-        /// <summary>Tải danh sách yêu cầu chờ duyệt ở luồng nền, cập nhật số đỏ. Trả về dòng trạng thái.</summary>
         public async System.Threading.Tasks.Task<string> RefreshPendingAsync()
         {
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
@@ -173,14 +163,12 @@ namespace OhtaTool.Plugin.ViewModels
             return r.message;
         }
 
-        /// <summary>Duyệt hoặc từ chối 1 yêu cầu; thành công thì bỏ khỏi danh sách, giảm số đỏ, duyệt thì nạp lại dữ liệu.</summary>
         public async System.Threading.Tasks.Task<(bool ok, string message)> ResolveRequestAsync(FnameUpdateRequest request, bool approve)
         {
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             var r = await System.Threading.Tasks.Task.Run(() => FnameSheetWriter.Resolve(_manifest.DirectoryPath, request, approve)).ConfigureAwait(false);
             ui.Invoke(() =>
             {
-                // "Không tìm thấy" = máy admin khác đã xử lý -> cũng bỏ khỏi danh sách
                 if (r.ok || (r.message ?? string.Empty).StartsWith("Không tìm thấy yêu cầu", StringComparison.Ordinal))
                 {
                     PendingRequests.Remove(request);
@@ -226,9 +214,6 @@ namespace OhtaTool.Plugin.ViewModels
             OnPropertyChanged(nameof(PreviewText));
         }
 
-        /// <summary>
-        /// Đọc catalog + 3 bảng TraV từ CSV (cache Google Sheet hoặc 01_Fname/data/) và đổ lại danh sách chọn.
-        /// </summary>
         private void LoadDataTables()
         {
             TraVCalculator.Load(_manifest.DirectoryPath);
@@ -250,10 +235,6 @@ namespace OhtaTool.Plugin.ViewModels
             OnPropertyChanged(nameof(UpdateRequiredText));
         }
 
-        /// <summary>
-        /// Gửi yêu cầu thêm / cập nhật vật liệu vào hàng chờ (tab "update") ở luồng nền.
-        /// Gửi được thì máy này dùng ngay (lưu vào catalog_local.csv); catalog chung trên Sheet đổi khi admin duyệt.
-        /// </summary>
         public async System.Threading.Tasks.Task<(bool ok, string message)> SubmitMaterialAsync(string m, string loai, string z, List<string> thicknesses)
         {
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
@@ -282,12 +263,8 @@ namespace OhtaTool.Plugin.ViewModels
             return result;
         }
 
-        /// <summary>
-        /// Tải dữ liệu mới từ Google Sheet ở luồng nền rồi nạp lại bảng trên luồng giao diện (giữ nguyên ô đang nhập).
-        /// </summary>
         public async System.Threading.Tasks.Task<string> UpdateDataFromSheetAsync()
         {
-            // CAD không chắc có SynchronizationContext -> tự quay về Dispatcher của giao diện
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             var (ok, message) = await System.Threading.Tasks.Task.Run(() => FnameDataSync.Run(_manifest.DirectoryPath)).ConfigureAwait(false);
             ui.Invoke(() =>
@@ -301,9 +278,6 @@ namespace OhtaTool.Plugin.ViewModels
             return message;
         }
 
-        /// <summary>
-        /// Đồng bộ tên bản vẽ hiện hành từ CAD vào ô N= nếu bản vẽ thay đổi hoặc vừa được lưu / đổi tên.
-        /// </summary>
         public void SyncActiveDrawing()
         {
             try
@@ -316,14 +290,9 @@ namespace OhtaTool.Plugin.ViewModels
             }
             catch
             {
-                // Bỏ qua lỗi truy cập CAD khi CAD đang bận
             }
         }
 
-        /// <summary>
-        /// Nạp N= của bản vẽ vừa kích hoạt hoặc vừa được lưu / đổi tên (lần đầu = "tên bản vẽ-1"; ValN tự ghi lại theo bản vẽ khi đổi).
-        /// Tự động cập nhật N= khi bản vẽ tạm (Drawing1, Drawing2, ...) được lưu/đổi tên thành tên thật (VD: 47079.dwg -> N=47079-1).
-        /// </summary>
         public void SwitchDrawing(string drawingPath)
         {
             if (string.IsNullOrEmpty(drawingPath))
@@ -332,7 +301,6 @@ namespace OhtaTool.Plugin.ViewModels
             string oldDrawing = _currentDrawing;
             bool isSameDrawing = string.Equals(drawingPath, oldDrawing, StringComparison.OrdinalIgnoreCase);
 
-            // TH 1: Cùng tên file bản vẽ nhưng ValN đang là generic (VD Drawing2-1) mà tên bản vẽ đã là tên thật (VD 47079.dwg)
             if (isSameDrawing)
             {
                 if (FnameParser.IsGenericPartName(_valN) && !FnameParser.IsGenericDrawingName(drawingPath))
@@ -344,14 +312,11 @@ namespace OhtaTool.Plugin.ViewModels
 
             _currentDrawing = drawingPath;
 
-            // Nếu bản vẽ cũ là bản vẽ tạm chưa lưu (Drawing1, Drawing2, ...) -> dọn dẹp khỏi từ điển lưu trữ
             if (!string.IsNullOrEmpty(oldDrawing) && FnameParser.IsGenericDrawingName(oldDrawing))
             {
                 NByDrawing.Remove(oldDrawing);
             }
 
-            // Xác định N= cho bản vẽ mới:
-            // Nếu bản vẽ mới đã có N= lưu trước đó và không phải tên generic rỗng -> phục hồi
             if (NByDrawing.TryGetValue(drawingPath, out string rememberedN) &&
                 !string.IsNullOrWhiteSpace(rememberedN) &&
                 (!FnameParser.IsGenericPartName(rememberedN) || FnameParser.IsGenericDrawingName(drawingPath)))
@@ -409,7 +374,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
             catch
             {
-                // Tránh lỗi khi CAD chưa khởi tạo xong DocumentManager
             }
         }
 
@@ -502,9 +466,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        /// <summary>
-        /// Tạm ngắt cập nhật ngược từ ComboBox.Text xuống ValM/ValT trong lúc đang làm mới danh sách ứng viên.
-        /// </summary>
         public bool SuppressInputSync { get; set; }
 
         public FnameCatalogData Catalog => _catalog;
@@ -542,9 +503,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        /// <summary>
-        /// Lọc danh sách ứng viên M= theo nội dung đang gõ trong ô M=.
-        /// </summary>
         public void FilterMaterialOptions(string query)
         {
             if (_catalog == null)
@@ -556,17 +514,11 @@ namespace OhtaTool.Plugin.ViewModels
                 MaterialOptions.Add(m);
         }
 
-        /// <summary>
-        /// Khôi phục đầy đủ danh sách tất cả vật liệu M= trong catalog (khi bấm nút mũi tên xổ xuống).
-        /// </summary>
         public void RestoreAllMaterialOptions()
         {
             FilterMaterialOptions(string.Empty);
         }
 
-        /// <summary>
-        /// Lọc danh sách ứng viên T= của vật liệu hiện tại theo nội dung đang gõ trong ô T=.
-        /// </summary>
         public void FilterThicknessOptions(string query)
         {
             if (_catalog == null)
@@ -578,9 +530,6 @@ namespace OhtaTool.Plugin.ViewModels
                 ThicknessOptions.Add(t);
         }
 
-        /// <summary>
-        /// Khôi phục đầy đủ danh sách độ dày T= của vật liệu M= hiện tại.
-        /// </summary>
         public void RestoreAllThicknessOptions()
         {
             FilterThicknessOptions(string.Empty);
@@ -602,7 +551,6 @@ namespace OhtaTool.Plugin.ViewModels
         {
             RealThicknessText = TraVCalculator.GetRealThickness(_valM, _valT);
 
-            // T thực lấy từ dòng Bổ sung của tab tam -> đánh dấu + tooltip người xác nhận / ghi chú / ngày
             TamRecord src = RealThicknessText.Length > 0 ? TraVCalculator.GetRealThicknessSource(_valM, _valT) : null;
             if (src != null && src.IsBoSung)
             {
@@ -622,7 +570,6 @@ namespace OhtaTool.Plugin.ViewModels
         }
 
         private string _realThicknessMarker = string.Empty;
-        /// <summary>Dòng giải thích ở dải cuối bảng khi T thực là số bổ sung (cạnh số chỉ hiện "*"); rỗng khi lấy từ dữ liệu chuẩn OFT.</summary>
         public string RealThicknessMarker
         {
             get => _realThicknessMarker;
@@ -649,9 +596,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        /// <summary>
-        /// Gửi bổ sung T thực của tấm kèm ảnh vào hàng chờ duyệt ở luồng nền. Gửi được thì máy này dùng ngay (tam_local.csv, có link ảnh).
-        /// </summary>
         public async System.Threading.Tasks.Task<(bool ok, string message)> SubmitTamAsync(TamRecord record, List<byte[]> jpegs)
         {
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
@@ -915,11 +859,6 @@ namespace OhtaTool.Plugin.ViewModels
             OnPropertyChanged(nameof(FeedbackBgBrush));
         }
 
-        /// <summary>
-        /// Kiểm tra thông số Fname trước khi Đặt mới hoặc Cập nhật:
-        /// 1. Đủ 5 trường N, M, T, Q, Z; T &gt; 0, Q nguyên dương.
-        /// 2. M=, T=, Z= bắt buộc phải có trong dữ liệu chuẩn (catalog). Nếu chưa có sẽ chặn xuất và gợi ý vào Cài đặt để thêm.
-        /// </summary>
         public bool ValidateReadyForExport(out FnameRecord record, bool showPromptIfMissingInCatalog = true)
         {
             FnameMaterialSpec spec = _catalog?.FindMaterial(_valM);
@@ -939,7 +878,6 @@ namespace OhtaTool.Plugin.ViewModels
                 }
             }
 
-            // T= luôn có 1 số sau dấu chấm (6 -> 6.0)
             string formattedT = FnameCatalogData.FormatThickness(_valT);
             if (!string.Equals(_valT, formattedT, StringComparison.Ordinal))
                 ValT = formattedT;
@@ -966,7 +904,6 @@ namespace OhtaTool.Plugin.ViewModels
             return true;
         }
 
-        /// <summary>m / t khác null: điền sẵn theo tấm (tab CSV gọi qua lệnh OHTA_FN_BOSUNG), không lấy ô đang nhập.</summary>
         public void OpenMaterialEditorDirectly(Window owner = null, string m = null, string t = null)
         {
             var editor = new FnameMaterialWindow(() => _catalog, TraVCalculator.GetMaterialTypeOptions(), m ?? _valM, t ?? _valT, SubmitMaterialAsync, SubmitTamAsync);
@@ -992,10 +929,6 @@ namespace OhtaTool.Plugin.ViewModels
             CadCompat.SendCommand("\x03\x03OHTA_FN_PLACE\n");
         }
 
-        /// <summary>
-        /// Dòng bẻ dùng góc nội suy vừa tính: khoảng 2 góc &gt; 10° thì hỏi đã xác nhận với quản lý chưa (Không = huỷ xuất Fname);
-        /// sau đó gửi từng góc nội suy lên Sheet chờ admin duyệt (chạy nền, không chặn việc đặt Fname).
-        /// </summary>
         private bool ConfirmAndSubmitInterpolatedBends()
         {
             var interp = new List<TraVCandidate>();
@@ -1032,9 +965,6 @@ namespace OhtaTool.Plugin.ViewModels
             return true;
         }
 
-        /// <summary>
-        /// Gửi 1 góc bẻ thử / nội suy vào hàng chờ duyệt ở luồng nền. Gửi được thì máy này dùng ngay (trav_thu_local.csv).
-        /// </summary>
         public async System.Threading.Tasks.Task<(bool ok, string message)> SubmitTrialAsync(TraVThuRecord record, string ghiChu, List<byte[]> jpegs = null)
         {
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
@@ -1219,7 +1149,6 @@ namespace OhtaTool.Plugin.ViewModels
             dlg.OpenTrialEditor = openTrialEditor;
             dlg.OpenTrialList = owner =>
             {
-                // Lọc sẵn theo loại vật liệu + T đang nhập trên bảng
                 string loai = string.IsNullOrWhiteSpace(_valM) ? string.Empty : TraVCalculator.GetTraVMaterialKeys(_valM).FirstOrDefault()?.Split(' ')[0] ?? string.Empty;
                 var list = new FnameTrialListWindow((loai + " " + (_valT ?? string.Empty)).Trim(), openTrialEditor)
                 {
@@ -1448,10 +1377,6 @@ namespace OhtaTool.Plugin.ViewModels
             UpdateDetailInfo();
         }
 
-        /// <summary>
-        /// Các cụm thông số hiển thị trong WrapPanel: mỗi cụm (kèm dấu " - " phía sau, trừ cụm cuối) là 1 khối
-        /// không ngắt, nên khi bảng hẹp sẽ xuống dòng nguyên cụm (vd. "Rend 3" không bị tách).
-        /// </summary>
         public List<string> DetailChunks
         {
             get => _detailChunks;
@@ -1479,10 +1404,8 @@ namespace OhtaTool.Plugin.ViewModels
             WarningText = match?.Warning is string w && w.Length > 0 ? w : hint;
         }
 
-        /// <summary>Lựa chọn V đang chọn (null khi dòng V hút từ bản vẽ không có trong danh sách tra).</summary>
         public TraVCandidate SelectedCandidate { get; private set; }
 
-        /// <summary>Nhãn nguồn số liệu khi không tính được từ bảng TraV: "[Bẻ thử] Góc bẻ thử tham khảo tấm ...".</summary>
         public string SourceText
         {
             get => _sourceText;
@@ -1498,7 +1421,6 @@ namespace OhtaTool.Plugin.ViewModels
 
         public Visibility SourceVisibility => string.IsNullOrEmpty(_sourceText) ? Visibility.Collapsed : Visibility.Visible;
 
-        /// <summary>Cảnh báo chữ đỏ dưới dòng bẻ (vd. góc nhọn nhỏ hơn góc tối thiểu trong bảng).</summary>
         public string WarningText
         {
             get => _warningText;

@@ -9,10 +9,6 @@ using System.Windows.Media.Imaging;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Khối bằng chứng dùng chung (người xác nhận + ghi chú + 1–3 ảnh JPEG đã thu nhỏ) cho các số liệu người dùng tự nhập:
-    /// T thực (cửa sổ Bổ sung vật liệu) và thông số dao (cửa sổ Bổ sung góc bẻ thử).
-    /// </summary>
     public partial class EvidencePanel : UserControl
     {
         private const int MaxImages = 3;
@@ -27,7 +23,6 @@ namespace OhtaTool.Plugin.Views
             RefreshImages();
         }
 
-        /// <summary>Báo lỗi / trạng thái lên cửa sổ chứa (ok = false là lỗi).</summary>
         public Action<string, bool> ShowStatus { get; set; }
 
         public string Title { get => TxtTitle.Text; set => TxtTitle.Text = value; }
@@ -38,7 +33,6 @@ namespace OhtaTool.Plugin.Views
 
         public List<byte[]> Images => new List<byte[]>(_images);
 
-        /// <summary>Đủ người xác nhận + ghi chú + ít nhất 1 ảnh; thiếu thì trả câu báo lỗi và đặt focus.</summary>
         public string Validate(string what)
         {
             if (NguoiXacNhan.Length == 0) { TxtNguoi.Focus(); return what + " cần tên người xác nhận."; }
@@ -53,7 +47,6 @@ namespace OhtaTool.Plugin.Views
             RefreshImages();
         }
 
-        /// <summary>Ctrl+V ở cửa sổ chứa khi khối đang hiện và clipboard có ảnh -> thêm ảnh (ô chữ vẫn dán chữ như thường).</summary>
         public bool TryHandlePasteKey(KeyEventArgs e)
         {
             if (IsVisible && e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control
@@ -111,7 +104,7 @@ namespace OhtaTool.Plugin.Views
             {
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad; // đọc xong nhả file
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
                 bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                 bmp.UriSource = new Uri(path);
                 bmp.EndInit();
@@ -136,7 +129,6 @@ namespace OhtaTool.Plugin.Views
             RefreshImages();
         }
 
-        /// <summary>Thu nhỏ cạnh dài về ≤ MaxSide rồi nén JPEG (bỏ kênh alpha — ảnh chụp màn hình đôi khi alpha = 0).</summary>
         private static byte[] ToJpeg(BitmapSource source)
         {
             BitmapSource img = source;

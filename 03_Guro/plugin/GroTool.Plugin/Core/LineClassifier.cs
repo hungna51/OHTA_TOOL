@@ -4,9 +4,6 @@ using System.Linq;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Thông tin thô của một đối tượng nét vẽ trên layer gốc.
-    /// </summary>
     public sealed class RawLineItem
     {
         public string Linetype { get; set; } = "Continuous";
@@ -18,9 +15,6 @@ namespace ZwCadPlugin.Core
         public double MaxY { get; set; }
     }
 
-    /// <summary>
-    /// Kết quả gom nhóm các nét chưa đổi theo Kiểu nét (Linetype).
-    /// </summary>
     public sealed class LineGroupResult
     {
         public string Linetype { get; set; } = string.Empty;
@@ -36,24 +30,14 @@ namespace ZwCadPlugin.Core
         public string DisplayText => $"{Linetype} — {Count} đối tượng";
     }
 
-    /// <summary>
-    /// Xử lý phân loại và gom nhóm nét vẽ. Không phụ thuộc ZWCAD để kiểm thử Unit Test.
-    /// </summary>
     public static class LineClassifier
     {
-        /// <summary>
-        /// Chuẩn hoá tên kiểu nét.
-        /// </summary>
         public static string ChuanHoaLinetype(string lt)
         {
             if (string.IsNullOrWhiteSpace(lt)) return "Continuous";
             return lt.Trim();
         }
 
-        /// <summary>
-        /// Gom nhóm các đối tượng nét theo Kiểu nét (Linetype), bỏ qua màu sắc.
-        /// Sắp xếp giảm dần theo số lượng đối tượng.
-        /// </summary>
         public static List<LineGroupResult> GomNhom(IEnumerable<RawLineItem> items)
         {
             if (items == null) return new List<LineGroupResult>();
@@ -87,9 +71,6 @@ namespace ZwCadPlugin.Core
                 .ToList();
         }
 
-        /// <summary>
-        /// Chuỗi thống kê tóm tắt một dòng ở chân tab DSN.
-        /// </summary>
         public static string ThongKeDsn(int tongSoNet, int soNhom)
         {
             if (tongSoNet <= 0) return "Không còn nét nào chưa đổi";

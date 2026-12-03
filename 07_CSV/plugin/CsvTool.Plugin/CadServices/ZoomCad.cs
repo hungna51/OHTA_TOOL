@@ -16,11 +16,6 @@ using CadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
 
 namespace CsvTool.CadServices
 {
-    /// <summary>
-    /// Zoom tới một khung (toạ độ WCS), nới mỗi phía 5%. Chép cách làm của GROTOOL
-    /// CadViewService.ZoomToExtents (không gọi chéo DLL): đổi hộp sang DCS rồi SetCurrentView;
-    /// khung nhìn không đổi (ZWCAD bỏ qua khi gọi từ palette) thì dùng lệnh 'ZOOM W.
-    /// </summary>
     public static class ZoomCad
     {
         private const double LePhan = 0.10;

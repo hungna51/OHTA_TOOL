@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OHTA TOOL v1.5.0 — Hướng dẫn tính năng mới</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--mut:#5d6878;--line:#dfe3ea;--acc:#1E7F4F;--acc2:#0277BD;--warn:#b45309;--bad:#c62828;--ok:#1E7F4F}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#1d2430;color:#fff;padding:18px 24px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header span{color:#aab4c3;font-size:13px}
+.wrap{display:flex;min-height:calc(100vh - 62px)}
+nav{width:230px;flex:none;background:#fff;border-right:1px solid var(--line);padding:12px 8px;position:sticky;top:0;align-self:flex-start;height:calc(100vh - 62px);overflow:auto}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:8px;font:inherit;color:var(--ink);cursor:pointer}
+nav button:hover{background:#eef1f5}
+nav button.on{background:var(--acc);color:#fff}
+main{flex:1;padding:22px 28px;max-width:980px}
+section{display:none}
+section.on{display:block}
+h2{margin:0 0 4px;font-size:22px}
+h3{margin:22px 0 8px;font-size:16px}
+.lead{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#e6f2ec;color:var(--ok);font-weight:600}
+.tag.old{background:#f3e8e8;color:var(--bad)}
+.tag.warn{background:#fdf0dd;color:var(--warn)}
+code,kbd{background:#eef1f5;padding:1px 6px;border-radius:5px;font:13px Consolas,monospace}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{border:1px solid var(--line);background:#fff;padding:6px 14px;border-radius:999px;font:inherit;cursor:pointer}
+.tabs button.on{background:var(--acc2);color:#fff;border-color:var(--acc2)}
+.pane{display:none}.pane.on{display:block}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#eef1f5}
+.step{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.step:last-child{border:0}
+.step i{flex:none;width:28px;height:28px;border-radius:50%;background:#dfe3ea;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}
+.step.done i{background:var(--ok)}
+.step .more{display:none;color:var(--mut);margin-top:4px}
+.step.open .more{display:block}
+.note{border-left:4px solid var(--warn);background:#fdf6ea;padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.good{border-left-color:var(--ok);background:#eaf5ef}
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){nav{display:none}.calc{grid-template-columns:1fr}main{padding:16px}}
+.calc label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}
+.calc input,.calc select{width:110px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.calc fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:6px 12px 10px}
+.calc legend{font-weight:600;font-size:13px;color:var(--mut);padding:0 6px}
+.res td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.res tr.sum td{font-weight:700;background:#eaf5ef}
+svg text{font:12px "Segoe UI",sans-serif}
+.mock{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.mock .bar{display:flex;background:#2b3340}
+.mock .bar button{flex:1;border:0;background:none;color:#cfd6e2;padding:9px 6px;font:inherit;cursor:pointer}
+.mock .bar button.on{background:var(--acc);color:#fff}
+.mock .body{padding:12px 14px;min-height:150px}
+.pill{display:inline-block;padding:2px 9px;border-radius:6px;background:#eef1f5;margin:2px 3px 2px 0;font-size:13px}
+details{margin:6px 0}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>OHTA TOOL v1.5.0 — Hướng dẫn tính năng mới</h1>
+  <span>Bấm các mục bên trái. Trang này chạy offline, không gửi dữ liệu đi đâu.</span>
+</header>
+<div class="wrap">
+<nav id="nav"></nav>
+<main>
+
+<section id="s-tong">
+  <h2>Có gì mới ở v1.5.0?</h2>
+  <p class="lead">Bốn thay đổi chính. Bấm từng thẻ để xem nó thay đổi thế nào so với bản cũ.</p>
+  <div class="grid" id="tongCards"></div>
+  <div class="card" id="tongChiTiet">Bấm một thẻ ở trên.</div>
+  <h3>So sánh nhanh: bản cũ và bản mới</h3>
+  <div class="tabs" id="cmpTabs"></div>
+  <div class="card" id="cmpBody"></div>
+</section>
+
+<section id="s-more">
+  <h2>Tab More: KT, VN, S2A, XT</h2>
+  <p class="lead">Bốn lệnh nhỏ cho thao tác lặp lại trên bản vẽ S. Bấm tên lệnh để xem cách dùng.</p>
+  <div class="tabs" id="moreTabs"></div>
+  <div id="morePanes"></div>
+</section>
+
+<section id="s-csv">
+  <h2>Tab CSV: quy trình mới</h2>
+  <p class="lead">Mở cho mọi máy, không còn chữ beta. Gõ <code>CSV</code> để mở tab. Bấm từng bước để đánh dấu xong.</p>
+  <div class="card" id="csvSteps"></div>
+  <h3>Bốn phần của tab</h3>
+  <div class="mock">
+    <div class="bar" id="mockBar"></div>
+    <div class="body" id="mockBody"></div>
+  </div>
+  <h3>Hai file đầu ra</h3>
+  <table>
+    <tr><th>File</th><th>Dùng để</th><th>Ghi chú</th></tr>
+    <tr><td><code>&lt;đơn&gt;.csv</code></td><td>Gửi nhà máy (10 cột, có cột 曲げ và 単価)</td><td>Tự cập nhật sau mỗi lần quét hoặc sửa. Còn thẻ lỗi thì giữ file cũ.</td></tr>
+    <tr><td><code>data\&lt;đơn&gt;-data.csv</code></td><td>Dữ liệu tấm (34 cột, chung với web price-calc)</td><td>Quét lại thì thay mới danh sách; bản cũ giữ ở <code>-data.truoc-quet.csv</code>.</td></tr>
+    <tr><td><code>&lt;đơn&gt;-A.dxf</code> và <code>&lt;đơn&gt;.pdf</code></td><td>File A và PDF in</td><td>Tick 2 ô ở tab Home, hoặc bấm Xuất file A / Xuất PDF. Chỉ tạo khi không còn lỗi.</td></tr>
+  </table>
+  <div class="note"><b>Excel đang mở file CSV hoặc data?</b> Tab không cho quét hay sửa, và báo tên file cần đóng. Đóng file rồi bấm quét lại.</div>
+  <h3>Lỗi: đọc thế nào</h3>
+  <div class="card">
+    Bấm một dòng ở phần <b>Error</b>: bản vẽ zoom tới chỗ lỗi và khoanh cloud đỏ tạm (không lưu, không in). Bấm tiếp để sang vị trí kế. Mỗi tấm báo đủ mọi lỗi trong một lần quét. Lỗi chặn xuất CSV tới khi sửa và quét lại; cảnh báo thì không chặn.
+  </div>
+</section>
+
+<section id="s-gia">
+  <h2>Cách tính tiền</h2>
+  <p class="lead">Công thức của tab CSV, đã chuyển từ web price-calc sang C#. Máy tính bên dưới chạy đúng các bước đó để bạn thử số.</p>
+  <div class="note"><b>Các số trong bảng giá dưới đây chỉ là ví dụ để minh hoạ.</b> Giá thật đọc từ database của công ty; không có giá thì tab báo "Chưa có giá" và không tính tiền.</div>
+
+  <h3>Thứ tự tính cho một tấm</h3>
+  <div class="card">
+    <ol style="margin:0;padding-left:20px">
+      <li><b>Khối lượng</b> = (X+10) × (Y+10) × T × tỷ trọng ÷ 1.000.000</li>
+      <li><b>Tiền vật liệu</b> = khối lượng × đơn giá × hệ số vật liệu (ưu đãi / không, SUS / SS)</li>
+      <li><b>Tiền cắt</b> = giá cắt × T × (X+Y)/1000 × 2</li>
+      <li><b>Gia công</b> = lỗ (nhỏ + lớn × 1,5) + Tapu + Sara + bẻ + pitchi + cuộn + vát</li>
+      <li><b>Luật tỉ trọng</b>: nếu vật liệu thô chiếm hơn 55% (thép) hoặc 68% (inox) tổng, giá = vật liệu thô × 20/11 (thép) hoặc × 25/17 (inox)</li>
+      <li>Làm tròn tới 10 ¥, rồi áp <b>giá tối thiểu</b></li>
+    </ol>
+  </div>
+
+  <h3>Máy tính thử</h3>
+  <div class="calc" id="calc">
+    <div>
+      <fieldset><legend>Tấm</legend>
+        <label>Loại <select id="c_loai"><option value="ss">Thép (SS)</option><option value="sus">Inox (SUS)</option></select></label>
+        <label>X (mm) <input id="c_x" type="number" value="400"></label>
+        <label>Y (mm) <input id="c_y" type="number" value="300"></label>
+        <label>Độ dày T (mm) <input id="c_t" type="number" value="3.2" step="0.1"></label>
+        <label>Số lượng <input id="c_sl" type="number" value="5"></label>
+      </fieldset>
+      <fieldset><legend>Gia công</legend>
+        <label>Lỗ nhỏ <input id="c_lonho" type="number" value="4"></label>
+        <label>Lỗ lớn <input id="c_lolon" type="number" value="1"></label>
+        <label>Tapu (lỗ) <input id="c_tapu" type="number" value="2"></label>
+        <label>Sara (lỗ) <input id="c_sara" type="number" value="0"></label>
+        <label>Số đường bẻ <input id="c_be_n" type="number" value="2"></label>
+        <label>Dài mỗi đường bẻ (mm) <input id="c_be_d" type="number" value="300"></label>
+        <label>Vát (mm tổng) <input id="c_vat" type="number" value="0"></label>
+      </fieldset>
+      <fieldset><legend>Chế độ tính</legend>
+        <label>Chế độ <select id="c_mode"><option value="0">Thường</option><option value="1">Chỉ gia công</option><option value="2">VL khách</option></select></label>
+        <label>Công ty ưu đãi <select id="c_ud"><option value="0">Không</option><option value="1">Có</option></select></label>
+      </fieldset>
+    </div>
+    <div>
+      <fieldset><legend>Bảng giá ví dụ (sửa được)</legend>
+        <label>Đơn giá VL (¥/kg) <input id="g_dg" type="number" value="150"></label>
+        <label>Tỷ trọng <input id="g_ty" type="number" value="7.85" step="0.01"></label>
+        <label>Hệ số VL (không ưu đãi) <input id="g_hs0" type="number" value="1.3" step="0.05"></label>
+        <label>Hệ số VL (ưu đãi) <input id="g_hs1" type="number" value="1.2" step="0.05"></label>
+        <label>Giá cắt (¥/mm dày/m) <input id="g_cat" type="number" value="60"></label>
+        <label>Giá mở lỗ (¥/lỗ) <input id="g_lo" type="number" value="40"></label>
+        <label>Giá Tapu (¥/lỗ) <input id="g_tapu" type="number" value="150"></label>
+        <label>Giá uốn (¥/m) <input id="g_uon" type="number" value="500"></label>
+        <label>Giá vát (¥/m) <input id="g_vatg" type="number" value="1800"></label>
+        <label>Giá tối thiểu (¥) <input id="g_min" type="number" value="250"></label>
+        <label>Bù tối đa (¥) <input id="g_bu" type="number" value="5000"></label>
+      </fieldset>
+      <table class="res" id="calcRes"></table>
+    </div>
+  </div>
+  <div class="note good"><b>Ba chế độ:</b> <b>Thường</b> = công thức trên. <b>Chỉ gia công</b> = 15% tiền vật liệu + bẻ, vát, pitchi, cuộn, Sara, Tapu (không tính cắt và mở lỗ). <b>VL khách</b> = 15% tiền vật liệu + cắt + toàn bộ gia công. Chọn chế độ ở tab Home hoặc riêng từng tấm trên thẻ.</div>
+
+  <h3>Các điểm hay bị hỏi</h3>
+  <details><summary>Pitchi và cuộn tính sao? (máy tính thử chưa có)</summary>
+    <p>Pitchi: hệ số trọng lượng và hệ số chiều dài (lấy số lớn hơn) × hệ số loại pitchi (Pitchi, Nón, Nón lệch, Kakumaru, Kakumaru lệch) × 2 × số đường nhấn; tấm ít hơn 5 cái cộng thêm 1.500 ÷ SL. Cuộn: nửa hình 6.000 ¥, cả hình 12.000 ¥ nhân hệ số theo khối lượng. Hệ số đọc từ database.</p></details>
+  <details><summary>Giá tối thiểu áp thế nào?</summary>
+    <p>Giá 1 tấm dưới mức tối thiểu thì giá = min(tối thiểu, giá + bù tối đa ÷ SL), làm tròn xuống 10 ¥. Phần thu thêm cả dòng tấm không quá mức bù. Không áp cho giá sửa tay; ô "Không áp dụng cho tấm tính theo KG" ở ⚙ giữ nguyên giá tấm tính theo khối lượng.</p></details>
+  <details><summary>Công ty tính theo khối lượng (đặc biệt)?</summary>
+    <p>Thép của công ty đặc biệt: giá = đơn giá/kg × khối lượng (X+6)(Y+6)·T·tỷ trọng, có hoặc không so với giá thường tuỳ công ty. Tab hiện tag "Công ty đặc biệt", "Tính theo khối lượng", "Tấm đơn", "Tấm bẻ", "Ưu đãi" ngay sau khi chọn công ty.</p></details>
+  <details><summary>Muốn giá khác công thức?</summary>
+    <p>Gõ <b>Giá báo giá</b> trên thẻ tấm (giá tay, tính lại không đè), hoặc gõ <b>Giá VL</b> để thay tiền vật liệu: giá tấm = số đó + cắt + gia công, vẫn qua luật tỉ trọng. Xoá ô để quay về tự tính.</p></details>
+</section>
+
+<section id="s-caidat">
+  <h2>Phần cài đặt (⚙)</h2>
+  <p class="lead">Mỗi tab có nút ⚙ riêng. Chọn tab để xem từng mục.</p>
+  <div class="tabs" id="setTabs"></div>
+  <div id="setPanes"></div>
+</section>
+
+<section id="s-guro">
+  <h2>Guro (lệnh GRO)</h2>
+  <p class="lead">Tab Guro v1.7. Giao diện nằm hết trong một tab, không còn hộp thoại rời.</p>
+  <div class="tabs" id="guroTabs"></div>
+  <div id="guroPanes"></div>
+</section>
+
+<section id="s-google">
+  <h2>Google Sheet và Fname</h2>
+  <p class="lead">Danh mục vật liệu, bảng dao bẻ (TraV) và bảng bẻ thử nằm trên một Google Sheet chung. Mọi máy tải về cùng một dữ liệu.</p>
+  <div class="card">
+    <b>Dữ liệu đi theo hướng nào?</b>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <span class="pill">Google Sheet</span> → <span class="pill">Cache trên máy</span> → <span class="pill">Tab Fname</span> và <span class="pill">Tab CSV (đối chiếu)</span>
+    </div>
+    <p style="margin:10px 0 0">Tải về <b>lần mở tool đầu tiên trong ngày</b>, hoặc bấm <b>⚙ → Dữ liệu → Cập nhật từ Google Sheet</b>. Sheet sai định dạng hoặc mất mạng thì giữ dữ liệu cũ, không hỏng gì.</p>
+  </div>
+  <h3>Việc bạn làm được</h3>
+  <div class="grid">
+    <div class="card"><b>Thiếu vật liệu / độ dày?</b><br>Bấm <b>Bổ sung</b> ở cảnh báo của tab CSV (hoặc ⚙ Fname → Thêm / cập nhật vật liệu). Yêu cầu gửi lên quản lý duyệt, duyệt xong mọi máy nhận.</div>
+    <div class="card"><b>V= sai dao / denta?</b><br>Tab CSV có nút <b>Sửa theo bảng</b> ghi lại dòng đúng lên F-name. Số nội suy hoặc ngoại suy không sửa một chạm, phải qua tab Fname.</div>
+    <div class="card"><b>Bẻ thử</b><br>Góc không có trong bảng TraV: nhập kèm người xác nhận, ghi chú, ảnh. Quản lý duyệt thì thành dữ liệu chung.</div>
+    <div class="card"><b>Báo lỗi tool</b><br>Có nút báo lỗi kèm ảnh chụp màn hình; báo qua một Sheet riêng, không công khai.</div>
+  </div>
+  <div class="note"><b>Khác bản cũ:</b> trước đây tab CSV không biết M=, T=, Z=, V= có đúng bảng không. Nay mỗi lần quét đối chiếu với cache Google Sheet và báo ngay từng tấm.</div>
+</section>
+
+</main>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,a={},h='')=>{const e=document.createElement(t);Object.assign(e,a);if(h)e.innerHTML=h;return e};
+
+const SECTIONS=[['s-tong','Tổng quan v1.5.0'],['s-more','Tab More (KT, VN, S2A, XT)'],['s-csv','Tab CSV'],['s-gia','Cách tính tiền'],['s-caidat','Phần cài đặt'],['s-guro','Guro'],['s-google','Google Sheet / Fname']];
+function show(id){
+  SECTIONS.forEach(([i])=>{$('#'+i).classList.toggle('on',i===id)});
+  [...$('#nav').children].forEach((b,k)=>b.classList.toggle('on',SECTIONS[k][0]===id));
+  location.hash=id;window.scrollTo(0,0);
+}
+SECTIONS.forEach(([id,t])=>{const b=el('button',{textContent:t});b.onclick=()=>show(id);$('#nav').append(b)});
+
+function tabber(tabsEl,panesEl,items){
+  items.forEach((it,i)=>{
+    const b=el('button',{textContent:it.t});
+    const p=el('div',{className:'pane'},it.h);
+    b.onclick=()=>{[...tabsEl.children].forEach(x=>x.classList.remove('on'));[...panesEl.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');p.classList.add('on');if(it.init)it.init(p)};
+    tabsEl.append(b);panesEl.append(p);
+    if(i===0)b.click();
+  });
+}
+
+/* ---------- Tổng quan ---------- */
+const TONG=[
+ {t:'CSV mở cho mọi máy',s:'Hết nhãn beta',h:'<p>Trước: chỉ máy Admin thấy tab CSV, ghi chú "thử nghiệm". Nay: <b>mọi máy đều thấy tab CSV</b>, phiên bản 6.1, không còn chữ beta.</p><p>Muốn <b>tính được tiền</b> thì máy cần chuỗi kết nối bảng giá (⚙ của tab CSV, xin quản lý). Thiếu bảng giá thì tab báo lỗi và không tính tiền (không dùng giá mặc định).</p>'},
+ {t:'3 lệnh mới ở More',s:'VN · S2A · XT',h:'<p><b>VN</b> tạo ký hiệu bẻ theo góc bẻ. <b>S2A</b> tạo file A nhanh từ file S. <b>XT</b> TXTEXP nhiều text cùng lúc không lỗi nét (ZWCAD). <b>KT</b> kiểm tra kín hở vẫn ở tab More. Xem mục "Tab More".</p>'},
+ {t:'Tính tiền tự động',s:'Trong tab CSV',h:'<p>Công thức web price-calc chạy ngay trong CAD: chọn công ty, quét, có giá từng tấm và tổng. Sửa thẻ tấm thì giá cập nhật. Xem mục "Cách tính tiền" có máy tính thử.</p>'},
+ {t:'Guro v1.7 và Google Sheet',s:'Một tab gọn, dữ liệu chung',h:'<p>Guro gom về một tab (Home | Tấm | Error), không còn hộp thoại rời. Fname lấy danh mục vật liệu từ Google Sheet và tab CSV dùng chung để đối chiếu.</p>'}
+];
+TONG.forEach((c,i)=>{
+  const d=el('div',{className:'card',style:'cursor:pointer'},`<b>${c.t}</b><br><span class="tag">${c.s}</span>`);
+  d.onclick=()=>{$('#tongChiTiet').innerHTML='<b>'+c.t+'</b>'+c.h};
+  $('#tongCards').append(d);
+});
+const CMP={
+ 'CSV':{o:['Lisp xuất CSV, hỏi qua hộp thoại','Tạo text thông tin tấm và đổi màu khung trên bản vẽ','Một tấm lỗi dừng cả lượt, lỗi hiện rời rạc','Không tính tiền (cột 単価 trống)','Chỉ máy Admin'],n:['Tab C#, quét chỉ đọc, không ghi gì lên bản vẽ','Thông tin tấm ở <code>data\\&lt;đơn&gt;-data.csv</code>','Mỗi tấm báo đủ lỗi, bấm để zoom tới, cloud đỏ tạm','Tính tiền, giá tối thiểu, 3 chế độ, giá tay','Mọi máy, có file A và PDF']},
+ 'GURO':{o:['Hộp thoại DCL cài đặt + bảng DST rời','GROCD, GRODLGNET','Gõ GRO là chạy luôn','Chữ khắc dễ sót (chữ C đứng một mình)'],n:['Một tab: Home | Tấm | Error, chân trang File CSV / Thư mục / PDF','Cài đặt ở nút ⚙ của tab','GRO chỉ mở tab; <b>GROCHAY</b> (nút ▶ Chạy GRO) mới đánh số','Nhận đủ chữ khắc, báo chữ giống kích thước, ghép đúng cặp 本図 / 逆図']},
+ 'Fname / Google':{o:['Mỗi máy một bản danh mục','CSV không biết M=, T=, V= đúng hay sai','Thiếu vật liệu phải nhắn quản lý'],n:['Google Sheet chung, tải tự động mỗi ngày','Tab CSV đối chiếu khi quét, nút Bổ sung / Sửa theo bảng','Gửi yêu cầu bổ sung ngay trong tool']},
+ 'More':{o:['Chỉ KT (và vài lệnh cũ)'],n:['Thêm VN, S2A, XT','KT chạy từ tab More, không cần mở tab Guro']}
+};
+Object.keys(CMP).forEach((k,i)=>{
+  const b=el('button',{textContent:k});
+  b.onclick=()=>{[...$('#cmpTabs').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    const c=CMP[k];$('#cmpBody').innerHTML=`<div class="grid"><div><span class="tag old">Bản cũ</span><ul>${c.o.map(x=>'<li>'+x+'</li>').join('')}</ul></div><div><span class="tag">Bản mới</span><ul>${c.n.map(x=>'<li>'+x+'</li>').join('')}</ul></div></div>`};
+  $('#cmpTabs').append(b);if(i===0)b.click();
+});
+
+/* ---------- More ---------- */
+const KT_HTML=`
+<div class="card"><b>KT — Kiểm tra kín hở</b> <span class="tag">tab More</span>
+<p>Quét chọn vùng, lệnh kiểm tra nét cắt <code>0-KAKOU</code> kín hay hở, và nét chưa <b>ByLayer</b> ở <code>0-KAKOU</code>, <code>3-KEGAKI</code>, <code>4-SHT</code>, <code>2-F-NAME</code>. Nét ngoài hình chính không báo. Kết quả ở cửa sổ nổi riêng: bấm lỗi để zoom tới (khoanh đỏ), nút chuyển nhanh về ByLayer.</p>
+<p>Thử: kéo thanh để tạo khe hở ở góc hình.</p>
+<label>Khe hở: <input type="range" id="ktGap" min="0" max="20" value="0"> <span id="ktGapV">0 mm</span></label>
+<label style="margin-left:14px">Dung sai: <select id="ktTol"><option value="0.0001">0,0001 (mặc định)</option><option value="0.5">0,5</option><option value="2">2</option></select></label>
+<svg id="ktSvg" viewBox="0 0 320 170" width="100%" style="max-width:420px;background:#fff;border:1px solid #dfe3ea;border-radius:8px;display:block;margin-top:8px"></svg>
+<div id="ktMsg" style="margin-top:6px;font-weight:600"></div></div>`;
+const VN_HTML=`<div class="card"><b>VN — Tạo ký hiệu bẻ</b> <span class="tag">mới</span>
+<p>Tạo ký hiệu bẻ theo hướng bẻ (V hoặc N) và góc bẻ. Góc nhập tay (Enter = 90) hoặc chọn <b>Select</b> rồi bấm vào dim góc, lệnh đọc số đo và số lẻ theo định dạng dim. Tự tạo layer <code>1-SUNPOU</code> nếu thiếu. Bản riêng cho ZWCAD; Ctrl+Z hoàn tác cả lần vẽ.</p>
+<ol><li>Gõ <kbd>VN</kbd></li><li>Chọn hướng bẻ <kbd>V</kbd> hoặc <kbd>N</kbd></li><li>Nhập góc, hoặc <kbd>Select</kbd> rồi chọn dim góc</li><li>Làm theo nhắc trên dòng lệnh để đặt ký hiệu</li></ol></div>`;
+const S2A_HTML=`<div class="card"><b>S2A — File S thành File A</b> <span class="tag">mới</span>
+<p>Mở file S rồi gõ <kbd>S2A</kbd>: xoá mọi đối tượng ngoài 4 layer <code>2-F-NAME</code>, <code>4-SHT</code>, <code>3-KEGAKI</code>, <code>0-KAKOU</code>; đưa màu, kiểu nét, độ dày nét về ByLayer, riêng nét đứt (đường bẻ) giữ kiểu nét. Gom trong một nhóm Undo. Cùng file còn có <kbd>S2C</kbd>: chỉ giữ <code>0-KAKOU</code> và xoá luôn nét đứt (làm file CATIA); S2C chưa có nút trên tab, gõ tay.</p>
+<div class="note"><b>Nên dùng ở tab CSV?</b> Tab CSV có sẵn <b>Xuất file A</b> làm đủ bước kể trên và kiểm F-name. S2A dành cho khi bạn đã sửa tay và chỉ muốn làm nhanh một bản vẽ.</div>
+<div class="note">S2A sửa ngay bản vẽ đang mở. Lưu bản copy trước khi chạy.</div></div>`;
+const XT_HTML=`<div class="card"><b>XT — EXPTEXT nhiều text</b> <span class="tag">mới</span>
+<p>Quét chọn TEXT / MTEXT trên layer <code>3-KEGAKI</code>: lệnh zoom tới từng chữ, TXTEXP thành nét, rồi đưa nét mới về ByLayer, layer <code>3-KEGAKI</code>. ZWCAD không có hàm lisp <code>C:TXTEXP</code> như AutoCAD, nên lệnh này gọi lệnh TXTEXP trực tiếp (lỗi cũ "undefined function C:TXTEXP").</p>
+<p>Xong hiện hộp thoại <b>ĐÃ TXTEXP n/m đối tượng</b>. Nếu không tạo được nét nào thì báo, bảo kiểm tra gõ tay lệnh TXTEXP có chạy trên ZWCAD không.</p></div>`;
+tabber($('#moreTabs'),$('#morePanes'),[
+ {t:'KT',h:KT_HTML,init:()=>ktInit()},{t:'VN',h:VN_HTML},{t:'S2A',h:S2A_HTML},{t:'XT',h:XT_HTML}]);
+
+function ktInit(){
+  const g=$('#ktGap'),tol=$('#ktTol'),svg=$('#ktSvg'),msg=$('#ktMsg');
+  function draw(){
+    const gap=+g.value;$('#ktGapV').textContent=gap+' mm';
+    const hở=gap>+tol.value;
+    const x2=290-gap*6;
+    svg.innerHTML=`<polyline points="30,30 290,30 290,140 30,140 30,30" fill="none" stroke="#1d2430" stroke-width="2"/>`+
+    `<rect x="150" y="70" width="60" height="30" fill="none" stroke="#1d2430" stroke-width="2"/>`+
+    (gap>0?`<rect x="${290-gap*6-2}" y="27" width="${gap*6+4}" height="6" fill="#fff"/>`:'')+
+    (hở?`<ellipse cx="${290-gap*3}" cy="30" rx="26" ry="16" fill="none" stroke="#c62828" stroke-width="2.5"/>`:'');
+    msg.innerHTML=hở?'<span style="color:#c62828">HỞ: khoanh đỏ, bấm lỗi trong danh sách để zoom tới</span>':'<span style="color:#1E7F4F">KÍN: không báo lỗi</span>';
+  }
+  g.oninput=tol.onchange=draw;draw();
+}
+
+/* ---------- CSV ---------- */
+const STEPS=[
+ ['Mở tab CSV','Gõ <code>CSV</code>. Bảng OHTA chuyển sang phần Home.'],
+ ['Chọn công ty','Gõ hoặc dán tên phiên âm hay tiếng Nhật; bỏ qua 株式会社, ㈱, 御中 và khác biệt toàn / nửa độ rộng. Tên được quy về tên chuẩn trong database. Tag công ty (đặc biệt, theo khối lượng…) hiện ngay.'],
+ ['Chọn chế độ tính','Thường / Gia công / VL khách ở cuối tab. Từng tấm chỉnh riêng được trên thẻ.'],
+ ['Quét','<b>Quét theo vùng</b> (kéo chọn các khung) hoặc <b>Quét toàn bản vẽ</b>. Quét chỉ đọc, không tạo hay xoá gì trên bản vẽ. Trước khi quét tab chạy OVERKILL cho các khung (Undo được).'],
+ ['Xem phần Error','Mỗi dòng lỗi bấm để zoom tới. Sửa trên bản vẽ rồi quét lại khung đó.'],
+ ['Xem List, sửa nếu cần','Thẻ tấm: Q · M · T · X × Y · gia công · giá. Sửa N/Q/M/T thì ghi F-name trên bản vẽ; sửa lỗ, Tapu, Sara, pitchi, vát, giá thì ghi file data ngay.'],
+ ['Kiểm phần Giá VL','Chỉ nhập <b>giá vật liệu</b> khi thiếu. Vật liệu + độ dày không có trong database: báo "cần bổ sung", chưa tính tiền.'],
+ ['Lấy kết quả','<code>&lt;đơn&gt;.csv</code> đã tự cập nhật. Tick Tạo file A / Tạo PDF để xuất tự động (chỉ khi không còn lỗi), hoặc bấm Xuất file A / Xuất PDF.']
+];
+STEPS.forEach((s,i)=>{
+  const d=el('div',{className:'step'},`<i>${i+1}</i><div><b>${s[0]}</b><div class="more">${s[1]}</div></div>`);
+  d.onclick=()=>{d.classList.toggle('open');if(d.classList.contains('open'))d.classList.add('done')};
+  $('#csvSteps').append(d);
+});
+const MOCK={
+ 'Home':'<b>Home</b>: tích Tính giá, công ty, chế độ tính, 2 nút quét, 2 ô tick Tạo file A / Tạo PDF, nút Xuất file A / Xuất PDF. Lựa chọn nhớ theo đơn ở <code>data\\&lt;đơn&gt;-gia.json</code>.',
+ 'List':'<b>List</b>: thẻ từng tấm. Rút gọn: <span class="pill">Q</span><span class="pill">M</span><span class="pill">T</span><span class="pill">X × Y</span><span class="pill">gia công</span><span class="pill">giá</span>. Nút <b>Xem chi tiết</b> thêm lỗ, Tapu / Sara, pitchi, vát, đường bẻ (tối đa 8 loại).',
+ 'Error':'<b>Error</b>: mọi lỗi và cảnh báo, theo tấm. Thiếu pitchi thì có ô nhập nhanh (Loại, Số đường nhấn, Dài; Enter hoặc Tab là lưu, đủ hai số thì dòng lỗi mất). Cảnh báo Fname có nút <b>Bổ sung</b> hoặc <b>Sửa theo bảng</b>.',
+ 'Giá VL':'<b>Giá VL</b>: vật liệu + độ dày trong đơn. Chỉ nhập giá vật liệu. Giá tạm lưu ở <code>data\\&lt;đơn&gt;-giavl.csv</code>, không ghi database, ưu tiên hơn bảng giá để báo giá của đơn không tự đổi.'
+};
+Object.keys(MOCK).forEach((k,i)=>{
+  const b=el('button',{textContent:k});
+  b.onclick=()=>{[...$('#mockBar').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#mockBody').innerHTML=MOCK[k]};
+  $('#mockBar').append(b);if(i===0)b.click();
+});
+
+/* ---------- Máy tính giá ---------- */
+(function(){
+  const v=id=>{const x=parseFloat($('#'+id).value);return isNaN(x)?0:x};
+  const fmt=n=>Math.round(n).toLocaleString('vi-VN');
+  const r10=x=>Math.floor(x/10+0.5)*10;
+  function hsKL(kg){return kg<40?1:kg<100?1.5:2}
+  function hsCD(d){const m=d/1000;return m<3?1:m<4?2.5:m<5?3:m<6?3.5:4.5}
+  function run(){
+    const X=v('c_x'),Y=v('c_y'),T=v('c_t'),SL=v('c_sl'),inox=$('#c_loai').value==='sus',mode=+$('#c_mode').value,ud=$('#c_ud').value==='1';
+    const dg=v('g_dg'),ty=v('g_ty'),hs=ud?v('g_hs1'):v('g_hs0');
+    if(X<=0||Y<=0||T<=0||SL<=0){$('#calcRes').innerHTML='<tr><td>Nhập X, Y, T, số lượng lớn hơn 0.</td></tr>';return}
+    const kl=(X+10)*(Y+10)*T*ty/1e6, vlTho=kl*dg, tienVL=vlTho*hs;
+    const cat=v('g_cat')*T*((X+Y)/1000)*2;
+    const lo=(v('c_lonho')+v('c_lolon')*1.5)*v('g_lo'), tapu=v('c_tapu')*v('g_tapu'), sara=v('c_sara')*v('g_tapu');
+    const bd=v('c_be_d'), be=bd>0?v('c_be_n')*Math.max(bd/1000*v('g_uon')*Math.max(hsKL(kl),hsCD(bd)),300):0;
+    const vat=v('c_vat')/1000*(v('g_vatg')||1800);
+    const gc=lo+tapu+sara+be+vat;
+    const tong=tienVL+cat+gc, ti=tong>0?vlTho/tong:0;
+    let tho=(!inox&&ti>0.55)?vlTho*20/11:(inox&&ti>0.68)?vlTho*25/17:tong, luat=tho!==tong;
+    let gia=r10(tho), rows=[];
+    if(mode===1){const vl=tienVL*0.15,g2=gc-lo;gia=r10(vl+g2);rows=[['Tiền vật liệu × 15%',vl],['Gia công (bẻ, vát, Tapu, Sara, không có lỗ)',g2]];luat=false}
+    else if(mode===2){const vl=tienVL*0.15;gia=r10(vl+cat+gc);rows=[['Tiền vật liệu × 15%',vl],['Tiền cắt',cat],['Gia công',gc]];luat=false}
+    else rows=[['Tiền vật liệu',tienVL],['Tiền cắt',cat],['Gia công: lỗ '+fmt(lo)+', Tapu '+fmt(tapu)+', Sara '+fmt(sara)+', bẻ '+fmt(be)+', vát '+fmt(vat),gc]];
+    let toiThieu='';
+    const mn=v('g_min'),bu=v('g_bu');
+    if(gia<mn){const g2=Math.min(mn,Math.floor((gia+bu/SL)/10+1e-9)*10);toiThieu=`Dưới giá tối thiểu ${fmt(mn)}: min(${fmt(mn)}, (giá + ${fmt(bu)} ÷ ${SL}) làm tròn xuống 10) = ${fmt(g2)}`;gia=g2}
+    $('#calcRes').innerHTML=
+      `<tr><td>Khối lượng 1 tấm</td><td>${kl.toFixed(2)} kg</td></tr>`+
+      rows.map(r=>`<tr><td>${r[0]}</td><td>${fmt(r[1])} ¥</td></tr>`).join('')+
+      (luat?`<tr><td>Luật tỉ trọng: vật liệu thô ${(ti*100).toFixed(0)}% của tổng (hơn ${inox?68:55}%) → vật liệu thô × ${inox?'25/17':'20/11'}</td><td>${fmt(tho)} ¥</td></tr>`:'')+
+      (toiThieu?`<tr><td>${toiThieu}</td><td></td></tr>`:'')+
+      `<tr class="sum"><td>Giá 1 tấm (làm tròn 10 ¥)</td><td>${fmt(gia)} ¥</td></tr>`+
+      `<tr class="sum"><td>Thành tiền × ${SL}</td><td>${fmt(gia*SL)} ¥</td></tr>`;
+  }
+  document.querySelectorAll('#calc input,#calc select').forEach(e=>{e.oninput=run;e.onchange=run});
+  run();
+})();
+
+/* ---------- Cài đặt ---------- */
+tabber($('#setTabs'),$('#setPanes'),[
+ {t:'CSV ⚙',h:`<table><tr><th>Mục</th><th>Tác dụng</th></tr>
+ <tr><td>Sắp xếp</td><td>Thứ tự tấm trong CSV: trái sang phải, trên xuống dưới…</td></tr>
+ <tr><td>Layer khung / dim / Tapu</td><td>Mặc định <code>Khung_IN</code>, <code>1-XY</code>, <code>TAPU_TMT</code>. Bỏ tick "dùng layer mặc định" nếu bản vẽ khác.</td></tr>
+ <tr><td>Bước spline</td><td>Độ mịn khi làm phẳng spline để tính hình (mặc định 1,0).</td></tr>
+ <tr><td>Dung sai khe hở</td><td>Khe nhỏ hơn số này vẫn coi là kín (mặc định 0,01).</td></tr>
+ <tr><td>Không áp giá tối thiểu cho tấm tính theo KG</td><td>Tích thì tấm tính theo khối lượng × đơn giá giữ nguyên giá. Lưu trên máy, chung mọi đơn.</td></tr>
+ <tr><td>Chuỗi kết nối bảng giá</td><td>Tài khoản <b>chỉ đọc</b>, mã hoá trên máy (DPAPI). Xin quản lý; không chép ra ngoài. Mất mạng thì tab dùng bản sao bảng giá đã lưu.</td></tr></table>
+ <div class="note">Thông số lưu ở <code>HKCU\\Software\\OFT_Lisp\\CSV</code>. Chế độ tính và công ty lưu theo từng đơn.</div>`},
+ {t:'Guro ⚙',h:`<table><tr><th>Chỗ chỉnh</th><th>Tác dụng</th></tr>
+ <tr><td>Home: layer khung bao / vùng / gốc</td><td>Chọn <b>cho từng bản vẽ</b> đang mở (không còn hộp thoại cài đặt riêng).</td></tr>
+ <tr><td>⚙ → Chung</td><td>Cài đặt dùng chung mọi bản vẽ (registry <code>OFT_Lisp\\GRO</code>), gồm tên layer khung tấm.</td></tr>
+ <tr><td>⚙ → Ghi chú</td><td>Từ điển ghi chú nhận khi tách dữ liệu.</td></tr>
+ <tr><td>Error: dung sai kín hở</td><td>Mặc định 0,0001 mm; tuỳ chọn gồm cả tấm gia công.</td></tr></table>`},
+ {t:'Fname ⚙',h:`<table><tr><th>Tab</th><th>Nội dung</th></tr>
+ <tr><td>✎ Nhập liệu</td><td>Khoá Z=, tự tăng N=</td></tr>
+ <tr><td>🗄 Dữ liệu</td><td>Cập nhật từ Google Sheet, mở thư mục dữ liệu, Thêm / cập nhật vật liệu</td></tr>
+ <tr><td>ℹ Thông tin</td><td>Lần đồng bộ cuối, đường dẫn cache</td></tr></table>`}
+]);
+
+/* ---------- Guro ---------- */
+tabber($('#guroTabs'),$('#guroPanes'),[
+ {t:'Tab mới',h:`<div class="card"><p>Giao diện nằm trong <code>GROTOOL.dll</code>, <b>3 tab ngang</b> kiểu CSV:</p>
+  <ul><li><b>Home</b>: chọn layer khung, chạy GRO / GI, tóm tắt kết quả ngay bên dưới.</li><li><b>Tấm</b>: bảng 6 cột, sửa trực tiếp hai chiều với CAD và CSV.</li><li><b>Error</b>: nét chưa đổi (4 nút <code>0-KAKOU</code>, <code>3-KEGAKI</code>, <code>4-SHT</code>, <code>0</code>), kiểm kín hở + ByLayer, thử lại đặt mã khắc, tick xác nhận cảnh báo.</li></ul>
+  <p>Chân trang cố định: <span class="pill">File CSV</span><span class="pill">Thư mục</span><span class="pill">PDF</span></p></div>`},
+ {t:'Lệnh',h:`<table><tr><th>Lệnh</th><th>Làm gì</th></tr>
+  <tr><td><code>GRO</code></td><td>Chỉ <b>mở tab Guro</b>. Không mở được thì báo lỗi.</td></tr>
+  <tr><td><code>GROCHAY</code></td><td>Đánh số bango, mã khắc, F-name, CSV, PDF (nút ▶ Chạy GRO).</td></tr>
+  <tr><td><code>GI</code></td><td>Quét chọn vùng rồi in lại PDF như cuối GRO.</td></tr>
+  <tr><td><code>DST</code></td><td>Mở thẳng tab Tấm.</td></tr>
+  <tr><td><code>KT</code></td><td>Kiểm tra kín hở, ở tab More, cửa sổ nổi riêng.</td></tr></table>
+  <div class="note"><b>Quen tay gõ GRO là chạy?</b> Nay gõ <code>GROCHAY</code> hoặc bấm nút ▶ Chạy GRO.</div>`},
+ {t:'Mới ở v1.7',h:`<ul>
+  <li>Chữ khắc nhận đủ hơn: chữ <code>C</code> đứng một mình, <code>C3</code> trong dãy <code>A3 B3 C3 D3</code>, mọi chữ trong hình.</li>
+  <li>Chữ giống kích thước (<code>C3</code>, <code>R5</code>…) thì báo nghi vấn, mỗi tấm một dòng.</li>
+  <li>Cặp <code>t9*本図 1本 / t9*逆図 1本</code> ghép đối xứng đúng.</li>
+  <li>AutoCAD: hết lỗi "bad DXF group (7 . T)" ở bước xếp cụm.</li>
+  <li>Không còn hộp thoại DCL, bảng DST rời, GROCD, GRODLGNET.</li></ul>`}
+]);
+
+/* ---------- khởi động ---------- */
+show(SECTIONS.some(s=>'#'+s[0]===location.hash)?location.hash.slice(1):'s-tong');
+</script>
+</body>
+</html>

@@ -1,8 +1,3 @@
-;; ============================================================================
-;; OHTA TOOL - Multi-Platform Bootstrapper (ZWCAD 2026 & AutoCAD)
-;; Encoding: 100% Pure 7-bit ASCII (No BOM, No acet-* Express Tools)
-;; Commands: OHTA, OHTARELOAD, OHTACLOSE, OHTAINFO, OHTAUPDATE, OHTAROLLBACK
-;; ============================================================================
 (vl-load-com)
 
 (setq *ohta-reg-key* "HKEY_CURRENT_USER\\Software\\OFT_Lisp\\OhtaTool")
@@ -46,9 +41,6 @@
   )
 )
 
-;; Thu muc chua OHTA_Loader.lsp dang duoc nap: doc Startup Suite (APPLOAD) cua profile hien tai
-;; (ZWCAD va AutoCAD deu luu duong dan day du o ...\Profiles\<profile>\Dialogs\Appload\Startup),
-;; khong co thi tim theo Support File Search Path.
 (defun ohta--thu-muc-loader ( / key names n v found )
   (setq key (vl-catch-all-apply 'vlax-product-key nil))
   (if (and key (not (vl-catch-all-error-p key)))
@@ -99,6 +91,7 @@
         (list
           (if dwg (strcat (ohta--bo-gach-cuoi dwg) "\\OHTA_TOOL") nil)
           (if dwg (ohta--bo-gach-cuoi dwg) nil)
+          "D:\\OneDrive - OFT\\laptrinhlisp\\OHTA_TOOL"
           "C:\\Users\\oftby\\OneDrive - OFT\\laptrinhlisp\\OHTA_TOOL"
           "C:\\OHTA_TOOL"
           "D:\\OHTA_TOOL"
@@ -142,7 +135,6 @@
   )
 )
 
-;;; NETLOAD GROTOOL.dll (tab Guro) neu co va chua nap. Goi trong luc CMDECHO/FILEDIA da tat.
 (defun ohta--nap-grotool ( root / p )
   (setq p (strcat (ohta--bo-gach-cuoi root) "\\03_Guro\\bin\\"
                   (if (ohta--la-zwcad-p) "ZwCAD" "AutoCAD") "\\GROTOOL.dll"))
@@ -186,13 +178,9 @@
             (setvar "CMDECHO" 0)
             (setvar "FILEDIA" 0)
             (vl-catch-all-apply 'vl-cmdf (list "NETLOAD" (vl-string-translate "/" "\\" dll)))
-            ;; Muc 211 GURO: NETLOAD luon GROTOOL.dll ngay o day. Neu de bang OHTA nap no bang
-            ;; ExtensionLoader (khi dung tab Guro), ZWCAD co ten ham gro_net_* nhung goi bao
-            ;; "undefined function - nil" va NETLOAD lai sau do vo ich (bao loi DESKTOP-HFJESCO 06/11/2026).
             (ohta--nap-grotool root)
             (setvar "FILEDIA" old-fd)
             (setvar "CMDECHO" old-ce)
-            ;; Chi ghi co "da nap" khi NETLOAD that su thanh cong, de lan sau con thu lai
             (if (vl-symbol-value 'ohta_net_open)
               (progn
                 (vl-bb-set 'ohta--net-da-nap T)
@@ -292,7 +280,6 @@
   (princ)
 )
 
-;; Tu cap nhat tu GitHub Releases (ADR 0004): OHTAUPDATE kiem tra ngay, OHTAROLLBACK quay ve ban truoc.
 (defun c:OHTAUPDATE ( / *error* old-ce )
   (setq old-ce (getvar "CMDECHO"))
   (defun *error* ( msg )
@@ -331,10 +318,6 @@
   (princ)
 )
 
-;; Moi ban ve: nap DLL (neu co san) roi hoi DLL co ban cap nhat chua cai khong.
-;; DLL tu goi mang toi da 1 lan/ngay, chay nen; con ban moi chua cai thi hoi "Cap nhat ngay / De sau".
-;; Chay trong S::STARTUP vi NETLOAD la lenh, khong goi duoc khi CAD dang nap lisp.
-;; Khong co DLL / khong tim thay thu muc thi bo qua im lang (khong hien hop chon file).
 (defun ohta--kiem-tra-cap-nhat ( / root )
   (setq root (cond
                ((and *ohta-root-dir* (ohta--thu-muc-hop-le-p *ohta-root-dir*)) *ohta-root-dir*)
@@ -353,8 +336,6 @@
   (princ)
 )
 
-;; Moi lan nap file: lay lai duong dan OHTA_TOOL theo vi tri lisp dang nap (ghi de gia tri cu
-;; trong bien va Registry), de doi cho OHTA_TOOL thi DLL cung nap theo cho moi.
 (if (setq *ohta-root-dir* (ohta--thu-muc-loader))
   (vl-catch-all-apply 'vl-registry-write (list *ohta-reg-key* "RootDir" *ohta-root-dir*))
 )
@@ -364,9 +345,6 @@
                  "\n[OHTA TOOL] Khoi dong lai CAD de nap DLL tai thu muc moi: " *ohta-root-dir*))
 )
 
-;; Moi ban ve: nap <muc con>\lisp\autoload.lsp (neu co) de lenh cua muc con go duoc ngay tren
-;; dong lenh ma khong can mo bang OHTA. autoload.lsp chi nen khai bao lenh moi nhe (vd 03_Guro).
-;; Khong dung ohta--tim-root-dir o day vi ham do co the hien hop chon file.
 (defun ohta--nap-autoload ( / root reg d f )
   (setq root (cond
                (*ohta-root-dir*)
@@ -376,8 +354,6 @@
                )
              )
   )
-  ;; Muc 198 GURO: lay duoc thu muc goc tu registry (OHTA_TOOL khong nam trong Support Path)
-  ;; thi ghi lai *ohta-root-dir* - lenh moi cua muc con (03_Guro) dua vao bien nay de tim file.
   (if (and root (not *ohta-root-dir*))
     (setq *ohta-root-dir* root)
   )
@@ -395,8 +371,6 @@
 )
 (ohta--nap-autoload)
 
-;; Gan ohta--kiem-tra-cap-nhat vao S::STARTUP cua ban ve (giu nguyen S::STARTUP co san, khong gan 2 lan).
-;; S::STARTUP khai bang defun (khong phai list) thi khong noi them duoc -> bo qua, van con lenh OHTAUPDATE.
 (if (and (listp S::STARTUP)
          (not (member '(ohta--kiem-tra-cap-nhat) S::STARTUP)))
   (vl-catch-all-apply

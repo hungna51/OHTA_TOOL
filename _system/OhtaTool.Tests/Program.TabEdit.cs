@@ -7,7 +7,6 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Tests
 {
-    // Test cho tab chung: nhóm, nút ＋ thêm lisp, sửa module.json (ADR 0002)
     internal static partial class Program
     {
         private static void TestTabEditFeatures()
@@ -102,7 +101,6 @@ namespace OhtaTool.Tests
             Check("Xoa nut locked bi tu choi", !ModuleJsonEditor.RemoveTool(root, "gro") && ModuleJsonEditor.FindTool(root, "gro") != null);
             Check("Xoa nut thuong", ModuleJsonEditor.RemoveTool(root, id) && ModuleJsonEditor.FindTool(root, id) == null);
 
-            // Len/Xuong trong cung nhom: bd nhay qua gro (nhom khac) de len tren cd
             Check("Len trong nhom: nhay qua nut nhom khac", ModuleJsonEditor.MoveToolInGroup(root, "bd", -1));
             Check("Len trong nhom: thu tu moi bd,gro,cd",
                 string.Join(",", ModuleJsonEditor.Tools(root).Select(t => t.GetString("id"))) == "bd,gro,cd",
@@ -147,7 +145,6 @@ namespace OhtaTool.Tests
                 string path = Path.Combine(dir, "module.json");
                 File.WriteAllText(path, JsonLite.Serialize(SampleModuleJson()), new UTF8Encoding(true));
 
-                // Mô phỏng máy khác vừa thêm 1 nút trên đĩa: Update phải đọc lại bản mới nhất
                 ModuleJsonEditor.Update(dir, r => ModuleJsonEditor.AddTool(r, new ToolItem { Command = "M1", Name = "May 1" }));
                 ModuleJsonEditor.Update(dir, r => ModuleJsonEditor.AddTool(r, new ToolItem { Command = "M2", Name = "Máy 2" }));
 
@@ -174,10 +171,9 @@ namespace OhtaTool.Tests
 
         private static void TestLispScan()
         {
-            // Chuỗi CP932 (byte đuôi 0x5C '\') + chú thích + defun trong chuỗi phải bị bỏ qua
             var bytes = new List<byte>();
             bytes.AddRange(Encoding.ASCII.GetBytes("; (defun c:COMMENT ()\n;| (defun c:BLOCK () |;\n(DEFUN C:cd (/ a)\n (princ \""));
-            bytes.AddRange(new byte[] { 0x83, 0x5C, 0x83, 0x74, 0x83, 0x67 }); // ソフト (CP932)
+            bytes.AddRange(new byte[] { 0x83, 0x5C, 0x83, 0x74, 0x83, 0x67 });
             bytes.AddRange(Encoding.ASCII.GetBytes("\")\n (princ \"(defun c:INSTR\"))\n(defun  c:BD-2 ()) (defun c:cd ()) (defun helper ())"));
 
             List<string> cmds = LispImport.ScanCommands(bytes.ToArray());

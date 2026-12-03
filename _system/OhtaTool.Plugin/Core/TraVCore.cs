@@ -9,24 +9,18 @@ namespace OhtaTool.Plugin.Core
     {
         public string FormattedText { get; set; } = string.Empty;
         public string DieLabel { get; set; } = string.Empty;
-        /// <summary>Từng cụm "tên + giá trị" của dòng thông tin phụ (UI xuống dòng theo cụm, không cắt giữa cụm).</summary>
         public List<string> DetailParts { get; set; } = new List<string>();
 
         public string DetailInfo => string.Join(" - ", DetailParts);
 
-        /// <summary>Cảnh báo (chữ đỏ dưới dòng bẻ), vd. góc nhọn nhỏ hơn góc tối thiểu trong bảng. Rỗng = không cảnh báo.</summary>
         public string Warning { get; set; } = string.Empty;
 
-        /// <summary>Nguồn số liệu khi bảng TraV không tính được: "Bẻ thử" / "Nội suy". Rỗng = tính từ bảng TraV.</summary>
         public string Source { get; set; } = string.Empty;
 
-        /// <summary>Dòng tham khảo sau nhãn Source, vd. "tham khảo tấm T-023" / "từ góc 70° (tấm A1) và 80° (tấm B2)".</summary>
         public string SourceInfo { get; set; } = string.Empty;
 
-        /// <summary>Góc nội suy vừa tính (chưa có trong trav_thu) -> gửi lên Sheet chờ admin duyệt khi đặt / cập nhật Fname.</summary>
         public TraVThuRecord NewTrialRecord { get; set; }
 
-        /// <summary>2 góc dùng nội suy cách nhau quá TraVThuData.MaxInterpolationGap -> phải xác nhận với quản lý.</summary>
         public bool NeedsManagerConfirm { get; set; }
 
         public override string ToString() => FormattedText;
@@ -34,7 +28,6 @@ namespace OhtaTool.Plugin.Core
 
     public static class TraVCalculator
     {
-        // Rỗng cho tới khi Load() đọc CSV (FnameTabViewModel gọi khi mở tab / sau khi cập nhật dữ liệu)
         private static List<TraV90Row> Table90 = new List<TraV90Row>();
         private static TraVNho90Table TableNho90 = new TraVNho90Table();
         private static TraVNho90RTable TableNho90R = new TraVNho90RTable();
@@ -55,7 +48,6 @@ namespace OhtaTool.Plugin.Core
             foreach (string matKey in matKeys)
             {
                 var cands = LookupCandidates(matKey, targetT, angle);
-                // Bảng TraV không tính được góc này -> tra bảng góc bẻ thử (khớp góc, hoặc nội suy 2 góc gần nhất)
                 if (cands.Count == 0)
                     cands = LookupTrialCandidates(matKey, targetT, angle);
                 foreach (var c in cands)
@@ -68,10 +60,6 @@ namespace OhtaTool.Plugin.Core
             return results;
         }
 
-        /// <summary>
-        /// Dòng bảng tam đang cấp T thực cho M= / T= (để hiện "(bổ sung)" + người xác nhận); null khi không có
-        /// hoặc T thực lấy từ cột cũ của trav_90.
-        /// </summary>
         public static TamRecord GetRealThicknessSource(string fnameM, string fnameT)
         {
             double? t = TraVThuData.ParseNumber(fnameT);
@@ -86,7 +74,6 @@ namespace OhtaTool.Plugin.Core
             return null;
         }
 
-        /// <summary>Dòng tam đang có (Sheet hoặc chờ duyệt) của Loai + T; null nếu chưa có T hiển thị.</summary>
         public static TamRecord FindTam(string loai, double t) => TamData.Find(TableTam, loai, t);
 
 
@@ -100,7 +87,6 @@ namespace OhtaTool.Plugin.Core
 
             List<string> matKeys = GetTraVMaterialKeys(fnameM);
 
-            // Bảng tam (Loai + T) là nơi chính; cột T_hienthi cũ của trav_90 chỉ còn dùng khi Sheet chưa chuyển xong
             foreach (string matKey in matKeys)
             {
                 TamRecord tam = TamData.Find(TableTam, matKey, targetT);
@@ -187,7 +173,7 @@ namespace OhtaTool.Plugin.Core
                     });
                 }
             }
-            else // angle < 90.0
+            else
             {
                 string matCode = MapToLt90MatCode(matKey);
                 if (matCode != null)
@@ -200,8 +186,6 @@ namespace OhtaTool.Plugin.Core
                         {
                             foreach (int col in colIndices)
                             {
-                                // Biên nội suy lấy trong các góc CÓ số liệu của chính cột dao/độ dày này,
-                                // để góc nhỏ hơn góc tối thiểu vẫn ra dòng V (kèm cảnh báo đỏ) thay vì biến mất.
                                 if (!TableNho90.FindColumnAngleBounds(col, angle, out double a1, out double a2))
                                     continue;
                                 double? d1 = TableNho90.GetValue(a1, col);
@@ -213,7 +197,6 @@ namespace OhtaTool.Plugin.Core
                                 string vLabel = FormatVLabel(rawVLabel);
                                 TraV90Row r90 = FindRow90(matKey, thick, rawVLabel);
 
-                                // Góc nằm giữa góc lớn nhất của bảng góc nhọn (vd. 88°) và 90° -> nội suy với số liệu 90° của bảng TraV
                                 double? v90 = Denta90Of(r90);
                                 if (angle > a1 + 1e-6 && a1 < 90.0 && v90.HasValue)
                                 {
@@ -232,7 +215,6 @@ namespace OhtaTool.Plugin.Core
                                 else
                                     fmt = $"{vLabel}-{dentaStr}({angStr}°)";
 
-                                // Thông số dao giống trường hợp 90° nhưng bỏ các thông số R (giữ Rend)
                                 var parts = new List<string>();
                                 if (r90 != null)
                                     parts.AddRange(BuildDetailParts(r90, includeR: false));
@@ -262,17 +244,6 @@ namespace OhtaTool.Plugin.Core
             return results;
         }
 
-        /// <summary>
-        /// Tra bảng góc bẻ thử (trav_thu) theo loại vật liệu / độ dày, từng dao (góc giữ nguyên số lẻ, không làm tròn):
-        /// - có dòng đúng góc -> dùng luôn (nhãn theo Dinh_danh: Bẻ thử / Nội suy / Ngoại suy);
-        /// - không có -> nội suy tuyến tính Denta từ 2 góc gần nhất kẹp 2 bên;
-        ///   2 góc cách nhau &gt; MaxInterpolationGap thì cảnh báo đỏ + bắt xác nhận với quản lý khi xuất Fname;
-        /// - chỉ có góc 1 phía -> ngoại suy từ 2 góc gần nhất phía đó, chỉ khi cách góc gần nhất
-        ///   &lt;= MaxExtrapolationDistance; bắt xác nhận với quản lý;
-        /// - miễn xác nhận khi 1 trong 2 góc gốc cách góc cần tra chưa tới NoConfirmDistance (số liệu gần như đo trực tiếp);
-        /// - gốc ưu tiên chỉ lấy dòng BẺ THỬ; không ra kết quả mới cho dùng cả dòng Nội suy / Ngoại suy làm gốc,
-        ///   khi đó LUÔN bắt xác nhận với quản lý.
-        /// </summary>
         public static List<TraVCandidate> LookupTrialCandidates(string matKey, double thick, double angle)
         {
             var results = new List<TraVCandidate>();
@@ -282,7 +253,6 @@ namespace OhtaTool.Plugin.Core
             var rows = TableThu.Where(r => TraVThuData.SameLoai(r.Loai, matKey) && Math.Abs(r.TValue - thick) < 0.05 && r.DentaValue.HasValue);
             foreach (var dieGroup in rows.GroupBy(r => r.Dao, StringComparer.OrdinalIgnoreCase))
             {
-                // Góc 90° của bảng TraV (cùng dao / độ dày) cũng là số liệu chuẩn -> dùng làm gốc như 1 góc bẻ thử
                 var die = dieGroup.ToList();
                 TraVThuRecord base90 = Table90Base(matKey, thick, dieGroup.Key, die[0]);
                 if (base90 != null && !die.Any(r => Math.Abs(r.Goc - 90.0) < 1e-4))
@@ -307,7 +277,6 @@ namespace OhtaTool.Plugin.Core
 
                 string kind = extrap ? TraVThuRecord.NgoaiSuy : TraVThuRecord.NoiSuy;
                 string sourceInfo = $"từ góc {DescribeBase(a)} và {DescribeBase(b)}";
-                // Thông số dao lấy theo góc gốc có nhập (ưu tiên góc gần hơn: b)
                 TraVThuRecord dieSource = new[] { b, a }.FirstOrDefault(r => r.HasDieParams);
                 TraVCandidate c = BuildTrialCandidate(matKey, thick, angle, dieGroup.Key, d, kind, sourceInfo, dieSource);
                 c.NewTrialRecord = new TraVThuRecord
@@ -325,7 +294,6 @@ namespace OhtaTool.Plugin.Core
                 var derived = new[] { a, b }.Where(r => !r.IsBeThu).ToList();
                 if (derived.Count > 0)
                 {
-                    // Gốc là số liệu tính ra, không phải đo thật -> luôn hỏi quản lý
                     c.NeedsManagerConfirm = true;
                     c.Warning = "⚠ Gốc tính có góc " + string.Join(", ", derived.Select(r => FormatAngle(r.Goc) + "° (" + r.SourceLabel.ToLowerInvariant() + ")"))
                         + " không phải bẻ thử — cần xác nhận với quản lý";
@@ -337,7 +305,6 @@ namespace OhtaTool.Plugin.Core
                         : Math.Abs(b.Goc - a.Goc) > TraVThuData.MaxInterpolationGap + 1e-6
                             ? $"⚠ 2 góc nội suy cách nhau quá {FormatAngle(TraVThuData.MaxInterpolationGap)}° — cần xác nhận với quản lý"
                             : string.Empty;
-                    // 1 trong 2 góc gốc cách góc cần tra < NoConfirmDistance -> không cần hỏi quản lý
                     bool closeEnough = Math.Min(Math.Abs(a.Goc - angle), Math.Abs(b.Goc - angle)) < TraVThuData.NoConfirmDistance - 1e-9;
                     if (warning.Length > 0 && !closeEnough)
                     {
@@ -350,10 +317,6 @@ namespace OhtaTool.Plugin.Core
             return results;
         }
 
-        /// <summary>
-        /// 2 góc gốc + Denta tại góc cần tra: kẹp 2 bên -> nội suy (a &lt; góc &lt; b); chỉ 1 phía -> ngoại suy từ 2 góc gần nhất
-        /// phía đó (a = xa, b = gần), góc gần phải cách &lt;= MaxExtrapolationDistance.
-        /// </summary>
         private static bool TryDerive(List<TraVThuRecord> bases, double angle, out TraVThuRecord a, out TraVThuRecord b, out double d, out bool extrap)
         {
             a = b = null;
@@ -382,10 +345,8 @@ namespace OhtaTool.Plugin.Core
             return true;
         }
 
-        /// <summary>Ma_tam của gốc 90° lấy từ bảng TraV (không phải tấm bẻ thử).</summary>
         private const string Table90Ref = "bảng TraV";
 
-        /// <summary>Denta 90° của bảng TraV: giá trị hiện trên dòng V= 90° (HikiShiro_90), trống thì lấy Denta90.</summary>
         private static double? Denta90Of(TraV90Row r)
         {
             if (r == null) return null;
@@ -393,7 +354,6 @@ namespace OhtaTool.Plugin.Core
             return r.Denta90 > 0 ? r.Denta90 : (double?)null;
         }
 
-        /// <summary>Dòng gốc 90° ảo cho bảng bẻ thử, lấy từ bảng TraV cùng vật liệu / độ dày / dao.</summary>
         private static TraVThuRecord Table90Base(string matKey, double thick, string dao, TraVThuRecord sample)
         {
             double? v90 = Denta90Of(FindRow90(matKey, thick, dao));
@@ -410,7 +370,6 @@ namespace OhtaTool.Plugin.Core
             };
         }
 
-        /// <summary>"70° (tấm A1)", "90° (bảng TraV)" hoặc "72° (nội suy: A1 (70°) / B2 (80°))".</summary>
         private static string DescribeBase(TraVThuRecord r) =>
             r.MaTam == Table90Ref
                 ? $"{FormatAngle(r.Goc)}° ({Table90Ref})"
@@ -418,7 +377,6 @@ namespace OhtaTool.Plugin.Core
                 ? $"{FormatAngle(r.Goc)}° (tấm {RefTam(r.MaTam)})"
                 : $"{FormatAngle(r.Goc)}° ({r.SourceLabel.ToLowerInvariant()}: {RefTam(r.MaTam)})";
 
-        /// <summary>Ma_tam ghi lên Sheet cho góc tính ra: "A1 (70°)" hoặc "nội suy 72°".</summary>
         private static string BaseToken(TraVThuRecord r) =>
             r.IsBeThu ? $"{RefTam(r.MaTam)} ({FormatAngle(r.Goc)}°)" : $"{r.SourceLabel.ToLowerInvariant()} {FormatAngle(r.Goc)}°";
 
@@ -441,7 +399,6 @@ namespace OhtaTool.Plugin.Core
             else
                 fmt = $"{FormatVLabel(dao)}-{dentaStr}({angStr}°)";
 
-            // Thông số dao (không có R): nhập kèm lúc bẻ thử; không có thì lấy dòng trav_90 đúng loại + T + dao nếu có
             var parts = new List<string>();
             if (dieSource != null && dieSource.HasDieParams)
                 parts.AddRange(dieSource.DieParts());
@@ -453,7 +410,6 @@ namespace OhtaTool.Plugin.Core
                 else
                     parts.Add("Chưa có thông số dao (Ｌ最低 / Ｚ最低 / Rend) — bổ sung ở Cài đặt → Góc bẻ thử");
             }
-            // 最長 chỉ theo dao V (không phụ thuộc loại / T): thiếu thì lấy của V tương ứng
             if (!parts.Any(p => p.StartsWith("最長", StringComparison.Ordinal)))
             {
                 string sai = SaichouByDao(dao, out _);
@@ -471,7 +427,6 @@ namespace OhtaTool.Plugin.Core
             };
         }
 
-        /// <summary>Loại vật liệu cho bảng góc bẻ thử: mọi Mat của trav_90 (kể cả SIMA Trong/Ngoài) + loại đã có trong trav_thu.</summary>
         public static List<string> GetTrialMaterialTypeOptions()
         {
             var result = new List<string>();
@@ -483,7 +438,6 @@ namespace OhtaTool.Plugin.Core
             return result;
         }
 
-        /// <summary>Danh sách dao (V8, V12, U18...) từ bảng 90 + bảng góc nhọn, xếp theo số.</summary>
         public static List<string> GetDieOptions()
         {
             var all = Table90.Select(r => TraVThuData.NormalizeDao(r.V)).Concat(TableNho90.VList.Select(TraVThuData.NormalizeDao))
@@ -491,10 +445,8 @@ namespace OhtaTool.Plugin.Core
             return all.OrderBy(v => TraVThuData.ParseNumber(v.Substring(1)) ?? double.MaxValue).ThenBy(v => v, StringComparer.Ordinal).ToList();
         }
 
-        /// <summary>Bảng góc bẻ thử đang nạp (Sheet + bổ sung chờ duyệt của máy này).</summary>
         public static List<TraVThuRecord> GetTrialRecords() => TableThu.ToList();
 
-        // Danh mục vật liệu (cột Loai) — FnameTabViewModel gán sau khi đọc catalog.csv
         private static FnameCatalogData Catalog;
 
         public static void SetCatalog(FnameCatalogData catalog)
@@ -502,7 +454,6 @@ namespace OhtaTool.Plugin.Core
             Catalog = catalog;
         }
 
-        /// <summary>Các loại vật liệu có trong bảng trav_90 (bỏ biến thể "... SIMA Trong/Ngoài") — gợi ý cho cột Loai.</summary>
         public static List<string> GetMaterialTypeOptions()
         {
             var result = new List<string>();
@@ -517,9 +468,6 @@ namespace OhtaTool.Plugin.Core
             return result;
         }
 
-        /// <summary>
-        /// Loại vật liệu của mác M: lấy cột Loai trong catalog; mác không có trong catalog / Loai rỗng -> rỗng.
-        /// </summary>
         public static string GetMaterialType(string fnameM)
         {
             return Catalog?.FindMaterial(fnameM)?.Loai?.Trim() ?? string.Empty;
@@ -668,10 +616,6 @@ namespace OhtaTool.Plugin.Core
             return "V=" + v;
         }
 
-        /// <summary>
-        /// Các cụm thông số dao (không lặp lại tên dao V vì đã hiện ở ô chọn V).
-        /// includeR = false (góc nhọn): bỏ 実内R / 内R / 外R, vẫn giữ Rend.
-        /// </summary>
         private static List<string> BuildDetailParts(TraV90Row r, bool includeR)
         {
             var parts = new List<string>();
@@ -688,12 +632,6 @@ namespace OhtaTool.Plugin.Core
             return parts;
         }
 
-        /// <summary>
-        /// Dòng bảng 90° ứng với dao của bảng góc nhọn ("V12" / "U18" -> cột V = "12" / "18").
-        /// </summary>
-        /// <summary>
-        /// 最長 chỉ phụ thuộc dao V (không theo loại / độ dày): giá trị gặp nhiều nhất trong góc bẻ thử + trav_90 cùng dao. "" nếu chưa có.
-        /// </summary>
         public static string SaichouByDao(string dao, out string source)
         {
             string d = TraVThuData.NormalizeDao(dao);
@@ -706,10 +644,6 @@ namespace OhtaTool.Plugin.Core
             return best;
         }
 
-        /// <summary>
-        /// Thông số dao có sẵn cho form góc bẻ thử (最長 / Ｌ最低 / Ｚ最低 / Rend): góc bẻ thử khác cùng loại + T + dao đã có số,
-        /// rồi dòng trav_90 đúng loại + T + dao. 最長 thiếu thì lấy theo dao V (SaichouByDao). Không có gì -> null.
-        /// </summary>
         public static TraVThuRecord SuggestDieParams(string loai, double thick, string dao, out string source)
         {
             TraVThuRecord s = SuggestDieParamsExact(loai, thick, dao, out source);
@@ -742,7 +676,6 @@ namespace OhtaTool.Plugin.Core
                 return copy;
             }
 
-            // Chỉ đúng loại + T + dao — không mượn độ dày / loại khác (最長 đổi theo độ dày)
             TraV90Row row = Table90.FirstOrDefault(r => TraVThuData.SameLoai(r.Mat, loai) && Math.Abs(r.T - thick) < 0.05
                 && string.Equals(TraVThuData.NormalizeDao(r.V), d, StringComparison.OrdinalIgnoreCase));
             if (row == null)
@@ -857,9 +790,6 @@ namespace OhtaTool.Plugin.Core
                 return null;
             }
 
-            /// <summary>
-            /// 2 góc kẹp góc cần tính, chỉ xét các góc có số liệu trong cột; ngoài khoảng thì lấy 2 góc ở đầu mút (ngoại suy).
-            /// </summary>
             public bool FindColumnAngleBounds(int colIndex, double angle, out double a1, out double a2)
             {
                 var angles = Rows.Where(kvp => colIndex < kvp.Value.Count && kvp.Value[colIndex].HasValue)
@@ -889,7 +819,6 @@ namespace OhtaTool.Plugin.Core
                 return true;
             }
 
-            /// <summary>Góc nhỏ nhất còn có số liệu trong cột (= góc nhọn nhỏ nhất bẻ được với dao/độ dày đó).</summary>
             public double? GetMinAngle(int colIndex)
             {
                 double? min = null;
@@ -944,9 +873,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>
-        /// Nạp lại 3 bảng TraV từ CSV (cache Google Sheet hoặc bản mẫu 01_Fname/data/).
-        /// </summary>
         public static void Load(string moduleDirectory, string cacheDirectory = null)
         {
             Table90 = ParseTable90(FnameDataStore.ReadLines(moduleDirectory, "trav_90", cacheDirectory));
@@ -959,13 +885,11 @@ namespace OhtaTool.Plugin.Core
             ParseGrid(FnameDataStore.ReadLines(moduleDirectory, "trav_nho90r", cacheDirectory), nhoR.Materials, nhoR.VList, nhoR.Thicknesses, nhoR.Rows);
             TableNho90R = nhoR;
 
-            // Góc bẻ thử: bảng Sheet + dòng máy này đã gửi nhưng admin chưa duyệt (trav_thu_local.csv)
             var thu = TraVThuData.Parse(FnameDataStore.ReadLines(moduleDirectory, "trav_thu", cacheDirectory));
             foreach (TraVThuRecord r in TraVThuLocalAdditions.Load(cacheDirectory))
                 TraVThuData.Upsert(thu, r);
             TableThu = thu;
 
-            // Thông số tấm: Sheet + dòng máy này đã gửi bổ sung nhưng admin chưa duyệt (tam_local.csv, đánh dấu ChoDuyet)
             var tam = TamData.Parse(FnameDataStore.ReadLines(moduleDirectory, "tam", cacheDirectory));
             foreach (TamRecord r in TamLocalAdditions.Load(cacheDirectory))
                 TamData.Upsert(tam, r);
@@ -973,24 +897,17 @@ namespace OhtaTool.Plugin.Core
             SheetConfig = FnameSheetConfig.Parse(FnameDataStore.ReadLines(moduleDirectory, "cau_hinh", cacheDirectory));
         }
 
-        /// <summary>Cấu hình tab cau_hinh trên Sheet (vd phien_ban_toi_thieu).</summary>
         public static IDictionary<string, string> GetSheetConfig() => SheetConfig;
 
-        /// <summary>Cảnh báo liên kết giữa catalog / trav_90 / tam (hiện trong Cài đặt).</summary>
         public static List<string> GetDataWarnings(FnameCatalogData catalog) =>
             FnameDataCheck.Check(catalog, Table90.Select(r => r.Mat), TableTam);
 
-        // Tên cột trav_90 trên Sheet (đã bỏ dấu, viết hoa, bỏ "_") -> vị trí mặc định khi file không có dòng tiêu đề
         private static readonly string[] Table90Columns =
         {
             "MAT", "T", "TTHUC", "V", "HIKISHIRO90", "DENTA90", "RI", "SAICHOU", "LSAITEI", "ZSAITEI",
             "JITSUNAIR", "NAIR", "GAIR", "REND", "THIENTHI"
         };
 
-        /// <summary>
-        /// Đọc trav_90 theo tên cột (dòng tiêu đề), nên thêm / bớt / đổi thứ tự cột trên Sheet không làm đọc lệch.
-        /// Không có dòng tiêu đề thì hiểu theo thứ tự Table90Columns. Thiếu cột T_hienthi (đã chuyển sang tab tam) vẫn đọc được.
-        /// </summary>
         internal static List<TraV90Row> ParseTable90(string[] rawLines)
         {
             var list = new List<TraV90Row>();
@@ -1003,7 +920,6 @@ namespace OhtaTool.Plugin.Core
                 string[] p = line.Split(',');
                 if (p.Length < 2) continue;
 
-                // dòng tiêu đề (có cột Mat và T): lấy vị trí theo tên cột
                 var head = p.Select(h => TraVThuData.Fold(h).Replace("_", string.Empty).Replace(" ", string.Empty)).ToList();
                 if (head.Contains("MAT") && head.Contains("T"))
                 {
@@ -1017,7 +933,7 @@ namespace OhtaTool.Plugin.Core
                 string Cell(string name) => idx.TryGetValue(name, out int i) && i < p.Length ? p[i].Trim() : string.Empty;
                 double Num(string name) => double.TryParse(Cell(name), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0.0;
                 if (!double.TryParse(Cell("T"), NumberStyles.Float, CultureInfo.InvariantCulture, out double t))
-                    continue; // dòng tiêu đề lạ / dòng rỗng
+                    continue;
                 if (Cell("MAT").Length == 0 || Cell("V").Length == 0)
                     continue;
 
@@ -1051,9 +967,6 @@ namespace OhtaTool.Plugin.Core
             return rows.Count;
         }
 
-        /// <summary>
-        /// Bảng lưới góc nhọn: 3 dòng đầu = vật liệu / dao V / độ dày theo cột, các dòng sau = góc, giá trị...
-        /// </summary>
         private static void ParseGrid(string[] raw, List<string> materials, List<string> vList, List<double> thicknesses, Dictionary<double, List<double?>> rows)
         {
             if (raw.Length < 3)

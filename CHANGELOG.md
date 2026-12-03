@@ -2,6 +2,32 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
+## v1.5.0
+
+- **Tab CSV mở cho mọi máy, bỏ nhãn beta** (v6.1): quét theo vùng / toàn bản vẽ, tính giá tự động, file A, PDF, kiểm Fname, báo lỗi theo từng tấm. Cần chuỗi kết nối bảng giá (⚙ của tab CSV) mới tính được tiền; xin quản lý.
+- **Tab More thêm 3 lệnh**: **`VN`** tạo ký hiệu bẻ theo góc bẻ, **`S2A`** tạo file A nhanh từ file S, **`XT`** EXPTEXT nhiều text cùng lúc không lỗi nét (ZWCAD). Lệnh **`KT`** kiểm tra kín hở vẫn ở tab More.
+- **Web hướng dẫn tương tác** `_docs\huong-dan\huong-dan-v1.5.0.html`: KT / VN / S2A / XT, quy trình CSV, cách tính tiền (có máy tính thử), phần cài đặt, Guro và Google Sheet (Fname), so bản mới với bản cũ. Mở bằng trình duyệt, không cần mạng.
+
+## Chưa phát hành
+
+- **Kiểm dim bắt được dim đặt sai chỗ**: `kiem_dim.py` của skill `ohta-ve` so thêm hướng đo, phía đặt đường dim, hai chân dim và tâm dim Ø / R theo từng tấm, báo `SAI VI TRI`; trước đây dim đúng số nhưng nằm sai phía vẫn qua.
+- **Gửi check trước khi CAP**: gói gửi check đơn mới chỉ còn `<mã>-s.dxf`, `<mã>-番号.pdf` và `<mã>.csv` (đơn repeat một phần thêm `-rp.csv` và `<mã>.pdf` tấm repeat; repeat hoàn toàn và GURO giữ nguyên). AI gửi thì thiếu tệp hoặc CSV cũ hơn `-s.dxf` bị chặn; người tự gửi trong ứng dụng không bị chặn vì tệp. `--text-file` giờ vẫn đóng gói tệp. CAP làm sau khi người check đồng ý; gửi hoàn thành không đổi.
+- **Công ty tính giá lấy từ cột Công ty (cấp 1)**: ô trống thì không xuất CSV khi gửi check; công ty chưa có trong database giá được báo lúc nhận đơn và `lamdon cap-csv` không ghi CSV cho tới khi thêm vào.
+- **`lamdon ref-build` đơn repeat một phần chạy được khi chưa CAP**: `<mã>.pdf` gồm các tấm repeat; CAP xong chạy lại thì gộp cả tấm mới.
+- **Xoá ứng dụng OhtaTeams bản C#** (`_apps\OhtaTeams` chỉ còn `ve_dxf`, `data`): tab AI và tab Teams trên CAD chỉ gọi `OhtaTeams_Rust.exe`.
+- **`-番号` của đơn repeat đặt ô mã đúng chỗ**: `lamdon ref-build` đặt ô mã tấm gốc lên dòng tấm của tờ đặt hàng (注文書, ô `vung_phieu` mới trong `chi_tiet.json`) và cạnh hình trên trang bản vẽ (`vung`). Trước đây tờ đặt hàng không có mã, còn đọc đơn bằng Claude Code không ghi `vung` nên ô mã rơi ra lề phải (đơn 131520). `ohta-doc` nay ghi hai ô này.
+- **`lamdon cap-csv --gia-bao-gia "<tên tấm>=<giá>"`**: đơn có báo giá (見積) ghi giá báo làm giá tay, tính lại không đè (trước đây công cụ tự tính và lệch báo giá, phải sửa tay CSV). `ohta-doc` ghi rõ hình tròn / có tai dùng `da_giac` + `dinh`, không để `chua_co`.
+- **Skill làm đơn chia khối để tiết kiệm token**: `ohta-lamdon` thành điều phối, chạy 8 khối (nhận đơn, đọc, hỏi-đáp, tham khảo, vẽ, tự kiểm dim, CAP + 番号, báo + gửi) bằng subagent riêng, mỗi khối có model / mức riêng ghi ở một bảng; bàn giao qua `aiban_giao.md`, `ai\doc_text.md` (văn bản thay ảnh), `ai\hoi_dap.json` (câu đã hỏi không hỏi lại). `cong-cu.md` tách còn phần chung 2,5 KB + `cong-cu-lenh.md` + `cong-cu-cad.md` (mở khi cần). `kiem_dim.py` chuyển vào `.claude\skills\ohta-ve`. Chạy thử đơn 131498 (bản copy, không ghi Teams): 5 khối tách nhỏ tốn 460k token (mỗi subagent ~70k cố định); gộp còn khối A (nhận + đọc, 101k) và khối B (vẽ + tự kiểm + CAP, 125k) tốn 226k, giảm khoảng 2 lần; chưa có số của quy trình cũ một hội thoại để so.
+- **Ứng dụng OHTA chính chuyển sang bản Rust** (`_apps\OhtaTeams_Rust\bin\OhtaTeams_Rust.exe`): cùng đăng nhập, dữ liệu và cờ dòng lệnh với `OhtaTeams.exe` cũ, nên không phải đăng nhập lại. Nút mở ứng dụng trên tab Teams và tab Photo-to-DXF tự dùng bản mới; máy chưa có bản mới thì vẫn chạy bản cũ. Kèm `cli-anything-ohta-teams.exe`: lệnh `lamdon cap-csv` làm CAP (CSV có giá + file A + PDF) không cần mở ZWCAD.
+
+- **OhtaTeams xuất đơn không cần mở CAD**: phòng 3 vẽ xong thì tự gom bản vẽ thành `<đơn>-s.dxf` và để ZWCAD chạy ẩn xuất `<đơn>.csv` có tính tiền, file A và PDF (có ô tắt, có nút **📦 Gom & xuất**). Còn lỗi đỏ thì không tạo file A / PDF, phòng 3 hiện lỗi. File A / PDF đã sửa tay không bị ghi đè (ghi bản `(2)`).
+- Tab CSV: lệnh **`OHTA_XUAT_DON`** chạy cả lượt quét → CSV có giá → file A → PDF không hỏi gì; PDF tự động in giữ màu layer (cyan, trắng in đen). Chữ ケガキ / スリット viết bằng font mặc định được đổi sang font viền TXT trước khi tách nét.
+- Phòng AI: **F-name nhỏ theo cỡ tấm** (tấm nhỏ dưới 100 chữ cao 6, dưới 400 cao 12) thay vì luôn cao 24; **M và Z lấy đúng bảng tab Fname** (AI ghi `SUS304` thì tự thành `SUS304 No.1` / `2B` theo độ dày, Z theo M, kèm nhắc 🟡 kiểm lại; không có trong bảng → 🔴).
+- Phòng 1 có ô **Công ty (tính giá)**: tự điền từ cột Công ty của đơn, gợi ý tên chuẩn của bảng giá, bấm **✓ Xác nhận** thì lúc xuất CSV mới tính giá.
+- **Cột đơn tự cập nhật**: bấm ▶ Bắt đầu ở phòng 1 (hoặc dòng lệnh `--nhan-don <mã>`) ghi Người triển khai = người đăng nhập và đổi Trạng thái "Chưa triển khai" thành "Đang triển khai"; gửi check bằng `--gui-chuoi-don` ghi Người check = người được tag, đổi "Đang triển khai" thành "Đang check". Người cũ bị ghi đè được báo lại; đơn Đã hoàn thành / STOP không đổi Trạng thái.
+- OhtaTeams dòng lệnh **`--gui-chuoi-don <mã> --ai "<model>(<mức>)" --tag <tên>`**: tự soạn tin trả lời chuỗi đơn theo mẫu `_apps\OhtaTeams\data\mau_tin_don.txt` (nhãn AI, sửa tay -s.dxf, chỗ nhờ check kỹ, câu hỏi đã xác nhận, chuyện còn phải hỏi khách) và tự đóng gói `<mã>.zip`; `chi_tiet.json` thêm `hoi_dap` (câu hỏi Q1, Q2… + trả lời) và `can_check`.
+- Bảng triển khai của AI chuyển vào `ai\<đơn>-ai.csv`; `<đơn>.csv` ở thư mục đơn giờ là CSV có tính tiền.
+
 ## v1.4.5
 
 - Tab **Guro v1.7** — lệnh mới **`KT`**: kiểm tra nét cắt kín / hở và nét chưa ByLayer trong cửa sổ nổi riêng (không cần mở tab Guro): quét chọn, bấm lỗi để zoom tới (khoanh đỏ), chuyển nhanh về ByLayer.

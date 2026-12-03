@@ -10,7 +10,6 @@ namespace OhtaTool.Tests
     {
         private static void TestBugReport()
         {
-            // Test không được ghi vào nhật ký / hàng chờ thật của máy (báo lỗi thật sẽ gửi kèm rác test)
             string realLog = Path.Combine(BugLog.Directory, "ohta.log"), realQueue = BugQueue.Directory;
             long logBefore = File.Exists(realLog) ? new FileInfo(realLog).Length : -1;
             int queueBefore = Directory.Exists(realQueue) ? Directory.GetFiles(realQueue).Length : -1;
@@ -68,7 +67,6 @@ namespace OhtaTool.Tests
             TestProgressContent();
         }
 
-        // Thanh tien trinh gui bao loi: dem byte da tai len
         private static void TestProgressContent()
         {
             byte[] data = new byte[200_000];
@@ -88,7 +86,6 @@ namespace OhtaTool.Tests
             catch (OperationCanceledException) { huy = true; }
             Check("Progress: huy giua chung", huy);
 
-            // Nhat ky: dong giong het lien tiep (catch trong vong lap) gop thanh "lap lai N lan"
             for (int k = 0; k < 1000; k++) BugLog.Write("SCAN", new InvalidOperationException("doi tuong hong"));
             BugLog.Write("GRO", "buoc: xong");
             var t = BugLog.Tail(500);
@@ -98,17 +95,14 @@ namespace OhtaTool.Tests
             Check("Log: bao loi gui 1000 dong", BugLog.TailLines == 1000);
         }
 
-        // Sua sau review toan nhanh (ledger "Final: fixed ...")
         private static void TestBugReviewFixes()
         {
-            // #2: mo ta dan ca stack trace -> o Sheet <= 20000 ky tu, phan con lai vao chi_tiet
             var r = BugReport.Create(); r.MoTa = new string('m', 60_000); r.ChiTiet = "ct";
             var f = r.ToFields();
             Check("Fix: mo_ta cat <= 20000", f["mo_ta"].Length <= BugReport.MaxMoTa, f["mo_ta"].Length.ToString());
             Check("Fix: mo ta day du vao chi_tiet", f["chi_tiet"].Contains(new string('m', 60_000)));
             Check("Fix: tab_lenh/nguoi_gui cat", BugReport.Create().ToFields()["nguoi_gui"].Length <= 200);
 
-            // #2: gui lai hang cho - loi mang thi giu, may chu tu choi thi bo, khong dung lai o muc hong
             string d = Path.Combine(Path.GetTempPath(), "ohta_resend_" + Guid.NewGuid().ToString("N"));
             string oldQ = BugQueue.Directory; BugQueue.Directory = d;
             Check("Fix: HasPending rong", !BugQueue.HasPending());
@@ -130,7 +124,6 @@ namespace OhtaTool.Tests
             Check("Fix: loi mang -> giu lai", left.Contains(b.Id) && left.Count == 1);
             BugQueue.Directory = oldQ;
 
-            // Loi tam cua Apps Script (retry) khong duoc xoa khoi hang cho
             var rRetry = BugSendResult.FromReply(FnameSheetReply.Parse("{\"ok\":false,\"retry\":true,\"message\":\"Lỗi Apps Script: lock\"}"), null);
             Check("Fix: retry -> loi tam, giu hang cho", !rRetry.Ok && !rRetry.RejectedByServer);
             var rRej = BugSendResult.FromReply(FnameSheetReply.Parse("{\"ok\":false,\"message\":\"Thiếu mô tả lỗi.\"}"), null);
@@ -139,7 +132,6 @@ namespace OhtaTool.Tests
             Check("Fix: khong co tra loi -> loi mang", !rNet.Ok && !rNet.RejectedByServer && rNet.Message == "mat mang");
             Check("Fix: ok true -> da gui", BugSendResult.FromReply(FnameSheetReply.Parse("{\"ok\":true}"), null).Ok);
 
-            // #8 + #10: hop hoi dang mo thi khong hoi long; loi luon in ra dong lenh
             BugDedup.ResetForTest();
             var notes = new List<string>(); int hoi = 0;
             BugGuard.Notify = s => notes.Add(s);
@@ -197,7 +189,6 @@ namespace OhtaTool.Tests
             BugLog.Directory = oldLog;
         }
 
-        // Giả lập Runtime.Exception của CAD: có thuộc tính ErrorStatus
         private sealed class FakeCadException : Exception
         {
             public FakeCadException(string status) : base(status) { ErrorStatus = status; }
@@ -271,7 +262,7 @@ namespace OhtaTool.Tests
             BugLog.Write("X", new InvalidOperationException("no tung"));
             Check("BugLog: ghi exception", BugLog.Tail(20).Any(l => l.Contains("InvalidOperationException") && l.Contains("no tung")));
             using (new FileStream(Path.Combine(BugLog.Directory, "ohta.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-                BugLog.Write("X", "file dang khoa"); // khong duoc nem
+                BugLog.Write("X", "file dang khoa");
             Check("BugLog: ghi khi file khoa khong nem", true);
             BugLog.Directory = old;
         }

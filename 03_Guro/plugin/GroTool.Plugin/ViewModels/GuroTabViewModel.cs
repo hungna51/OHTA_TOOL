@@ -22,12 +22,6 @@ using ZwCadPlugin.Views;
 
 namespace ZwCadPlugin.ViewModels
 {
-    /// <summary>
-    /// Tab Guro hợp nhất trên bảng OHTA TOOL (v1.7): 3 tab con ngang Home | Tấm | Error.
-    /// - Home: chọn layer bản vẽ đang mở, chạy GRO/GI và báo cáo ngắn ngay bên dưới.
-    /// - Tấm: bảng DataGrid 6 cột (DST) sửa hai chiều với bản vẽ + CSV.
-    /// - Error: nét chưa đổi (DSN 4 nút ByLayer) + kiểm tra kín hở, ngoài hình, ByLayer, lỗi GRO, thử tỷ lệ mã khắc.
-    /// </summary>
     public sealed class GuroTabViewModel : INotifyPropertyChanged
     {
         public const int TabHome = 0;
@@ -209,7 +203,6 @@ namespace ZwCadPlugin.ViewModels
         public string TenBanVe { get => _tenBanVe; private set { _tenBanVe = value; Bao(); } }
         public string TrangThai { get => _trangThai; private set { _trangThai = value; Bao(); } }
 
-        // ---------------------------- Tiến độ GRO (mục 225) ----------------------------
 
         private bool _dangChay;
         private double _tienDo;
@@ -255,7 +248,6 @@ namespace ZwCadPlugin.ViewModels
             catch { }
         }
 
-        // ---------------------------- Cài đặt & Layer ----------------------------
 
         public string TomTat
         {
@@ -304,7 +296,6 @@ namespace ZwCadPlugin.ViewModels
             catch { }
         }
 
-        // ---------------------------- Tab Error & Kín hở ----------------------------
 
         public string SaiSoText
         {
@@ -348,7 +339,6 @@ namespace ZwCadPlugin.ViewModels
             }
         }
 
-        // ---------------------------- Nhan tab con & Bao cao ngan Home ----------------------------
 
         public string NhanTabHome => string.IsNullOrEmpty(Dst.GioBaoCao) ? "Sẵn sàng" : Dst.GioBaoCao;
 
@@ -422,7 +412,6 @@ namespace ZwCadPlugin.ViewModels
         public string DemDoiTuongChuaDoi => ChuaCoTam ? "Đã chặn quét" : (Dsn.TotalUnconvertedCount + " đối tượng");
         public string NhacMoError => "⚠ Còn " + TongMucError + " mục cần kiểm tra / xử lý";
 
-        // ---------------------------- Nạp & Kiểm tra lại ----------------------------
 
         public void LamMoi()
         {
@@ -517,7 +506,6 @@ namespace ZwCadPlugin.ViewModels
             }
         }
 
-        /// <summary>Chạy OVERKILL theo từng layer trong khung tấm (ngữ cảnh lệnh CAD), rồi quét kiểm tra kín hở + ByLayer.</summary>
         public void ChayKiemTraTuLenh(bool tuNguoiDung)
         {
             _dangChoOverkill = false;
@@ -562,7 +550,6 @@ namespace ZwCadPlugin.ViewModels
                 TrangThai = $"Đã chạy OVERKILL theo từng layer (0 nét trùng) · {(TongMucError == 0 ? "Sạch lỗi!" : $"Còn {TongMucError} mục cần kiểm tra.")}";
         }
 
-        /// <summary>Quét lại bản vẽ: đồng bộ cờ mã khắc, DST; chỉ quét DSN &amp; kín hở + ByLayer khi đã có tấm (&gt; 0 tấm).</summary>
         public void KiemTraLai(bool quetLaiTam = true, bool quetLaiKinHo = true, bool tuNguoiDung = false)
         {
             Document doc = null;
@@ -648,7 +635,6 @@ namespace ZwCadPlugin.ViewModels
                 }
             }
 
-            // 1. Lỗi kín hở, ngoài hình chính và ByLayer
             foreach (LoiKinHo l in _ketQuaKinHo)
             {
                 ThemMuc(new MucErrorItem
@@ -664,7 +650,6 @@ namespace ZwCadPlugin.ViewModels
                 });
             }
 
-            // 2. Hình cô đơn, không tìm thấy hình cắt, lỗi dữ liệu bảng Tấm
             var coDon = Dst.AllPlates.Where(p => p.IsOrphan).ToList();
             if (coDon.Count > 0)
             {
@@ -711,7 +696,6 @@ namespace ZwCadPlugin.ViewModels
                 });
             }
 
-            // 3. Mã khắc chưa đặt được vào hình (cho thử Scale 0.5 hoặc nhập tỷ lệ mới)
             var mkChuaDat = Dst.AllPlates.Where(p => !p.IsOrphan && p.CoMkChuaDat).ToList();
             if (mkChuaDat.Count > 0)
             {
@@ -733,7 +717,6 @@ namespace ZwCadPlugin.ViewModels
                 ThemMuc(mucMk);
             }
 
-            // 4. Tấm cần đổi nét sang 4-SHT (tự mất khi đã thấy nét 4-SHT trong khung)
             var shtCon = Dst.AllPlates.Where(p => !p.IsOrphan && p.LaXuLySht && !_bangoDaCoSht.Contains(p.Bango)).ToList();
             if (shtCon.Count > 0)
             {
@@ -750,7 +733,6 @@ namespace ZwCadPlugin.ViewModels
                 });
             }
 
-            // 5. Ghi chú tiếng Nhật mới chưa có trong từ điển
             KhoiCanhBao ghiChuMoi = BaoCaoGro.KhoiGhiChuMoi(
                 Dst.AllPlates.Where(p => !p.IsOrphan).Select(p => new KeyValuePair<string, string>(p.Bango, p.CustomerNote)));
             if (ghiChuMoi != null)
@@ -766,7 +748,6 @@ namespace ZwCadPlugin.ViewModels
                 });
             }
 
-            // 6. Các cảnh báo khác từ báo cáo GRO
             foreach (KhoiCanhBao k in Dst.BaoCao.CanhBaoKhiCoTamSong())
             {
                 if (k.Loai == LoaiCanhBao.GhiChuMoi) continue;
@@ -814,7 +795,6 @@ namespace ZwCadPlugin.ViewModels
                 Bao(ten);
         }
 
-        // ---------------------------- Tương tác trên Tab Error ----------------------------
 
         private void BamMucError(MucErrorItem item)
         {
@@ -923,7 +903,6 @@ namespace ZwCadPlugin.ViewModels
             CapNhatTatCaNhan();
         }
 
-        // ---------------------------- Lệnh từ ngoài & Footer ----------------------------
 
         public void MoTabCon(int subTab, bool lamMoi = false)
         {

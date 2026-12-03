@@ -5,7 +5,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Đối tượng JSON giữ nguyên thứ tự khoá (để ghi lại module.json không xáo trộn, không mất trường lạ).</summary>
     public sealed class JsonObject
     {
         private readonly List<KeyValuePair<string, object>> _items = new List<KeyValuePair<string, object>>();
@@ -20,7 +19,6 @@ namespace OhtaTool.Plugin.Core
 
         public string GetString(string key) => Get(key) as string;
 
-        /// <summary>Gán giá trị: khoá có sẵn giữ nguyên vị trí, khoá mới thêm vào cuối.</summary>
         public void Set(string key, object value)
         {
             int i = IndexOf(key);
@@ -30,7 +28,6 @@ namespace OhtaTool.Plugin.Core
                 _items.Add(new KeyValuePair<string, object>(key, value));
         }
 
-        /// <summary>Gán giá trị; nếu khoá chưa có thì chèn ngay sau khoá afterKey (nếu tìm thấy).</summary>
         public void SetAfter(string key, object value, string afterKey)
         {
             if (IndexOf(key) >= 0)
@@ -68,7 +65,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>Số JSON giữ nguyên chuỗi gốc (không đổi 90 thành 90.0).</summary>
     public sealed class JsonNumber
     {
         public JsonNumber(string raw) { Raw = raw; }
@@ -76,10 +72,6 @@ namespace OhtaTool.Plugin.Core
         public override string ToString() => Raw;
     }
 
-    /// <summary>
-    /// Bộ đọc/ghi JSON tối giản, chạy cả net48 và net10 không cần thư viện ngoài.
-    /// Giá trị: JsonObject, List&lt;object&gt;, string, bool, JsonNumber, null.
-    /// </summary>
     public static class JsonLite
     {
         public static object Parse(string text)
@@ -234,7 +226,7 @@ namespace OhtaTool.Plugin.Core
             private JsonObject ReadObject()
             {
                 var o = new JsonObject();
-                Pos++; // {
+                Pos++;
                 SkipWs();
                 if (Peek('}')) { Pos++; return o; }
                 while (true)
@@ -257,7 +249,7 @@ namespace OhtaTool.Plugin.Core
             private List<object> ReadArray()
             {
                 var list = new List<object>();
-                Pos++; // [
+                Pos++;
                 SkipWs();
                 if (Peek(']')) { Pos++; return list; }
                 while (true)
@@ -273,7 +265,7 @@ namespace OhtaTool.Plugin.Core
 
             private string ReadString()
             {
-                Pos++; // "
+                Pos++;
                 var sb = new StringBuilder();
                 while (true)
                 {

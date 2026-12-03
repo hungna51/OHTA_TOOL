@@ -10,8 +10,6 @@
         Background="#F5F7FA"
         FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI" FontSize="12"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <!-- Muc 194-196: tab Chung (cai dat lenh GRO) + tab Ghi chu (tu dien Nhat-Viet), kieu bang
-         "Danh sach goc be thu" cua Fname; OK luu ca hai -->
     <Window.Resources>
         <Style x:Key="DialogSecondaryBtnStyle" TargetType="Button">
             <Setter Property="Background" Value="#FFFFFF"/>
@@ -99,7 +97,6 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Dai tieu de -->
         <Border Grid.Row="0" Background="#323639" Padding="16,10">
             <StackPanel>
                 <TextBlock Text="Cài Đặt GURO" Foreground="#FFFFFF" FontSize="14.5" FontWeight="SemiBold"/>
@@ -109,7 +106,6 @@
         </Border>
 
         <TabControl x:Name="Tabs" Grid.Row="1" Margin="14,10,14,8" SelectionChanged="Tabs_SelectionChanged">
-            <!-- ===================== CHUNG ===================== -->
             <TabItem Header="Chung">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10">
                     <StackPanel>
@@ -187,13 +183,11 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===================== GHI CHU ===================== -->
             <TabItem Header="Ghi chú">
                 <v:NoteDictionaryPanel x:Name="PanelGhiChu" Margin="10"/>
             </TabItem>
         </TabControl>
 
-        <!-- Thanh day -->
         <Border Grid.Row="2" Background="#ECEFF1" BorderBrush="#CFD8DC" BorderThickness="0,1,0,0" Padding="14,10">
             <DockPanel>
                 <Button x:Name="BtnKhoiPhuc" DockPanel.Dock="Left" Style="{StaticResource DialogSecondaryBtnStyle}"

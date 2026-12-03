@@ -67,7 +67,6 @@
             <Setter Property="Margin" Value="8,8,8,0"/>
         </Style>
 
-        <!-- 3 tab con ngang chia deu chieu rong -->
         <Style TargetType="TabItem">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -170,7 +169,6 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header giong tab CSV -->
         <Border Grid.Row="0" Background="{Binding AccentBrush}" Padding="12,9">
             <DockPanel LastChildFill="True">
                 <Button DockPanel.Dock="Right" Command="{Binding CaiDatCommand}"
@@ -205,7 +203,6 @@
             </DockPanel>
         </Border>
 
-        <!-- Khung 3 tab con ngang -->
         <Border Grid.Row="1" Style="{StaticResource TheKhung}" ClipToBounds="True">
             <TabControl SelectedIndex="{Binding SubTabIndex}" BorderThickness="0" Padding="0" Background="Transparent">
                 <TabControl.Template>
@@ -217,7 +214,6 @@
                     </ControlTemplate>
                 </TabControl.Template>
 
-                <!-- ===================== TAB 0: HOME ===================== -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -271,7 +267,6 @@
                                         ToolTip="Chọn vùng, in lại PDF như cuối lệnh GRO"/>
                             </Grid>
 
-                            <!-- Bao cao ngan ngay ben duoi -->
                             <StackPanel Visibility="{Binding CoBaoCaoNgan, Converter={StaticResource HienKhi}}" Margin="0,10,0,0">
                                 <Border Height="1" Background="#E1E4E8" Margin="0,0,0,8"/>
                                 <DockPanel Margin="0,0,0,6">
@@ -281,7 +276,6 @@
                                     <TextBlock Text="{Binding TieuDeBaoCao}" Style="{StaticResource TieuMuc}"/>
                                 </DockPanel>
 
-                                <!-- 4 o so lieu thu nho -->
                                 <Grid Margin="0,0,0,7">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/><ColumnDefinition Width="4"/>
@@ -386,7 +380,6 @@
                                     </Border>
                                 </Grid>
 
-                                <!-- Cac dong tom tat ngan -->
                                 <Border Background="#F8FAFC" BorderBrush="#E1E4E8" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,0,0,7"
                                         Visibility="{Binding CoBaoCaoChiTiet, Converter={StaticResource HienKhi}}">
                                     <ItemsControl ItemsSource="{Binding DongTomTatNgan}">
@@ -409,7 +402,6 @@
                                     </ItemsControl>
                                 </Border>
 
-                                <!-- Thanh nhac Error -->
                                 <Border CornerRadius="3" Padding="8,6" Cursor="Hand" MouseLeftButtonUp="MoErrorBam">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -448,7 +440,6 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- ===================== TAB 1: TAM (DST 6 COT) ===================== -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -685,7 +676,6 @@
                     </DockPanel>
                 </TabItem>
 
-                <!-- ===================== TAB 2: ERROR ===================== -->
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel>
@@ -735,7 +725,6 @@
 
                         <ScrollViewer x:Name="ErrorScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="9">
-                                <!-- Khoi 1: Net chua doi -->
                                 <DockPanel Margin="0,0,0,5">
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding DemDoiTuongChuaDoi}" FontSize="10.5" Foreground="#607D8B"/>
                                     <TextBlock Text="{Binding TieuDeNetChuaDoi}" Style="{StaticResource TieuMuc}" TextTrimming="CharacterEllipsis"/>
@@ -806,7 +795,6 @@
 
                                 <Border Height="1" Background="#E1E4E8" Margin="0,2,0,8"/>
 
-                                <!-- Khoi 2: Loi & Canh bao -->
                                 <DockPanel Margin="0,0,0,5">
                                     <TextBlock DockPanel.Dock="Right" Text="Kín hở · ByLayer · GRO" FontSize="10.5" Foreground="#607D8B"/>
                                     <TextBlock Text="LỖI &amp; CẢNH BÁO" Style="{StaticResource TieuMuc}"/>
@@ -856,7 +844,6 @@
                                                         </StackPanel>
                                                     </DockPanel>
 
-                                                    <!-- Thu ty le ma khac neu 0.5 chua duoc -->
                                                     <StackPanel Visibility="{Binding LaMaKhacChuaDat, Converter={StaticResource HienKhi}}"
                                                                 MouseLeftButtonUp="ChanBam" Cursor="Arrow">
                                                         <Border Height="1" Background="#F5C2C0" Margin="0,6,0,5"/>
@@ -888,7 +875,6 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- Da xac nhan xu ly -->
                                 <StackPanel Visibility="{Binding CoMucDaXuLy, Converter={StaticResource HienKhi}}" Margin="0,4,0,0">
                                     <TextBlock Text="{Binding TieuDeDaXuLy}" FontSize="10.5" FontWeight="SemiBold" Foreground="#607D8B" Margin="0,0,0,4"/>
                                     <ItemsControl ItemsSource="{Binding DsMucDaXuLy}">
@@ -914,7 +900,6 @@
             </TabControl>
         </Border>
 
-        <!-- Thanh chan co dinh 3 nut giong CSV -->
         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="9,7,9,8" Margin="0,8,0,0">
             <StackPanel>
                 <TextBlock Text="{Binding TrangThai}" Foreground="#52606D" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>

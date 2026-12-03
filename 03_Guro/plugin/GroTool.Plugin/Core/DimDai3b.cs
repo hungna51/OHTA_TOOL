@@ -3,26 +3,11 @@ using System.Collections.Generic;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>
-    /// Mục 175 (GĐ 3b): chép <c>gro--geom-match-linear-dims</c> — nhận nét Dim dài ở bước xử lý nét
-    /// (đổi layer 1-SUNPOU). Khác bản thu thập Dim (mục 174):
-    /// <list type="bullet">
-    /// <item>chọn đường dim theo khoảng cách tâm chữ → ĐOẠN (gro--dist-pt-seg), song song nới 0.28 rad
-    ///   hoặc cùng gần đứng / gần ngang;</item>
-    /// <item>chân dim so phương với chính đường dim (không phải chữ), nhận cả tick chéo 45° ngắn; nối
-    ///   thêm đoạn chân dim thẳng hàng (≤ 3.5 mm từ đầu mút);</item>
-    /// <item>không có đường dim ≈ V thì dò CẶP tick có khoảng chiếu ≈ V rồi gom mảnh đường dim giữa;</item>
-    /// <item>kết quả là MỘT danh sách tích luỹ res-dim-ents dùng chung cho mọi chữ số (chữ sau thấy
-    ///   phần tử chữ trước đã thêm) — giữ nguyên trạng thái đó, thứ tự cuối như cons của lisp.</item>
-    /// </list>
-    /// </summary>
     public static class DimDai3b
     {
         public sealed class KetQua
         {
-            /// <summary>res-dim-ents đúng thứ tự lisp (cái thêm sau đứng trước).</summary>
             public List<DoanThang> Net = new List<DoanThang>();
-            /// <summary>(chỉ số chữ, số LINE) của các chữ có đường dim ghép chuỗi (mục 169) — lisp in thông báo.</summary>
             public List<int[]> Chuoi = new List<int[]>();
         }
 
@@ -40,7 +25,7 @@ namespace ZwCadPlugin.Core
         public static KetQua Chay(IList<TextDim> texts, IList<DoanThang> lines)
         {
             var kq = new KetQua();
-            var res = new List<DoanThang>();          // thu tu THEM VAO
+            var res = new List<DoanThang>();
             var co = new HashSet<DoanThang>();
             void Them(DoanThang d) { if (co.Add(d)) res.Add(d); }
 
@@ -56,7 +41,6 @@ namespace ZwCadPlugin.Core
                 List<DoanThang> bestMem = null;
                 double p1x = 0, p1y = 0, p2x = 0, p2y = 0;
 
-                // 1. duong dim chinh ~V (hoac chuoi thang hang muc 169), gan tam chu nhat (toi DOAN)
                 foreach (DoanThang l in lines)
                 {
                     if (!DimDai.DoanChamHop(l.X1, l.Y1, l.X2, l.Y2, bb15)) continue;
@@ -90,7 +74,6 @@ namespace ZwCadPlugin.Core
 
                 if (bestMem != null)
                 {
-                    // 2. dua duong dim + chan dim (vuong goc duong dim, hoac tick cheo 45 ngan) + doan noi chan dim
                     foreach (DoanThang m in bestMem) Them(m);
                     if (bestMem.Count > 1) kq.Chuoi.Add(new[] { ti, bestMem.Count });
                     var laMem = new HashSet<DoanThang>(bestMem);
@@ -119,8 +102,7 @@ namespace ZwCadPlugin.Core
                     continue;
                 }
 
-                // 3. du phong: cap tick co khoang chieu ~V
-                var ticks = new List<Tick>();             // thu tu THEM; lisp cons -> dao nguoc
+                var ticks = new List<Tick>();
                 foreach (DoanThang c in lines)
                 {
                     double cLen = DimDai.Kc(c.X1, c.Y1, c.X2, c.Y2);

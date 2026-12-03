@@ -2,10 +2,6 @@ using System;
 
 namespace CsvTool.Tests
 {
-    /// <summary>
-    /// Test logic thuần của CsvTool (Core/). In OK / FAIL từng ca rồi tổng kết, cùng kiểu
-    /// AiTool.Tests. Mã thoát 1 nếu có ca hỏng.
-    /// </summary>
     internal static partial class Program
     {
         private static int _ok, _fail;
@@ -18,7 +14,6 @@ namespace CsvTool.Tests
                               duoc ?? "null", dung ? "" : "   (mong doi " + (mongDoi ?? "null") + ")");
         }
 
-        /// <summary>Kiểm một khối code phải ném đúng loại ngoại lệ.</summary>
         internal static void KiemNem<T>(string ten, Action a) where T : Exception
         {
             string duoc;
@@ -44,6 +39,7 @@ namespace CsvTool.Tests
             TestDb();
             TestHinh();
             TestVang();
+            TestXuatDon();
 
             Console.WriteLine();
             Console.WriteLine("Tong: {0} OK, {1} FAIL", _ok, _fail);

@@ -5,9 +5,6 @@ using System.Windows.Media.Imaging;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>
-    /// Nạp ảnh nhúng trực tiếp từ ManifestResourceStream của DLL (miễn nhiễm 100% lỗi Pack URI khi NETLOAD trên ZWCAD/AutoCAD).
-    /// </summary>
     public static class IconLoader
     {
         private static ImageSource _settingsLogo;

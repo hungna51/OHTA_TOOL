@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Kiểu một dòng trong báo cáo cuối lệnh GRO — quyết định màu trên tab Thông Tin.</summary>
     public enum LoaiDongThongTin
     {
         BinhThuong,
@@ -15,7 +14,6 @@ namespace ZwCadPlugin.Core
         Trong,
     }
 
-    /// <summary>Một dòng báo cáo đã phân loại (bind vào ItemsControl của tab Thông Tin).</summary>
     public sealed class DongThongTin
     {
         public DongThongTin(string text, LoaiDongThongTin loai, string goc = null)
@@ -25,19 +23,11 @@ namespace ZwCadPlugin.Core
             Goc = goc ?? text;
         }
 
-        /// <summary>Dòng hiển thị (đã dịch sang tiếng Việt có dấu nếu nhận ra mẫu).</summary>
         public string Text { get; }
         public LoaiDongThongTin Loai { get; }
-        /// <summary>Dòng ASCII gốc lisp gửi sang.</summary>
         public string Goc { get; }
     }
 
-    /// <summary>
-    /// Báo cáo cuối lệnh GRO do lisp ghép (ASCII thuần, xuống dòng bằng "\n" — mục 105)
-    /// -> danh sách dòng có phân loại. Lisp vẫn là nơi quyết định NỘI DUNG; ở đây chỉ
-    /// nhận diện các dấu hiệu lisp vốn đã dùng ("***", "!!!", "---", "Error T!!!"...)
-    /// để tô màu, không diễn giải lại số liệu.
-    /// </summary>
     public static class ThongTinGro
     {
         private static readonly Regex DongTong = new Regex(@"^\d+ ghi chu -> \d+ tam", RegexOptions.IgnoreCase);
@@ -51,11 +41,9 @@ namespace ZwCadPlugin.Core
             foreach (string d in dong)
             {
                 string goc = d.TrimEnd();
-                // Phân loại trên chuỗi GỐC (dấu hiệu lisp), rồi mới dịch để hiển thị.
                 kq.Add(new DongThongTin(Dich(goc), PhanLoai(goc), goc));
             }
 
-            // Bỏ dòng trống ở hai đầu, gộp nhiều dòng trống liền nhau thành một.
             while (kq.Count > 0 && kq[0].Loai == LoaiDongThongTin.Trong) kq.RemoveAt(0);
             while (kq.Count > 0 && kq[kq.Count - 1].Loai == LoaiDongThongTin.Trong) kq.RemoveAt(kq.Count - 1);
             for (int i = kq.Count - 1; i > 0; i--)
@@ -72,18 +60,14 @@ namespace ZwCadPlugin.Core
             string s = dong.Trim();
             string hoa = s.ToUpperInvariant();
 
-            // Lỗi: dữ liệu bản vẽ / CSV đang sai lệch — người dùng PHẢI xử lý.
             if (hoa.StartsWith("ERROR T!!!") || hoa.StartsWith("ERROR Q!!!")
                 || hoa.Contains("KHONG GHI DUOC FILE CSV") || hoa.Contains("GHI THAT BAI")
                 || hoa.Contains("SO TAM NHO HON SO GHI CHU") || hoa.Contains("CAI DAT KHONG DUOC"))
                 return LoaiDongThongTin.Loi;
 
-            // Cảnh báo: lisp đánh dấu bằng "***" / "!!!" hoặc chữ "CANH BAO".
             if (s.StartsWith("***") || s.StartsWith("!!!") || hoa.Contains("CANH BAO"))
                 return LoaiDongThongTin.CanhBao;
 
-            // Tiêu đề: dòng tổng "20 ghi chu -> 28 tam:", và tiêu đề mục
-            // "--- THONG BAO XU LY NET ... ---", "[XU LY NET]: ..."
             if (DongTong.IsMatch(s) || s.StartsWith("---") || s.StartsWith("[XU LY NET]"))
                 return LoaiDongThongTin.TieuDe;
 
@@ -93,12 +77,6 @@ namespace ZwCadPlugin.Core
             return LoaiDongThongTin.BinhThuong;
         }
 
-        // ------------------------------------------------------------------------------
-        // DỊCH SANG TIẾNG VIỆT CÓ DẤU (mục 107)
-        // Lisp BẮT BUỘC ghi ASCII không dấu (dòng lệnh / alert của ZWCAD đọc theo CP932 ->
-        // mojibake), nên dịch ở đây theo MẪU CẢ DÒNG. Dòng không khớp mẫu nào giữ nguyên —
-        // lisp thêm câu mới thì tab vẫn hiện, chỉ chưa dịch. Thêm mẫu: thêm một dòng vào MauDich.
-        // ------------------------------------------------------------------------------
         private static readonly KeyValuePair<Regex, MatchEvaluator>[] MauDich =
         {
             M(@"^(\d+) ghi chu -> (\d+) tam:$", m => $"{m.Groups[1]} ghi chú → {m.Groups[2]} tấm:"),
@@ -131,7 +109,6 @@ namespace ZwCadPlugin.Core
               m => $"!!! Chưa đặt được mã khắc vào hình ({m.Groups[1]} tấm) — cần move thủ công: bango "
                    + m.Groups[2].Value.Replace("(khong tim thay bien kin)", "(không tìm thấy biên kín)")
                                     .Replace("(chung hinh voi bango ", "(chung hình với bango ")),
-            // Mục 156 / 189 / 190: khắc chữ
             M(@"^Khac chu: doi (\d+) text trong hinh sang 3-KEGAKI - bango (.*)$",
               m => $"Khắc chữ: đã đổi {m.Groups[1]} chữ trong hình sang ケガキ (3-KEGAKI) — bango {m.Groups[2]}"),
             M(@"^!!! Khac chu: (\d+) text nam mot phan ngoai hinh / cham net cat 0-KAKOU - kiem tra: bango (.*)$",
@@ -147,7 +124,6 @@ namespace ZwCadPlugin.Core
             M(@"^!!! SO TAM NHO HON SO GHI CHU - co tam bi mat, bao loi ngay!$",
               m => "!!! SỐ TẤM ÍT HƠN SỐ GHI CHÚ — có tấm bị mất, cần báo lỗi ngay!"),
             M(@"^Co canh bao - xem dong lenh\.$", m => "Có cảnh báo — xem chi tiết ở dòng lệnh."),
-            // Mục 205: 3 nhóm cảnh báo bắt buộc nay nằm ngay trong báo cáo (trước chỉ in ra dòng lệnh)
             M(@"^!!! (\d+) ghi chu co ""t="" nhung KHONG nhan ra kieu viet so luong \(tam van tao, Q rong\):$",
               m => $"!!! {m.Groups[1]} ghi chú có \"t=\" nhưng KHÔNG nhận ra cách viết số lượng (tấm vẫn được tạo, Q trống):"),
             M(@"^!!! (\d+) dong so luong KHONG ghep duoc vao ghi chu nao:$",
@@ -197,10 +173,6 @@ namespace ZwCadPlugin.Core
         private static KeyValuePair<Regex, MatchEvaluator> M(string mau, MatchEvaluator dich) =>
             new KeyValuePair<Regex, MatchEvaluator>(new Regex(mau, RegexOptions.CultureInvariant), dich);
 
-        /// <summary>
-        /// Dịch MỘT dòng báo cáo ASCII của lisp sang tiếng Việt có dấu; giữ nguyên thụt đầu
-        /// dòng. Không khớp mẫu nào -> trả lại nguyên văn.
-        /// </summary>
         public static string Dich(string dong)
         {
             if (string.IsNullOrWhiteSpace(dong)) return dong ?? string.Empty;
@@ -217,17 +189,12 @@ namespace ZwCadPlugin.Core
 
         private static readonly Regex REscape = new Regex(@"\\U\+([0-9A-Fa-f]{4})", RegexOptions.CultureInvariant);
 
-        /// <summary>
-        /// Mục 205: lisp gửi chữ Nhật trong báo cáo dạng \U+XXXX — chuỗi ASCII đi từ lisp sang
-        /// .NET không phụ thuộc bảng mã của máy — đổi lại thành ký tự.
-        /// </summary>
         public static string GiaiEscape(string s)
         {
             if (string.IsNullOrEmpty(s) || s.IndexOf("\\U+", StringComparison.Ordinal) < 0) return s;
             return REscape.Replace(s, m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
         }
 
-        /// <summary>Số dòng cảnh báo + lỗi — hiện thành huy hiệu trên tiêu đề tab.</summary>
         public static int DemCanhBao(IEnumerable<DongThongTin> dong)
         {
             int n = 0;

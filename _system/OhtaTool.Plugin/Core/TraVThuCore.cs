@@ -7,11 +7,6 @@ using System.Text;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// 1 dòng bảng góc bẻ thử (tab "trav_thu" trên Google Sheet): số liệu đo thực tế khi bảng TraV không tính được.
-    /// Cột: Loai,T,Goc,Dao,Denta,Ma_tam,Dinh_danh — Dinh_danh = "Bẻ thử" (đo thật), "Nội suy" / "Ngoại suy" (tool tính từ 2 góc bẻ thử).
-    /// Thêm 4 cột tuỳ chọn thông số dao lúc bẻ thử (Saichou, L_saitei, Z_saitei, Rend) — bảng TraV 90° thường không có đúng loại + T + dao này.
-    /// </summary>
     public sealed class TraVThuRecord
     {
         public const string BeThu = "Bẻ thử";
@@ -26,13 +21,11 @@ namespace OhtaTool.Plugin.Core
         public string MaTam { get; set; } = string.Empty;
         public string DinhDanh { get; set; } = BeThu;
 
-        // Thông số dao lúc bẻ thử (tuỳ chọn, cùng tên cột trav_90): 最長 / Ｌ最低 / Ｚ最低 / Rend
         public string Saichou { get; set; } = string.Empty;
         public string LSaitei { get; set; } = string.Empty;
         public string ZSaitei { get; set; } = string.Empty;
         public string Rend { get; set; } = string.Empty;
 
-        // Bằng chứng cho thông số dao người dùng tự nhập (giống T thực của tab tam)
         public string NguoiXacNhan { get; set; } = string.Empty;
         public string GhiChu { get; set; } = string.Empty;
         public string Anh { get; set; } = string.Empty;
@@ -42,7 +35,6 @@ namespace OhtaTool.Plugin.Core
         public bool SameDieParams(TraVThuRecord o) =>
             o != null && string.Join("|", DieParts()) == string.Join("|", o.DieParts());
 
-        /// <summary>Cụm hiển thị như dòng thông số dao của bẻ thường (không có R).</summary>
         public List<string> DieParts()
         {
             var parts = new List<string>();
@@ -53,7 +45,6 @@ namespace OhtaTool.Plugin.Core
             return parts;
         }
 
-        /// <summary>Chép 4 thông số dao + bằng chứng của chúng từ dòng khác (dòng nội suy / ngoại suy lấy theo góc bẻ thử gốc).</summary>
         public void CopyDieParams(TraVThuRecord from)
         {
             if (from == null) return;
@@ -65,17 +56,14 @@ namespace OhtaTool.Plugin.Core
 
         public bool IsNgoaiSuy => TraVThuData.Fold(DinhDanh).StartsWith("NGOAI", StringComparison.Ordinal);
 
-        /// <summary>Chỉ dòng đo thật mới được làm gốc nội suy / ngoại suy.</summary>
         public bool IsBeThu => !IsNoiSuy && !IsNgoaiSuy;
 
-        /// <summary>Định danh chuẩn hoá: "Bẻ thử" / "Nội suy" / "Ngoại suy".</summary>
         public string SourceLabel => IsNoiSuy ? NoiSuy : IsNgoaiSuy ? NgoaiSuy : BeThu;
 
         public double TValue => TraVThuData.ParseNumber(T) ?? 0.0;
 
         public double? DentaValue => TraVThuData.ParseNumber(Denta);
 
-        /// <summary>Cùng Loai + T + Góc + Dao (không phân biệt hoa thường / dấu tiếng Việt) = cùng 1 dòng trên Sheet.</summary>
         public bool SameKey(TraVThuRecord o) =>
             o != null && TraVThuData.SameLoai(Loai, o.Loai) && Math.Abs(TValue - o.TValue) < 0.05
             && Math.Abs(Goc - o.Goc) < 1e-4 && string.Equals(TraVThuData.NormalizeDao(Dao), TraVThuData.NormalizeDao(o.Dao), StringComparison.OrdinalIgnoreCase);
@@ -107,19 +95,12 @@ namespace OhtaTool.Plugin.Core
     {
         public const string Header = "Loai,T,Goc,Dao,Denta,Ma_tam,Dinh_danh,Saichou,L_saitei,Z_saitei,Rend,Nguoi_xac_nhan,Ghi_chu,Anh";
 
-        /// <summary>Khoảng cách 2 góc bẻ thử dùng để nội suy lớn hơn mức này -> phải xác nhận với quản lý.</summary>
         public const double MaxInterpolationGap = 10.0;
 
-        /// <summary>Chỉ có góc bẻ thử 1 phía: ngoại suy tối đa bấy nhiêu độ ra ngoài góc đo gần nhất.</summary>
         public const double MaxExtrapolationDistance = 2.0;
 
-        /// <summary>1 trong 2 góc gốc cách góc cần tra chưa tới bấy nhiêu độ -> không cần hỏi quản lý.</summary>
         public const double NoConfirmDistance = 1.0;
 
-        /// <summary>
-        /// Đọc CSV trav_thu. Cột tìm theo tên tiêu đề (thứ tự tùy ý); không có tiêu đề thì hiểu theo thứ tự Header.
-        /// Dòng thiếu Loai / Dao hoặc T, Góc, Denta không phải số thì bỏ qua.
-        /// </summary>
         public static List<TraVThuRecord> Parse(string[] lines)
         {
             var list = new List<TraVThuRecord>();
@@ -181,7 +162,6 @@ namespace OhtaTool.Plugin.Core
             return list;
         }
 
-        /// <summary>Có dòng tiêu đề (đủ cột Loai và Goc) — bảng rỗng chỉ có tiêu đề vẫn hợp lệ.</summary>
         public static bool HasHeader(string[] lines)
         {
             return lines != null && lines.Length > 0 && IsHeaderRow(lines[0].Split(','));
@@ -203,7 +183,6 @@ namespace OhtaTool.Plugin.Core
         public static string[] ToCsvLines(IEnumerable<TraVThuRecord> records) =>
             new[] { Header }.Concat(records.Select(ToCsvLine)).ToArray();
 
-        /// <summary>Thêm hoặc thay dòng cùng khoá (Loai + T + Góc + Dao) — cùng quy tắc applyTravThu_ của Apps Script.</summary>
         public static void Upsert(List<TraVThuRecord> list, TraVThuRecord record)
         {
             int i = list.FindIndex(x => x.SameKey(record));
@@ -216,11 +195,9 @@ namespace OhtaTool.Plugin.Core
         public static bool SameLoai(string a, string b) =>
             string.Equals(NormalizeLoai(a), NormalizeLoai(b), StringComparison.Ordinal);
 
-        /// <summary>"SS SIMA NGOÀI" / "ss sima ngoai" -> "SS SIMA NGOAI" (bỏ dấu, viết hoa, gộp dấu cách).</summary>
         public static string NormalizeLoai(string s) =>
             string.Join(" ", Fold(s).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
 
-        /// <summary>"12" -> "V12", "u18" -> "U18".</summary>
         public static string NormalizeDao(string s)
         {
             string d = (s ?? string.Empty).Trim().Replace(" ", string.Empty).ToUpperInvariant();
@@ -229,7 +206,6 @@ namespace OhtaTool.Plugin.Core
             return d;
         }
 
-        /// <summary>Viết hoa + bỏ dấu tiếng Việt (đ -> D) để so khớp.</summary>
         public static string Fold(string s)
         {
             string n = (s ?? string.Empty).Trim().Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD);
@@ -246,10 +222,6 @@ namespace OhtaTool.Plugin.Core
         private static string Clean(string v) => (v ?? string.Empty).Replace(",", " ").Replace('\r', ' ').Replace('\n', ' ').Trim();
     }
 
-    /// <summary>
-    /// Góc bẻ thử / nội suy máy này đã gửi nhưng admin chưa duyệt: lưu trav_thu_local.csv trong cache máy và luôn cộng
-    /// lên bảng trav_thu tải từ Sheet (giống catalog_local.csv). Đồng bộ Sheet thì bỏ dòng đã duyệt / bị từ chối.
-    /// </summary>
     public static class TraVThuLocalAdditions
     {
         public const string FileName = "trav_thu_local.csv";
@@ -285,10 +257,6 @@ namespace OhtaTool.Plugin.Core
             Save(cacheDirectory, list);
         }
 
-        /// <summary>
-        /// Sheet đã có dòng cùng khoá + cùng Denta (admin đã duyệt) -> bỏ; stillPending khác null mà không còn dòng cùng khoá
-        /// -> bị từ chối -> bỏ; stillPending = null (không đọc được hàng chờ) -> giữ. Trả về số dòng đã bỏ.
-        /// </summary>
         public static int Prune(string cacheDirectory, IList<TraVThuRecord> sheetRecords, ICollection<TraVThuRecord> stillPending = null)
         {
             List<TraVThuRecord> list = Load(cacheDirectory);

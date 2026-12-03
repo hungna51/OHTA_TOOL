@@ -25,21 +25,14 @@ namespace ZwCadPlugin.CadServices
         public override string ToString() => DisplayText;
     }
 
-    /// <summary>
-    /// Dịch vụ quét và chuyển đổi các nhóm nét trên layer gốc CAD.
-    /// </summary>
     public static class LineScanner
     {
-        // Danh sách layer chuẩn / đầu ra cần loại trừ khi đề xuất layer gốc
         private static readonly HashSet<string> StandardLayers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "0-KAKOU", "3-KEGAKI", "1-SUNPOU", "2-F-NAME", "Khung_IN", "TAPU_TMT",
             "CANH_BAO_CO_DON", "CANH_BAO_LECH", "CANH_BAO_SO_LUONG", "Defpoints"
         };
 
-        /// <summary>
-        /// Đọc danh sách các layer khả dụng trong bản vẽ, sắp xếp giảm dần theo số đối tượng.
-        /// </summary>
         public static List<LayerItemInfo> DocDanhSachLayer(Database db)
         {
             var res = new List<LayerItemInfo>();
@@ -57,10 +50,8 @@ namespace ZwCadPlugin.CadServices
                 });
             }
 
-            // Sắp xếp giảm dần theo số lượng đối tượng
             res = res.OrderByDescending(x => x.EntityCount).ToList();
 
-            // Nếu không có layer nào ngoài layer chuẩn, lấy mọi layer
             if (res.Count == 0)
             {
                 foreach (string lay in dem.TatCaLayer)
@@ -74,9 +65,6 @@ namespace ZwCadPlugin.CadServices
             return res;
         }
 
-        /// <summary>
-        /// Quét các nét chưa đổi trên layer chỉ định.
-        /// </summary>
         public static List<UnconvertedGroupItem> QuetNetChuaDoi(Database db, string layerGoc)
         {
             var res = new List<UnconvertedGroupItem>();
@@ -86,7 +74,6 @@ namespace ZwCadPlugin.CadServices
 
             using (Transaction tr = db.TransactionManager.StartTransaction())
             {
-                // Đọc thông tin LayerTableRecord để tra Linetype và Color mặc định (ByLayer)
                 var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
                 string layerLinetype = "Continuous";
                 int layerColor = 7;
@@ -110,20 +97,15 @@ namespace ZwCadPlugin.CadServices
                     var ent = tr.GetObject(id, OpenMode.ForRead) as Entity;
                     if (ent == null) continue;
                     if (ent.Layer != null && ent.Layer.EndsWith("_CHUP", StringComparison.OrdinalIgnoreCase)) continue;
-                    // Đầu ra của GRO không phải nét chưa đổi: bản chụp, bango (GRO_METADATA), tên bản
-                    // vẽ + khung bao đã dùng (GRO_DAU_RA, mục 204) — layer gốc có thể chính là "0".
                     if (LaDauRaGro(ent)) continue;
                     if (!string.Equals(ent.Layer, layerGoc, StringComparison.OrdinalIgnoreCase)) continue;
 
-                    // Xác định linetype thực tế
                     string ltype = ent.Linetype;
                     if (string.IsNullOrWhiteSpace(ltype) || string.Equals(ltype, "ByLayer", StringComparison.OrdinalIgnoreCase))
                         ltype = layerLinetype;
 
-                    // Xác định color thực tế
                     int col = ent.Color.IsByLayer ? layerColor : ent.Color.ColorIndex;
 
-                    // Lấy Extents hình học
                     double minX = 0, minY = 0, maxX = 0, maxY = 0;
                     try
                     {
@@ -135,7 +117,6 @@ namespace ZwCadPlugin.CadServices
                     }
                     catch
                     {
-                        // Bỏ qua đối tượng không lấy được extents
                     }
 
                     rawItems.Add(new RawLineItem
@@ -152,7 +133,6 @@ namespace ZwCadPlugin.CadServices
                 tr.Commit();
             }
 
-            // Gom nhóm bằng LineClassifier (theo kiểu nét)
             var groups = LineClassifier.GomNhom(rawItems);
             foreach (var g in groups)
             {
@@ -185,9 +165,6 @@ namespace ZwCadPlugin.CadServices
             return false;
         }
 
-        /// <summary>
-        /// Đảm bảo layer đích tồn tại trước khi chuyển.
-        /// </summary>
         private static void EnsureLayer(Transaction tr, Database db, string layerName)
         {
             var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
@@ -210,10 +187,6 @@ namespace ZwCadPlugin.CadServices
             }
         }
 
-        /// <summary>
-        /// Chuyển toàn bộ các đối tượng trong danh sách sang layer chỉ định.
-        /// Đồng thời đưa toàn bộ thông số đối tượng (Màu sắc, Kiểu nét, Độ dày nét) về ByLayer.
-        /// </summary>
         public static int ChuyenLayerNhom(Document doc, IEnumerable<ObjectId> ids, string layerDich)
         {
             if (doc == null || ids == null) return 0;
@@ -240,7 +213,6 @@ namespace ZwCadPlugin.CadServices
                             if (ent != null)
                             {
                                 ent.Layer = layerDich;
-                                // Đưa toàn bộ thông số về ByLayer
                                 ent.Color = Color.FromColorIndex(ColorMethod.ByLayer, 256);
                                 ent.Linetype = "ByLayer";
                                 ent.LineWeight = LineWeight.ByLayer;
@@ -250,7 +222,6 @@ namespace ZwCadPlugin.CadServices
                         }
                         catch
                         {
-                            // Bỏ qua nếu thực thể bị khóa hoặc lỗi
                         }
                     }
                     tr.Commit();

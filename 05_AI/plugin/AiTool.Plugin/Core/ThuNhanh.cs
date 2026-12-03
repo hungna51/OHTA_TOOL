@@ -9,10 +9,6 @@ namespace AiTool.Core
 {
     public enum LoaiDong { TienDo, ThuMuc, KetQua, Loi, Khac }
 
-    /// <summary>
-    /// Một dòng OhtaTeams.exe --thu-nhanh-* in ra (giao thức ở _apps\OhtaTeams\Services\ThuNhanhCli.cs):
-    /// "@ chữ" tiến độ · "#TM thư mục" · "#KQ json" · "#LOI chữ"; dòng khác (python in ra…) là Khac.
-    /// </summary>
     public static class DongExe
     {
         public static (LoaiDong Loai, string Chu) Doc(string dong)
@@ -26,22 +22,20 @@ namespace AiTool.Core
         }
     }
 
-    /// <summary>Một lần thử (thư mục trong %LOCALAPPDATA%\OHTA_TOOL\thu_nhanh, dùng chung với cửa sổ Thử nhanh của OhtaTeams).</summary>
     public sealed class LanThu
     {
         public string ThuMuc, Gio = "", MoTa = "", ChiTiet = "", Anh, Xem, Dxf, ChiTietJson, Loi;
+        public string MaPy, NhatKyTinhChinh = "";
+        public bool CoHoanTac;
         public List<string> CanhBao = new List<string>();
-        /// <summary>Hình chưa có mẫu biên dạng (chua_co / mẫu không có trong thư viện) → hiện nút ✨ AI viết mẫu.</summary>
         public bool CanMau;
-        /// <summary>Giá trị AI tự suy vì khách không ghi số — phần vẽ từ đó tô vàng trong DXF, người dùng xác nhận.</summary>
         public List<string> CanXacNhan = new List<string>();
-        /// <summary>Thông tin bổ sung người dùng gửi kèm ảnh (thắng hình) và chỗ AI thấy ghi chú khác hình.</summary>
         public string GhiChuNguoi = "";
         public List<string> MauThuan = new List<string>();
 
         public bool CoDxf => Dxf != null && File.Exists(Dxf);
+        public bool CoMaPy => MaPy != null && File.Exists(MaPy);
 
-        /// <summary>JSON sau "#KQ": một lần thử hoặc mảng (--thu-nhanh-ds). Hỏng → danh sách rỗng.</summary>
         public static List<LanThu> TuJson(string json)
         {
             object goc;
@@ -58,6 +52,9 @@ namespace AiTool.Core
                 Xem = o.GetString("xem"),
                 Dxf = o.GetString("dxf"),
                 ChiTietJson = o.GetString("chi_tiet_json"),
+                MaPy = o.GetString("ma_py"),
+                CoHoanTac = o.Get("co_hoan_tac") is bool ht && ht,
+                NhatKyTinhChinh = o.GetString("nhat_ky_tinh_chinh") ?? "",
                 Loi = o.GetString("loi"),
                 CanhBao = (o.Get("canh_bao") as List<object>)?.OfType<string>().ToList() ?? new List<string>(),
                 CanMau = o.Get("can_mau") is bool b && b,
@@ -68,13 +65,76 @@ namespace AiTool.Core
         }
     }
 
+    public enum LoaiViecAi { Moi, DocLai, VietMau, TinhChinh }
+
+    public enum TrangThaiViec { DangCho, DangChay }
+
+    public sealed class MucHangChoCore
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public LoaiViecAi Loai { get; set; }
+        public string TepNguon { get; set; }
+        public string ThuMucLanThu { get; set; }
+        public string Nhan { get; set; } = "";
+        public string GhiChu { get; set; } = "";
+        public bool TuKiem { get; set; }
+        public bool LaAnhTam { get; set; }
+        public TrangThaiViec TrangThai { get; set; } = TrangThaiViec.DangCho;
+    }
+
+    public sealed class HangChoCore
+    {
+        private readonly List<MucHangChoCore> _ds = new List<MucHangChoCore>();
+
+        public IReadOnlyList<MucHangChoCore> DanhSach => _ds;
+        public MucHangChoCore DangChay => _ds.FirstOrDefault(x => x.TrangThai == TrangThaiViec.DangChay);
+        public int TongSo => _ds.Count;
+        public int DemCho => _ds.Count(x => x.TrangThai == TrangThaiViec.DangCho);
+
+        public MucHangChoCore Them(MucHangChoCore m)
+        {
+            if (m == null) throw new ArgumentNullException(nameof(m));
+            m.TrangThai = TrangThaiViec.DangCho;
+            _ds.Add(m);
+            return m;
+        }
+
+        public MucHangChoCore LayKeTiep()
+        {
+            if (DangChay != null) return null;
+            MucHangChoCore ke = _ds.FirstOrDefault(x => x.TrangThai == TrangThaiViec.DangCho);
+            if (ke != null) ke.TrangThai = TrangThaiViec.DangChay;
+            return ke;
+        }
+
+        public bool HoanThanh(string id) => _ds.RemoveAll(x => x.Id == id) > 0;
+
+        public bool XoaCho(string id) => _ds.RemoveAll(x => x.Id == id && x.TrangThai == TrangThaiViec.DangCho) > 0;
+
+        public int XoaTatCaCho() => _ds.RemoveAll(x => x.TrangThai == TrangThaiViec.DangCho);
+
+        public bool DoiViTri(string id, int buoc)
+        {
+            int idx = _ds.FindIndex(x => x.Id == id);
+            if (idx < 0 || _ds[idx].TrangThai != TrangThaiViec.DangCho || buoc == 0) return false;
+            int dich = idx + buoc;
+            if (dich < 0 || dich >= _ds.Count) return false;
+            if (_ds[dich].TrangThai != TrangThaiViec.DangCho) return false;
+            MucHangChoCore tmp = _ds[idx];
+            _ds[idx] = _ds[dich];
+            _ds[dich] = tmp;
+            return true;
+        }
+    }
+
     public static class DuongDan
     {
-        /// <summary>OhtaTeams.exe nằm ở &lt;OHTA_TOOL&gt;\_apps\OhtaTeams\bin (cạnh thư mục tab 05_AI).</summary>
-        public static string Exe(string thuMucModuleAi) =>
-            Path.Combine(Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName, "_apps", "OhtaTeams", "bin", "OhtaTeams.exe");
+        public static string Exe(string thuMucModuleAi)
+        {
+            string goc = Directory.GetParent(thuMucModuleAi.TrimEnd('\\', '/')).FullName;
+            return Path.Combine(goc, "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe");
+        }
 
-        /// <summary>Ghép tham số dòng lệnh Windows: có khoảng trắng / ngoặc kép thì bọc "…", \ cuối nhân đôi để không nuốt ngoặc kép.</summary>
         public static string ThamSo(params string[] ts) => string.Join(" ", ts.Select(Boc));
 
         private static string Boc(string s)

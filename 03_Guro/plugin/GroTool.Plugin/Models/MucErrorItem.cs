@@ -5,7 +5,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.Models
 {
-    /// <summary>Một thẻ lỗi hoặc cảnh báo trên tab Error của Guro (hoặc cửa sổ KT).</summary>
     public sealed class MucErrorItem : INotifyPropertyChanged
     {
         private int _viTriHienTai;

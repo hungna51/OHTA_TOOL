@@ -48,7 +48,6 @@ namespace ZwCadPlugin.ViewModels
                     OnPropertyChanged();
                     if (_selectedGroup != null && _selectedGroup.EntityIds.Count > 0)
                     {
-                        // Tự động zoom màn hình CAD bao trọn nhóm nét và chọn (select) các thực thể
                         CadViewService.ZoomToExtents(_selectedGroup.BoundingBox, 0.25);
                         CadViewService.HighlightEntities(_selectedGroup.EntityIds);
                     }
@@ -118,10 +117,8 @@ namespace ZwCadPlugin.ViewModels
             if (doc == null) return;
             Database db = doc.Database;
 
-            // Đọc layer gốc bản vẽ đã chọn trước đó (Registry layer_xln từ lệnh GRO/XLN)
             string tenLayerUuTien = DocLayerGocMacDinh(doc);
 
-            // Nếu Registry chưa có hoặc layer không tồn tại trong bản vẽ, tự động lấy layer đông nét nhất
             if (string.IsNullOrWhiteSpace(tenLayerUuTien) || !LayerTonTai(db, tenLayerUuTien))
             {
                 var dsLayer = LineScanner.DocDanhSachLayer(db);
@@ -158,10 +155,6 @@ namespace ZwCadPlugin.ViewModels
             }
         }
 
-        /// <summary>
-        /// Layer gốc: chọn trên tab Guro cho bản vẽ này (mục 194), không có thì layer gốc lần
-        /// GRO chạy gần nhất (registry layer_xln — lisp ghi lại từ mục 204).
-        /// </summary>
         private static string DocLayerGocMacDinh(Document doc)
         {
             try
@@ -234,7 +227,6 @@ namespace ZwCadPlugin.ViewModels
             int doi = LineScanner.ChuyenLayerNhom(doc, grp.EntityIds, layerDich);
             doc.Editor.WriteMessage($"\n[DSN] Da chuyen {doi} doi tuong nhom \"{grp.Linetype}\" sang layer {layerDich} (ByLayer).\n");
 
-            // Quét lại để cập nhật danh sách
             QuetLayerHienTai();
             SauKhiChuyenLayer?.Invoke();
         }

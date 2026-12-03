@@ -11,9 +11,6 @@ using Autodesk.AutoCAD.Geometry;
 
 namespace ZwCadPlugin.Models
 {
-    /// <summary>
-    /// Model hiển thị một nhóm nét chưa đổi trên DataGrid của Tab DSN.
-    /// </summary>
     public sealed class UnconvertedGroupItem : INotifyPropertyChanged
     {
         public string Linetype { get; set; } = string.Empty;

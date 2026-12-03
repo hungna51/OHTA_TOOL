@@ -5,12 +5,6 @@ using ZwCadPlugin.Models;
 
 namespace ZwCadPlugin.ViewModels
 {
-    /// <summary>
-    /// Cửa sổ ⚙ Cài đặt GURO (mục 194): sửa trên bản sao, chỉ lưu khi OK. Luật BẬT/TẮT ô:
-    ///   tên layer khung tấm, xếp cụm  bật khi "Tự tạo khung tấm"
-    ///   mã khắc                       bật khi tự tạo khung tấm VÀ xếp cụm
-    ///   tự nhận diện Dim              bật khi "Xử lý nét"
-    /// </summary>
     public sealed class GuroCaiDatViewModel : INotifyPropertyChanged
     {
         private readonly GroSettings _s;
@@ -49,7 +43,6 @@ namespace ZwCadPlugin.ViewModels
         public bool BatXepCum => _s.UseTaoKhung;
         public bool BatDatMk => _s.UseTaoKhung && _s.XepCum;
 
-        /// <summary>Lỗi tên layer khung tấm (null = được).</summary>
         public string Loi => TenKhungTam.Loi(_s.LayerKhungTam);
         public bool DuocLuu => Loi == null;
 

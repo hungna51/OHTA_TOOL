@@ -19,20 +19,16 @@ using CadApplication = Autodesk.AutoCAD.ApplicationServices.Application;
 
 namespace TeamsTool.Views
 {
-    /// <summary>
-    /// Tab Teams trên CAD: chỉ hiện ĐƠN ĐANG LÀM, đọc từ dang_lam.json do OhtaTeams.exe ghi (CAD không gọi Microsoft Graph).
-    /// Bản vẽ đang mở nằm trong thư mục đơn → đơn đó; không thì đơn 📌. Tự vẽ lại khi file đổi hoặc chuyển bản vẽ.
-    /// </summary>
     public sealed class DangLamControl : UserControl
     {
         private readonly Brush _mau;
         private readonly string _thuMucModule;
         private readonly ScrollViewer _cuon = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         private readonly StackPanel _noiDung = new StackPanel { Margin = new Thickness(8) };
-        private readonly DispatcherTimer _hen = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; // gom nhiều sự kiện file thành 1 lần vẽ
+        private readonly DispatcherTimer _hen = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         private FileSystemWatcher _xem;
         private DocumentCollectionEventHandler _doiBanVe;
-        private DangLam _dl; // lần đọc được gần nhất (file đang bị ghi thì giữ bản cũ)
+        private DangLam _dl;
 
         public DangLamControl(string tieuDe, string moTa, string mauNhan, string thuMucModule)
         {
@@ -61,7 +57,6 @@ namespace TeamsTool.Views
             Unloaded += (s, e) => Dung();
         }
 
-        /// <summary>PaletteSet chuyển lăn chuột vào đây (DllTabLoader.CuonHo).</summary>
         public void ScrollByMouseWheel(int wheelDelta) => _cuon.ScrollToVerticalOffset(_cuon.VerticalOffset - wheelDelta / 3.0);
 
         private void HenVe() => Dispatcher.BeginInvoke(new Action(() => { _hen.Stop(); _hen.Start(); }));
@@ -79,7 +74,7 @@ namespace TeamsTool.Views
                 _xem.Renamed += (s, e) => HenVe();
                 _xem.EnableRaisingEvents = true;
             }
-            catch { _xem = null; } // không theo dõi được: vẫn vẽ khi mở tab / đổi bản vẽ
+            catch { _xem = null; }
             _doiBanVe = (s, e) => HenVe();
             CadApplication.DocumentManager.DocumentActivated += _doiBanVe;
             Ve();
@@ -106,7 +101,7 @@ namespace TeamsTool.Views
                 string f = PhanTichDangLam.FileMacDinh;
                 _dl = File.Exists(f) ? PhanTichDangLam.Doc(File.ReadAllText(f)) : null;
             }
-            catch (IOException) { HenVe(); } // OhtaTeams đang thay file → thử lại, tạm giữ bản cũ
+            catch (IOException) { HenVe(); }
 
             string banVe = BanVeDangMo();
             var (don, theoBanVe) = PhanTichDangLam.DonDangLam(banVe, _dl);
@@ -165,7 +160,7 @@ namespace TeamsTool.Views
                 luoi.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var ten = new TextBlock { Text = kv.Key, Foreground = KieuTeams.ChuPhu, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 8, 3) };
                 var gt = new TextBox { Text = kv.Value, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
-                                       TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) }; // TextBox để chọn + chép được
+                                       TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) };
                 Grid.SetRow(ten, r);
                 Grid.SetRow(gt, r);
                 Grid.SetColumn(gt, 1);
@@ -189,7 +184,6 @@ namespace TeamsTool.Views
         private static TextBlock Chu(string s, Brush mau) =>
             new TextBlock { Text = s, Foreground = mau, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) };
 
-        /// <summary>Khớp theo bản vẽ: thư mục trên đường dẫn có Title. Đơn 📌: tìm thư mục con (≤ 3 cấp) có Title, chạy nền vì có thể là ổ mạng.</summary>
         private async void MoThuMucDon(DonTeams d, bool theoBanVe, string banVe)
         {
             string goc = _dl.ThuMucGoc.TrimEnd('\\', '/');
@@ -224,7 +218,7 @@ namespace TeamsTool.Views
         private void MoUngDung()
         {
             // shortcut: mở thêm một cửa sổ nếu OhtaTeams đang chạy; làm "chỉ một bản" khi người dùng thấy phiền
-            string exe = Path.GetFullPath(Path.Combine(_thuMucModule, "..", "_apps", "OhtaTeams", "bin", "OhtaTeams.exe"));
+            string exe = Path.GetFullPath(Path.Combine(_thuMucModule, "..", "_apps", "OhtaTeams_Rust", "bin", "OhtaTeams_Rust.exe"));
             if (File.Exists(exe)) MoNgoai(exe);
             else MessageBox.Show("Không thấy " + exe + ".\nCập nhật OHTA TOOL để có ứng dụng OhtaTeams.", "Teams", MessageBoxButton.OK, MessageBoxImage.Warning);
         }

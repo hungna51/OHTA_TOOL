@@ -6,24 +6,13 @@ using System.Text;
 
 namespace ZwCadPlugin.Core
 {
-    // =====================================================================================
-    // Mục 170: ĐẶT MÃ KHẮC + F-NAME VÀO TRONG HÌNH TẤM ĐƠN / MIRROR (bước 6g của c:gro) — bản C#.
-    // Chép từ lisp chế độ 2 (mục 122, "trượt từ góc trên-trái"); chế độ 1 (polylabel) đã bỏ.
-    // Toàn bộ file này là LOGIC THUẦN (không gọi API ZWCAD) để chạy test ngoài CAD. Phần lấy
-    // mẫu nét / dời entity / ghi XData nằm ở CadServices/DatMaKhacCad.cs.
-    //
-    // Tên hàm lisp gốc ghi ở đầu từng hàm — sửa thuật toán thì đối chiếu với lịch sử mục
-    // 117-119, 122, 136, 138 trong rules (lisp cũ đã xoá khỏi Guro ZWCAD(gro).lsp).
-    // =====================================================================================
 
-    /// <summary>Điểm 2D.</summary>
     public struct Diem
     {
         public double X, Y;
         public Diem(double x, double y) { X = x; Y = y; }
     }
 
-    /// <summary>Hộp bao (x1 y1 x2 y2) — cùng thứ tự với list bb của lisp.</summary>
     public sealed class Hop
     {
         public double X1, Y1, X2, Y2;
@@ -32,15 +21,12 @@ namespace ZwCadPlugin.Core
         public double H => Y2 - Y1;
         public double this[int i] => i == 0 ? X1 : i == 1 ? Y1 : i == 2 ? X2 : Y2;
 
-        /// <summary>gro--bb-giao-p</summary>
         public bool Giao(Hop b) => X1 <= b.X2 && b.X1 <= X2 && Y1 <= b.Y2 && b.Y1 <= Y2;
 
-        /// <summary>gro--bb-chua-p (this = ngoài)</summary>
         public bool Chua(Hop t) => X1 <= t.X1 && Y1 <= t.Y1 && X2 >= t.X2 && Y2 >= t.Y2;
 
         public Hop No(double d) => new Hop(X1 - d, Y1 - d, X2 + d, Y2 + d);
 
-        /// <summary>(equal bb1 bb2 tol) của lisp: từng phần tử lệch không quá tol.</summary>
         public bool Bang(Hop b, double tol) =>
             Math.Abs(X1 - b.X1) <= tol && Math.Abs(Y1 - b.Y1) <= tol &&
             Math.Abs(X2 - b.X2) <= tol && Math.Abs(Y2 - b.Y2) <= tol;
@@ -59,7 +45,6 @@ namespace ZwCadPlugin.Core
         }
     }
 
-    /// <summary>Đoạn thẳng (x1 y1 x2 y2 xmin ymin xmax ymax keg) như lisp.</summary>
     public sealed class Doan
     {
         public readonly double X1, Y1, X2, Y2, MinX, MinY, MaxX, MaxY;
@@ -71,13 +56,9 @@ namespace ZwCadPlugin.Core
             MaxX = Math.Max(x1, x2); MaxY = Math.Max(y1, y2);
         }
 
-        /// <summary>gro--mk2-doi-xy: đổi x &lt;-&gt; y (tia DỌC thành tia NGANG).</summary>
         public Doan DoiXy() => new Doan(Y1, X1, Y2, X2, Keg);
     }
 
-    /// <summary>
-    /// Một nét đã lấy mẫu: (e lay bb kin pts) của gro--mk-quet-net. Layer viết HOA.
-    /// </summary>
     public sealed class NetMau
     {
         public string Layer;
@@ -89,7 +70,6 @@ namespace ZwCadPlugin.Core
         public bool LaKakou => Layer == "0-KAKOU";
     }
 
-    /// <summary>Chỉ mục theo dải ngang (y0 ch G hang) — gro--cm-tao.</summary>
     public sealed class ChiMuc
     {
         public const int G = 24;
@@ -109,7 +89,6 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>gro--cm-j0: max(0, min(G-1, fix((y - y0) / ch))).</summary>
         public int J(double y)
         {
             double v = (y - Y0) / Ch;
@@ -120,34 +99,30 @@ namespace ZwCadPlugin.Core
         }
     }
 
-    /// <summary>Một tấm cần đặt: dữ liệu lisp gửi sang (đã đổi handle sang id ở lớp CAD).</summary>
     public sealed class TamCanDat
     {
-        public string Bango;      // (rtos bango 2 0)
-        public Hop BbHinh;        // hộp hình cắt của tấm (nth 13 ct)
-        public Hop BbCum;         // hộp cụm mã khắc + F-name (gro--bb-ds-ename cum)
+        public string Bango;
+        public Hop BbHinh;
+        public Hop BbCum;
     }
 
-    /// <summary>Kết quả đặt một tấm.</summary>
     public sealed class KetQuaTam
     {
         public TamCanDat Tam;
         public bool Dat;
-        public double Cx, Cy, Th;   // tâm mới + góc xoay (rad)
+        public double Cx, Cy, Th;
         public double TiLe = 1.0;
         public bool BoKeg;
-        public double Hw, Hh;       // nửa cạnh ĐÃ cộng khe c (vật cản cho tấm sau)
-        public string TrungVoi;     // bango tấm chung hình (nếu có)
-        public int NCham, NTia;     // mục 138: số vị trí bị loại vì chạm nét / ngoài thịt
-        public string DongChanDoan; // dòng "[MK] ..." in ra dòng lệnh
+        public double Hw, Hh;
+        public string TrungVoi;
+        public int NCham, NTia;
+        public string DongChanDoan;
     }
 
-    /// <summary>Kết quả cả lượt.</summary>
     public sealed class KetQuaDatMk
     {
         public List<KetQuaTam> Tams = new List<KetQuaTam>();
         public int Tong, SoDat, ThuNho, DeKeg, Chua;
-        /// <summary>Chuỗi báo cáo trả lisp (đúng định dạng BaoCaoGro.RDatMk), null nếu không có tấm nào.</summary>
         public string ThongBao;
     }
 
@@ -159,11 +134,7 @@ namespace ZwCadPlugin.Core
 
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        // ---------------------------------------------------------------------------
-        // Đoạn / hình học cơ bản
-        // ---------------------------------------------------------------------------
 
-        /// <summary>gro--diem->doan: nối điểm liên tiếp, bỏ cặp trùng (1e-9).</summary>
         public static List<Doan> DiemThanhDoan(IList<Diem> pts, bool keg)
         {
             var out_ = new List<Doan>();
@@ -179,7 +150,6 @@ namespace ZwCadPlugin.Core
             return out_;
         }
 
-        /// <summary>gro--doan-cat-hop-p: đoạn p1-p2 cắt (hoặc nằm trong) hộp — Liang-Barsky.</summary>
         public static bool DoanCatHop(double x1, double y1, double x2, double y2,
                                       double bx1, double by1, double bx2, double by2)
         {
@@ -211,7 +181,6 @@ namespace ZwCadPlugin.Core
             return true;
         }
 
-        /// <summary>gro--dist-pt-seg</summary>
         public static double KcDiemDoan(Diem p, Diem a, Diem b)
         {
             double dx = b.X - a.X, dy = b.Y - a.Y, l2 = dx * dx + dy * dy;
@@ -223,7 +192,6 @@ namespace ZwCadPlugin.Core
 
         public static double KhoangCach(Diem a, Diem b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-        /// <summary>(angle a b) của lisp: [0, 2pi).</summary>
         public static double Goc(Diem a, Diem b)
         {
             double g = Math.Atan2(b.Y - a.Y, b.X - a.X);
@@ -231,18 +199,10 @@ namespace ZwCadPlugin.Core
             return g;
         }
 
-        // ---------------------------------------------------------------------------
-        // Biên ngoài của nét hở (mục 119) — gro--mk-vong-ngoai / gro--mk-tach-T / gro--mk-chon-ngoai
-        // ---------------------------------------------------------------------------
 
         private struct DauMut { public double X, Y; public int Ma; }
         private struct Canh { public int Dinh; public double Goc; public int Net; public int Dau; }
 
-        /// <summary>
-        /// gro--mk-vong-ngoai: mỗi thành phần liên thông đi vòng MẶT NGOÀI từ đỉnh trái nhất,
-        /// tại mỗi đỉnh chọn cạnh đầu tiên theo chiều kim đồng hồ -> nét chia ngăn / nét cụt bị
-        /// loại. Trả list vòng; vòng = list NÉT (list điểm).
-        /// </summary>
         public static List<List<List<Diem>>> VongNgoai(List<List<Diem>> hos, double tol)
         {
             int n = hos.Count;
@@ -253,11 +213,10 @@ namespace ZwCadPlugin.Core
                 eps.Add(new DauMut { X = a[0].X, Y = a[0].Y, Ma = 2 * i });
                 eps.Add(new DauMut { X = a[a.Count - 1].X, Y = a[a.Count - 1].Y, Ma = 2 * i + 1 });
             }
-            // sap theo x (on dinh; ban lisp vl-sort co the BO phan tu cung x - khong chep loi do)
             eps = eps.OrderBy(e => e.X).ToList();
 
-            var gan = new Dictionary<int, int>();          // ma dau mut -> dinh
-            var toado = new List<Diem>();                   // dinh -> toa do
+            var gan = new Dictionary<int, int>();
+            var toado = new List<Diem>();
             for (int q = 0; q < eps.Count; q++)
             {
                 DauMut e = eps[q];
@@ -272,7 +231,6 @@ namespace ZwCadPlugin.Core
                 }
             }
 
-            // canh: dung thu tu cua lisp (cons nguoc): (A_{n-1} B_{n-1} ... A_0 B_0)
             var canh = new List<Canh>();
             for (int i = n - 1; i >= 0; i--)
             {
@@ -289,7 +247,6 @@ namespace ZwCadPlugin.Core
 
             var kq = new List<List<List<Diem>>>();
             var seen = new HashSet<int>();
-            // lisp duyet (mapcar 'car toado) - toado cons nguoc -> dinh moi nhat truoc
             for (int x = toado.Count - 1; x >= 0; x--)
             {
                 if (seen.Contains(x)) continue;
@@ -307,14 +264,12 @@ namespace ZwCadPlugin.Core
                         if (seen.Add(y)) { comp.Add(y); hang.Push(y); }
                     }
                 }
-                // dinh trai nhat (hoa: thap nhat)
                 int v0 = comp[0];
                 foreach (int y in comp)
                 {
                     Diem a = toado[y], e = toado[v0];
                     if (a.X < e.X || (a.X == e.X && a.Y < e.Y)) v0 = y;
                 }
-                // di vong: canh lui ao huong TAY (pi)
                 double lui = Math.PI;
                 int luiNet = -1, luiDau = -1;
                 int? v = v0;
@@ -338,7 +293,6 @@ namespace ZwCadPlugin.Core
                             if (!coBest || dl < bestDl) { coBest = true; bestDl = dl; bNet = cs.Net; bDau = cs.Dau; }
                         }
                     }
-                    // chi con canh lui (net cut) -> quay lai theo no
                     if (!coBest && luiNet >= 0) { coBest = true; bNet = luiNet; bDau = luiDau; }
                     if (!coBest) { v = null; continue; }
                     if (startNet < 0) { startNet = bNet; startDau = bDau; }
@@ -360,10 +314,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>
-        /// gro--mk-tach-T: cắt nét tại điểm NỐI CHỮ T (đầu mút nét khác nằm giữa nét này) để có
-        /// ĐỈNH CHUNG; không thì tách thành thành phần riêng.
-        /// </summary>
         public static List<List<Diem>> TachT(List<List<Diem>> hos, double tol)
         {
             var dau = new List<Diem>();
@@ -407,10 +357,6 @@ namespace ZwCadPlugin.Core
             return out_;
         }
 
-        /// <summary>
-        /// gro--mk-chon-ngoai: vòng có hộp LỚN NHẤT là biên ngoài, hộp đó phải KHỚP hộp hình
-        /// (dung sai max(3, 1%)); các vòng còn lại là lỗ (vùng cấm).
-        /// </summary>
         public static (List<List<Diem>> ngoai, List<List<List<Diem>>> lo) ChonNgoai(List<List<List<Diem>>> vongs, Hop bb)
         {
             List<List<Diem>> ngoai = null;
@@ -439,10 +385,6 @@ namespace ZwCadPlugin.Core
             return (ngoai, lo);
         }
 
-        /// <summary>
-        /// gro--hinh-tam-doan (phần chế độ 2 dùng): đoạn biên ngoài + đoạn các lỗ kín của tấm
-        /// trong hộp bb. Biên ngoài = null nếu không tìm được (thử dung sai nối 0.5 rồi 2.0).
-        /// </summary>
         public static (List<Doan> ngoai, List<Doan> lo) BienTam(IList<NetMau> net, Hop bb)
         {
             Hop bb1 = bb.No(1.0);
@@ -453,7 +395,7 @@ namespace ZwCadPlugin.Core
                 if (!it.Bb.Giao(bb1)) continue;
                 if (!it.LaKegaki && bb1.Chua(it.Bb))
                 {
-                    if (it.Kin) kin.Insert(0, new List<List<Diem>> { it.Pts });   // entity kin = 1 vong 1 net
+                    if (it.Kin) kin.Insert(0, new List<List<Diem>> { it.Pts });
                     else if (it.LaKakou) hos.Insert(0, it.Pts);
                 }
             }
@@ -472,7 +414,6 @@ namespace ZwCadPlugin.Core
             return (null, null);
         }
 
-        /// <summary>gro--vong->doan: đoạn theo TỪNG NÉT (không nối điểm giữa các nét).</summary>
         public static List<Doan> VongThanhDoan(List<List<Diem>> vong)
         {
             var out_ = new List<Doan>();
@@ -480,11 +421,7 @@ namespace ZwCadPlugin.Core
             return out_;
         }
 
-        // ---------------------------------------------------------------------------
-        // Chế độ 2: trượt từ góc trên-trái (mục 122, 136, 138)
-        // ---------------------------------------------------------------------------
 
-        /// <summary>gro--hcn-xoay-cham-p: hình chữ nhật tâm (cx cy), nửa cạnh (hw hh), góc th cắt vật cản?</summary>
         public static bool HcnXoayCham(double cx, double cy, double th, double hw, double hh, ChiMuc cm)
         {
             double r = Math.Sqrt(hw * hw + hh * hh), cs = Math.Cos(th), sn = Math.Sin(th);
@@ -506,7 +443,6 @@ namespace ZwCadPlugin.Core
             return false;
         }
 
-        /// <summary>gro--mk2-dem-tia: số lần tia ngang từ (x y) theo hướng h (+1 phải / -1 trái) cắt đoạn.</summary>
         public static int DemTia(double x, double y, int h, ChiMuc cm)
         {
             int n = 0;
@@ -522,7 +458,6 @@ namespace ZwCadPlugin.Core
             return n;
         }
 
-        /// <summary>gro--mk2-trong-thit-p: 8 tia từ 4 góc hình chữ nhật, mỗi tia cắt số LẺ lần.</summary>
         public static bool TrongThit8Tia(double cx, double cy, double th, double hw, double hh, ChiMuc cmH, ChiMuc cmV)
         {
             double cs = Math.Cos(th), sn = Math.Sin(th);
@@ -539,10 +474,6 @@ namespace ZwCadPlugin.Core
             return true;
         }
 
-        /// <summary>
-        /// gro--mk2-truot: trượt từng hàng từ TRÊN xuống, mỗi hàng TRÁI -> PHẢI; trả vị trí đầu
-        /// tiên thoả (không chạm vật cản kể cả khe c, 4 góc trong thịt). Tối đa 40000 vị trí.
-        /// </summary>
         public static bool Truot(Hop bb, double th, double hw, double hh, double c, ChiMuc cmVatCan,
                                  ChiMuc cmH, ChiMuc cmV, double buoc, ref int nCham, ref int nTia,
                                  out double rx, out double ry)
@@ -568,21 +499,11 @@ namespace ZwCadPlugin.Core
             return false;
         }
 
-        /// <summary>
-        /// Khe tối thiểu từ cụm mã khắc tới nét (mép tấm / lỗ / kegaki): 1.0 mm; chỉ khi CẢ HAI cạnh
-        /// tấm đều &lt; 50 mm mới giảm còn 0.1 mm (mục 187 — trước đây chỉ cần một cạnh &lt; 100,
-        /// nên tấm dài mà hẹp như 60 × 1000 cũng bị đặt sát mép 0.1 mm; người dùng chốt 50 × 50).
-        /// </summary>
         public static double LeMep(Hop bb) => (bb.W < 50.0 && bb.H < 50.0) ? 0.1 : 1.0;
 
-        /// <summary>
-        /// gro--mk2-dat: chế độ 2 cho 1 tấm. Thử góc 0 -> 90 -> 45, tỉ lệ 1 -> 0.5; không được thì
-        /// làm lại từ đầu BỎ QUA KEGAKI. daDat = cụm các tấm đã đặt + text khắc chữ (vật cản).
-        /// </summary>
         public static KetQuaTam DatMotTam(IList<NetMau> net, Hop bb, double w, double h, IList<Doan> daDat)
             => DatMotTamTheoDsTiLe(net, bb, w, h, daDat, new[] { 1.0, 0.5 });
 
-        /// <summary>Thử đặt 1 tấm với 1 tỷ lệ thu nhỏ cụ thể (dùng khi 0.5 vẫn không vừa).</summary>
         public static KetQuaTam DatMotTamVoiTiLe(IList<NetMau> net, Hop bb, double w, double h, IList<Doan> daDat, double tiLe)
             => DatMotTamTheoDsTiLe(net, bb, w, h, daDat, new[] { tiLe });
 
@@ -591,16 +512,14 @@ namespace ZwCadPlugin.Core
             var kq = new KetQuaTam();
             double nho = Math.Min(bb.W, bb.H);
             double c = LeMep(bb);
-            double buoc = Math.Max(0.25, Math.Min(2.0, nho / 80.0));   // muc 136
+            double buoc = Math.Max(0.25, Math.Min(2.0, nho / 80.0));
 
-            // gro--mk2-doan: doan cua cac net cham hop hinh (+1mm)
             Hop bb1 = bb.No(1.0);
             var doans = new List<Doan>();
             foreach (NetMau it in net)
                 if (it.Bb.Giao(bb1)) doans.AddRange(DiemThanhDoan(it.Pts, it.LaKegaki));
             List<Doan> kakou = doans.Where(d => !d.Keg).ToList();
 
-            // Tia chan-le dem tren BIEN NGOAI THAT + lo kin (muc 119); khong co bien ngoai -> moi net KAKOU
             var bien = BienTam(net, bb);
             List<Doan> tia = bien.ngoai != null ? bien.ngoai.Concat(bien.lo).ToList() : kakou;
             var cmH = new ChiMuc(tia, bb.Y1, bb.Y2);
@@ -633,7 +552,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>gro--mk-hcn-doan: 4 cạnh hình chữ nhật xoay -> đoạn (vật cản cho tấm sau).</summary>
         public static List<Doan> HcnThanhDoan(double cx, double cy, double th, double hw, double hh)
         {
             double cs = Math.Cos(th), sn = Math.Sin(th);
@@ -644,18 +562,10 @@ namespace ZwCadPlugin.Core
             return DiemThanhDoan(g, false);
         }
 
-        /// <summary>Hộp text khắc chữ (mục 156) -> 4 cạnh vật cản, như lisp gọi gro--mk-hcn-doan góc 0.</summary>
         public static List<Doan> HopThanhDoan(Hop b) =>
             HcnThanhDoan((b.X1 + b.X2) / 2.0, (b.Y1 + b.Y2) / 2.0, 0.0, b.W / 2.0, b.H / 2.0);
 
-        // ---------------------------------------------------------------------------
-        // Cả lượt: gro--dat-ma-khac-vao-hinh (phần sau khi lisp đã chọn tấm)
-        // ---------------------------------------------------------------------------
 
-        /// <summary>
-        /// Đặt lần lượt từng tấm theo thứ tự lisp gửi. Cụm đã đặt là vật cản cho tấm sau; hai tấm
-        /// CHUNG một hình (hộp hình trùng trong 1mm) -> tấm sau không đặt.
-        /// </summary>
         public static KetQuaDatMk ChayHet(IList<TamCanDat> tams, IList<NetMau> net, IList<Hop> vatCanText)
         {
             var kq = new KetQuaDatMk();
@@ -710,7 +620,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>Dòng chẩn đoán 1 tấm — giữ đúng chữ của lisp (mục 138).</summary>
         public static string DongChanDoan(TamCanDat t, double w, double h, KetQuaTam r)
         {
             var sb = new StringBuilder();
@@ -734,14 +643,12 @@ namespace ZwCadPlugin.Core
             return sb.ToString();
         }
 
-        /// <summary>gro--noi-ds: nối bằng ", ", tối đa n phần tử (thêm ", ...").</summary>
         public static string NoiDs(IList<string> l, int n)
         {
             string s = string.Join(", ", l.Take(n));
             return l.Count > n ? s + ", ..." : s;
         }
 
-        /// <summary>Thêm cờ vào chuỗi flags (trường thứ 4 XData GRO_METADATA) — gro--gan-co-tam.</summary>
         public static string ThemCo(string flags, string co)
         {
             flags = flags ?? "";
@@ -751,7 +658,6 @@ namespace ZwCadPlugin.Core
             return string.Join(";", parts);
         }
 
-        /// <summary>Xoá một cờ (hoặc cờ kèm hậu tố "co:...") khỏi chuỗi flags.</summary>
         public static string XoaCo(string flags, string co)
         {
             if (string.IsNullOrEmpty(flags) || string.IsNullOrEmpty(co)) return flags ?? "";
@@ -761,11 +667,7 @@ namespace ZwCadPlugin.Core
             return string.Join(";", parts);
         }
 
-        // ---------------------------------------------------------------------------
-        // Dữ liệu lisp gửi sang: chuỗi "T|bango|bb-hinh|bb-cum|handle-bango|h1;h2..." và "V|bb"
-        // ---------------------------------------------------------------------------
 
-        /// <summary>Một dòng tấm đã đọc (handle còn ở dạng chuỗi hex).</summary>
         public sealed class DongTam
         {
             public TamCanDat Tam;
@@ -773,7 +675,6 @@ namespace ZwCadPlugin.Core
             public List<string> HandleCum = new List<string>();
         }
 
-        /// <summary>Đọc các chuỗi lisp gửi. Dòng hỏng bỏ qua (đếm vào loi).</summary>
         public static void DocDuLieu(IEnumerable<string> dong, List<DongTam> tams, List<Hop> vatCan, out int loi)
         {
             loi = 0;

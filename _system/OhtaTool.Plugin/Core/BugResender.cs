@@ -2,11 +2,9 @@ using System;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>Kết quả 1 lần gửi báo lỗi.</summary>
     public sealed class BugSendResult
     {
         public bool Ok { get; private set; }
-        /// <summary>Apps Script đã trả lời ok:false (sai dữ liệu / sai khoá) — gửi lại cũng không được.</summary>
         public bool RejectedByServer { get; private set; }
         public string Message { get; private set; }
 
@@ -14,10 +12,6 @@ namespace OhtaTool.Plugin.Core
         public static BugSendResult Rejected(string message) => new BugSendResult { RejectedByServer = true, Message = message };
         public static BugSendResult NetworkError(string message) => new BugSendResult { Message = message };
 
-        /// <summary>
-        /// Câu trả lời Apps Script -> kết quả: null = không gửi tới được (lỗi mạng); ok:false kèm retry (exception
-        /// trong doPost, hết thời gian chờ khoá) = lỗi tạm; ok:false không retry = dữ liệu bị từ chối.
-        /// </summary>
         public static BugSendResult FromReply(FnameSheetReply reply, string error)
         {
             if (reply == null)
@@ -28,10 +22,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Gửi lại hàng chờ: gửi được hoặc máy chủ từ chối -> bỏ khỏi hàng chờ; lỗi mạng -> giữ lại cho lần sau.
-    /// Không dừng ở một mục hỏng (một báo lỗi lỗi dữ liệu không được chặn các báo lỗi sau).
-    /// </summary>
     public static class BugResender
     {
         public static int Run(Func<BugReport, BugSendResult> send)

@@ -6,21 +6,14 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// Nguồn AI thay cho key API: Claude Code CLI (claude -p) hoặc Antigravity CLI (agy -p), dùng gói của người đăng nhập trên máy.
-    /// Đổi body /v1/messages (lời dặn, quy chuẩn, PDF, mẫu JSON) thành lệnh CLI và đổi kết quả CLI về dạng phản hồi API,
-    /// nên phòng 2–4 đọc phản hồi y như khi dùng key.
-    /// </summary>
     public static class AiCli
     {
         public const string Api = "api", ClaudeCode = "claude_code", Antigravity = "antigravity", Ling = "ling";
 
-        // ---------- Ling (tbox, kiểu OpenAI chat/completions — như tab AI trên CAD) ----------
 
         public const string UrlLing = "https://api.tbox.cn/api/llm/v1/chat/completions";
         public const string ModelLingMacDinh = "Ling-3.2-flash";
 
-        /// <summary>Body Claude có PDF / ảnh không (Ling chỉ đọc chữ → việc này phải dùng Claude).</summary>
         public static bool CoTep(string bodyClaude)
         {
             var o = JsonLite.Parse(bodyClaude) as JsonObject;
@@ -29,10 +22,6 @@ namespace TeamsTool.Core
                 .Any(k => k.GetString("type") == "document" || k.GetString("type") == "image");
         }
 
-        /// <summary>
-        /// Body Claude (/v1/messages) → body Ling: system = lời dặn + quy chuẩn + mẫu JSON bắt buộc (Ling không có json_schema),
-        /// user = các khối chữ. PDF / ảnh bỏ (gọi CoTep trước để không gửi việc cần bản vẽ cho Ling).
-        /// </summary>
         public static string BodyLing(string bodyClaude, string modelLing)
         {
             YeuCau yc = TachBody(bodyClaude);
@@ -55,7 +44,6 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(body);
         }
 
-        /// <summary>Phản hồi Ling → dạng phản hồi Claude (usage = 0: giá Ling khác Claude, không hiện $ sai). Lỗi → {"type":"error"}.</summary>
         public static string DoiPhanHoiLing(string json)
         {
             JsonObject goc;
@@ -77,13 +65,17 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(kq);
         }
 
-        /// <summary>Phần cần cho CLI tách từ body API.</summary>
         public sealed class YeuCau
         {
-            public string Model = "", Effort = "high", Schema = "", HuongDan = "", PdfBase64, AnhBase64;
+            public string Model = "", Effort = "high", Schema = "", HuongDan = "", PdfBase64;
+            public List<string> DanhSachAnh = new List<string>();
+            public string AnhBase64
+            {
+                get => DanhSachAnh.Count > 0 ? DanhSachAnh[0] : null;
+                set { DanhSachAnh.Clear(); if (!string.IsNullOrEmpty(value)) DanhSachAnh.Add(value); }
+            }
         }
 
-        /// <summary>Body POST /v1/messages → lời dặn + quy chuẩn + phần người dùng (một văn bản), PDF base64, mẫu JSON, model, effort.</summary>
         public static YeuCau TachBody(string body)
         {
             var o = JsonLite.Parse(body) as JsonObject ?? throw new ArgumentException("body không phải JSON");
@@ -97,7 +89,11 @@ namespace TeamsTool.Core
                 {
                     if (k.GetString("type") == "text") sb.Append(k.GetString("text")).Append("\n\n");
                     else if (k.GetString("type") == "document" && k.Get("source") is JsonObject src) yc.PdfBase64 = src.GetString("data");
-                    else if (k.GetString("type") == "image" && k.Get("source") is JsonObject srcA) yc.AnhBase64 = srcA.GetString("data");
+                    else if (k.GetString("type") == "image" && k.Get("source") is JsonObject srcA)
+                    {
+                        string data = srcA.GetString("data");
+                        if (!string.IsNullOrEmpty(data)) yc.DanhSachAnh.Add(data);
+                    }
                 }
             yc.HuongDan = sb.ToString().TrimEnd();
             if (o.Get("output_config") is JsonObject oc)
@@ -108,30 +104,26 @@ namespace TeamsTool.Core
             return yc;
         }
 
-        public const string TepYeuCau = "yeu_cau.md", TepPdf = "ban_ve.pdf", TepAnh = "anh_tam.png";
+        public const string TepYeuCau = "yeu_cau.md", TepPdf = "ban_ve.pdf", TepAnh = "anh_tam.png", TepAnh2 = "anh_ve.png";
 
-        /// <summary>Lời nhắn ngắn trên dòng lệnh (lời dặn dài nằm trong yeu_cau.md — dòng lệnh Windows giới hạn ~32 nghìn ký tự).</summary>
-        public static string LoiNhan(bool coPdf, bool coAnh = false) =>
+        public static string LoiNhan(bool coPdf, bool coAnh = false, int soAnh = 0) =>
             "Đọc tệp " + TepYeuCau + " trong thư mục làm việc và làm đúng theo hướng dẫn trong đó" + (coPdf ? "; bản vẽ cần đọc là tệp " + TepPdf + " cùng thư mục" : "") +
-            (coAnh ? "; ảnh cần xem là tệp " + TepAnh + " cùng thư mục" : "") +
+            (soAnh >= 2 ? "; Ảnh 1 (bản vẽ gốc) là tệp " + TepAnh + ", Ảnh 2 (hình phần mềm vừa vẽ) là tệp " + TepAnh2 + " cùng thư mục"
+             : coAnh ? "; ảnh cần xem là tệp " + TepAnh + " cùng thư mục" : "") +
             ". Chỉ đọc tệp — không sửa, không tạo tệp, không chạy lệnh. Trả kết quả đúng JSON schema đã cho.";
 
-        /// <summary>Tham số dòng lệnh cho claude -p / agy -p (thư mục làm việc = thuMuc).</summary>
         public static List<string> ThamSo(string nguon, YeuCau yc, string thuMuc)
         {
-            var a = new List<string> { "-p", LoiNhan(yc.PdfBase64 != null, yc.AnhBase64 != null), "--output-format", "json", "--json-schema", yc.Schema, "--effort", yc.Effort };
+            var a = new List<string> { "-p", LoiNhan(yc.PdfBase64 != null, yc.AnhBase64 != null, yc.DanhSachAnh.Count), "--output-format", "json", "--json-schema", yc.Schema, "--effort", yc.Effort };
             if (nguon == ClaudeCode)
             {
-                a.AddRange(new[] { "--allowed-tools", "Read" }); // chỉ cho đọc tệp; công cụ khác bị từ chối trong chế độ -p
+                a.AddRange(new[] { "--allowed-tools", "Read" });
                 if (yc.Model.StartsWith("claude-", StringComparison.Ordinal)) a.AddRange(new[] { "--model", yc.Model });
             }
-            else a.AddRange(new[] { "--add-dir", thuMuc, "--print-timeout", "600s" }); // Antigravity: model mặc định của gói
+            else a.AddRange(new[] { "--add-dir", thuMuc, "--print-timeout", "600s" });
             return a;
         }
 
-        /// <summary>
-        /// Một tham số theo luật CommandLineToArgvW: bọc ngoặc kép, \" cho ngoặc kép bên trong, nhân đôi \ đứng trước ngoặc kép.
-        /// </summary>
         public static string ThoatThamSo(string s)
         {
             var sb = new StringBuilder("\"");
@@ -146,14 +138,10 @@ namespace TeamsTool.Core
             return sb.Append('\\', gach * 2).Append('"').ToString();
         }
 
-        /// <summary>
-        /// Kết quả JSON của CLI → phản hồi dạng API (content[0].text = JSON kết quả, stop_reason, usage = 0 vì tính trong gói).
-        /// Lỗi (is_error, status khác SUCCESS, không có kết quả) → {"type":"error","error":{...}}.
-        /// </summary>
         public static string DoiKetQua(string ra)
         {
             JsonObject o = null;
-            foreach (string dong in Enumerable.Reverse((ra ?? "").Replace("\r", "").Split('\n'))) // net48: .Reverse() bị bắt nhầm sang Span
+            foreach (string dong in Enumerable.Reverse((ra ?? "").Replace("\r", "").Split('\n')))
             {
                 string d = dong.Trim();
                 if (!d.StartsWith("{", StringComparison.Ordinal)) continue;
@@ -178,7 +166,6 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(kq);
         }
 
-        /// <summary>Bỏ rào ```json … ``` nếu CLI trả JSON trong khối mã.</summary>
         private static string BoRao(string s)
         {
             string t = (s ?? "").Trim();
@@ -201,11 +188,6 @@ namespace TeamsTool.Core
         private static string DongCuoi(string s) => (s ?? "").Trim().Split('\n').LastOrDefault()?.Trim() ?? "";
     }
 
-    /// <summary>
-    /// Luồng suy nghĩ (18/11): body thường → body streaming (stream + thinking adaptive display summarized), và ghép SSE /v1/messages
-    /// thành phản hồi dạng không-stream {content:[{type:text}], usage, stop_reason} cho các bộ đọc kết quả dùng như cũ.
-    /// Chữ suy nghĩ (thinking_delta) và chữ trả lời (text_delta) báo dần qua suyNghi.
-    /// </summary>
     public sealed class GhepLuong
     {
         private readonly Action<string> _suyNghi;
@@ -215,23 +197,20 @@ namespace TeamsTool.Core
 
         public GhepLuong(Action<string> suyNghi) { _suyNghi = suyNghi ?? (s => { }); }
 
-        /// <summary>Lỗi API giữa luồng (sự kiện error) — JSON lỗi như API; null = chưa có.</summary>
         public string Loi { get; private set; }
 
         public static string Body(string body)
         {
             if (!(JsonLite.Parse(body) is JsonObject o)) return body;
             o.Set("stream", true);
-            // model đời cũ (Claude 3.x, 4.0–4.5) không nhận thinking adaptive → chỉ stream chữ trả lời
             if (System.Text.RegularExpressions.Regex.IsMatch(o.GetString("model") ?? "", @"^claude-(3|[a-z]+-3|[a-z]+-4(-[0-5])?(-\d{8})?$)")) return JsonLite.Serialize(o);
             var th = new JsonObject();
             th.Set("type", "adaptive");
-            th.Set("display", "summarized"); // mặc định là ẩn (omitted) trên các model hiện nay
+            th.Set("display", "summarized");
             o.Set("thinking", th);
             return JsonLite.Serialize(o);
         }
 
-        /// <summary>Một dòng SSE (chỉ dòng "data: {…}" có nghĩa).</summary>
         public void Them(string dong)
         {
             if (dong == null || !dong.StartsWith("data:", StringComparison.Ordinal)) return;

@@ -15,7 +15,6 @@ using DbPolyline = Autodesk.AutoCAD.DatabaseServices.Polyline;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>Cloud đỏ tạm quanh vị trí lỗi kín hở / ngoài hình / ByLayer — không ghi vào bản vẽ, không in.</summary>
     public static class CloudLoiCad
     {
         private static readonly List<DbPolyline> _dangHien = new List<DbPolyline>();
@@ -41,7 +40,6 @@ namespace ZwCadPlugin.CadServices
             }
             catch
             {
-                // Bỏ qua nếu CAD chưa sẵn sàng vẽ transient
             }
         }
 

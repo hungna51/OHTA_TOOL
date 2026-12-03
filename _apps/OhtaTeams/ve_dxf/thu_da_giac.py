@@ -7,6 +7,7 @@ Mỗi hình đạt khi: vẽ không lỗi, không "thiếu dim", viền ngoài l
 (thay dai_lom_loi), tấm chữ nhật có lỗ (4canh).
 """
 import os
+import re
 import sys
 import tempfile
 
@@ -14,9 +15,9 @@ import ezdxf
 
 DAY = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, DAY)
-import chan_dim   # noqa: E402
-import goc_khoet  # noqa: E402
-import ve         # noqa: E402
+import chan_dim
+import goc_khoet
+import ve
 
 
 def ng(a, b, tai=None):
@@ -54,7 +55,6 @@ HINH = [
     {"bango": "lo_4canh", "bien_dang": "4canh", "x": 300, "y": 150,
      "lo": [{"d": 10, "so_luong": 4, "vi_tri": [{"x": 20, "y": 20}, {"x": 280, "y": 20}, {"x": 20, "y": 130}, {"x": 280, "y": 130}]}],
      "dim_khach": [ng(0, 20, 180), ng(20, 280, 180), ng(280, 300, 180), doc(0, 20, 330), doc(20, 130, 330), doc(130, 150, 330)]},
-    # bản vẽ khách 25/11: khoét 240 × 240 có bo góc nhưng KHÔNG ghi R → AI lấy R10 theo hình, ghi chua_chac → 4 cung R10 tô vàng
     {"bango": "khoet_r10", "bien_dang": "da_giac", "x": 455, "y": 370,
      "dinh": [[100, 0], [355, 0], [455, 35], [455, 335], [355, 370], [100, 370], [0, 335], [0, 35]],
      "lo": [{"d": 50, "so_luong": 1, "vi_tri": [{"x": 50, "y": 185}]}],
@@ -63,7 +63,6 @@ HINH = [
      "vang": 4,
      "dim_khach": [ng(0, 100, 420), ng(100, 355, 420), ng(355, 455, 420), ng(0, 120, 185), ng(120, 360, 185), ng(360, 455, 185),
                    ng(0, 50, -30), doc(35, 335, 420), doc(0, 65, 230), doc(65, 305, 230), doc(305, 370, 230)]},
-    # fax 25/11: vành Ø242.6 / Ø151.7, 3 マーキング chữ V đáy 30 nằm trên vòng ngoài, MŨI cách tâm 95.5 chỉ vào tâm (120°) — bản đúng Desktop/test.dxf, スリット cắt đứt vành bên trái ngang tâm (chưa chắc)
     {"bango": "vanh_slit", "bien_dang": "da_giac", "x": 242.6, "y": 242.6,
      "dinh": [[121.3, 0, 121.3], [242.6, 121.3, 121.3], [121.3, 242.6, 121.3], [0, 121.3, 121.3]],
      "lo": [{"d": 151.7, "so_luong": 1, "vi_tri": [{"x": 121.3, "y": 121.3}]}],
@@ -73,8 +72,6 @@ HINH = [
      "vang_lop": ("4-SHT", 1), "ke_gaki_net": 6,
      "dim_khach": [{"loai": "phi", "gia_tri": 242.6, "tu": 0, "den": 0}, doc(121.3, 216.8, 140), ng(106.3, 136.3, 260),
                    {"loai": "goc", "gia_tri": 120, "tu": 0, "den": 0, "diem": [[121.3, 216.8], [121.3, 121.3], [204.006, 73.55]]}]},
-    # Drawing7 25/11: cung R40 tâm (25, 40) + mép trái / trên cách tâm 25, góc trái-trên CẮT XIÊN song song đường tâm 45° cách 25,
-    # lỗ vuông 20.2 xoay 45° R0.5 — AI từng bỏ cạnh xiên vì "chưa rõ"; dim 25 xiên + góc 45° đặt chân trên đường tâm xiên (duong_tam)
     {"bango": "cung_cat_xien", "bien_dang": "da_giac", "x": 65, "y": 65,
      "dinh": [[0, 8.775, 40], [56.225, 65], [14.645, 65], [0, 50.355]],
      "khoet": [{"kieu": "chu_nhat", "rong": 20.2, "cao": 20.2, "goc_xoay": 45, "r": 0.5, "vi_tri": [[25, 40]]}],
@@ -82,10 +79,16 @@ HINH = [
      "dim_khach": [ng(0, 25, 75), doc(40, 65, -10),
                    {"loai": "xien", "gia_tri": 25, "tu": 0, "den": 0, "diem": [[25, 40], [7.3225, 57.6775]]},
                    {"loai": "goc", "gia_tri": 45, "tu": 0, "den": 0, "diem": [[60, 40], [25, 40], [60, 75]]}]},
-    # 25/11 12:41: tấm tròn Ø500 lỗ Ø245 — AI ghi 2 đỉnh (2 nửa cung R250), trước bị chặn "cần ≥ 3 đỉnh"
     {"bango": "tron", "bien_dang": "da_giac", "x": 500, "y": 500, "dinh": [[0, 250, 250], [500, 250, 250]],
      "lo": [{"d": 245, "so_luong": 1, "vi_tri": [{"x": 250, "y": 250}]}],
      "dim_khach": [{"loai": "phi", "gia_tri": 500, "tu": 0, "den": 0}]},
+    {"bango": "ranh_u_r6", "bien_dang": "da_giac", "x": 100, "y": 150,
+     "dinh": [[0, 0], [100, 0], [100, 19], [75, 19, -6], [75, 31], [100, 31],
+              [100, 119], [75, 119, -6], [75, 131], [100, 131], [100, 150], [0, 150]],
+     "duong_tam": [[66, 25, 105, 25], [66, 125, 105, 125]],
+     "dim_khach": [{"loai": "r", "gia_tri": 6, "tu": 75, "den": 125}, ng(75, 100, 86), doc(119, 131, 135)]},
+    {"bango": "so_le", "bien_dang": "4canh", "x": 804, "y": 84.7, "chu_dim": "84.7",
+     "dim_khach": [ng(0, 804, 130), doc(0, 84.7, 850)]},
 ]
 
 
@@ -107,10 +110,15 @@ def kiem_tam(moi_truong, t, thu_muc):
     so_dim = 0
     for d in msp.query("DIMENSION"):
         kieu = d.dimtype & 7
-        if kieu in (0, 1):     # thẳng / theo cạnh: 2 chân gióng
+        if kieu in (0, 1):
             chan = [d.dxf.defpoint2, d.dxf.defpoint3]
-        elif kieu == 5:        # góc 3 điểm: 2 điểm cạnh + đỉnh
+        elif kieu == 5:
             chan = [d.dxf.defpoint2, d.dxf.defpoint3, d.dxf.defpoint4]
+        elif kieu == 4:
+            p = d.dxf.defpoint4
+            if not chan_dim.tren_hinh(hinh, (p.x, p.y)):
+                loi.append("dim R%.2f: mũi tên tại (%.3f, %.3f) không chạm cung" % (d.get_measurement(), p.x, p.y))
+            continue
         else:
             continue
         so_dim += 1
@@ -130,10 +138,17 @@ def kiem_tam(moi_truong, t, thu_muc):
             gk = [x["gia_tri"] for x in t["dim_khach"] if x["loai"] == "goc"]
             if gk and all(abs(d.get_measurement() * (180 / 3.141592653589793 if d.get_measurement() < 6.3 else 1) - g) > 0.5 for g in gk):
                 loi.append("dim góc ra %.2f, khách ghi %s" % (d.get_measurement(), gk))
+    chu = [e.dxf.text if e.dxftype() == "TEXT" else e.text for d in msp.query("DIMENSION")
+           for e in d.doc.blocks.get(d.dxf.geometry) if e.dxftype() in ("TEXT", "MTEXT")]
+    loi += ["chữ dim số lẻ ra dấu phẩy: " + s for s in chu if re.search(r"\d,\d", s)]
+    if "chu_dim" in t and t["chu_dim"] not in chu:
+        loi.append("không có dim %s, đang có %s" % (t["chu_dim"], chu))
     vang = [e for e in msp.query('*[layer=="0-KAKOU"]') if e.dxf.get("color") == 2]
     if len(vang) != t.get("vang", 0) or any(e.dxftype() != "ARC" for e in vang):
         loi.append("tô vàng %d nét (%s), cần %d cung" % (len(vang), ",".join(sorted({e.dxftype() for e in vang})), t.get("vang", 0)))
-    can = len([x for x in t["dim_khach"] if x["loai"] not in ("r", "phi")])   # R / Ø: dim bán kính / đường kính, không có chân gióng
+    can = len([x for x in t["dim_khach"] if x["loai"] not in ("r", "phi")])
+    if any(x["loai"] == "r" for x in t["dim_khach"]) and not any(d.dimtype & 7 == 4 for d in msp.query("DIMENSION")):
+        loi.append("khách ghi R mà không có dim bán kính")
     if so_dim < can:
         loi.append("chỉ có %d dim thẳng / góc, khách có %d" % (so_dim, can))
     return loi + ["cảnh báo: " + s for s in canh_bao]

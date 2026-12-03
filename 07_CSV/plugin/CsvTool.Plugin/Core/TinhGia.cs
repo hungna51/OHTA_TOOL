@@ -10,52 +10,43 @@ namespace CsvTool.Core
         public string VatLieu = "", CongTy = "", LoaiPitchi = "Pitchi";
         public double DoDay, X, Y, SoLuong, LoNho, LoLon, Tappu, Sara, PitchiSoLan, PitchiDai, DonGiaCuon, VatMm, DonGiaDatNgoai;
         public List<(double SoDuong, double Dai)> Be = new List<(double, double)>();
-        public int CheDoTinh;   // 0 thường, 1 chỉ gia công (15% VL, không cắt, không lỗ), 2 vật liệu khách cấp
-        public double? TienVLTay;   // tiền vật liệu 1 tấm do người dùng tự tính: giá = số này + cắt + gia công
-        public bool KhongToiThieuKg;   // tick trên OHTA TOOL: tấm tính theo kg không áp giá tối thiểu
+        public int CheDoTinh;
+        public double? TienVLTay;
+        public bool KhongToiThieuKg;
     }
 
     public sealed class KetQuaGia
     {
         public double KlThucTe, TienVL, TienCat, TongGiaCong, Gia1Tam, AllIn;
-        public double KlThuong;    // (X+10)(Y+10): cân của tấm khi không tính theo kg
-        public double DonGiaKg;    // > 0: tấm tính theo kg của công ty đặc biệt, KlThucTe là cân (X+6)(Y+6)
+        public double KlThuong;
+        public double DonGiaKg;
     }
 
-    /// <summary>Tổng cân của đơn (đã nhân Q). Db* = phần tấm tính theo kg của công ty đặc biệt.</summary>
     public sealed class TongCan
     {
         public double KgDon, KgGiaCong, KgDbDon, KgDbGiaCong, TienDbDon, TienDbGiaCong, DonGiaKgDon, DonGiaKgGiaCong;
-        public int TamThuong, ChuaCoKg;   // TamThuong: đơn đặc biệt nhưng tấm tính giá thường
+        public int TamThuong, ChuaCoKg;
         public bool DacBiet;
     }
 
-    /// <summary>
-    /// Công thức của price-calc: lib/calculate.ts + phần form trong app/cong-cu-tinh-tien/page.tsx
-    /// (form là chuẩn, luồng nhập file của web bỏ sót nhiều nhánh). Giữ nguyên cả tỉ trọng 7.85 của pitchi / cuộn.
-    /// </summary>
     public static class TinhGia
     {
         public static readonly string[] DsLoaiPitchi = { "Pitchi", "Non", "NonLech", "Kakumaru", "KakumaruLech" };
-        /// <summary>Tên loại pitchi lưu trong data → tên dòng bảng HeSoGiaCong trên database ("Nón", "Nón lệch", "Kakumaru lệch").</summary>
         public static string TenHeSoPitchi(string loai) =>
             loai == "Non" ? "Nón" : loai == "NonLech" ? "Nón lệch" : loai == "KakumaruLech" ? "Kakumaru lệch" : string.IsNullOrEmpty(loai) ? "Pitchi" : loai;
 
         public static readonly string[] DsLoaiCuon = { "Không", "Nửa hình", "Cả hình" };
-        public const double GiaCuonNuaHinh = 6000, GiaCuonCaHinh = 12000;   // 2 mức cố định trong form của web
+        public const double GiaCuonNuaHinh = 6000, GiaCuonCaHinh = 12000;
 
-        /// <summary>Đơn giá cuộn theo mã gia công (ô Cuộn chọn tay cũng ghi vào đây): r1 = nửa hình, r2 = cả hình.</summary>
         public static double DonGiaCuonCua(TamXuat t)
         {
             string loai = CsvXuat.LoaiCuon(t.Tt.LoaiGiaCong);
             return loai == "2" ? GiaCuonCaHinh : loai == "1" ? GiaCuonNuaHinh : 0;
         }
 
-        // Math.round của JS: .5 luôn làm tròn lên
         private static double TronJs(double x) => Math.Floor(x + 0.5);
         private static double Tron10(double x) => TronJs(x / 10) * 10;
 
-        // "a || b" của JS: thiếu hoặc bằng 0 thì lấy mặc định
         private static double Hs(List<double> ds, int i, double macDinh) => i < ds.Count && ds[i] != 0 ? ds[i] : macDinh;
         private static double Hs(Dictionary<string, double> ds, string k, double macDinh) => ds.TryGetValue(k, out double v) && v != 0 ? v : macDinh;
 
@@ -91,7 +82,6 @@ namespace CsvTool.Core
             return TronJs(hs * v.DonGiaCuon);
         }
 
-        /// <summary>Tính 1 tấm. Không có giá cho vật liệu + độ dày hoặc thiếu kích thước → Loi.</summary>
         public static (KetQuaGia Kq, string Loi) Tinh(DauVaoGia v, BangGia b)
         {
             if (string.IsNullOrEmpty(v.VatLieu) || v.DoDay <= 0 || v.X <= 0 || v.Y <= 0 || v.SoLuong <= 0)
@@ -139,13 +129,11 @@ namespace CsvTool.Core
             }
             if (v.CheDoTinh == 1)
             {
-                // không cắt nên không tính lỗ (lỗ chuẩn là một dạng cắt laser); khác web, theo yêu cầu của xưởng
                 kq.TienVL = v.TienVLTay ?? tienVL * 0.15; kq.TienCat = 0; kq.TongGiaCong = giaCong - tienLo;
                 kq.Gia1Tam = Tron10(kq.TienVL + kq.TongGiaCong);
             }
             else if (v.TienVLTay != null)
             {
-                // đã tự tính vật liệu: không áp hệ số hay giá theo kg của công ty, vẫn áp luật tỉ trọng 55% / 68%
                 kq.TienVL = v.TienVLTay.Value; kq.KlThucTe = kl; kq.DonGiaKg = 0; kq.TienCat = tienCat; kq.TongGiaCong = giaCong;
                 kq.Gia1Tam = Tron10(LuatTiTrong(kq.TienVL, kq.TienVL + tienCat + giaCong, laInox));
             }
@@ -159,28 +147,18 @@ namespace CsvTool.Core
             return (kq, null);
         }
 
-        /// <summary>
-        /// Giá tối thiểu (bảng CaiDatGia của web): giá dưới toiThieu được nâng lên, nhưng phần thu thêm của cả dòng tấm
-        /// (× số lượng) không quá buToiDa: min(toiThieu, giá + buToiDa ÷ SL), làm tròn xuống 10 ¥.
-        /// </summary>
         public static double ApToiThieu(double gia, double soLuong, double toiThieu, double buToiDa) =>
             gia >= toiThieu || soLuong <= 0 ? gia : Math.Min(toiThieu, Math.Floor((gia + buToiDa / soLuong) / 10 + 1e-9) * 10);
 
-        /// <summary>Vật liệu thô quá 55% tổng (không inox) / 68% (inox) thì giá = vật liệu thô ÷ 0,55 / 0,68.</summary>
         static double LuatTiTrong(double vlTho, double tong, bool laInox)
         {
             double tiLe = tong > 0 ? vlTho / tong : 0;
             return !laInox && tiLe > 0.55 ? vlTho * (20.0 / 11) : laInox && tiLe > 0.68 ? vlTho * (25.0 / 17) : tong;
         }
 
-        /// <summary>Tấm gia công (khác tấm đơn): có bẻ, pitchi, tappu, sara, cuộn hoặc vát. Lỗ không tính.</summary>
         public static bool CoGiaCong(DauVaoGia v) =>
             v.Be.Any(x => x.Dai > 0) || v.PitchiSoLan > 0 || v.Tappu > 0 || v.Sara > 0 || v.DonGiaCuon > 0 || v.VatMm > 0;
 
-        /// <summary>
-        /// Tổng cân theo đúng cách đã tính tiền từng tấm: tấm tính theo kg của công ty đặc biệt dùng (X+6)(Y+6),
-        /// tấm còn lại (kể cả giá tay) dùng (X+10)(Y+10). Tấm thiếu số hoặc vật liệu chưa có trong bảng → ChuaCoKg.
-        /// </summary>
         public static TongCan TongKg(IEnumerable<TamXuat> ds, GiaDon don, BangGia b, bool khongToiThieuKg = false)
         {
             var r = new TongCan { DacBiet = b.DacBiet.ContainsKey(don.CongTy ?? "") };
@@ -204,10 +182,6 @@ namespace CsvTool.Core
 
         private static string LoiChuaCoGia(DauVaoGia v) => "Chưa có giá: " + v.VatLieu + " dày " + v.DoDay.ToString(CultureInfo.InvariantCulture) + ".";
 
-        /// <summary>
-        /// Bảng giá = 0 mà tấm cần tiền vật liệu → báo thiếu, để không ra báo giá thấp mà không ai biết.
-        /// Không cần giá VL: công ty tính theo kg không so với giá thường.
-        /// </summary>
         private static string LoiGiaVlBang0(DauVaoGia v, BangGia b)
         {
             DongBangGia g = b.Dong.FirstOrDefault(x => x.VatLieu == v.VatLieu && x.DoDay == v.DoDay);
@@ -220,7 +194,6 @@ namespace CsvTool.Core
         private static bool So(string s, out double d) =>
             double.TryParse((s ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
 
-        /// <summary>Giá người dùng gõ có thể có dấu phẩy ngăn nghìn ("12,000").</summary>
         public static bool SoTien(string s, out double d) => So((s ?? "").Replace(",", ""), out d);
 
         public static (DauVaoGia V, string Loi) TaoDauVao(TamXuat t, string congTy)
@@ -240,10 +213,6 @@ namespace CsvTool.Core
             return (v, null);
         }
 
-        /// <summary>
-        /// Tính lại mọi tấm không phải giá tay. Giá đã có mà không được đánh dấu tự động là giá tay, không bị đè.
-        /// Tấm không tính được thì xoá giá tự động cũ để không xuất nhầm. Trả về tên tấm → lý do.
-        /// </summary>
         public static Dictionary<string, string> ApDung(IEnumerable<TamXuat> ds, GiaDon don, BangGia b, bool khongToiThieuKg = false)
         {
             var canhBao = new Dictionary<string, string>();
@@ -256,7 +225,7 @@ namespace CsvTool.Core
                 if (loi == null) loi = LoiGiaVlBang0(v, b);
                 if (loi == null) (kq, loi) = Tinh(v, b);
                 g.TienVlHienTai = kq?.TienVL ?? 0;
-                if (!string.IsNullOrEmpty(t.Tt.GiaBaoGia) && t.Tt.GiaTay) continue;   // giá tay: không đè, không cảnh báo
+                if (!string.IsNullOrEmpty(t.Tt.GiaBaoGia) && t.Tt.GiaTay) continue;
                 if (kq == null)
                 {
                     t.Tt.GiaBaoGia = "";
@@ -270,7 +239,6 @@ namespace CsvTool.Core
             return canhBao;
         }
 
-        /// <summary>Tổng đơn = đơn giá × số lượng của các tấm đã có giá.</summary>
         public static (double Tong, int CoGia) TongTien(IEnumerable<TamXuat> ds)
         {
             double tong = 0;

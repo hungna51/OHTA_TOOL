@@ -10,10 +10,6 @@ using Autodesk.AutoCAD.Geometry;
 
 namespace AiTool.CadServices
 {
-    /// <summary>
-    /// Chèn DXF Thử nhanh vẽ (chỉ hình + dim, không F-name / Khung_IN) vào Model của bản vẽ đang mở. Mẫu ve_dxf luôn đặt tấm
-    /// từ gốc (0,0) nên dời gốc → điểm chọn: góc dưới trái biên dạng nằm đúng điểm bấm. Layer / kiểu trùng tên giữ bản của bản vẽ.
-    /// </summary>
     public static class ChenDxf
     {
         public static void Chen(Document doc, string dxf, Point3d diemWcs)

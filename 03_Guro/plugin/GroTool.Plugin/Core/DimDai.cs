@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Một LINE trong danh sách lines-cont của lisp (đầu mút group 10 / 11, chỉ dùng X Y).</summary>
     public sealed class DoanThang
     {
         public string Handle;
@@ -11,17 +10,14 @@ namespace ZwCadPlugin.Core
         public DoanThang(string h, double x1, double y1, double x2, double y2) { Handle = h; X1 = x1; Y1 = y1; X2 = x2; Y2 = y2; }
     }
 
-    /// <summary>Một chữ số đo (phần tử texts-lin): (ename v pt rot h bb).</summary>
     public sealed class TextDim
     {
         public string Handle;
         public double? V;
         public double Px, Py, Rot, H;
-        /// <summary>null = lisp bb nil (gro--bbox-scale-15 khi đó lấy hộp 20x15 quanh gốc toạ độ).</summary>
         public Hop Bb;
     }
 
-    /// <summary>Kết quả một chữ số: (best-mem cand-ticks p-mid ray-dir) như lisp.</summary>
     public sealed class KqDimDai
     {
         public List<DoanThang> Mem = new List<DoanThang>();
@@ -29,15 +25,8 @@ namespace ZwCadPlugin.Core
         public double PmX, PmY, RdX, RdY;
     }
 
-    /// <summary>
-    /// Mục 174 (GĐ 5c-a): chép bước 3 "DONG GOI LINEAR DIM UNITS" của <c>gro--thu-thap-dim-units</c>
-    /// — với mỗi chữ số đo: tìm đường dim chính (LINE song song chữ, chạm hộp chữ nới 1.5, dài ≈ V,
-    /// hoặc chuỗi LINE thẳng hàng mục 169) gần tâm chữ nhất, rồi gom chân dim vuông góc ở 2 đầu và
-    /// hướng chiếu tia. Thuần, không gọi ZWCAD. Thứ tự danh sách giữ y như lisp (cons = đảo ngược).
-    /// </summary>
     public static class DimDai
     {
-        /// <summary>(angle a b) của lisp: atan2 đưa về [0, 2π).</summary>
         public static double Goc(double x1, double y1, double x2, double y2)
         {
             double a = Math.Atan2(y2 - y1, x2 - x1);
@@ -45,7 +34,6 @@ namespace ZwCadPlugin.Core
             return a;
         }
 
-        /// <summary>gro--angle-diff-rad: lệch phương (không phân biệt chiều) trong [0, π/2].</summary>
         public static double LechGoc(double a1, double a2)
         {
             double d = Math.Abs(a1 - a2);
@@ -54,7 +42,6 @@ namespace ZwCadPlugin.Core
             return d;
         }
 
-        /// <summary>gro--bbox-scale-15</summary>
         public static Hop NoHop15(Hop bb, double h)
         {
             double cx, cy, w15, h15;
@@ -69,7 +56,6 @@ namespace ZwCadPlugin.Core
             return new Hop(cx - w15 / 2.0, cy - h15 / 2.0, cx + w15 / 2.0, cy + h15 / 2.0);
         }
 
-        /// <summary>(inters p1 p2 q1 q2 T): hai đoạn cắt nhau (song song = không).</summary>
         public static bool CatNhau(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy)
         {
             double rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy;
@@ -81,7 +67,6 @@ namespace ZwCadPlugin.Core
             return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e;
         }
 
-        /// <summary>gro--line-bbox-collide-p</summary>
         public static bool DoanChamHop(double x1, double y1, double x2, double y2, Hop b)
         {
             if (!(Math.Min(x1, x2) <= b.X2 && Math.Max(x1, x2) >= b.X1 && Math.Min(y1, y2) <= b.Y2 && Math.Max(y1, y2) >= b.Y1))
@@ -92,7 +77,6 @@ namespace ZwCadPlugin.Core
                    CatNhau(x1, y1, x2, y2, b.X2, b.Y2, b.X1, b.Y2) || CatNhau(x1, y1, x2, y2, b.X1, b.Y2, b.X1, b.Y1);
         }
 
-        /// <summary>gro--dist-pt-seg</summary>
         public static double KcDiemDoan(double px, double py, double x1, double y1, double x2, double y2)
         {
             double dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
@@ -103,7 +87,6 @@ namespace ZwCadPlugin.Core
             return Kc(px, py, x1 + t * dx, y1 + t * dy);
         }
 
-        /// <summary>gro--dist-pt-infinite-line</summary>
         public static double KcDiemDuongThang(double x0, double y0, double x1, double y1, double x2, double y2)
         {
             double dx = x2 - x1, dy = y2 - y1, len = Math.Sqrt(dx * dx + dy * dy);
@@ -117,16 +100,12 @@ namespace ZwCadPlugin.Core
             return Math.Sqrt(dx * dx + dy * dy);
         }
 
-        /// <summary>
-        /// gro--chuoi-thang-hang (mục 169): ghép LINE thẳng hàng nối tiếp với e. mem theo thứ tự lisp
-        /// (cons: cái tìm sau đứng trước, e ở cuối); 2 đầu = polar từ đầu a của e.
-        /// </summary>
         public static List<DoanThang> ChuoiThangHang(DoanThang e, IList<DoanThang> ds, out double ax, out double ay, out double bx, out double by)
         {
             double a0x = e.X1, a0y = e.Y1;
             double ang = Goc(e.X1, e.Y1, e.X2, e.Y2), ux = Math.Cos(ang), uy = Math.Sin(ang);
             double lo = 0.0, hi = Kc(e.X1, e.Y1, e.X2, e.Y2);
-            var mem = new List<DoanThang> { e };          // mem[0] = phan tu CUOI cua list lisp
+            var mem = new List<DoanThang> { e };
             var co = new HashSet<DoanThang> { e };
             bool doi = true;
             while (doi)
@@ -158,7 +137,6 @@ namespace ZwCadPlugin.Core
             return mem;
         }
 
-        /// <summary>Một chữ số -> kết quả, hoặc null (không có đường dim chính / V không hợp lệ).</summary>
         public static KqDimDai Khop(TextDim t, IList<DoanThang> lines)
         {
             if (t.V == null || !(t.V.Value > 0.1)) return null;

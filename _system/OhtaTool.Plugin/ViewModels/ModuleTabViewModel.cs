@@ -15,7 +15,6 @@ using OhtaTool.Plugin.Views;
 
 namespace OhtaTool.Plugin.ViewModels
 {
-    /// <summary>Một thẻ nút lệnh trên tab (bọc ToolItem + ảnh đã nạp).</summary>
     public sealed class ToolCardViewModel
     {
         public ToolCardViewModel(ToolItem tool, string moduleDir)
@@ -46,7 +45,7 @@ namespace OhtaTool.Plugin.ViewModels
 
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad; // không giữ khoá file trên OneDrive
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
                 bmp.UriSource = new Uri(full, UriKind.Absolute);
                 bmp.DecodePixelWidth = 72;
                 bmp.EndInit();
@@ -60,7 +59,6 @@ namespace OhtaTool.Plugin.ViewModels
         }
     }
 
-    /// <summary>Một nhóm nút lệnh, thu gọn/mở được.</summary>
     public sealed class ToolGroupViewModel : INotifyPropertyChanged
     {
         private readonly Action<ToolGroupViewModel> _onToggle;
@@ -104,10 +102,6 @@ namespace OhtaTool.Plugin.ViewModels
         public string Chevron => _isExpanded ? "▾" : "▸";
     }
 
-    /// <summary>
-    /// ViewModel điều khiển nội dung một Tab mục con trên bảng OHTA Tool Palettes.
-    /// Nút ＋ thêm lisp, nhóm lệnh, menu chuột phải và cài đặt tab (ADR 0002).
-    /// </summary>
     public sealed class ModuleTabViewModel : INotifyPropertyChanged
     {
         private static GroupCollapseStore _collapseStore;
@@ -151,7 +145,6 @@ namespace OhtaTool.Plugin.ViewModels
         public Visibility SettingsTextVisibility => SettingsLogo == null ? Visibility.Visible : Visibility.Collapsed;
         public ObservableCollection<ToolGroupViewModel> Groups { get; }
 
-        /// <summary>Tên các nhóm (không gồm "Khác") theo thứ tự hiển thị.</summary>
         public List<string> GroupNames => _allGroups.Where(g => !g.IsUngrouped).Select(g => g.Name).ToList();
 
         public int TotalToolCount => _manifest.Tools != null ? _manifest.Tools.Count : 0;
@@ -199,16 +192,12 @@ namespace OhtaTool.Plugin.ViewModels
         private static GroupCollapseStore CollapseStore =>
             _collapseStore ?? (_collapseStore = new GroupCollapseStore(GroupCollapseStore.DefaultPath));
 
-        // ------------------------------------------------------------------
-        // Nhóm & tìm kiếm
-        // ------------------------------------------------------------------
 
         private void ApplyFilter()
         {
             Groups.Clear();
             string kw = (_searchText ?? string.Empty).Trim();
             bool searching = kw.Length > 0;
-            // Tab chỉ có một nhóm "Khác" -> không cần tiêu đề nhóm (giống giao diện cũ)
             bool showHeaders = !(_allGroups.Count == 1 && _allGroups[0].IsUngrouped);
             _filteredCount = 0;
 
@@ -216,7 +205,7 @@ namespace OhtaTool.Plugin.ViewModels
             {
                 List<ToolItem> matches = group.Tools.Where(t => MatchesFilter(t, kw)).ToList();
                 if (matches.Count == 0)
-                    continue; // nhóm rỗng hoặc không khớp tìm kiếm thì ẩn
+                    continue;
 
                 bool expanded = searching || !CollapseStore.IsCollapsed(_manifest.Id, group.Name);
                 var gvm = new ToolGroupViewModel(group.Name, group.IsUngrouped, showHeaders, expanded, OnToggleGroup);
@@ -234,7 +223,6 @@ namespace OhtaTool.Plugin.ViewModels
         private void OnToggleGroup(ToolGroupViewModel group)
         {
             group.IsExpanded = !group.IsExpanded;
-            // Đang tìm kiếm thì chỉ đổi tạm, không lưu
             if (string.IsNullOrWhiteSpace(_searchText))
                 CollapseStore.SetCollapsed(_manifest.Id, group.Name, !group.IsExpanded);
         }
@@ -260,9 +248,6 @@ namespace OhtaTool.Plugin.ViewModels
             return source.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        // ------------------------------------------------------------------
-        // Chạy lệnh
-        // ------------------------------------------------------------------
 
         private void OnExecuteTool(object parameter)
         {
@@ -280,9 +265,6 @@ namespace OhtaTool.Plugin.ViewModels
             CadCompat.SendCommand(macro);
         }
 
-        // ------------------------------------------------------------------
-        // Nút ＋ thêm lisp
-        // ------------------------------------------------------------------
 
         private void AddLisp()
         {
@@ -319,7 +301,7 @@ namespace OhtaTool.Plugin.ViewModels
                     }
 
                     if (File.Exists(Path.Combine(lispDir, fileName)) && !overwrite)
-                        relLisp = "lisp/" + fileName; // file giống hệt đã có sẵn
+                        relLisp = "lisp/" + fileName;
                     else
                         relLisp = LispImport.CopyIntoModule(_manifest.DirectoryPath, r.SourcePath, "lisp", fileName, overwrite);
                 }
@@ -339,7 +321,6 @@ namespace OhtaTool.Plugin.ViewModels
                     return true;
                 });
 
-                // Nạp ngay trong phiên CAD đang mở để gõ lệnh được luôn
                 string loadExpr = MacroBuilder.BuildLoadLispExpression(_manifest.DirectoryPath, relLisp);
                 if (!string.IsNullOrEmpty(loadExpr))
                     CadCompat.SendCommand(loadExpr + " (princ)\n");
@@ -354,13 +335,12 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        /// <summary>Chép ảnh vào icons/ của tab, trả về đường dẫn tương đối ("" nếu không có ảnh).</summary>
         private string ImportIcon(string iconPath)
         {
             if (string.IsNullOrWhiteSpace(iconPath))
                 return string.Empty;
             if (!Path.IsPathRooted(iconPath))
-                return iconPath; // đã là đường dẫn tương đối trong tab
+                return iconPath;
             if (!File.Exists(iconPath))
                 return string.Empty;
             if (LispImport.IsInsideDirectory(iconPath, _manifest.DirectoryPath))
@@ -375,7 +355,6 @@ namespace OhtaTool.Plugin.ViewModels
             return LispImport.CopyIntoModule(_manifest.DirectoryPath, iconPath, "icons", fileName, false);
         }
 
-        /// <summary>Lỗi trùng lệnh (trên mọi tab, và trùng nhau trong cùng lần thêm). Rỗng = hợp lệ.</summary>
         private List<string> FindConflicts(IList<string> commands, string exceptToolId)
         {
             var errors = new List<string>();
@@ -414,9 +393,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        // ------------------------------------------------------------------
-        // Menu chuột phải
-        // ------------------------------------------------------------------
 
         public void EditTool(ToolCardViewModel card)
         {
@@ -474,9 +450,6 @@ namespace OhtaTool.Plugin.ViewModels
                 EditJson("Không xoá được nút", root => ModuleJsonEditor.RemoveTool(root, card.Tool.Id));
         }
 
-        // ------------------------------------------------------------------
-        // Cài đặt tab
-        // ------------------------------------------------------------------
 
         private void OpenSettings()
         {
@@ -497,9 +470,6 @@ namespace OhtaTool.Plugin.ViewModels
             });
         }
 
-        // ------------------------------------------------------------------
-        // Tiện ích
-        // ------------------------------------------------------------------
 
         private void EditJson(string errorTitle, Func<JsonObject, bool> mutate)
         {
@@ -516,7 +486,6 @@ namespace OhtaTool.Plugin.ViewModels
             }
         }
 
-        /// <summary>Làm mới palette sau khi xử lý xong sự kiện hiện tại (tránh huỷ control đang xử lý click).</summary>
         private void ReloadLater()
         {
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => _reloadAllCallback?.Invoke()));

@@ -1,7 +1,3 @@
-;; ============================================================================
-;; OHTA TOOL - Group 01 (Fname) Auxiliary LISP Commands
-;; Encoding: 100% Pure 7-bit ASCII (Compatible with ZWCAD 2026 & AutoCAD)
-;; ============================================================================
 (vl-load-com)
 
 (defun ohta-fn--chon-2fname ( / )

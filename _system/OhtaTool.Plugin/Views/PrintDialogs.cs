@@ -6,12 +6,10 @@ using OhtaTool.Plugin.Core;
 
 namespace OhtaTool.Plugin.Views
 {
-    /// <summary>Hộp thoại của tab PRINT dựng bằng code (giống DialogKit).</summary>
     internal static class PrintDialogs
     {
         public static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x2E, 0x7D, 0x32));
 
-        /// <summary>File PDF đã có: Ghi đè / Lưu thành (1) / Huỷ in. Đóng cửa sổ = Huỷ in.</summary>
         public static OverwriteDecision AskOverwrite(string existingPath, int fileCount)
         {
             var choice = OverwriteDecision.Cancel;

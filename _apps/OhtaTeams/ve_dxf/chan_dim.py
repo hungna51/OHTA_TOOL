@@ -6,13 +6,9 @@
 """
 import math
 
-SAI_SO = 0.05   # mm
+SAI_SO = 0.05
 
 
-# ---------- hình: danh sách phần tử thuần (không phụ thuộc ezdxf) ----------
-#   ("doan", (x1, y1), (x2, y2))         viền / đường bẻ / slit
-#   ("cung", (cx, cy), r, goc_dau, goc_cuoi)   độ, ngược chiều kim đồng hồ
-#   ("diem", (x, y))                      tâm lỗ, ケガキ
 
 def _trong_quet(g, a0, a1):
     """Góc g (độ) nằm trên cung a0 → a1 ngược chiều kim đồng hồ."""
@@ -23,7 +19,7 @@ def _trong_quet(g, a0, a1):
 def khoang(hinh, truc, v):
     """Đường gióng qua toạ độ v (truc "x": đường đứng x = v → trả các khoảng y; "y": đường ngang y = v → khoảng x)
     chạm điểm đặc trưng nào. → [(lo, hi)] (điểm: lo = hi; cạnh trùng đường gióng: cả đoạn)."""
-    i = 0 if truc == "x" else 1   # toạ độ dọc đường gióng là j
+    i = 0 if truc == "x" else 1
     j = 1 - i
     kq = []
     for p in hinh:
@@ -32,20 +28,20 @@ def khoang(hinh, truc, v):
                 kq.append((p[1][j], p[1][j]))
         elif p[0] == "doan":
             a, b = p[1], p[2]
-            if abs(a[i] - v) <= SAI_SO and abs(b[i] - v) <= SAI_SO:          # cạnh trùng đường gióng
+            if abs(a[i] - v) <= SAI_SO and abs(b[i] - v) <= SAI_SO:
                 kq.append((min(a[j], b[j]), max(a[j], b[j])))
             else:
-                for q in (a, b):                                              # đỉnh / mút
+                for q in (a, b):
                     if abs(q[i] - v) <= SAI_SO:
                         kq.append((q[j], q[j]))
         elif p[0] == "cung":
-            (cx, cy), r, a0, a1 = p[1], p[2], p[3], p[4]   # tâm cung không phải đối tượng cắt — dim tới tâm cần dấu tâm (diem)
-            for goc in (0.0, 90.0, 180.0, 270.0):                             # điểm cực của cung
+            (cx, cy), r, a0, a1 = p[1], p[2], p[3], p[4]
+            for goc in (0.0, 90.0, 180.0, 270.0):
                 if _trong_quet(goc, a0, a1):
                     q = (cx + r * math.cos(math.radians(goc)), cy + r * math.sin(math.radians(goc)))
                     if abs(q[i] - v) <= SAI_SO:
                         kq.append((q[j], q[j]))
-            for goc in (a0, a1):                                              # hai mút cung
+            for goc in (a0, a1):
                 q = (cx + r * math.cos(math.radians(goc)), cy + r * math.sin(math.radians(goc)))
                 if abs(q[i] - v) <= SAI_SO:
                     kq.append((q[j], q[j]))
@@ -102,10 +98,9 @@ def hinh_tu_nen(nen):
 
     for e in nen.msp.query('*[layer=="%s" | layer=="%s"]' % (mt.LOP_CAT, mt.LOP_SLIT)):
         them(e)
-    # ケガキ: NenVe nhớ tâm (+ đỉnh tam giác); bản vẽ đọc lại từ tệp thì chữ thập 2 nét → tâm = trung điểm nét, tam giác → đỉnh
     if hasattr(nen, "duong_tam_khach"):
         kq += [("doan", a, b) for a, b in nen.duong_tam_khach]
-    else:   # tệp đọc lại: đường tâm (CENTER, 1-SUNPOU) coi như chạm được
+    else:
         for e in nen.msp.query('LINE[layer=="%s"]' % mt.LOP_DIM):
             if str(e.dxf.get("linetype", "")).upper() == "CENTER":
                 kq.append(("doan", (e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y)))
@@ -118,27 +113,26 @@ def hinh_tu_nen(nen):
             kq.append(("diem", ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)))
             kq.append(("diem", a))
             canh |= {(a, b), (b, a)}
-        for a, b in canh:   # 3 nét khép kín = tam giác → trọng tâm
+        for a, b in canh:
             for c in {q for p, q in canh if p == b and q != a}:
                 if (c, a) in canh:
                     kq.append(("diem", ((a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0)))
     return kq
 
 
-# ---------- tự kiểm ----------
 _T = [("doan", (0, 0), (276, 0)), ("doan", (276, 0), (276, 200)), ("doan", (276, 200), (156, 200)), ("doan", (156, 200), (156, 292)),
       ("doan", (156, 292), (76, 292)), ("doan", (76, 292), (76, 200)), ("doan", (76, 200), (0, 200)), ("doan", (0, 200), (0, 0)),
       ("diem", (99, 267)), ("diem", (99, 25))]
-assert chan(_T, "x", 76, 320) == 292             # mép tai chữ T dim ở trên: chân ở đỉnh tai (76, 292), không phải y = 200
-assert chan(_T, "x", 76, -40) == 200             # dim ở dưới: chân gần nhất là đỉnh (76, 200)
-assert chan(_T, "x", 99, 320) == 267             # tâm lỗ ở tai
-assert chan(_T, "x", 99, -40) == 25              # tâm lỗ dưới
-assert chan(_T, "x", 120, 320) is None           # x = 120 không có đỉnh / tâm nào → không vẽ (không chân lơ lửng)
-assert chan(_T, "x", 76.04, 320) == 292          # lệch 0.04 ≤ 0.05: vẫn chạm
-assert chan(_T, "x", 76.06, 320) is None         # lệch 0.06 > 0.05
-assert chan(_T, "y", 200, 300) == 276            # dim dọc bên phải tới cao 200: đỉnh (276, 200)
-assert chan(_T, "x", 0, 320) == 200              # cạnh trái trùng đường gióng: chân ở đầu cạnh gần dim nhất
-_C = [("cung", (100, 50), 50, -90, 90)]          # nửa cung phải tâm (100, 50)
-assert chan(_C, "x", 150, -40) == 50             # điểm cực phải của cung
-assert chan(_C, "x", 100, -40) == 0              # mút dưới cung
+assert chan(_T, "x", 76, 320) == 292
+assert chan(_T, "x", 76, -40) == 200
+assert chan(_T, "x", 99, 320) == 267
+assert chan(_T, "x", 99, -40) == 25
+assert chan(_T, "x", 120, 320) is None
+assert chan(_T, "x", 76.04, 320) == 292
+assert chan(_T, "x", 76.06, 320) is None
+assert chan(_T, "y", 200, 300) == 276
+assert chan(_T, "x", 0, 320) == 200
+_C = [("cung", (100, 50), 50, -90, 90)]
+assert chan(_C, "x", 150, -40) == 50
+assert chan(_C, "x", 100, -40) == 0
 assert tren_hinh(_T, (156, 246)) and tren_hinh(_C, (135.36, 85.36)) and not tren_hinh(_T, (120, 120))

@@ -17,10 +17,6 @@ using ZwCadPlugin.ViewModels;
 
 namespace ZwCadPlugin
 {
-    /// <summary>
-    /// Quản lý các lệnh điều hướng vào Tab Guro hợp nhất trên bảng OHTA TOOL (Home | Tấm | Error).
-    /// Bỏ hoàn toàn PaletteSet rời của DST trước đây.
-    /// </summary>
     public class PlatePaletteCommands : IExtensionApplication
     {
         public void Initialize()
@@ -94,7 +90,6 @@ namespace ZwCadPlugin
             }
         }
 
-        /// <summary>Báo cáo cuối lệnh GRO -> cập nhật Home + Error + Tấm trên tab Guro (ở lại Home xem báo cáo).</summary>
         [LispFunction("GRO_NET_THONG_TIN")]
         public static object LispThongTin(ResultBuffer rb)
         {

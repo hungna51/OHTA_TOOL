@@ -5,13 +5,10 @@ using System.Linq;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Loại một dòng F-name, theo hai ký tự đầu "X=".</summary>
     public enum LoaiDongFname { Khac, N, M, T, Q, V, Z }
 
-    /// <summary>Một dòng của bảng, chỉ phần cần để kiểm tra trước khi lưu.</summary>
     public sealed class DongBang
     {
-        /// <summary>Bango LÚC QUÉT — dùng để gọi tên tấm trong thông báo (bảng không có STT).</summary>
         public string GocBango { get; set; }
         public string Bango { get; set; }
         public string T { get; set; }
@@ -22,15 +19,6 @@ namespace ZwCadPlugin.Core
         public bool DaSua { get; set; }
     }
 
-    /// <summary>
-    /// Luật đọc / ghi của bảng số liệu (palette DST), viết theo đúng định dạng lệnh GRO
-    /// ghi ra bản vẽ:
-    ///   bango   TEXT layer "0" màu đỏ, chuỗi số nguyên
-    ///   mã khắc MTEXT layer "3-KEGAKI": &lt;mã&gt;-&lt;bango&gt;
-    ///   F-name  layer "2-F-NAME", mỗi dòng một TEXT (GRO) hoặc một MTEXT nối bằng \P (FN cũ):
-    ///           N=&lt;tên&gt;-&lt;bango&gt;  M=  T=  Q=  [V= chỉ khi bẻ]  Z=
-    /// Không phụ thuộc ZWCAD.
-    /// </summary>
     public static class BangSoLieu
     {
         public static LoaiDongFname PhanLoai(string dong)
@@ -50,14 +38,12 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>Phần sau "X=" (đã Trim), hoặc "" nếu không phải dòng F-name.</summary>
         public static string GiaTri(string dong)
         {
             if (PhanLoai(dong) == LoaiDongFname.Khac) return string.Empty;
             return dong.Trim().Substring(2).Trim();
         }
 
-        /// <summary>F-name dạng MTEXT của lệnh FN cũ: các dòng nối bằng mã "\P".</summary>
         public static string[] TachDongMText(string contents)
         {
             return (contents ?? string.Empty).Split(new[] { "\\P" }, StringSplitOptions.None);
@@ -65,11 +51,6 @@ namespace ZwCadPlugin.Core
 
         public static string NoiDongMText(IEnumerable<string> dong) => string.Join("\\P", dong);
 
-        /// <summary>
-        /// Viết lại MỘT dòng F-name. Tham số null = giữ nguyên phần đó. Giữ nguyên tiền tố
-        /// gốc ("T=" / "t=") và mọi dòng không thuộc N/T/Q/M (V=, Z=, dòng lạ).
-        /// N= chỉ thay ĐOẠN SỐ CUỐI — tên bản vẽ có thể chứa số và dấu gạch.
-        /// </summary>
         public static string VietLaiDong(string dong, string bango, string t, string q, string m)
         {
             if (dong == null) return null;
@@ -87,10 +68,6 @@ namespace ZwCadPlugin.Core
             }
         }
 
-        /// <summary>
-        /// Chuẩn hoá độ dày GIỐNG fn--fmt-t của lisp: số nguyên -> "6.0", còn lại một chữ
-        /// số thập phân "4.5". Nhận cả dấu phẩy. Không phải số / không dương -> null.
-        /// </summary>
         public static string ChuanHoaT(string t)
         {
             if (string.IsNullOrWhiteSpace(t)) return null;
@@ -102,10 +79,8 @@ namespace ZwCadPlugin.Core
             return v.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Số lượng: số nguyên dương, không số 0 đứng đầu.</summary>
         public static bool LaSoLuongHopLe(string q) => GroText.LaBangoHopLe(q);
 
-        /// <summary>Các bango xuất hiện từ hai lần trở lên (bỏ qua rỗng và "?").</summary>
         public static HashSet<string> BangoTrung(IEnumerable<string> bangos)
         {
             return new HashSet<string>(
@@ -117,10 +92,6 @@ namespace ZwCadPlugin.Core
                 StringComparer.Ordinal);
         }
 
-        /// <summary>
-        /// Lỗi chặn việc lưu. Chỉ kiểm dòng ĐÃ SỬA về định dạng, nhưng kiểm TRÙNG trên mọi
-        /// tấm: sửa một dòng có thể đụng số của một dòng chưa sửa.
-        /// </summary>
         public static List<string> KiemTraTruocKhiLuu(IList<DongBang> dong)
         {
             var loi = new List<string>();
@@ -148,23 +119,12 @@ namespace ZwCadPlugin.Core
             return loi;
         }
 
-        /// <summary>
-        /// Hai hộp [xmin, ymin, xmax, ymax] có chạm nhau không — phép "giao" của
-        /// ssget "C" mà lisp dùng để lấy text của khung (tính cả chạm mép).
-        /// </summary>
-        /// <summary>Một dòng TEXT F-name để gom cột: điểm chèn, chiều cao, có phải dòng "N=" không.</summary>
         public struct DongChu
         {
             public double X, Y, Cao;
             public bool LaN;
         }
 
-        /// <summary>
-        /// Gom cột F-name bắt đầu từ dòng N= (chỉ số iN), xét TRONG HỆ TRỤC của dòng N= (góc xoay
-        /// xoay, radian): cùng x' (dung sai), đi xuống theo -y', dừng ở dòng N= kế tiếp hoặc một
-        /// khoảng hở lớn. GRO đặt F-name thẳng cột ở 0°, nhưng từ mục 117 cụm có thể bị xoay
-        /// (vd 90°) khi đặt vào trong hình -> so theo X/Y gốc thì không gom được.
-        /// </summary>
         public static List<int> GomCotFname(IList<DongChu> ds, int iN, double xoay)
         {
             var kq = new List<int>();
@@ -177,7 +137,7 @@ namespace ZwCadPlugin.Core
             for (int i = 0; i < ds.Count; i++)
             {
                 double dx = ds[i].X - n.X, dy = ds[i].Y - n.Y;
-                double lx = dx * cs + dy * sn;    // quay (dx, dy) một góc -xoay
+                double lx = dx * cs + dy * sn;
                 double ly = -dx * sn + dy * cs;
                 if (Math.Abs(lx) <= dungSaiX && ly <= 1e-6) cot.Add(new KeyValuePair<int, double>(i, ly));
             }
@@ -195,12 +155,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>
-        /// Cờ mã khắc trong trường flags XData GRO_METADATA (mục 117) -> (cảnh báo, ghi chú thường).
-        ///   MK_CHUA_DAT  : chưa đặt được mã khắc vào hình -> cảnh báo, người dùng move tay
-        ///   MK_DE_KEGAKI : đã đặt nhưng phải bỏ qua ケガキ -> cảnh báo
-        ///   MK_THU_NHO   : đã thu nhỏ 1/2 -> ghi chú thường
-        /// </summary>
         public static void DocCoMaKhac(string co, out List<string> canhBao, out List<string> ghiChu)
         {
             canhBao = new List<string>();
@@ -215,10 +169,9 @@ namespace ZwCadPlugin.Core
                 ghiChu.Add("Mã khắc thu nhỏ " + thuNho.Trim().Substring("MK_THU_NHO:".Length));
             else if (co_("MK_THU_NHO"))
                 ghiChu.Add("Mã khắc thu nhỏ 1/2");
-            // Mục 190: chữ khắc (tấm 文字ケガキ, mục 156/189) đã đổi sang ケガキ nhưng cần kiểm tra
             if (co_("KC_NGOAI_HINH")) canhBao.Add("Chữ khắc nằm một phần ngoài hình — kiểm tra");
             if (co_("KC_CHAM_NET")) canhBao.Add("Chữ khắc chạm nét cắt 0-KAKOU — kiểm tra");
-            if (co_("KC_NGHI_KT")) canhBao.Add("Chữ khắc giống kích thước (C3, R…) — nghi vấn, kiểm tra");   // muc 233
+            if (co_("KC_NGHI_KT")) canhBao.Add("Chữ khắc giống kích thước (C3, R…) — nghi vấn, kiểm tra");
         }
 
         public static bool HopGiao(double[] a, double[] b)
@@ -231,11 +184,6 @@ namespace ZwCadPlugin.Core
             return x >= h[0] && x <= h[2] && y >= h[1] && y <= h[3];
         }
 
-        /// <summary>
-        /// Mục 127: một chữ ghi chú chỉ thuộc MỘT tấm. Trong các hộp tấm chạm chữ, ưu tiên hộp
-        /// chứa tâm chữ, rồi hộp có tâm gần tâm chữ nhất; không hộp nào chứa tâm thì lấy hộp
-        /// gần tâm chữ nhất. Trả -1 nếu không hộp nào chạm chữ.
-        /// </summary>
         public static int ChonTamSoHuu(double[] hopChu, IList<double[]> hopTams)
         {
             if (hopChu == null || hopTams == null) return -1;

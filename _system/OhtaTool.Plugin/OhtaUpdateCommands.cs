@@ -13,13 +13,6 @@ using OhtaTool.Plugin.Services;
 
 namespace OhtaTool.Plugin
 {
-    /// <summary>
-    /// Tự cập nhật OHTA TOOL từ GitHub Releases (ADR 0004).
-    /// - OHTA_Loader.lsp gọi (ohta_net_update_check) mỗi lần mở bản vẽ: còn bản mới chưa cài thì hỏi
-    ///   "Cập nhật ngay / Để sau"; gọi mạng tối đa 1 lần/ngày, các lần nhắc dùng kết quả đã lưu.
-    /// - OHTAUPDATE: kiểm tra ngay. OHTAROLLBACK: quay về bản trước lần cập nhật gần nhất.
-    /// Mạng + ghi file chạy ở luồng nền; hộp thoại hiện trên luồng giao diện lúc CAD rảnh (Idle).
-    /// </summary>
     public sealed class OhtaUpdateCommands
     {
         private const string Caption = "OHTA TOOL — Cập nhật";
@@ -35,10 +28,8 @@ namespace OhtaTool.Plugin
         private static string StatePath => Path.Combine(UpdateState.DefaultDirectory, "state.json");
         private static string BackupDir => Path.Combine(UpdateState.DefaultDirectory, "backup");
 
-        /// <summary>Phiên bản lúc nạp DLL (bản đang chạy trong phiên CAD này).</summary>
         public static string LoadedVersion => _loadedVersion;
 
-        /// <summary>Dòng trạng thái cập nhật cho tab Info (đọc state.json, không gọi mạng).</summary>
         public static string DescribeStatus()
         {
             string root = CadCompat.GetRootDirectory();
@@ -47,7 +38,6 @@ namespace OhtaTool.Plugin
             return _checking == 1 ? "Đang kiểm tra bản mới trên GitHub..." : text;
         }
 
-        /// <summary>Gọi từ OhtaPaletteCommands.Initialize() (luồng giao diện).</summary>
         public static void OnInitialize()
         {
             try
@@ -64,9 +54,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        // ====================================================================
-        // Lệnh
-        // ====================================================================
 
         [LispFunction("OHTA_NET_UPDATE_CHECK")]
         public static object LispCheckOnDocumentOpen(ResultBuffer rb)
@@ -77,7 +64,6 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Không bao giờ làm hỏng việc mở bản vẽ
             }
             return true;
         }
@@ -138,7 +124,6 @@ namespace OhtaTool.Plugin
                             try { rep = UpdateInstaller.Rollback(root, backup); }
                             finally { mutex.ReleaseMutex(); }
                         }
-                        // Quay lại rồi thì bản trên GitHub lại "mới" -> nhắc lại theo quy tắc bình thường
                         PostToUi(() => MessageBox.Show(
                             $"Đã quay về OHTA TOOL v{backupVersion} ({rep.Written} file).\n\nHãy khởi động lại CAD để dùng bản này.",
                             Caption, MessageBoxButton.OK, MessageBoxImage.Information));
@@ -164,9 +149,6 @@ namespace OhtaTool.Plugin
             return true;
         }
 
-        // ====================================================================
-        // Kiểm tra
-        // ====================================================================
 
         private static void CheckOnDocumentOpen()
         {
@@ -177,7 +159,6 @@ namespace OhtaTool.Plugin
             string onDisk = UpdateVersion.ReadInstalled(root);
             if (UpdateVersion.Compare(onDisk, _loadedVersion) != 0)
             {
-                // Cửa sổ CAD khác (hoặc chính phiên này) đã cài bản mới -> chỉ nhắc khởi động lại
                 CadCompat.WriteMessage($"\n[OHTA TOOL] Đã cài bản v{onDisk} — khởi động lại CAD để dùng bản mới.\n");
                 return;
             }
@@ -240,7 +221,6 @@ namespace OhtaTool.Plugin
             });
         }
 
-        /// <summary>Nhắc tối đa 1 lần cho mỗi bản vẽ (kết quả lưu sẵn + kết quả mạng cùng ngày không hỏi 2 lần).</summary>
         private static void PromptForActiveDocument(ReleaseInfo latest)
         {
             CadDocument doc = CadCompat.ActiveDocument;
@@ -285,9 +265,6 @@ namespace OhtaTool.Plugin
                 StartInstall(latest);
         }
 
-        // ====================================================================
-        // Cài đặt
-        // ====================================================================
 
         private static void StartInstall(ReleaseInfo latest)
         {
@@ -325,7 +302,6 @@ namespace OhtaTool.Plugin
                             rep = UpdateInstaller.Install(root, extracted, backup, UpdateInstaller.BaseStoreDirectory(UpdateState.DefaultDirectory));
                             BugLog.Write("UPDATE", "da cai v" + current + " -> ban moi tai " + root);
 
-                            // Chỉ giữ 1 bản sao lưu gần nhất
                             foreach (string f in Directory.GetFiles(BackupDir, "OHTA_TOOL_v*.zip"))
                             {
                                 if (!string.Equals(f, backup, StringComparison.OrdinalIgnoreCase))
@@ -363,11 +339,7 @@ namespace OhtaTool.Plugin
             });
         }
 
-        // ====================================================================
-        // Luồng giao diện
-        // ====================================================================
 
-        /// <summary>Chạy action trên luồng giao diện, đợi lúc CAD rảnh (không chen giữa lệnh / lúc đang nạp bản vẽ).</summary>
         private static void PostToUi(Action action)
         {
             Action onIdle = () =>

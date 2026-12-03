@@ -6,12 +6,6 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>
-    /// BƯỚC 2 "Đọc kỹ &amp; chọn mẫu" (13/11 — tách khỏi bước 1: bước 1 chỉ đọc cả trang + cắt ảnh, chưa chọn mẫu).
-    /// Lượt "đọc phóng to" (12/11): API đọc PDF bằng ảnh thu nhỏ trang — bản vẽ dày đặc (fax A3) thì chi tiết một tấm chỉ còn
-    /// vài trăm điểm ảnh, AI đọc sót lỗ / nhầm số (vd 140 → 1400). Sau lượt đọc cả trang, gửi ẢNH CẮT vùng tấm (250 dpi, nới rộng)
-    /// + dữ liệu đã đọc để AI đọc kỹ và sửa lại số, lỗ, ケガキ, dim khách; đối chiếu ghi chú với dim; bỏ nghi vấn đã rõ.
-    /// </summary>
     public static class PhongPhongTo
     {
         public const int MaxTokens = 16000;
@@ -48,7 +42,6 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
                        ("khong_chac", Mang(s)), ("van_de", Mang(PhongKiemTra.SchemaVanDe())), ("bo_nghi_van", Mang(n)));
         }
 
-        /// <summary>Mục chua_chac còn hiệu lực: bỏ mục của ô người dùng đã sửa (✎ — coi là đã xác nhận). Gửi viec.json để ve.py tô vàng.</summary>
         public static List<object> ChuaChacConLai(TamAi t)
         {
             List<object> ds;
@@ -56,21 +49,17 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
             return ds.OfType<JsonObject>().Where(m => !t.DaSua.Contains(((m.GetString("o") ?? "").Split('.')[0]).Trim())).Cast<object>().ToList();
         }
 
-        /// <summary>Câu "cần xác nhận" của các mục chua_chac còn hiệu lực (hiện ở tab DXF ảnh / hồ sơ).</summary>
         public static List<string> CanXacNhan(TamAi t) =>
             ChuaChacConLai(t).OfType<JsonObject>().Select(m => (m.GetString("noi_dung") ?? "").Trim()).Where(s => s.Length > 0).ToList();
 
-        /// <summary>Câu "ghi chú khác hình" AI báo (đã làm theo ghi chú).</summary>
         public static List<string> MauThuan(TamAi t)
         {
             try { return (JsonLite.Parse(t.MauThuanJson ?? "[]") as List<object> ?? new List<object>()).OfType<string>().Where(s => s.Trim().Length > 0).ToList(); }
             catch (Exception) { return new List<string>(); }
         }
 
-        /// <summary>Tấm còn phải qua bước 2: chưa đọc kỹ và mẫu chưa có / người tự chọn (đơn đọc kiểu cũ đã có mẫu AI chọn → coi như xong).</summary>
         public static bool CanBuoc2(TamAi t) => t.Moi && !t.DaPhongTo && (t.BienDang.Length == 0 || t.DaSua.Contains("bien_dang"));
 
-        /// <summary>Phần chữ: tấm (tên để AI ghi vào van_de.tam), dữ liệu lượt đọc cả trang, nghi vấn đã có (đánh số), thư viện mẫu để chọn.</summary>
         public static string DauVao(TamAi t, IEnumerable<(string Ten, string MoTa)> thuVien, IList<VanDe> nghiVan)
         {
             var sb = new StringBuilder();
@@ -93,7 +82,6 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
             return sb.ToString();
         }
 
-        /// <summary>Body POST /v1/messages: system = lời dặn + quy chuẩn (cache), user = ảnh PNG + chữ.</summary>
         public static string Body(string model, string quyChuan, string pngBase64, string dauVao)
         {
             var body = new JsonObject();
@@ -131,7 +119,7 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
         public static PhanHoi DocPhanHoi(string json)
         {
             var kq = new PhanHoi();
-            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json); // token + lỗi chung
+            PhongDocBanVe.PhanHoi p2 = PhongDocBanVe.DocPhanHoi(json);
             kq.Vao = p2.Vao; kq.GhiCache = p2.GhiCache; kq.DocCache = p2.DocCache; kq.Ra = p2.Ra;
             JsonObject goc;
             try { goc = JsonLite.Parse(json ?? "") as JsonObject; } catch (Exception) { goc = null; }
@@ -141,11 +129,6 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
             return kq;
         }
 
-        /// <summary>
-        /// Áp kết quả phóng to vào tấm: ô người đã sửa giữ nguyên; ô chữ rỗng / mảng rỗng của AI không xoá dữ liệu cũ.
-        /// Trả tên các ô đã đổi.
-        /// </summary>
-        /// <summary>ke_gaki / dinh / slit / duong_tam: schema bước 2 để CHUỖI JSON (mảng số lồng nhau làm grammar structured output quá lớn — lỗi API 25/11); vẫn nhận mảng.</summary>
         internal static List<object> MangHoacChuoi(object v)
         {
             if (v is List<object> l) return l;
@@ -198,7 +181,7 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
                 string j = JsonLite.Serialize(mt);
                 if (j != t.MauThuanJson) { t.MauThuanJson = j; doi.Add("mau_thuan"); }
             }
-            if (nd.Get("chua_chac") is List<object> cc) // [] cũng ghi: lượt đọc mới thấy không còn gì tự suy
+            if (nd.Get("chua_chac") is List<object> cc)
             {
                 string j = JsonLite.Serialize(cc);
                 if (j != t.ChuaChacJson) { t.ChuaChacJson = j; doi.Add("chua_chac"); }
@@ -210,7 +193,6 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
             }
             if (nd.Get("khong_chac") is List<object> kc)
             {
-                // chỉ giữ tên ô (AI hay ghi cả câu / "lo.d"): "lo.vi_tri y…" → lo; câu không ra tên ô thì bỏ — giải thích đã ở van_de
                 var hopLe = new HashSet<string>(PhongDocBanVe.O.Concat(PhongDocBanVe.OTd).Concat(new[] { "lo", "ke_gaki", "dim_khach", "dinh", "slit", "duong_tam", "tiet_dien", "canh" }));
                 t.KhongChac.Clear();
                 foreach (string x in kc.Select(Chu))
@@ -222,7 +204,6 @@ Không bịa: không đọc được thì giữ đầu vào và đưa vào khong
             return doi;
         }
 
-        /// <summary>Số thứ tự (1…) các nghi vấn AI báo đã rõ.</summary>
         public static HashSet<int> NghiVanDaRo(JsonObject nd) =>
             new HashSet<int>((nd.Get("bo_nghi_van") as List<object> ?? new List<object>()).Select(x => (int)(PhongKiemTra.So(Chu(x)) ?? 0)).Where(i => i > 0));
 

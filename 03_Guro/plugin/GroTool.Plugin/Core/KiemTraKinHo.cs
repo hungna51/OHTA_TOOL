@@ -5,7 +5,6 @@ using System.Linq;
 
 namespace ZwCadPlugin.Core
 {
-    /// <summary>Làm phẳng cung tròn / polyline có bulge, sai số dây cung <= 0.005 mm.</summary>
     public static class LamPhangGro
     {
         private const double SaiSoDay = 0.005;
@@ -46,7 +45,6 @@ namespace ZwCadPlugin.Core
         }
     }
 
-    /// <summary>Một nét trên layer 0-KAKOU đã làm phẳng thành dãy điểm.</summary>
     public sealed class NetKiem
     {
         public long Handle;
@@ -86,11 +84,6 @@ namespace ZwCadPlugin.Core
         public List<long> Handles = new List<long>();
     }
 
-    /// <summary>
-    /// Kiểm tra kín hở biên dạng 0-KAKOU, nét 3-KEGAKI / 4-SHT ngoài hình chính và thuộc tính ByLayer
-    /// (0-KAKOU, 3-KEGAKI, 4-SHT, 2-F-NAME) dùng chung cho từng tấm GRO và lệnh KT toàn bản vẽ.
-    /// Thuần C#, không phụ thuộc API CAD.
-    /// </summary>
     public static class KiemTraKinHo
     {
         public const double SaiSoMacDinh = 0.0001;
@@ -118,10 +111,6 @@ namespace ZwCadPlugin.Core
             return (tol > 0 ? tol : SaiSoMacDinh).ToString("0.######", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>
-        /// Kiểm tra thuộc tính ByLayer cho 4 layer: 0-KAKOU, 3-KEGAKI, 4-SHT, 2-F-NAME.
-        /// Đường bẻ (LINE trên 0-KAKOU có Linetype DASHED*) được giữ nguyên Linetype nhưng Color và LineWeight phải ByLayer.
-        /// </summary>
         public static bool LaDungByLayer(string layer, string loaiEntity, bool colorByLayer, string linetype, bool lineWeightByLayer)
         {
             if (string.IsNullOrWhiteSpace(layer) || !LayerKiemByLayer.Contains(layer.Trim()))
@@ -139,7 +128,6 @@ namespace ZwCadPlugin.Core
             return lt.Length == 0 || string.Equals(lt, "ByLayer", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Đường bẻ trên 0-KAKOU có cần bỏ qua khi đặt lại Linetype về ByLayer không.</summary>
         public static bool LaDuongBe(string layer, string loaiEntity, string linetype)
         {
             return string.Equals((layer ?? "").Trim(), "0-KAKOU", StringComparison.OrdinalIgnoreCase) &&
@@ -262,10 +250,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        /// <summary>
-        /// Kiểm tra kín hở tập đối tượng 0-KAKOU được chọn (lệnh KT): KHÔNG kiểm tra đối tượng nằm ngoài hình chính,
-        /// chỉ kiểm tra sai loại, nét = 0, nét hở/chồng đầu mút, tự cắt và các vòng giao/trùng nhau.
-        /// </summary>
         public static List<LoiKinHo> KiemTraToanBanVe(
             IList<NetKiem> netKakou,
             IList<(string Loai, (double MinX, double MinY, double MaxX, double MaxY) Hop)> saiLoaiKakou,
@@ -313,7 +297,6 @@ namespace ZwCadPlugin.Core
             if (hong.Count > 0)
                 Them("TU_CAT", "0-KAKOU — Biên dạng tự cắt nhau", hong.Count + " nét tạo vòng tự cắt.", hong.Select(HopNet));
 
-            // Giao nhau hoặc trùng đè biên giữa các vòng kín (lỗ nằm gọn trong biên ngoài KHÔNG bị báo)
             var giao = new HashSet<NetKiem>();
             for (int i = 0; i < vong.Count; i++)
             {
@@ -377,7 +360,6 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
-        // ── Hình học nội bộ ─────────────────────────────────────────────────────────
 
         private sealed class Vong
         {

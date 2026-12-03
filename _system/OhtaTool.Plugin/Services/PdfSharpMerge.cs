@@ -9,10 +9,6 @@ using PdfSharp.Pdf.IO;
 
 namespace OhtaTool.Plugin.Services
 {
-    /// <summary>
-    /// Nơi duy nhất tham chiếu kiểu PdfSharp. Gọi qua PdfMerger để resolver DLL được đăng ký
-    /// trước khi JIT chạm tới các kiểu này (ADR 0005).
-    /// </summary>
     internal static class PdfSharpMerge
     {
         private static readonly object FontGate = new object();
@@ -65,10 +61,6 @@ namespace OhtaTool.Plugin.Services
             }
         }
 
-        /// <summary>
-        /// Thu nhỏ nhẹ trang PDF gốc xuống dưới để chừa lề trên và vẽ ô 材料寸法チェック
-        /// vào góc trên-trái theo kích thước khung CAD.
-        /// </summary>
         public static void StampCheckBox(
             string inputPdfPath,
             string outputPdfPath,
@@ -101,9 +93,6 @@ namespace OhtaTool.Plugin.Services
                     rawH = form.PointHeight;
                 }
 
-                // XPdfForm.PointWidth/PointHeight luôn trả kích thước chưa xoay (/Rotate 90/270),
-                // trong khi /Fm0 đã tự mang /Matrix xoay sẵn về hướng hiển thị thật -> phải đổi W/H
-                // và bù chiều vẽ trong DrawImage để không bị cắt xén phần hình bị xoay.
                 bool swapped = rotate == 90 || rotate == 270;
                 double pageW = swapped ? rawH : rawW;
                 double pageH = swapped ? rawW : rawH;
@@ -190,15 +179,10 @@ namespace OhtaTool.Plugin.Services
             return null;
         }
 
-        /// <summary>
-        /// PDFsharp chỉ đọc font đơn (.ttf), không đọc trực tiếp TrueType Collection (.ttc).
-        /// Hàm này tách font thứ fontIndex từ .ttc thành một file .ttf độc lập trong bộ nhớ.
-        /// </summary>
         internal static byte[] ExtractTtfIfCollection(byte[] data, int fontIndex)
         {
             if (data == null || data.Length < 16)
                 return data;
-            // Magic "ttcf"
             if (data[0] != (byte)'t' || data[1] != (byte)'t' || data[2] != (byte)'c' || data[3] != (byte)'f')
                 return data;
 

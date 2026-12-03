@@ -18,13 +18,6 @@ using ZwCadPlugin.Core;
 
 namespace ZwCadPlugin.CadServices
 {
-    /// <summary>
-    /// Mục 183 (GĐ 5d-b): phần CAD của đóng khung + vẽ Khung_IN. Lisp gửi mỗi tấm
-    /// (tid t-bb (hop-hinh...) ((hop-dim chac) ...) (ename-khoi...) co-khoi) đúng thứ tự text-reps.
-    /// C# tính hộp cụm bango bằng GeometricExtents (lisp: vla-GetBoundingBox), gọi <see cref="DongKhung.Chay"/>;
-    /// "cs" vẽ LWPOLYLINE kín 4 đỉnh trên layer Khung_IN màu 4 (như gro--ve-khung-rect), một transaction.
-    /// Trả ((bb-final ename-khung-hoac-nil (co-giu-dim...)) ...).
-    /// </summary>
     public static class DongKhungCad
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -36,7 +29,6 @@ namespace ZwCadPlugin.CadServices
             return new Hop(LispCay.So(b[0]) ?? 0, LispCay.So(b[1]) ?? 0, LispCay.So(b[2]) ?? 0, LispCay.So(b[3]) ?? 0);
         }
 
-        /// <summary>gro--ensure-layer "Khung_IN" 4 "Continuous" + mở khoá / bật / bỏ đóng băng như gro--ve-khung-rect.</summary>
         private static void BaoDamLayer(Transaction tr, Database db, string ten)
         {
             var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
@@ -89,7 +81,7 @@ namespace ZwCadPlugin.CadServices
                             Extents3d x = en.GeometricExtents;
                             t.KhoiBb = DongKhung.Gop(t.KhoiBb, new Hop(x.MinPoint.X, x.MinPoint.Y, x.MaxPoint.X, x.MaxPoint.Y));
                         }
-                        catch { /* gro--bbox nil -> bo qua */ }
+                        catch {  }
                     }
                     tams.Add(t);
                 }
@@ -103,7 +95,7 @@ namespace ZwCadPlugin.CadServices
                 using (doc.LockDocument())
                 using (Transaction tr = db.TransactionManager.StartTransaction())
                 {
-                    string layerKhungTam = GroRegistry.LayerKhungTam();   // mục 194
+                    string layerKhungTam = GroRegistry.LayerKhungTam();
                     BaoDamLayer(tr, db, layerKhungTam);
                     var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                     var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);

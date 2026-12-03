@@ -53,7 +53,9 @@ $Dlls = @(
     "05_AI/bin/ZwCAD/AITOOL.dll",     "05_AI/bin/AutoCAD/AITOOL.dll",
     "07_CSV/bin/ZwCAD/CSVTOOL.dll",   "07_CSV/bin/AutoCAD/CSVTOOL.dll",
     "06_Teams/bin/ZwCAD/TEAMSTOOL.dll", "06_Teams/bin/AutoCAD/TEAMSTOOL.dll",
-    "_apps/OhtaTeams/bin/OhtaTeams.exe", "_apps/OhtaTeams/bin/OhtaTeams.exe.config"
+    # ung dung OHTA chinh (Rust, ADR 0011): GUI + CLI-Anything (lamdon cap-csv lam CAP khong can ZWCAD).
+    # ohta-cad-mcp.exe va app CadCraft (bin/cadcraft) chi cho may dev / agent: khong dua vao goi (~140 MB)
+    "_apps/OhtaTeams_Rust/bin/OhtaTeams_Rust.exe", "_apps/OhtaTeams_Rust/bin/cli-anything-ohta-teams.exe"
 )
 foreach ($d in $Dlls) {
     $f = Get-Item (Join-Path $Root $d) -ErrorAction SilentlyContinue

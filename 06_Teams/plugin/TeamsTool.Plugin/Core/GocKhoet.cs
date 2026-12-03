@@ -7,7 +7,6 @@ using OhtaTool.Plugin.Core;
 
 namespace TeamsTool.Core
 {
-    /// <summary>Vát C / bo R một đỉnh. Dinh: số đỉnh viền ngoài ("3"), tên góc khung bao ("trai_duoi"…), toạ độ ("120,40") hoặc đỉnh khoét ("k1.2").</summary>
     public sealed class GocVat
     {
         public string Dinh = "";
@@ -15,7 +14,6 @@ namespace TeamsTool.Core
         public double GiaTri;
     }
 
-    /// <summary>Khoét trong (không phải lỗ tròn / lỗ dài): chu_nhat (rộng × cao, góc xoay, R góc) hoặc da_giac (đỉnh so với điểm đặt); mỗi vị trí một khoét.</summary>
     public sealed class Khoet
     {
         public string Kieu = "chu_nhat";
@@ -24,10 +22,6 @@ namespace TeamsTool.Core
         public List<(double X, double Y)> ViTri = new List<(double, double)>();
     }
 
-    /// <summary>
-    /// Góc vát / bo + khoét trong (12/11) — dữ liệu chung mọi mẫu, như lỗ. Người / AI ghi dạng chữ gọn, chương trình đọc ra cấu trúc
-    /// gửi ve.py (phần chung vẽ). Đỉnh đánh số theo chiều kim đồng hồ quanh viền ngoài, bắt đầu từ đỉnh trái dưới (sơ đồ đỉnh ở phòng 2).
-    /// </summary>
     public static class PhongGocKhoet
     {
         public static readonly string[] TenGoc = { "trai_duoi", "phai_duoi", "phai_tren", "trai_tren" };
@@ -40,7 +34,6 @@ namespace TeamsTool.Core
         private static readonly Regex MucGoc = new Regex(@"^\s*(?<d>.+?)\s+(?<k>[CcRr])\s*(?<v>\d+(?:[.,]\d+)?)\s*$");
         private static readonly Regex DinhSo = new Regex(@"^\d+$"), DinhKhoet = new Regex(@"^[kK]\d+\.\d+$");
 
-        /// <summary>"1 C10; trai_tren R5; 120,40 C5; k1.2 R3" → danh sách; sai cú pháp → null + loi. Rỗng → rỗng.</summary>
         public static List<GocVat> DocGoc(string s, out string loi)
         {
             loi = null;
@@ -64,7 +57,6 @@ namespace TeamsTool.Core
             return ds;
         }
 
-        /// <summary>"□40x60 R5 G30 @ 100,50; 300,50 | [0,0 40,0 40,20] @ 10,10" → danh sách; sai → null + loi.</summary>
         public static List<Khoet> DocKhoet(string s, out string loi)
         {
             loi = null;
@@ -117,7 +109,6 @@ namespace TeamsTool.Core
             return ds;
         }
 
-        /// <summary>Cấu trúc gửi ve.py: [{dinh, kieu C / R, gia_tri}].</summary>
         public static List<object> GocJson(IEnumerable<GocVat> ds) => ds.Select(g =>
         {
             var o = new JsonObject();
@@ -125,7 +116,6 @@ namespace TeamsTool.Core
             return (object)o;
         }).ToList();
 
-        /// <summary>Cấu trúc gửi ve.py: [{kieu, rong, cao, goc_xoay, r, dinh: [[x, y]], vi_tri: [[x, y]]}].</summary>
         public static List<object> KhoetJson(IEnumerable<Khoet> ds) => ds.Select(k =>
         {
             var o = new JsonObject();
@@ -137,7 +127,6 @@ namespace TeamsTool.Core
             return (object)o;
         }).ToList();
 
-        /// <summary>ケガキ JSON [{x, y[, canh, goc]}] → chữ gọn "120,27.5; 180,27.5,30,90" (ô sửa ở phòng 2; 4 số = tam giác cạnh, hướng mũi).</summary>
         public static string KeGakiChu(string json)
         {
             List<object> l;
@@ -146,7 +135,6 @@ namespace TeamsTool.Core
                 + string.Concat(new[] { "canh", "goc", "cao" }.TakeWhile(k => o.Get(k) != null).Select(k => "," + Chu(o.Get(k))))));
         }
 
-        /// <summary>Chữ gọn ケガキ → JSON [{x, y}]; sai → null + loi.</summary>
         public static string KeGakiJson(string chu, out string loi)
         {
             loi = null;
@@ -163,13 +151,9 @@ namespace TeamsTool.Core
             return JsonLite.Serialize(ds);
         }
 
-        /// <summary>
-        /// Dữ liệu cũ (mẫu phang có c1…c4 / r1…r4 trong thông số mẫu, 12/11) → ô Góc dạng chung: c1 → trai_duoi, c2 → phai_duoi,
-        /// c3 → phai_tren, c4 → trai_tren. Trả true nếu có đổi.
-        /// </summary>
         public static bool DoiGocCu(TamAi t)
         {
-            if (t.BienDang != "phang" && t.BienDang != "4canh") return false; // chỉ mẫu phang (nay 4canh) từng có c / r góc — r1, r2 của mẫu khác là thông số riêng (vd bán kính cung)
+            if (t.BienDang != "phang" && t.BienDang != "4canh") return false;
             var ts = PhongTrienKhai.ThamSo(t.ThamSo);
             var cu = ts.Where(kv => Regex.IsMatch(kv.Key, "^[cr][1-4]$") && kv.Value > 0).ToList();
             if (cu.Count == 0) return false;

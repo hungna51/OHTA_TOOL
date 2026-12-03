@@ -14,10 +14,6 @@ using OhtaTool.Plugin.Views;
 
 namespace OhtaTool.Plugin
 {
-    /// <summary>
-    /// Quản lý bảng Tool Palettes "OHTA TOOL" với dải Tab sườn dọc nguyên bản của CAD (1 Thư mục con = 1 Tab).
-    /// Hoạt động đồng nhất trên cả ZWCAD 2026 (net48) và AutoCAD (net10.0-windows).
-    /// </summary>
     public sealed class OhtaPaletteCommands : IExtensionApplication
     {
         private sealed class HostedModuleTab
@@ -38,7 +34,7 @@ namespace OhtaTool.Plugin
             {
                 BugCommands.WireGuard();
                 OhtaUpdateCommands.OnInitialize();
-                // Sau OnInitialize: trước đó LoadedVersion chưa đọc -> nhật ký ghi "OHTA v0"
+                HookAutoLoadLisp();
                 try { BugLog.Write("PHIEN", "===== Nap OHTATOOL.dll =====" + Environment.NewLine + Services.BugContext.Describe().info.TrimEnd()); }
                 catch (Exception ex) { BugLog.Write("PHIEN", ex); }
                 CadCompat.WriteMessage(
@@ -46,7 +42,6 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Không để throw exception trong Initialize()
             }
         }
 
@@ -72,9 +67,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        // ====================================================================
-        // Commands & LispFunctions (hỗ trợ cả gõ trực tiếp lẫn gọi từ OHTA_Loader.lsp)
-        // ====================================================================
 
         [CommandMethod("OHTA")]
         [CommandMethod("OHTA_OPEN")]
@@ -93,10 +85,6 @@ namespace OhtaTool.Plugin
             return ShowOrBuildPalette(forceRebuild: false) ? (object)true : null;
         }
 
-        /// <summary>
-        /// Lệnh tắt FN: mở palette và chuyển thẳng sang tab Fname.
-        /// Thay lệnh FN cũ của lisp GURO (lệnh .NET được CAD ưu tiên hơn c:FN của lisp).
-        /// </summary>
         [CommandMethod("FN")]
         public static void CmdOpenFnameTab()
         {
@@ -106,7 +94,6 @@ namespace OhtaTool.Plugin
             });
         }
 
-        /// <summary>OI v2.0: mở bảng OHTA và chuyển sang tab PRINT (thay lisp OI cũ).</summary>
         [CommandMethod("OI")]
         public static void CmdOpenPrintTab()
         {
@@ -116,22 +103,16 @@ namespace OhtaTool.Plugin
             });
         }
 
-        /// <summary>CSV: mở bảng OHTA, chuyển sang tab CSV và hiện dialog thiết lập quét.</summary>
         [CommandMethod("CSV")]
         public static void CmdOpenCsvTab()
         {
             BugGuard.Run("CSV", () =>
             {
-                // CSVTHIETLAP nằm trong CSVTOOL.dll (không tham chiếu trực tiếp): hiện dialog thiết lập quét
                 if (ActivateModuleTab("csv"))
                     CadCompat.ActiveDocument?.SendStringToExecute("CSVTHIETLAP\n", true, false, false);
             });
         }
 
-        /// <summary>
-        /// (ohta_net_tab "guro"): mở palette và chuyển sang tab có module.Id đó; T nếu được,
-        /// nil nếu không. Lisp của mục con dùng để mở tab của mình (lệnh GRO — mục 193 GURO).
-        /// </summary>
         [LispFunction("OHTA_NET_TAB")]
         public static object LispActivateModuleTab(ResultBuffer rb)
         {
@@ -145,7 +126,6 @@ namespace OhtaTool.Plugin
             return !string.IsNullOrWhiteSpace(id) && ActivateModuleTab(id.Trim()) ? (object)true : null;
         }
 
-        /// <summary>Tiêu đề tab đang hiện trên bảng OHTA (cho báo lỗi); null nếu bảng chưa mở / đang ẩn.</summary>
         public static string CurrentTabTitle()
         {
             try
@@ -161,7 +141,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        /// <summary>Mở palette (giữ nguyên tab đã nạp) rồi kích hoạt tab có module.Id tương ứng.</summary>
         public static bool ActivateModuleTab(string moduleId)
         {
             if (!ShowOrBuildPalette(forceRebuild: false))
@@ -254,9 +233,6 @@ namespace OhtaTool.Plugin
             return true;
         }
 
-        // ====================================================================
-        // PaletteSet Lifecycle & Dynamic Vertical Tabs
-        // ====================================================================
 
         private static string PaletteTitle => "OHTA TOOL v" + OhtaUpdateCommands.LoadedVersion;
 
@@ -298,7 +274,6 @@ namespace OhtaTool.Plugin
                 }
 
                 _paletteSet.Visible = true;
-                // CAD khôi phục tên cũ đã lưu trong profile theo PaletteGuid khi hiện lần đầu -> gán lại sau khi hiện
                 if (_paletteSet.Name != PaletteTitle)
                     _paletteSet.Name = PaletteTitle;
                 UnrollIfAutoHidden();
@@ -326,7 +301,6 @@ namespace OhtaTool.Plugin
             if (_paletteSet == null)
                 return;
 
-            // Xóa toàn bộ các Tab hiện tại từ cuối về đầu
             while (_paletteSet.Count > 0)
             {
                 _paletteSet.Remove(_paletteSet.Count - 1);
@@ -354,7 +328,6 @@ namespace OhtaTool.Plugin
 
             foreach (ModuleManifest module in modules)
             {
-                // Làm mới xong quay lại đúng tab đang dùng (sau khi thêm/sửa lệnh từ tab đó)
                 string moduleId = module.Id;
                 FrameworkElement view = ModuleViewRegistry.CreateView(
                     module,
@@ -364,7 +337,6 @@ namespace OhtaTool.Plugin
                             ActivateModuleTab(moduleId);
                     });
 
-                // Bắt buộc dùng ElementHost Dock=Fill (tránh lỗi cắt chiều cao ScrollViewer của AddVisual trên ZWCAD)
                 var host = new ElementHost
                 {
                     Dock = DockStyle.Fill,
@@ -390,7 +362,6 @@ namespace OhtaTool.Plugin
             }
         }
 
-        /// <summary>Tab Info dựng sẵn, luôn nằm cuối (không phải thư mục mục con, không xoá / tắt được).</summary>
         private static void AddInfoTab(List<ModuleManifest> modules, string rootDir)
         {
             try
@@ -430,12 +401,58 @@ namespace OhtaTool.Plugin
             }
         }
 
-        private static void LoadStartupLispFiles(ModuleManifest module)
+        private static readonly HashSet<CadDocument> _autoLispDocs = new HashSet<CadDocument>();
+        private static bool _autoLispHooked;
+
+        private static void HookAutoLoadLisp()
+        {
+            if (_autoLispHooked || CadApp.DocumentManager == null)
+                return;
+            _autoLispHooked = true;
+            try
+            {
+                CadApp.DocumentManager.DocumentCreated += (s, e) => AutoLoadLisp(e.Document);
+                CadApp.DocumentManager.DocumentToBeDestroyed += (s, e) => _autoLispDocs.Remove(e.Document);
+
+                EventHandler idle = null;
+                idle = (s, e) =>
+                {
+                    CadApp.Idle -= idle;
+                    foreach (CadDocument d in CadApp.DocumentManager)
+                        AutoLoadLisp(d);
+                };
+                CadApp.Idle += idle;
+            }
+            catch (System.Exception ex)
+            {
+                BugLog.Write("OHTA/AutoLoadLisp", ex);
+            }
+        }
+
+        private static void AutoLoadLisp(CadDocument doc)
+        {
+            if (doc == null || !_autoLispDocs.Add(doc))
+                return;
+            try
+            {
+                string rootDir = CadCompat.GetRootDirectory();
+                if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
+                    return;
+                foreach (ModuleManifest module in ModuleDiscovery.DiscoverModules(rootDir))
+                    LoadStartupLispFiles(module, doc);
+            }
+            catch (System.Exception ex)
+            {
+                BugLog.Write("OHTA/AutoLoadLisp", ex);
+            }
+        }
+
+        private static void LoadStartupLispFiles(ModuleManifest module, CadDocument doc = null)
         {
             if (module?.StartupLisp == null || module.StartupLisp.Count == 0)
                 return;
 
-            CadDocument doc = CadCompat.ActiveDocument;
+            doc = doc ?? CadCompat.ActiveDocument;
             if (doc == null)
                 return;
 
@@ -481,13 +498,9 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Phiên bản CAD không hỗ trợ RolledUp thì bỏ qua an toàn
             }
         }
 
-        // ====================================================================
-        // Hỗ trợ con lăn chuột mượt mà trên mọi Tab của PaletteSet
-        // ====================================================================
 
         private const int WM_MOUSEWHEEL = 0x020A;
 
@@ -558,7 +571,6 @@ namespace OhtaTool.Plugin
             }
             catch
             {
-                // Tuyệt đối không để ngoại lệ làm ảnh hưởng vòng lặp thông điệp của CAD
             }
         }
     }

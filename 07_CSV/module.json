@@ -1,12 +1,10 @@
 {
   "id": "csv",
   "enabled": true,
-  "adminOnly": true,
   "order": 70,
   "tabTitle": "CSV",
   "title": "CSV",
-  "version": "6.0.0",
-  "stage": "beta",
+  "version": "6.1.0",
   "description": "lisp xuất csv và thông tin tấm",
   "accentColor": "#1E7F4F",
   "tools": []

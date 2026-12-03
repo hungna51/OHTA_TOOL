@@ -1,0 +1,769 @@
+<Window x:Class="AiTool.Views.PhotoToDxfWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Photo to DXF — OHTA AI"
+        Width="860" Height="620" MinWidth="540" MinHeight="430"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResize"
+        ShowInTaskbar="True"
+        Topmost="{Binding GhimTrenCung}"
+        Background="#F5F7FA"
+        FontFamily="Segoe UI, Meiryo UI, Yu Gothic UI"
+        FontSize="12"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        AllowDrop="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="KoboyoIcons.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="HienKhi"/>
+
+            <Style x:Key="Nut" TargetType="Button">
+                <Setter Property="Foreground" Value="#334E68"/>
+                <Setter Property="Background" Value="#FFFFFF"/>
+                <Setter Property="BorderBrush" Value="#CBD2D9"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="9,5"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="NutChinh" TargetType="Button" BasedOn="{StaticResource Nut}">
+                <Setter Property="Foreground" Value="#FFFFFF"/>
+                <Setter Property="Background" Value="#5B3FD1"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+
+            <Style x:Key="NutTinhChinh" TargetType="Button" BasedOn="{StaticResource Nut}">
+                <Setter Property="Foreground" Value="#4C33B8"/>
+                <Setter Property="Background" Value="#F5F3FF"/>
+                <Setter Property="BorderBrush" Value="#C4B5FD"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+
+            <Style x:Key="NutHeader" TargetType="Button">
+                <Setter Property="Foreground" Value="#FFFFFF"/>
+                <Setter Property="Background" Value="#24FFFFFF"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="8,4"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#3DFFFFFF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="The" TargetType="Border">
+                <Setter Property="Background" Value="#FFFFFF"/>
+                <Setter Property="BorderBrush" Value="#DCE3EA"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="6"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#4C33B8" Padding="12,8">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Button Style="{StaticResource NutHeader}" Command="{Binding ToggleCotTraiCmd}" Margin="0,0,6,0"
+                            ToolTip="Thu gọn / mở cột Hàng chờ và Lịch sử">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconSidebar}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Cột trái" FontSize="11.5" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Background="#24FFFFFF" CornerRadius="4" Padding="8,4" Margin="0,0,6,0">
+                        <CheckBox IsChecked="{Binding GhimTrenCung}" Foreground="#FFFFFF" VerticalAlignment="Center" Cursor="Hand"
+                                  ToolTip="Giữ cửa sổ luôn nổi trên màn hình CAD (như cửa sổ KT)">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconPin}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stretch="Uniform" Width="13" Height="13" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Ghim" FontSize="11.5" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+
+                    <Button Command="{Binding ThuNhanhCmd}" Width="28" Height="28" Cursor="Hand"
+                            ToolTip="Mở cửa sổ Thử nhanh của OhtaTeams: Thư viện mẫu, Thêm vào thư viện, Cài đặt AI">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="#FFFFFF" CornerRadius="4">
+                                    <Path Data="{StaticResource IconSettings}" Stroke="#5B3FD1" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="15" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#EDE9FE"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#FFFFFF" CornerRadius="5" Width="28" Height="28" Margin="0,0,10,0">
+                        <TextBlock Text="P2D" Foreground="#5B3FD1" FontWeight="Bold" FontSize="10.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Photo to DXF" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold"/>
+                            <Border Background="#30FFFFFF" CornerRadius="3" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="v0.4 beta" Foreground="#EDE9FE" FontSize="10.5"/>
+                            </Border>
+                            <Border Background="#FEF3C7" CornerRadius="9" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding CoHangCho, Converter={StaticResource HienKhi}}">
+                                <TextBlock Text="{Binding NhanHangChoHeader}" Foreground="#92400E" FontSize="10.5" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="Hàng chờ AI đọc · Code .py riêng từng tấm · AI kiểm &amp; tinh chỉnh · Chèn DXF"
+                                   Foreground="#DDD6FE" FontSize="10.5" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding ChieuRongCotTrai}"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#DCE3EA" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" MaxHeight="240"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" BorderBrush="#E4E7EB" BorderThickness="0,0,0,1">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Background="#F8F7FF" Padding="10,7">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Command="{Binding XoaTatCaChoCmd}"
+                                            Visibility="{Binding CoMucDangCho, Converter={StaticResource HienKhi}}"
+                                            Background="Transparent" BorderThickness="0" Foreground="#B42318"
+                                            FontSize="11" Cursor="Hand" Content="Xoá mục chờ"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="HÀNG CHỜ" FontWeight="Bold" FontSize="11" Foreground="#4C33B8" VerticalAlignment="Center"/>
+                                        <Border Background="#EDE9FE" CornerRadius="8" Padding="6,0" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding SoHangCho}" Foreground="#5B3FD1" FontSize="10.5" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <ListBox ItemsSource="{Binding HangCho}" SelectedItem="{Binding HangChoChon}"
+                                     BorderThickness="0" MaxHeight="195" Padding="6,4"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="0,0,0,4"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#FFFFFF" BorderBrush="#E4E7EB" BorderThickness="1" CornerRadius="5" Padding="6,5">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="40" Height="32" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="3" Margin="0,0,7,0">
+                                                    <Image Source="{Binding AnhNho}" Stretch="Uniform"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Nhan}" FontWeight="SemiBold" FontSize="11.5" Foreground="#1F2933" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding MoTaNgan}" FontSize="10.5" Foreground="#5B3FD1" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0"
+                                                                 Foreground="#5B3FD1" Background="#EDE9FE" BorderThickness="0"
+                                                                 Visibility="{Binding DangChay, Converter={StaticResource HienKhi}}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2" VerticalAlignment="Top" Margin="4,0,0,0" Padding="4"
+                                                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                        Command="{Binding DataContext.XoaMucChoCmd, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Huỷ lượt đang chạy hoặc xoá khỏi hàng chờ">
+                                                    <Grid>
+                                                        <Path Data="{StaticResource IconStop}" Stroke="#B42318" StrokeThickness="1.8"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                              Stretch="Uniform" Width="11" Height="11"
+                                                              Visibility="{Binding DangChay, Converter={StaticResource HienKhi}}"/>
+                                                        <Path Data="{StaticResource IconClose}" Stroke="#B42318" StrokeThickness="1.8"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                              Stretch="Uniform" Width="11" Height="11"
+                                                              Visibility="{Binding DangCho, Converter={StaticResource HienKhi}}"/>
+                                                    </Grid>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <DockPanel Grid.Row="1">
+                        <Border DockPanel.Dock="Top" Background="#F8FAFC" BorderBrush="#EEF2F6" BorderThickness="0,0,0,1" Padding="10,7">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="Mới nhất trên" Foreground="#7B8794" FontSize="10.5" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="CÁC LẦN THỬ" FontWeight="Bold" FontSize="11" Foreground="#52606D" VerticalAlignment="Center"/>
+                                    <Border Background="#E4E7EB" CornerRadius="8" Padding="6,0" Margin="6,0,0,0">
+                                        <TextBlock Text="{Binding DanhSach.Count}" Foreground="#52606D" FontSize="10.5" FontWeight="SemiBold"/>
+                                    </Border>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <ListBox ItemsSource="{Binding DanhSach}" SelectedItem="{Binding DongChon}"
+                                 BorderThickness="0" Padding="6,6"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,0,0,5"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#FFFFFF" BorderBrush="#E4E7EB" BorderThickness="1" CornerRadius="5" Padding="6,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Width="46" Height="36" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="3" Margin="0,0,8,0">
+                                                <Image Source="{Binding AnhNho}" Stretch="Uniform"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Background="{Binding NenTrangThai}" CornerRadius="3" Padding="5,1"
+                                                            Visibility="{Binding CoTrangThai, Converter={StaticResource HienKhi}}">
+                                                        <TextBlock Text="{Binding NhanTrangThai}" Foreground="{Binding ChuTrangThai}" FontSize="10" FontWeight="SemiBold"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Gio}" FontWeight="SemiBold" FontSize="11" Foreground="#334E68" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding MoTa}" Foreground="#1F2933" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" Background="#F5F7FA">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#DCE3EA" BorderThickness="0,0,0,1" Padding="10,7">
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button Style="{StaticResource NutChinh}" Command="{Binding DanCmd}" Margin="0,0,6,0"
+                                ToolTip="Dán ảnh chụp màn hình (Win+Shift+S) — đang chạy AI vẫn dán xếp hàng chờ ngay">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconPaste}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Dán ảnh (Ctrl+V)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Nut}" Command="{Binding ChonTepCmd}" Margin="0,0,10,0"
+                                ToolTip="Chọn một hoặc nhiều tệp ảnh / PDF / DXF để xếp vào hàng chờ">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconFolder}" Stroke="#334E68" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Chọn tệp" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <CheckBox Content="Hỏi ghi chú trước khi xếp" IsChecked="{Binding BatGhiChu}"
+                                  Foreground="#486581" VerticalAlignment="Center" Margin="0,0,12,0" Cursor="Hand"
+                                  ToolTip="Bật để nhập ghi chú bổ sung trước khi xếp vào hàng chờ"/>
+                        <CheckBox Content="Tự kiểm lại sau khi vẽ" IsChecked="{Binding TuKiemSauVe}"
+                                  Foreground="#486581" VerticalAlignment="Center" Cursor="Hand"
+                                  ToolTip="Khi bật, mỗi tấm sau khi vẽ sẽ chạy thêm 1 lượt AI đối chiếu Ảnh gốc vs Hình vừa vẽ"/>
+                    </WrapPanel>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource The}" BorderBrush="#5B3FD1" BorderThickness="1.5" Margin="10,10,10,0" Padding="10"
+                        Visibility="{Binding DangNhap, Converter={StaticResource HienKhi}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Width="88" Height="72" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="4" Background="#F8FAFC" Margin="0,0,10,0">
+                            <Image Source="{Binding AnhCho}" Stretch="Uniform"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding TenTepCho}" FontFamily="Consolas" FontSize="11" Foreground="#616E7C"/>
+                                <TextBlock Text="THÔNG TIN BỔ SUNG TRƯỚC KHI XẾP HÀNG CHỜ" FontWeight="Bold" FontSize="11" Foreground="#4C33B8"/>
+                            </DockPanel>
+                            <TextBox x:Name="OGhiChu" Text="{Binding GhiChuNhap, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" MaxHeight="110" VerticalScrollBarVisibility="Auto">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding GuiCmd}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                <Button Style="{StaticResource NutChinh}" Content="Thêm vào hàng chờ (Ctrl+Enter)" Command="{Binding GuiCmd}" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource Nut}" Content="Huỷ" Command="{Binding HuyNhapCmd}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <ScrollViewer x:Name="KhungCuonChinh" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <Border Style="{StaticResource The}" Padding="12"
+                                Visibility="{Binding DangXemHangCho, Converter={StaticResource HienKhi}}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Style="{StaticResource Nut}" Command="{Binding LenHangChoCmd}" Padding="7,4" Margin="0,0,4,0"
+                                                IsEnabled="{Binding CoTheLenHangCho}" ToolTip="Đưa lên trước">
+                                            <Path Data="{StaticResource IconArrowUp}" Stroke="#334E68" StrokeThickness="1.8"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="13" Height="13"/>
+                                        </Button>
+                                        <Button Style="{StaticResource Nut}" Command="{Binding XuongHangChoCmd}" Padding="7,4" Margin="0,0,6,0"
+                                                IsEnabled="{Binding CoTheXuongHangCho}" ToolTip="Đưa xuống sau">
+                                            <Path Data="{StaticResource IconArrowDown}" Stroke="#334E68" StrokeThickness="1.8"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="13" Height="13"/>
+                                        </Button>
+                                        <Button Style="{StaticResource Nut}" Command="{Binding HuyMucDangXemCmd}" BorderBrush="#FECACA" Background="#FEF2F2" Foreground="#B42318">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconTrash}" Stroke="#B42318" StrokeThickness="1.8"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Huỷ / Xoá" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="#EDE9FE" CornerRadius="9" Padding="8,2" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding TieuDeHangChoChon}" Foreground="#5B3FD1" FontWeight="Bold" FontSize="10.5"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding HangChoChon.Nhan}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding HangChoChon.MoTaNgan}" Foreground="#616E7C" FontSize="11.5" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <ProgressBar IsIndeterminate="True" Height="5" Margin="0,0,0,10" Foreground="#5B3FD1" Background="#EDE9FE" BorderThickness="0"
+                                             Visibility="{Binding HangChoChon.DangChay, Converter={StaticResource HienKhi}}"/>
+
+                                <Border Background="#F8FAFC" BorderBrush="#E4E7EB" BorderThickness="1" CornerRadius="5" Padding="8" Height="210" Margin="0,0,0,10">
+                                    <Image Source="{Binding AnhHangChoChon}" Stretch="Uniform"/>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                    <Path Data="{StaticResource IconNote}" Stroke="#334E68" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Thông tin bổ sung cho mục này (tự lưu ngay khi gõ trước khi tới lượt chạy)"
+                                               FontWeight="SemiBold" Foreground="#334E68" FontSize="11.5"/>
+                                </StackPanel>
+                                <TextBox Text="{Binding HangChoChon.GhiChu, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding HangChoChon.DangChay}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="66" VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Visibility="{Binding DangXemKetQua, Converter={StaticResource HienKhi}}">
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="#DCFCE7" CornerRadius="9" Padding="8,2" Margin="6,0,0,0"
+                                            Visibility="{Binding LaDaChenChon, Converter={StaticResource HienKhi}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconCheck}" Stroke="#166534" StrokeThickness="2"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                  Stretch="Uniform" Width="11" Height="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Đã chèn vào bản vẽ" Foreground="#166534" FontSize="11" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="#EEF2FF" CornerRadius="9" Padding="8,2" Margin="6,0,0,0" MaxWidth="230"
+                                            Visibility="{Binding CoGhiChu, Converter={StaticResource HienKhi}}" ToolTip="{Binding GhiChuChon}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconNote}" Stroke="#3730A3" StrokeThickness="1.8"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                  Stretch="Uniform" Width="11" Height="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding GhiChuChon}" Foreground="#3730A3" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TieuDeChon}" FontWeight="Bold" FontSize="13.5" Foreground="#102A43"/>
+                                    <TextBlock Text="{Binding GioChon}" Foreground="#627D98" FontSize="11.5" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource The}" Cursor="Hand" MouseLeftButtonUp="MoAnhGoc" ToolTip="Bấm mở to ảnh gốc">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Top" Background="#F8FAFC" BorderBrush="#EEF2F6" BorderThickness="0,0,0,1" Padding="8,4">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Opacity="0.75">
+                                                    <Path Data="{StaticResource IconZoom}" Stroke="#52606D" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stretch="Uniform" Width="11" Height="11" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Phóng to" FontSize="10.5" Foreground="#52606D"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Ảnh gốc (Gửi vào)" FontWeight="SemiBold" FontSize="11" Foreground="#52606D"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <Image Source="{Binding AnhGoc}" Stretch="Uniform" Height="220" Margin="6"/>
+                                    </DockPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource The}" Cursor="Hand" MouseLeftButtonUp="MoAnhVe" ToolTip="Bấm mở to hình phần mềm vẽ">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Top" Background="#F8FAFC" BorderBrush="#EEF2F6" BorderThickness="0,0,0,1" Padding="8,4">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Opacity="0.75">
+                                                    <Path Data="{StaticResource IconZoom}" Stroke="#52606D" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stretch="Uniform" Width="11" Height="11" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Phóng to" FontSize="10.5" Foreground="#52606D"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Hình phần mềm vẽ (DXF)" FontWeight="SemiBold" FontSize="11" Foreground="#52606D"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <Image Source="{Binding AnhVe}" Stretch="Uniform" Height="220" Margin="6"/>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Background="#F5F3FF" BorderBrush="#C4B5FD" BorderThickness="1" CornerRadius="5" Padding="9,6" Margin="0,0,0,8"
+                                    Visibility="{Binding CoNhatKyTinhChinh, Converter={StaticResource HienKhi}}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Nut}" Command="{Binding HoanTacCmd}"
+                                            Visibility="{Binding CoHoanTac, Converter={StaticResource HienKhi}}"
+                                            BorderBrush="#C4B5FD" Padding="8,3" Margin="8,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconUndo}" Stroke="#4C33B8" StrokeThickness="1.8"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                  Stretch="Uniform" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Hoàn tác" Foreground="#4C33B8" FontSize="11" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconAiCheck}" Stroke="#4C33B8" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Stretch="Uniform" Width="14" Height="14" Margin="0,1,7,0" VerticalAlignment="Top"/>
+                                        <TextBlock Text="{Binding NhatKyTinhChinhChon}" Foreground="#4C33B8" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" CornerRadius="5" Padding="9,6" Margin="0,0,0,8"
+                                    Visibility="{Binding CoLoi, Converter={StaticResource HienKhi}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconWarn}" Stroke="#991B1B" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="14" Height="14" Margin="0,1,6,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{Binding LoiChon}" Foreground="#991B1B" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1" CornerRadius="5" Padding="9,6" Margin="0,0,0,8"
+                                    Visibility="{Binding CoCanhBao, Converter={StaticResource HienKhi}}">
+                                <TextBlock Text="{Binding CanhBaoChon}" Foreground="#9A3412" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Border Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1" CornerRadius="5" Padding="9,6" Margin="0,0,0,8"
+                                    Visibility="{Binding CoMauThuan, Converter={StaticResource HienKhi}}">
+                                <TextBlock Text="{Binding MauThuanChon}" Foreground="#9A3412" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Border Background="#FEF7C3" BorderBrush="#EAAA08" BorderThickness="1" CornerRadius="5" Padding="9,6" Margin="0,0,0,8"
+                                    Visibility="{Binding CoXacNhan, Converter={StaticResource HienKhi}}">
+                                <TextBlock Text="{Binding XacNhanChon}" Foreground="#713B12" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Border Style="{StaticResource The}" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <Button Command="{Binding ToggleCodePyCmd}" Background="Transparent" BorderThickness="0"
+                                            HorizontalContentAlignment="Stretch" Padding="10,7" Cursor="Hand">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Background="#F1F5F9" CornerRadius="4" Padding="6,2">
+                                                <TextBlock Text="Độc lập với mẫu thư viện" Foreground="#475569" FontSize="10.5"/>
+                                            </Border>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Grid Margin="0,0,6,0">
+                                                    <Path Data="{StaticResource IconChevronDown}" Stroke="#52606D" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stretch="Uniform" Width="12" Height="12"
+                                                          Visibility="{Binding DangMoCodePy, Converter={StaticResource HienKhi}}"/>
+                                                    <Path Data="{StaticResource IconChevronRight}" Stroke="#52606D" StrokeThickness="1.8"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stretch="Uniform" Width="12" Height="12"
+                                                          Visibility="{Binding KhongMoCodePy, Converter={StaticResource HienKhi}}"/>
+                                                </Grid>
+                                                <Path Data="{StaticResource IconCode}" Stroke="#5B3FD1" StrokeThickness="1.8"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Code Python của tấm (" FontWeight="SemiBold" Foreground="#334E68"/>
+                                                <TextBlock Text="{Binding TenFileMaPy}" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#334E68"/>
+                                                <TextBlock Text=")" FontWeight="SemiBold" Foreground="#334E68"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+
+                                    <Border BorderBrush="#EEF2F6" BorderThickness="0,1,0,0" Background="#F8FAFC" Padding="10"
+                                            Visibility="{Binding DangMoCodePy, Converter={StaticResource HienKhi}}">
+                                        <StackPanel>
+                                            <TextBox x:Name="OCodePy" Text="{Binding MaPyNoiDung, UpdateSourceTrigger=PropertyChanged}"
+                                                     AcceptsReturn="True" AcceptsTab="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                     MinHeight="150" MaxHeight="260" Padding="8"
+                                                     Background="#1E293B" Foreground="#E2E8F0" CaretBrush="#FFFFFF"
+                                                     FontFamily="Cascadia Mono, Consolas" FontSize="11.5" BorderBrush="#CBD2D9"/>
+                                            <DockPanel Margin="0,8,0,0">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                    <Button Style="{StaticResource Nut}" Content="Mở Notepad" Command="{Binding MoCodeNgoaiCmd}" Margin="0,0,6,0"
+                                                            IsEnabled="{Binding CoMaPy}"/>
+                                                    <Button Style="{StaticResource NutChinh}" Command="{Binding LuuVaVeLaiCmd}" IsEnabled="{Binding KhongBanTam}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{StaticResource IconRedraw}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                                  Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Chạy file .py &amp; Vẽ lại" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                                <TextBlock Text="Sửa trực tiếp toạ độ / lệnh nen.* rồi bấm Vẽ lại." Foreground="#616E7C" FontSize="11" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource The}">
+                                <StackPanel>
+                                    <Button Command="{Binding ToggleChiTietCmd}" Background="Transparent" BorderThickness="0"
+                                            HorizontalContentAlignment="Stretch" Padding="10,7" Cursor="Hand">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="Bấm để mở / thu gọn" Foreground="#7B8794" FontSize="11" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="{StaticResource IconDoc}" Stroke="#52606D" StrokeThickness="1.8"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                      Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Chi tiết AI đọc" FontWeight="SemiBold" Foreground="#334E68"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Border BorderBrush="#EEF2F6" BorderThickness="0,1,0,0" Padding="10,8"
+                                            Visibility="{Binding DangMoChiTiet, Converter={StaticResource HienKhi}}">
+                                        <TextBlock Text="{Binding ChiTietChon}" Foreground="#486581" TextWrapping="Wrap" LineHeight="18"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource The}" Padding="24"
+                                Visibility="{Binding ChuaChonGi, Converter={StaticResource HienKhi}}">
+                            <TextBlock Text="Dán ảnh chụp một hình (Ctrl+V) hoặc kéo thả nhiều tệp vào cửa sổ để bắt đầu."
+                                       Foreground="#7B8794" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Row="3" Background="#FAF8FF" BorderBrush="#D8CCF8" BorderThickness="0,1,0,0" Padding="10,8"
+                        Visibility="{Binding DangMoTinhChinh, Converter={StaticResource HienKhi}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,5">
+                            <Button DockPanel.Dock="Right" Command="{Binding DongTinhChinhCmd}" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                                <Path Data="{StaticResource IconClose}" Stroke="#616E7C" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="12" Height="12"/>
+                            </Button>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconAiCheck}" Stroke="#4C33B8" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="AI đối chiếu Ảnh gốc &amp; Hình vừa vẽ rồi tinh chỉnh file .py của tấm"
+                                           FontWeight="Bold" FontSize="11.5" Foreground="#4C33B8"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="OGoiYTinhChinh" Grid.Column="0" Text="{Binding TinhChinhGoiY, UpdateSourceTrigger=PropertyChanged}"
+                                     Padding="7,5" BorderBrush="#C4B5FD" Margin="0,0,8,0"
+                                     ToolTip="Để trống để AI tự rà điểm lệch giữa 2 ảnh, hoặc gõ cụ thể chỗ cần sửa">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding ChayTinhChinhCmd}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <Button Grid.Column="1" Style="{StaticResource NutChinh}" Command="{Binding ChayTinhChinhCmd}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconAiCheck}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Chạy tinh chỉnh" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#DCE3EA" BorderThickness="0,1,0,0" Padding="10,7"
+                        Visibility="{Binding DangXemKetQua, Converter={StaticResource HienKhi}}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource Nut}" Command="{Binding VeLaiCmd}" IsEnabled="{Binding KhongBanTam}" Margin="0,0,5,0"
+                                    ToolTip="Chạy thẳng file .py của tấm (không gọi AI)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconRedraw}" Stroke="#334E68" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Vẽ lại" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource Nut}" Command="{Binding SuaCodeTrongKhungCmd}" Margin="0,0,5,0"
+                                    ToolTip="Mở khung sửa trực tiếp file code Python riêng của tấm">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCode}" Stroke="#334E68" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="13" Height="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Sửa code" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource Nut}" Command="{Binding HoanTacCmd}" Margin="0,0,5,0"
+                                    Visibility="{Binding CoHoanTac, Converter={StaticResource HienKhi}}"
+                                    ToolTip="Khôi phục bản .py trước khi tinh chỉnh">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconUndo}" Stroke="#334E68" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="13" Height="13" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Hoàn tác" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="NutThemMenu" Style="{StaticResource Nut}" Click="NutThemMenu_Click" Padding="8,5" ToolTip="Thêm thao tác">
+                                <Path Data="{StaticResource IconMore}" Stroke="#334E68" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Stretch="Uniform" Width="14" Height="14"/>
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="MenuThem">
+                                        <MenuItem Header="Đọc lại từ đầu (AI)" Command="{Binding DocLaiCmd}"/>
+                                        <MenuItem Header="Mở thông số gốc (chi_tiet.json)" Command="{Binding SuaJsonCmd}" IsEnabled="{Binding KhongBanTam}"/>
+                                        <MenuItem Header="Dựng lại .py từ mẫu thư viện" Command="{Binding DungLaiTuMauCmd}" IsEnabled="{Binding KhongBanTam}"/>
+                                        <MenuItem Header="Mở thư mục hồ sơ" Command="{Binding ThuMucCmd}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Xoá lần thử" Command="{Binding XoaCmd}" Foreground="#B42318" IsEnabled="{Binding KhongBanTam}"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource NutChinh}" Command="{Binding ChenCmd}" IsEnabled="{Binding CoDxf}" Margin="0,0,6,0"
+                                    ToolTip="Lệnh OHTADXFCHEN: bấm điểm đặt góc dưới trái biên dạng vào bản vẽ CAD">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconInsert}" Stroke="#FFFFFF" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Chèn vào bản vẽ" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource NutTinhChinh}" Command="{Binding MoTinhChinhCmd}" IsEnabled="{Binding CoDxf}" Margin="0,0,6,0"
+                                    ToolTip="AI kiểm tra đối chiếu Ảnh gốc vs Hình vừa vẽ và tinh chỉnh trực tiếp code .py của tấm">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconAiCheck}" Stroke="#4C33B8" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="AI kiểm &amp; tinh chỉnh" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource NutTinhChinh}" Command="{Binding VietMauCmd}"
+                                    Visibility="{Binding CanMau, Converter={StaticResource HienKhi}}"
+                                    ToolTip="Thư viện chưa có mẫu cho hình này: AI viết mẫu vẽ mới rồi sinh code .py">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconSparkle}" Stroke="#4C33B8" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stretch="Uniform" Width="13" Height="13" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="AI viết mẫu" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#ECEFF1" BorderBrush="#CFD8DC" BorderThickness="0,1,0,0" Padding="10,5">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="Dùng chung dữ liệu với OhtaTeams" Foreground="#616E7C" FontSize="11" Margin="8,0,0,0"/>
+                <TextBlock Text="{Binding Bao}" Foreground="#334E68" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

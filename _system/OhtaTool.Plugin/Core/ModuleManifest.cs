@@ -4,10 +4,6 @@ using System.Runtime.Serialization;
 
 namespace OhtaTool.Plugin.Core
 {
-    /// <summary>
-    /// Cấu hình của một thư mục mục con (tương ứng 1 Tab dọc trên bảng OHTA Tool Palettes).
-    /// Thuần C#, không phụ thuộc SDK CAD để kiểm thử độc lập 100%.
-    /// </summary>
     [DataContract]
     public sealed class ModuleManifest
     {
@@ -17,7 +13,6 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "enabled", IsRequired = false)]
         public bool? Enabled { get; set; }
 
-        /// <summary>Nếu true: chỉ hiện tab này trên các máy Admin (có tên máy trong tab "admin" của Google Sheet).</summary>
         [DataMember(Name = "adminOnly", IsRequired = false)]
         public bool? AdminOnly { get; set; }
 
@@ -33,11 +28,9 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "description", IsRequired = false)]
         public string Description { get; set; }
 
-        /// <summary>Phiên bản riêng của tab (vd "1.5"). Sửa tab nào thì tăng version tab đó. Hiện ở tab Info + đầu tab.</summary>
         [DataMember(Name = "version", IsRequired = false)]
         public string Version { get; set; }
 
-        /// <summary>Giai đoạn tuỳ chọn (vd "beta") hiện sau phiên bản: "v1.1 (beta)".</summary>
         [DataMember(Name = "stage", IsRequired = false)]
         public string Stage { get; set; }
 
@@ -50,11 +43,9 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "tools", IsRequired = false)]
         public List<ToolItem> Tools { get; set; }
 
-        /// <summary>Thứ tự các nhóm (tên nhóm = ToolItem.Category). Xem ADR 0002.</summary>
         [DataMember(Name = "groups", IsRequired = false)]
         public List<string> Groups { get; set; }
 
-        // Thuộc tính runtime do ModuleDiscovery gán khi quét thư mục
         public string FolderName { get; set; }
         public string DirectoryPath { get; set; }
         public string ReadmePath { get; set; }
@@ -66,7 +57,6 @@ namespace OhtaTool.Plugin.Core
         public bool IsAdminOnly => AdminOnly ?? false;
         public int EffectiveOrder => Order ?? 1000;
 
-        /// <summary>"v1.1 (beta)", "v1.5"; chưa khai báo version -> "".</summary>
         public string VersionLabel
         {
             get
@@ -81,7 +71,6 @@ namespace OhtaTool.Plugin.Core
             }
         }
 
-        /// <summary>Tiêu đề đầu tab kèm phiên bản: "GURO · v1.5".</summary>
         public string DisplayTitle
         {
             get
@@ -95,9 +84,6 @@ namespace OhtaTool.Plugin.Core
         }
     }
 
-    /// <summary>
-    /// Thông tin một nút lệnh hiển thị bên trong Tab của mục con.
-    /// </summary>
     [DataContract]
     public sealed class ToolItem
     {
@@ -122,11 +108,9 @@ namespace OhtaTool.Plugin.Core
         [DataMember(Name = "description", IsRequired = false)]
         public string Description { get; set; }
 
-        /// <summary>Ảnh nút (.png/.ico), đường dẫn tương đối trong thư mục tab. Trống → dùng Badge.</summary>
         [DataMember(Name = "icon", IsRequired = false)]
         public string Icon { get; set; }
 
-        /// <summary>Nút gốc do lập trình viên khai báo: giao diện không cho xoá.</summary>
         [DataMember(Name = "locked", IsRequired = false)]
         public bool? Locked { get; set; }
 

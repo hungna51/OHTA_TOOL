@@ -1,0 +1,32 @@
+[package]
+name = "ohta-teams-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "OhtaTeams_Rust"
+path = "src/bin/ohta_teams_gui.rs"
+
+[[bin]]
+name = "cli-anything-ohta-teams"
+path = "src/bin/cli_anything_ohta_teams.rs"
+
+[dependencies]
+ohta-teams-core = { path = "../ohta-teams-core" }
+ohta-teams-ai = { path = "../ohta-teams-ai" }
+dioxus.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+winreg.workspace = true
+clap.workspace = true
+chrono.workspace = true
+base64.workspace = true
+rfd.workspace = true
+image.workspace = true
+ohta-teams-cad = { path = "../ohta-teams-cad", optional = true }
+
+# ADR 0012: build không có CadCraft vẫn chạy (lamdon render / ảnh -s.png báo không hỗ trợ).
+[features]
+default = ["cadcraft"]
+cadcraft = ["dep:ohta-teams-cad"]

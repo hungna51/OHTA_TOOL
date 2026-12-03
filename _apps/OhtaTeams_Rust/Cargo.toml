@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ohta-teams-core",
+    "crates/ohta-teams-ai",
+    "crates/ohta-teams-app",
+    "crates/ohta-teams-cad",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-std", "process", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "gzip", "deflate", "native-tls", "charset", "stream"] }
+clap = { version = "4", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+regex = "1"
+unicode-normalization = "0.1"
+base64 = "0.22"
+urlencoding = "2.1"
+uuid = { version = "1", features = ["v4"] }
+winreg = "0.52"
+rfd = "0.14"
+dioxus = { version = "0.6", features = ["desktop"] }
+sha2 = "0.10"
+lopdf = "0.34"
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "tiff"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+futures-util = "0.3"
+
+# Chép từ Cargo.toml gốc của CadCraft (Cargo bỏ qua [patch] của dependency) — giữ khớp với `rev` trong crates/ohta-teams-cad.
+[patch.crates-io]
+krilla = { version = "=0.8.2", git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21" }
