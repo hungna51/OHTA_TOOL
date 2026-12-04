@@ -266,7 +266,7 @@ details ul{margin:6px 0 0;padding-left:20px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;max-height:45vh;overflow:auto}
 body.t2 .bar{display:none}
 .bar .in{max-width:760px;margin:0 auto}
-.bar pre{margin:0 0 8px;font:600 14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-break:break-word}
+.bar pre{margin:0 0 8px;font:600 14px/1.45 system-ui,sans-serif;white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto}
 .bar .acts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .bar .hint{flex:1 1 200px;font-size:12px;color:var(--mute)}
 .btn{border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;min-height:44px}
@@ -314,17 +314,18 @@ function done(i){
   return s.khong||s.marks.length>0;
 }
 function line(i){
-  const q=Q[i],s=st[i],n=(i+1)+'. ';
-  const note=s.note.trim()?' (bổ sung: '+s.note.trim()+')':'';
+  const q=Q[i],s=st[i],n=(i+1)+'. '+q.tieu_de+'\n   → ';
+  const note=s.note.trim()?'\n   Bổ sung: '+s.note.trim():'';
+  const op=m=>m+'. '+q.opt[m].chu;
   if(!done(i))return n+'?';
-  if(q.loai==='chon')return n+s.sel+extraTxt(i)+note;
-  if(q.loai==='nhieu_chon')return n+s.sel.slice().sort().join(',')+extraTxt(i)+note;
+  if(q.loai==='chon')return n+op(s.sel)+extraTxt(i)+note;
+  if(q.loai==='nhieu_chon')return n+s.sel.slice().sort().map(op).join('; ')+extraTxt(i)+note;
   if(q.loai==='van_ban'){
     if(s.dung||s.text.trim()===q.van_ban.trim())return n+'Đúng, dùng nguyên văn'+note;
     return n+'Sửa thành: '+s.text.trim()+note;
   }
   if(q.loai==='so')return n+s.text.trim()+(q.don_vi?' '+q.don_vi:'')+note;
-  if(q.loai==='bang')return n+q.hang.map(h=>h.ten+': '+q.cot.find(c=>c.ma===s.rows[h.ma]).chu).join('; ')+note;
+  if(q.loai==='bang')return (i+1)+'. '+q.tieu_de+q.hang.map(h=>'\n   - '+h.ten+' → '+q.cot.find(c=>c.ma===s.rows[h.ma]).chu).join('')+note;
   if(s.khong&&!s.marks.length)return n+'Không thấy lỗi'+note;
   return n+s.marks.map((m,k)=>'dấu '+(k+1)+' (x '+m.x+'%, y '+m.y+'%)'+(m.note.trim()?': '+m.note.trim():'')).join('; ')+note;
 }
@@ -353,8 +354,8 @@ function render(){
   $$('.kz').forEach(b=>b.setAttribute('aria-pressed',String(st[+b.dataset.q].khong)));
   $$('.extra').forEach(e=>{const i=+e.dataset.q;e.hidden=chosen(i).indexOf(e.dataset.m)<0});
   $$('.card').forEach(c=>{const i=+c.dataset.q;c.classList.toggle('lock',!!Q[i].phai_xem&&!st[i].daXem)});
-  out.textContent=Q.map((_,i)=>line(i)).join('\n');
-  const kq=$('#kq');if(kq)kq.textContent='Đơn __DON__\n'+out.textContent;
+  out.textContent='Đơn __DON__\n'+Q.map((_,i)=>line(i)).join('\n');
+  const kq=$('#kq');if(kq)kq.textContent=out.textContent;
   const left=Q.filter((_,i)=>!done(i)).length;
   cp.disabled=left>0;
   msg.textContent=left>0?('Còn '+left+' câu chưa trả lời. Trả lời đủ mới sao chép được.'):'__KHONG__';
@@ -398,9 +399,12 @@ $('#dx').onclick=()=>{
   render();
 };
 cp.onclick=async()=>{
-  const t='Đơn __DON__\n'+out.textContent;
+  const t=out.textContent;
   try{await navigator.clipboard.writeText(t);msg.textContent='Đã sao chép. Dán vào chuỗi Teams.'}
-  catch(e){const r=document.createRange();r.selectNodeContents(out);const s=getSelection();s.removeAllRanges();s.addRange(r);msg.textContent='Chưa sao chép được. Hãy chép đoạn đang tô sáng.'}
+  catch(e){const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.append(a);a.select();
+    const ok=document.execCommand('copy');a.remove();
+    if(ok){msg.textContent='Đã sao chép. Dán vào chuỗi Teams.';return}
+    const r=document.createRange();r.selectNodeContents(out);const s=getSelection();s.removeAllRanges();s.addRange(r);msg.textContent='Chưa sao chép được. Hãy chép đoạn đang tô sáng.'}
 };
 function chuanBiIn(){
   $$('details').forEach(d=>{d.dataset.o=d.open?'1':'';d.open=true});
@@ -457,10 +461,10 @@ def sinh_html(d, goc):
             '<img src="%s" alt="%s">' % (anh_nhung(os.path.join(goc, a)), E(os.path.basename(a)))
             for a in c.get("anh", [])
         )
-        q = {"loai": loai, "phai_xem": bool(c.get("phai_xem"))}
+        q = {"loai": loai, "phai_xem": bool(c.get("phai_xem")), "tieu_de": c["tieu_de"]}
         if loai in ("chon", "nhieu_chon"):
             q["dx"] = [str(x["ma"]) for x in c["lua_chon"] if x.get("de_xuat")]
-            q["opt"] = {str(x["ma"]): {"hoi_them": x.get("hoi_them", ""), "bat_buoc": bool(x.get("bat_buoc"))}
+            q["opt"] = {str(x["ma"]): {"chu": x["chu"], "hoi_them": x.get("hoi_them", ""), "bat_buoc": bool(x.get("bat_buoc"))}
                         for x in c["lua_chon"]}
             nd = _opts(i, c, loai == "nhieu_chon")
         elif loai == "van_ban":

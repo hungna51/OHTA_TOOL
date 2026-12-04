@@ -12,6 +12,7 @@ Người check (Khải) đã bắt lỗi dim hai lần ở đơn 131465-1 (thi�
 6. **Một kiểu dim**: dimstyle `ISO-26`, `dimdec=2`, `dimzin=8`, cùng `dimscale` với toàn đơn.
 7. **Đồng bộ nơi lưu**: sửa `ai\ban_ve\<mã>-n.dxf` xong phải gom lại vào `<mã>-s.dxf` (rồi CAP lại CSV / file A / PDF), không để hai nơi lệch nhau.
 8. **Xem lại ảnh PDF** từng tấm so với bản khách trước khi báo; báo người dùng bảng đối chiếu (khớp / làm tròn khác / khác).
+9. **Dung sai (người dùng chốt 04/12/2026, đơn 131686):** gặp kích thước có dung sai (`1132 0/-2`, `12 +0.15/+0.05`) thì **lấy kích thước ở giữa** (1131, 12.1) và **áp thật vào hình** (`dinh`, `goc`, `lo`, `dim_khach`): phần chênh dồn vào **kích thước trong ngoặc** `( )` của chuỗi — đó là **kích thước tham khảo** (参考寸法, JIS Z 8317 / ISO 129): không có dung sai, chỉ là kết quả của các kích thước khác (tổng − các đoạn), người thiết kế cố ý để trong ngoặc để nó chịu sai lệch; các kích thước không ngoặc là kích thước chức năng, giữ đúng (131686: `(1051)`, `(990)` → 1050, 989; 40.5 và 71 giữ). Chuỗi không có kích thước trong ngoặc thì dồn vào đoạn giữa không mang chi tiết (khoét, vát, lỗ) và hỏi. Kích thước trong ngoặc cũng không dùng để kiểm hình (vd `(69)` 131686). Dim, F-name, CSV theo giá trị giữa. Ghi `dung_sai` thành "`<gốc>` → lấy giữa `<giá trị>`". Sau đó **báo lại người dùng để xác nhận** (một dòng mỗi kích thước: gốc, giá trị giữa, đoạn nào đã dời) — đưa vào câu hỏi xác nhận nếu đang hỏi. Chỉ ghi `dung_sai` mà không áp vào hình là chưa xử lý.
 
 ## Công cụ kiểm tự động
 

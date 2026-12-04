@@ -52,6 +52,8 @@ Tuỳ chọn dùng cho mọi câu:
 
 ## Giới hạn do tool ép (vượt thì báo lỗi, không sinh file)
 
+Đơn có hơn 3 câu (người dùng chốt 04/12/2026, đơn 131686): câu cần chọn giữa các phương án thì mỗi câu một `chon`; các câu chỉ xác nhận đề xuất gộp vào một câu `bang` "Xác nhận các điểm còn lại" (mỗi điểm một `hang`, `cot` Đúng / Sai, ảnh tối đa 2, ảnh thừa nêu trong `chi_tiet`). Câu `bang` dễ khó hiểu (đơn 131686 người dùng không hiểu): `tom_tat` nói rõ "Mỗi dòng là một điều em đang hiểu; Đúng = em làm như vậy, Sai = ghi cách đúng vào ô bổ sung"; mỗi `ten` là một câu ngắn có chủ ngữ (vd "Kích thước 1132 × 913.5 là trải phẳng"), không viết tắt kiểu `A → B`; `cot` ghi "Đúng, làm vậy" / "Sai". Câu nào có thể đổi bản vẽ hoặc giá (vật liệu, bo góc) thì tách thành `chon` riêng, không gộp.
+
 Tối đa 3 câu hỏi; tiêu đề 60 ký tự; tóm tắt 140 ký tự (phần dài vào `chi_tiet`); `chon` có đúng 1 `de_xuat`; ảnh, PDF, `local` phải có thật; `xem` phải trỏ tới PDF có `local` trong `khach`.
 
 ## Cách trang chạy
