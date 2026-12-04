@@ -55,7 +55,7 @@ namespace CsvTool.Core
             var tcp = new TcpClient();
             try
             {
-                try { if (!tcp.ConnectAsync(k.Host, k.Port).Wait(HanKetNoiMs)) throw new IOException("Hết thời gian chờ kết nối tới " + k.Host + "."); }
+                try { if (!tcp.ConnectAsync(k.Host, k.Port).Wait(HanKetNoiMs)) throw new IOException("Hết thời gian chờ kết nối tới " + k.Host + ":" + k.Port + ". Máy chủ có thể chưa mở cổng cho IP mạng đang dùng (ufw + pg_hba.conf)."); }
                 catch (AggregateException ex) { throw new IOException("Không kết nối được tới " + k.Host + ": " + ex.InnerException?.Message); }
                 tcp.ReceiveTimeout = HanDocMs;
                 tcp.SendTimeout = HanDocMs;

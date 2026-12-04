@@ -637,12 +637,22 @@ namespace CsvTool.ViewModels
         {
             if (_daNapCongTy) return;
             _daNapCongTy = true;
+            string loi = null;
             try
             {
                 BangGia b = await Task.Run(() => new NguonGiaCoDem().Doc());
-                if (b != null) { _bangCongTy = b; CapNhatDsCongTy(); }
+                if (b != null)
+                {
+                    _bangCongTy = b;
+                    CapNhatDsCongTy();
+                    if (LoiThietLap != null && (LoiThietLap.StartsWith("Máy này chưa có kết nối") || LoiThietLap.StartsWith("Không tải được danh sách công ty"))) LoiThietLap = null;
+                    return;
+                }
+                loi = "Máy này chưa có kết nối bảng giá nên chưa có danh sách công ty. Bấm nút cài đặt ⚙ để nhập chuỗi kết nối.";
             }
-            catch (Exception) { _daNapCongTy = false; }
+            catch (Exception ex) { loi = "Không tải được danh sách công ty: " + ex.Message; }
+            _daNapCongTy = false;
+            if (_dsMucCongTy.Count == 0 && LoiThietLap == null) LoiThietLap = loi;
         }
 
         public bool CoGiaDon => _giaDon != null;
