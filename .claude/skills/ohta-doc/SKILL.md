@@ -43,6 +43,6 @@ Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình vi
 
 ### 3. Ghi `ai\chi_tiet.json`
 Chép [mau_chi_tiet.py](mau_chi_tiet.py) ra scratchpad, sửa danh sách tấm, `HOI_DAP`, `CAN_CHECK` (chỗ người check cần xem kỹ: hình vẽ tay, chỗ đã đoán), chạy bằng `python -I`.
-Xong khi: `python -I -c "import json;json.load(open(r'<tệp>',encoding='utf-8'))"` chạy được và số tấm đúng.
+Xong khi: `python -I kiem_chi_tiet.py <thư mục đơn>` (cạnh tệp này) in `DAT`. Mỗi dòng `LOI` là một bài học cũ đã thành luật (M / T ngoài catalog, `chua_co`, `dinh` thiếu, lỗ đếm sai, PCD thiếu, dung sai lệch chưa lấy giữa, câu hỏi chưa trả lời): sửa `chi_tiet.json` rồi chạy lại. Bài học mới: thêm luật vào script này, không thêm đoạn dặn ở đây.
 
 > **Bẻ đặc biệt:** tấm SUS dày **đúng 14**, bẻ L 90°, lỗ nằm trong vùng Lmin sát đường bẻ → đọc `ohta-lamdon/be-dac-biet/00-gioi-thieu.md` (khoảng 300 token) rồi gợi ý người dùng; chỉ mở file ca khi được đồng ý (đơn 131352).
