@@ -398,7 +398,21 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         ap_bao_gia(ds);
         Vec::new()
     };
+    let cty_don = if cong_ty.is_empty() {
+        ohta_teams_cad::csv_xuat::GiaDon::doc_file(&ohta_teams_cad::csv_xuat::duong_gia(tm, &ma)).ok().and_then(|d| d.cong_ty).unwrap_or_default()
+    } else {
+        cong_ty.to_string()
+    };
+    let ly_do_0 = ohta_teams_ai::pricing::ly_do_khong_tinh_gia(&cty_don);
+    let gia_0 = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], _: &ohta_teams_cad::csv_xuat::GiaDon| {
+        for t in ds.iter_mut() {
+            t.tt.gia_bao_gia = "0".into();
+            t.tt.gia_tay = true;
+        }
+        Vec::new()
+    };
     let mut kq = match &bang {
+        _ if ly_do_0.is_some() && tc.ghi_csv => cap::xuat_csv(&s, &cd, &khong_can_z, Some(&gia_0))?,
         Some((b, _)) => {
             let f = |ds: &mut [ohta_teams_cad::csv_xuat::Tam], don: &ohta_teams_cad::csv_xuat::GiaDon| {
                 ap_bao_gia(ds);
@@ -413,6 +427,7 @@ pub fn cap_csv(tm: &Path, cong_ty: &str, tc: &TuyChonCap) -> Result<ohta_teams_c
         None => cap::xuat_csv(&s, &cd, &khong_can_z, None)?,
     };
     match (&bang, tinh_gia) {
+        _ if ly_do_0.is_some() && tc.ghi_csv => kq.canh_bao_gia.push(ly_do_0.clone().unwrap_or_default()),
         (Some((_, Some(ghi_chu))), _) => kq.canh_bao_gia.push(ghi_chu.clone()),
         (None, true) => kq.canh_bao_gia.push("Chưa cài kết nối bảng giá (tab CSV ⚙): giữ giá đang có.".into()),
         _ => {}

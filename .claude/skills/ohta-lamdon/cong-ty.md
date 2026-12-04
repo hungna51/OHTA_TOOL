@@ -13,6 +13,10 @@ Mỗi công ty một mục `##`, tên đúng như khách ghi trên đơn đặt 
 - **Công ty tính giá** (`cong_ty_gia`): `正坂工業` — tên khách trên báo giá (30/11/2026, đơn 131498).
 - Đơn theo báo giá (`見積No`): giá CSV = đúng giá @ đã báo cho từng mục, không tính lại (luật chung ở ohta-cap bước 1).
 
+## タダノマニュファクチャリング (株式会社タダノマニュファクチャリング, Lists ghi `ﾀﾀﾞﾉﾏﾆｭﾌｧｸチャﾘﾝｸﾞ`)
+
+- **Không tính giá, không cần lưu ý giá**: CSV giá mọi tấm = 0. Đã cố định trong code (`pricing::ly_do_khong_tinh_gia`, mọi tên chứa タダノ / TADANO): `lamdon cap-csv` tự ghi 0 và in một dòng lý do, không chặn vì "công ty chưa có trong database giá". Không chạy `--gia-bao-gia`, không hỏi giá (04/12/2026, đơn 131613).
+
 ## Công ty cấp 1 và cấp 2
 
 - **Công ty cấp 1** = công ty đặt hàng trực tiếp với OHTA (người gửi mail đặt hàng, tên trên báo giá, cột `Công ty (cấp 1)` của đơn). Đây là công ty tính giá và là mục `##` của file này.

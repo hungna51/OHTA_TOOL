@@ -737,6 +737,24 @@ def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None):
     nen.khung_in(*tot[1])
 
 
+def noi_khung(nen):
+    """Khung_IN ghi cứng trong .py hụt chữ (vd đổi bango dài hơn, đơn 131613) → vẽ lại bao hết, giữ lề LE_KHUNG."""
+    import moi_truong as mt
+    from ezdxf import bbox
+    khung = list(nen.msp.query('LWPOLYLINE[layer=="%s"]' % mt.LOP_KHUNG))
+    if len(khung) != 1:
+        return False
+    k = bbox.extents(khung)
+    fn = next(iter(nen.msp.query('TEXT[layer=="%s"]' % mt.LOP_FNAME)), None)
+    le = mt.LE_KHUNG * (fn.dxf.height / mt.CAO_FNAME if fn is not None else 1.0)
+    b = mt.bao_tat_ca(nen, [e for e in nen.msp if e.dxf.layer != mt.LOP_KHUNG])
+    if b[0] - le >= k.extmin.x - 0.01 and b[1] - le >= k.extmin.y - 0.01 and b[2] + le <= k.extmax.x + 0.01 and b[3] + le <= k.extmax.y + 0.01:
+        return False
+    nen.msp.delete_entity(khung[0])
+    nen.khung_in(*mt.khung_a(b[0] - le, b[1] - le, b[2] + le, b[3] + le))
+    return True
+
+
 def ve_tam(viec, t, mau, so_tay, co_anh):
     import ma_tam
     import moi_truong as mt
@@ -763,6 +781,7 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
             dat_fname_khung(nen, t, x0, y1)
         if tach:
             tach_hinh.kiem_fname(nen, t)
+        noi_khung(nen)
         thieu, canh_bao = [], bao_tach
     else:
         ten = t.get("bien_dang", "")

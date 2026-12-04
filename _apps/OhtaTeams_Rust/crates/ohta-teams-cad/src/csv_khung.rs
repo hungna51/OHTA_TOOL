@@ -167,7 +167,9 @@ pub fn quet(d: &Drawing, khung: &[u64]) -> (Vec<KhungTho>, i32) {
             ..Default::default()
         };
         for ((x0, y0, x1, y1), du) in &doi_tuong {
-            if *x0 < k.min_x - EPS || *x1 > k.max_x + EPS || *y0 < k.min_y - EPS || *y1 > k.max_y + EPS {
+            // chữ chỉ cần góc trái-dưới trong khung: F-name đổi bango dài hơn hay tràn mép phải (đơn 131613)
+            let tran_phai = du.is_ok() && *x0 <= k.max_x + EPS;
+            if *x0 < k.min_x - EPS || (*x1 > k.max_x + EPS && !tran_phai) || *y0 < k.min_y - EPS || *y1 > k.max_y + EPS {
                 continue;
             }
             match du {
@@ -459,5 +461,18 @@ mod tests {
         let t = doc_fname_dim(&k, LOP_DIM_MAC_DINH, 8).unwrap();
         assert_eq!((t.n.as_str(), t.x.as_str(), t.y.as_str()), ("-1", "2260", "700"));
         assert_eq!(ma_don("131474-S.dxf"), "131474");
+    }
+
+    #[test]
+    fn fname_tran_mep_phai_van_doc_duoc() {
+        // shortcut: dùng file S thật của đơn 131613 (F-name tràn mép phải Khung_IN), máy không có thì bỏ qua
+        let f = std::path::Path::new(r"D:\OneDrive - OFT\DTK\131613\ai\131613-s.truoc_noi_khung_20261204.dxf");
+        if !f.is_file() {
+            return;
+        }
+        let d = crate::doc(f).unwrap();
+        let (ds, dimzin) = quet(&d, &tat_ca_khung(&d, LOP_KHUNG_MAC_DINH));
+        let ten: Vec<String> = ds.iter().filter_map(|k| doc_fname_dim(k, LOP_DIM_MAC_DINH, dimzin).ok()).map(|t| t.n).collect();
+        assert_eq!(ten.len(), 3, "{ten:?}");
     }
 }

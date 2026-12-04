@@ -228,13 +228,20 @@ fn cau_cong_ty_moi(ten: &str) -> String {
     format!("Công ty \"{}\" chưa có (hoặc trùng nhiều tên) trong database giá — thêm vào database rồi mới xuất được CSV.", ten.trim())
 }
 
+/// Công ty cấp 1 không tính giá: CSV giá = 0 cho mọi tấm, trả câu lý do (người dùng chốt 04/12/2026, đơn 131613).
+pub fn ly_do_khong_tinh_gia(cong_ty: &str) -> Option<String> {
+    let q = chuan_ten_cong_ty(cong_ty);
+    (q.contains("タダノ") || q.contains("tadano"))
+        .then(|| format!("Công ty {} (タダノ) không tính giá: giá CSV mọi tấm = 0.", cong_ty.trim()))
+}
+
 pub fn canh_bao_cong_ty_moi(ds: &[MucCongTy], tim: &str) -> Option<String> {
-    (!tim.trim().is_empty() && !ds.is_empty() && tim_dung_cong_ty(ds, tim).is_none()).then(|| cau_cong_ty_moi(tim))
+    (!tim.trim().is_empty() && !ds.is_empty() && ly_do_khong_tinh_gia(tim).is_none() && tim_dung_cong_ty(ds, tim).is_none()).then(|| cau_cong_ty_moi(tim))
 }
 
 pub fn chan_cong_ty_moi<'a>(ten: impl Iterator<Item = &'a String>, ten_nhat: &std::collections::BTreeMap<String, String>, tim: &str) -> Result<(), String> {
     let mut ten = ten.peekable();
-    if tim.trim().is_empty() || ten.peek().is_none() || ten_goc_cong_ty(ten, ten_nhat, tim).is_some() {
+    if tim.trim().is_empty() || ly_do_khong_tinh_gia(tim).is_some() || ten.peek().is_none() || ten_goc_cong_ty(ten, ten_nhat, tim).is_some() {
         return Ok(());
     }
     Err(cau_cong_ty_moi(tim))
@@ -257,6 +264,10 @@ mod tests_ten_goc {
         assert!(canh_bao_cong_ty_moi(&ds, "阪和興業株式会社").is_none());
         assert!(canh_bao_cong_ty_moi(&ds, "XYZ").unwrap().contains("XYZ"));
         assert!(canh_bao_cong_ty_moi(&ds, "  ").is_none());
+        assert!(canh_bao_cong_ty_moi(&ds, "ﾀﾀﾞﾉﾏﾆｭﾌｧｸチャﾘﾝｸﾞ").is_none());
+        assert!(ly_do_khong_tinh_gia("株式会社タダノマニュファクチャリング").is_some());
+        assert!(ly_do_khong_tinh_gia("TADANO").is_some());
+        assert!(ly_do_khong_tinh_gia("HANWA").is_none());
         assert!(canh_bao_cong_ty_moi(&[], "XYZ").is_none());
 
         let ten = vec!["HANWA".to_string()];
