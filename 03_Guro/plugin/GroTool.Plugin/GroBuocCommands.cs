@@ -59,6 +59,14 @@ namespace ZwCadPlugin
             return GroCongTac.TenCheDo(DocCheDo(a[0]));
         }
 
+        [LispFunction("GRO_NET_GHI_CSV")]
+        public static object LispGhiCsv(ResultBuffer rb)
+        {
+            List<string> a = ChuoiTuRb(rb);
+            if (a.Count < 2) return "thieu tham so (path noi-dung)";
+            return (object)CsvGro.GhiDe(a[0], a[1]) ?? true;
+        }
+
         [LispFunction("GRO_NET_PHIEN_MOI")]
         public static object LispPhienMoi(ResultBuffer rb)
         {

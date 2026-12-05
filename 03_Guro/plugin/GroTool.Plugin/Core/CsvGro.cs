@@ -58,6 +58,19 @@ namespace ZwCadPlugin.Core
             return kq;
         }
 
+        public static string GhiDe(string path, string noiDung)
+        {
+            try
+            {
+                System.IO.File.WriteAllText(path, noiDung ?? string.Empty, new UTF8Encoding(true));
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.GetBaseException().Message;
+            }
+        }
+
         public static string[] Tach(string dong) => (dong ?? string.Empty).Split(',');
 
         public static string BangoCua(string dong)

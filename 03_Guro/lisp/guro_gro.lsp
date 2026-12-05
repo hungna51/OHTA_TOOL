@@ -322,19 +322,50 @@
 )
 
 
-(defun gro--csv-ghi-de (path lines / ws txt) 
+(defun gro--csv-ghi-adodb (path txt / ws kq)
+  (setq ws (vlax-create-object "ADODB.Stream"))
+  (if (null ws) (error "khong tao duoc ADODB.Stream"))
+  (setq kq (vl-catch-all-apply
+             '(lambda ()
+                (vlax-put-property ws "Type" 2)
+                (vlax-put-property ws "Charset" "utf-8")
+                (vlax-invoke-method ws "Open")
+                (vlax-invoke-method ws "WriteText" txt)
+                (vlax-invoke-method ws "SaveToFile" path 2)
+                (vlax-invoke-method ws "Close")
+              )
+           )
+  )
+  (vl-catch-all-apply 'vlax-release-object (list ws))
+  (if (vl-catch-all-error-p kq) (error (vl-catch-all-error-message kq)))
+  path
+)
+
+(defun gro--csv-ghi-de (path lines / txt kq loi kq2)
   (setq txt "")
-  (foreach ln lines 
+  (foreach ln lines
     (setq txt (strcat txt ln "\r\n"))
   )
-  (setq ws (vlax-create-object "ADODB.Stream"))
-  (vlax-put-property ws "Type" 2)
-  (vlax-put-property ws "Charset" "utf-8")
-  (vlax-invoke-method ws "Open")
-  (vlax-invoke-method ws "WriteText" txt)
-  (vlax-invoke-method ws "SaveToFile" path 2)
-  (vlax-invoke-method ws "Close")
-  (vlax-release-object ws)
+  (setq kq (vl-catch-all-apply 'gro--csv-ghi-adodb (list path txt)))
+  (if (vl-catch-all-error-p kq)
+    (progn
+      (setq loi (vl-catch-all-error-message kq)
+            kq2 (if (vl-symbol-value 'gro_net_ghi_csv)
+                  (vl-catch-all-apply 'gro_net_ghi_csv (list path txt))
+                  "chua nap gro_net_ghi_csv"
+                )
+      )
+      (if (/= kq2 T)
+        (error (strcat "ADODB: " loi "; .NET: "
+                       (cond ((vl-catch-all-error-p kq2) (vl-catch-all-error-message kq2))
+                             ((= (type kq2) 'STR) kq2)
+                             (T "khong ro")
+                       )
+               )
+        )
+      )
+    )
+  )
   path
 )
 
@@ -13499,14 +13530,16 @@
       (setq csv-loi nil
             csv-cu  (gro--csv-dem-dong default-don)
       )
-      (if csv-line 
-        (if 
-          (vl-catch-all-error-p 
-            (vl-catch-all-apply 'gro--csv-ghi-de 
-                                (list default-don (reverse csv-line))
-            )
+      (if csv-line
+        (progn
+          (setq csv-loi (vl-catch-all-apply 'gro--csv-ghi-de
+                                            (list default-don (reverse csv-line))
+                        )
           )
-          (setq csv-loi T)
+          (setq csv-loi (if (vl-catch-all-error-p csv-loi)
+                          (vl-catch-all-error-message csv-loi)
+                        )
+          )
         )
       )
 
@@ -13848,9 +13881,10 @@
         (progn 
           (setq msg (strcat "KHONG GHI DUOC FILE CSV\n\n" 
                             "Bango / ma khac / F-name DA duoc tao tren ban ve," 
-                            " nhung file CSV thi KHONG ghi duoc.\n" 
-                            "Thuong la vi file dang bi MO boi Excel.\n\n" 
-                            "Hay DONG file CSV lai, UNDO lenh nay, roi chay lai.\n\n" 
+                            " nhung file CSV thi KHONG ghi duoc.\n"
+                            "Loi: " csv-loi "\n\n"
+                            "Neu file dang MO trong Excel: dong lai, UNDO lenh nay, roi chay lai.\n"
+                            "Neu khong: gui bao loi (OHTABUG) cho admin.\n\n"
                             default-don
                     )
           )
