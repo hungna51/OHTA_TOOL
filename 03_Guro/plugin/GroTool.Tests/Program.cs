@@ -1487,6 +1487,22 @@ namespace ZwCadPlugin.Tests
             var kq3 = QuetHinh.Gom(n3, kb, null);
             Kiem("khung pham vi: van 2 hinh (bo khung, mep khung, net ngoai)", kq3.Hinh.Count, 2);
             Kiem("  so net sau loc = 10 (11 + 3, bo khung + mep + 2 net ngoai khung)", kq3.SoNetSauLoc, 10);
+            var t34 = new List<NetKakou>
+            {
+                new NetKakou(0, new Hop(4638.13, 5387.43, 4638.13, 5507.43)),
+                new NetKakou(1, new Hop(6595.13, 5387.43, 6595.13, 5507.43)),
+                new NetKakou(2, new Hop(4638.13, 5507.43, 6595.13, 5507.43)),
+                new NetKakou(3, new Hop(4638.13, 5387.43, 6595.13, 5387.43)),
+            };
+            var kb34 = new List<Hop>
+            {
+                new Hop(2310.23, 3961.82, 12387.50, 9470.73),
+                new Hop(9271.47, 5506.65, 11306.33, 6574.58),
+                new Hop(8543.76, 4466.15, 11620.22, 5387.68),
+            };
+            var kq34 = QuetHinh.Gom(t34, kb34, null);
+            Kiem("tam 34: net dai cung Y canh khung vung o xa KHONG bi bo -> 1 hinh 1957x120",
+                 kq34.Hinh.Count + "/" + Math.Round(kq34.Hinh[0].Bb.W) + "x" + Math.Round(kq34.Hinh[0].Bb.H), "1/1957x120");
             var kq4 = QuetHinh.Gom(nets, null, new List<Diem> { new Diem(10, 10), new Diem(90, 40) });
             Kiem("hinh chua 2 ghi chu -> bao khung nham; lo ben trong thanh hinh rieng", kq4.LoiKhung.Count + "/" + kq4.Hinh.Count, "1/2");
             var gop = new List<NetKakou>();
