@@ -1229,6 +1229,16 @@ namespace ZwCadPlugin.Tests
             };
             var vk = VongKin.TrenLayer("goc", ss);
             Kiem("vong kin = 4 net, thu tu sau 3 luot tia (dao moi luot)", string.Join(",", vk.Select(n => n.Handle)), "R4,R3,R2,R1");
+            var trung = new List<NetVk>(ss)
+            {
+                VK("G1", "LINE", "goc", 5905.4, 5346.0, 5905.4, 5301.6),
+                VK("G2", "LINE", "goc", 5905.4, 5301.6, 5905.4, 5346.0),
+                VK("R1b", "LINE", "goc", 10, 0, 0, 0),
+                VK("D1", "LINE", "goc", 200, 0, 210, 0),
+                VK("D2", "ARC", "goc", 210, 0, 200, 0),
+            };
+            Kiem("don 131813-2: 2 LINE trung khit KHONG la vong kin; trung tren vong that van giu; LINE+ARC chung 2 dau van la vong",
+                 string.Join(",", VongKin.TrenLayer("goc", trung).Select(n => n.Handle).OrderBy(h => h)), "D1,D2,R1,R1b,R2,R3,R4");
             Kiem("khoa diem: 1234.25 -> 1234.3 (nua ra xa 0)", VongKin.Tron1(1234.25), "1234.3");
             Kiem("khoa diem: 9.99999999 va 10.0000001 cung khoa", VongKin.Tron1(9.99999999) == VongKin.Tron1(10.0000001), true);
             Kiem("khoa diem: -0.04 -> 0.0", VongKin.Tron1(-0.04), "0.0");
