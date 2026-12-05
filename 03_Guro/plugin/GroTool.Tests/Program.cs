@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -178,6 +179,18 @@ namespace ZwCadPlugin.Tests
             Kiem("ten don  '26015-1-S.dwg' -> 26015-1", CsvGro.TenDon("26015-1-S.dwg"), "26015-1");
             Kiem("ten don  'test.dwg' -> test", CsvGro.TenDon("test.dwg"), "test");
             Kiem("ten don  'plan-a.dwg' -> plan (giong lisp, cat ca chu a)", CsvGro.TenDon("plan-a.dwg"), "plan");
+            string thuMucGhi = Path.Combine(Path.GetTempPath(), "gro_ghi_csv_" + Guid.NewGuid().ToString("N"), "ĐƠN THÁNG 12");
+            Directory.CreateDirectory(thuMucGhi);
+            string fGhi = Path.Combine(thuMucGhi, "131804.csv");
+            File.WriteAllText(fGhi, "cu\r\ncu\r\ncu\r\n");
+            string loiGhi = CsvGro.GhiDe(fGhi, "131804,1,SS400,9\r\nあ,ư\r\n");
+            byte[] bGhi = File.ReadAllBytes(fGhi);
+            Kiem("ghi CSV du phong (muc ADODB loi): ghi de, UTF-8 co BOM, giu chu Nhat/Viet",
+                 (loiGhi ?? "ok") + "|" + (bGhi[0] == 0xEF && bGhi[1] == 0xBB && bGhi[2] == 0xBF) + "|" + CsvGro.Doc(bGhi).Dong.Count + "|" + CsvGro.Doc(bGhi).Dong[1],
+                 "ok|True|2|あ,ư");
+            using (File.Open(fGhi, FileMode.Open, FileAccess.Read, FileShare.None))
+                Kiem("ghi CSV du phong: file dang bi khoa -> tra ve cau loi", CsvGro.GhiDe(fGhi, "x") != null, true);
+            Directory.Delete(Path.GetDirectoryName(thuMucGhi), true);
             string goc = "test-1,1,SS400,9,test-\r\ntest-2,2,SS400,9,test-,m\r\ntest-3,1,SPHC,3.20,test-,k\r\n";
             byte[] bom = new byte[] { 0xEF, 0xBB, 0xBF };
             byte[] du = bom.Concat(Encoding.UTF8.GetBytes(goc)).ToArray();
