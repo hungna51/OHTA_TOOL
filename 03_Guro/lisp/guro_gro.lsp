@@ -2487,6 +2487,45 @@
 )
 
 
+(defun gro--overkill-nhom (ss / i e ed loai k nhom o ss2 xoa cmd)
+  (setq i 0)
+  (while (and ss (setq e (ssname ss i)))
+    (setq ed   (entget e)
+          loai (cdr (assoc 0 ed))
+    )
+    (if (member loai '("LINE" "ARC" "CIRCLE" "LWPOLYLINE" "POLYLINE" "ELLIPSE" "SPLINE"))
+      (progn
+        (setq k (strcat loai "|" (cdr (assoc 8 ed)) "|"
+                        (itoa (cond ((cdr (assoc 62 ed))) (256))) "|"
+                        (strcase (cond ((cdr (assoc 6 ed))) ("BYLAYER")))
+                )
+        )
+        (if (setq o (assoc k nhom))
+          (setq nhom (subst (cons k (cons e (cdr o))) o nhom))
+          (setq nhom (cons (list k e) nhom))
+        )
+      )
+    )
+    (setq i (1+ i))
+  )
+  (setq xoa 0
+        cmd (getvar "CMDECHO")
+  )
+  (setvar "CMDECHO" 0)
+  (foreach o nhom
+    (if (> (length (cdr o)) 1)
+      (progn
+        (setq ss2 (ssadd))
+        (foreach e (cdr o) (ssadd e ss2))
+        (vl-catch-all-apply 'vl-cmdf (list "_.-OVERKILL" ss2 "" ""))
+        (foreach e (cdr o) (if (null (entget e)) (setq xoa (1+ xoa))))
+      )
+    )
+  )
+  (setvar "CMDECHO" cmd)
+  xoa
+)
+
 (defun gro--sap-vung (vungs hmax / items i h hmin tol ds row rowtop tagged it v)
   (setq items nil
         i     0
@@ -12649,6 +12688,23 @@
         )
       )
 
+      (if gro--use-xln
+        (progn
+          (gro--moc "overkill truoc")
+          (gro--princ
+            (strcat "\n[Xu ly net] OVERKILL theo nhom (loai + layer + mau + kieu net): da xoa/gop "
+                    (itoa (gro--overkill-nhom
+                            (if khungs
+                              (gro--quet-cp-layer khungs gro--layer-xln)
+                              (ssget "X" (list (cons 8 gro--layer-xln) '(-4 . "<NOT") '(-3 ("GRO_CHUP_COPY")) '(-4 . "NOT>")))
+                            )
+                          )
+                    )
+                    " net trung."
+            )
+          )
+        )
+      )
       (setq ss-goc-info (gro--thu-thap-ss-goc khungs-goc))
       (setq kq-chup (gro--tao-ban-chup-raw ss-goc-info khungs-goc ssv ss))
       (setq dx-chup   (nth 0 kq-chup)
