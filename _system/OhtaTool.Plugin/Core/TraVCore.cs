@@ -48,8 +48,8 @@ namespace OhtaTool.Plugin.Core
             foreach (string matKey in matKeys)
             {
                 var cands = LookupCandidates(matKey, targetT, angle);
-                if (cands.Count == 0)
-                    cands = LookupTrialCandidates(matKey, targetT, angle);
+                cands.AddRange(LookupTrialCandidates(matKey, targetT, angle)
+                    .Where(t => !cands.Any(c => string.Equals(c.DieLabel, t.DieLabel, StringComparison.OrdinalIgnoreCase))).ToList());
                 foreach (var c in cands)
                 {
                     if (!results.Any(x => x.FormattedText == c.FormattedText))
