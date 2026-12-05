@@ -80,7 +80,8 @@ def cac_khung(msp):
             continue
         trong = []
         for e, b in hop_e:
-            if b and kb[0] <= tam_x(e, b) <= kb[2] and kb[1] <= tam_y(e, b) <= kb[3] and (e is k or e.dxf.layer.lower() != LOP_KHUNG.lower()):
+            # Chữ không đo được hộp bao (vd "V=…(90°)" mã CP932, đơn 131540) vẫn xét theo điểm chèn.
+            if (b or e.dxftype() in ("TEXT", "MTEXT")) and kb[0] <= tam_x(e, b) <= kb[2] and kb[1] <= tam_y(e, b) <= kb[3] and (e is k or e.dxf.layer.lower() != LOP_KHUNG.lower()):
                 trong.append(e)
         ra.append((kb, trong))
     return ra

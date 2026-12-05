@@ -62,7 +62,10 @@ def kiem(ct, catalog, mau):
         elif m and so(t.get("T")) is not None:
             ds_t = [so(x) for x in catalog[m]["T_list"].split()]
             if so(t.get("T")) not in ds_t:
-                bao(f"T={t.get('T')} không có trong bảng dày của {m} ({catalog[m]['T_list']})")
+                canh_bao.append(f"{ten}: T={t.get('T')} chưa có trong bảng dày của {m} ({catalog[m]['T_list']}): GIỮ M theo bản vẽ, "
+                                "không đổi sang mác khác cho khớp T; ghi vào can_check (đơn 131640)")
+        if "ムキ" in m and not re.search("ムキ|CPL|ＣＰＬ", str(t.get("ghi_chu_jp") or ""), re.I):
+            bao(f"M={m} nhưng ghi_chu_jp không có ムキ / CPL: khách ghi SS400 縞板 / SS400 Ch thì M=SS400 縞板 (đơn 131640)")
         bd = t.get("bien_dang") or ""
         if bd == "chua_co" or (bd and bd != "tach_hinh" and bd not in mau):
             bao(f"bien_dang='{bd}' không vẽ được; hình không phải chữ nhật dùng da_giac + dinh")
@@ -106,13 +109,14 @@ def chay(tm):
 
 
 def tu_kiem():
-    catalog = {"SS400": {"M": "SS400", "T_list": "3.2 4.5 6.0 9.0"}}
+    catalog = {"SS400": {"M": "SS400", "T_list": "3.2 4.5 6.0 9.0"}, "SS400 縞板": {"T_list": "4.5"},
+               "ムキ 縞板": {"T_list": "6.0"}}
     mau = {"4canh", "da_giac"}
     tot = {"ten": "1", "M": "SS400", "T": "6", "Q": "2", "td_x": "100", "td_y": "50", "bien_dang": "4canh", "vung": {"x0": 0},
            "lo": [{"d": 10, "so_luong": 2, "vi_tri": [{"x": 1, "y": 1}, {"x": 2, "y": 2}]}], "dim_khach": []}
     ct = {"tam": [tot], "ghi_chu_don": {"注意": ""}, "hoi_dap": []}
     assert kiem(ct, catalog, mau) == ([], []), kiem(ct, catalog, mau)
-    hong = [("M", "SS41"), ("T", "5"), ("Q", "1.5"), ("bien_dang", "chua_co"), ("td_x", ""),
+    hong = [("M", "SS41"), ("M", "ムキ 縞板"), ("Q", "1.5"), ("bien_dang", "chua_co"), ("td_x", ""),
             ("lo", [{"d": 10, "so_luong": 3, "vi_tri": []}]), ("ghi_chu_jp", "PCD100"), ("dung_sai", "100 0/-2"),
             ("khong_chac", ["Q"])]
     for k, v in hong:
@@ -128,6 +132,9 @@ def tu_kiem():
     assert kiem({"tam": [tot], "ghi_chu_don": {}}, catalog, mau)[0]
     assert kiem(dict(ct, hoi_dap=[{"q": "x", "tra_loi": ""}]), catalog, mau)[0]
     assert kiem(dict(ct, tam=[dict(tot, vung={})]), catalog, mau) == ([], ["1: thiếu vung, ô mã -番号 sẽ nằm ở lề (đơn 131520)"])
+    l, cb = kiem(dict(ct, tam=[dict(tot, M="SS400 縞板")]), catalog, mau)
+    assert not l and any("131640" in c for c in cb), (l, cb)
+    assert not kiem(dict(ct, tam=[dict(tot, M="ムキ 縞板", ghi_chu_jp="裏面CPL")]), catalog, mau)[0]
     print("tu kiem: dat")
     return 0
 

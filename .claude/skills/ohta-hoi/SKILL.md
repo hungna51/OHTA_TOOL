@@ -89,3 +89,15 @@ Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trá
 - Vẫn cho người dùng duyệt nguyên tin và tệp trước khi gửi, kèm đường dẫn tuyệt đối của tệp HTML.
 - Đơn chỉ 1 câu hỏi người trong công ty vẫn theo bước 3 (một tin, một ảnh, ADR 0015).
 - Câu hỏi luôn gửi thành tin riêng, không gộp chung vào tin gửi check (ohta-gui) hay báo kết quả check; một câu thì một tin một ảnh, nhiều câu thì một tin ngắn đính trang HTML.
+
+## Tờ hỏi khách trên chính phiếu của khách (người dùng chốt 05/12/2026, đơn 131733)
+
+Khi người phụ trách bảo "hỏi khách" (khách nhận qua mail / FAX), tờ hỏi là **chính trang PDF của khách** (注文書 / bản vẽ), không phải trang mới:
+
+- Tên tệp: `ai\<mã>-お問い合わせ.pdf`.
+- **Ô "オオタNo. <mã>"** đỏ, nền trắng, ở góc trên bên trái trang (chỗ trống, không che chữ khách).
+- **Khung đỏ chỉ quanh đúng con số / ký hiệu đang hỏi** (vd chữ `18x27`), không khoanh cả hình. Đánh số ①, ② cạnh khung.
+- Câu hỏi tiếng Nhật, chữ đỏ, trong một ô viền đỏ nền trắng đặt ở **phần trống của trang** (dòng trống của bảng…), không che dòng tấm, giá, chú thích khách. Mỗi câu: `①…はどちらでしょうか。` + `A：… ※現状はAで作図しています` + `B：…` + dòng `※…前提です。` cho điều đang ngầm hiểu + `ご指示をお願いいたします。`.
+- Có so sánh hình thì đặt nhỏ sơ đồ A/B (cắt nửa phải ảnh `ai\hoi_<Qn>.png` của `anh_hoi.py`) cạnh câu hỏi trong ô.
+- Làm bằng `python -I <thư mục skill>\hoi_tren_phieu.py ai\hoi_khach.json` (toạ độ = tỉ lệ 0..1 của trang đã xoay, như người nhìn thấy; script tự xử lý trang xoay). Mẫu json: `D:\OneDrive - OFT\DTK\131733\ai\hoi_khach.json`. Mở `ai\<mã>-お問い合わせ.png` kiểm: khung đúng số, chữ không đè thông tin khách.
+- Gửi: một tin tiếng Việt ngắn tag người phụ trách, đính PDF (`chat reply … --file ai\<mã>-お問い合わせ.pdf`), vd "Đơn <mã>: em gửi file hỏi khách về <chỗ hỏi>, nhờ anh chuyển khách giúp em ạ." Ghi câu vào `hoi_dap.json` (Qn, `tra_loi` trống).

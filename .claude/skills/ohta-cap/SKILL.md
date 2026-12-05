@@ -28,7 +28,7 @@ Xong khi: `<mã>.csv` được ghi (mới hơn `-s.dxf`), hoặc đã báo vì s
 ## CAP
 
 ### 1. Công ty
-Cột **Công ty (cấp 1)** có tên → dùng, không hỏi. Trống → `ai\tiep_nhan.json` đã có `cong_ty_gia` thì dùng; chưa có → hỏi người dùng (gợi ý chữ ở `cong_ty_cot`); người xác nhận → ghi `cong_ty_gia` (giữ các trường khác). Chưa xác nhận vẫn CAP: CSV không có giá, báo lại.
+Cột **Công ty (cấp 1)** có tên → dùng, không hỏi. Trống → `ai\tiep_nhan.json` đã có `cong_ty_gia` thì dùng; chưa có → tra trên web zumen `https://zume-n.com/freeword_search?query=<mã>&searchType=drawing&sort%5Btype%5D=created_at_desc` (trình duyệt đã đăng nhập, chờ bảng tải, cột Tên khách hàng; người dùng chốt 05/12/2026); không vào được thì hỏi người dùng (gợi ý chữ ở `cong_ty_cot`); người xác nhận → ghi `cong_ty_gia` (giữ các trường khác). Chưa xác nhận vẫn CAP: CSV không có giá, báo lại.
 Xong khi: có tên công ty, hoặc người dùng chọn xuất không giá.
 
 ### 2. Xuất

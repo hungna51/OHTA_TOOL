@@ -57,6 +57,42 @@ assert ke_gaki_so([1, 2]) == (1.0, 2.0, 0.0, 90.0, 0.0) and ke_gaki_so({"x": 1, 
 assert [tuple(round(v, 3) for v in p) for p in dinh_tam_giac(0, 0, 30, 270, 24.869)] == [(0, 0), (15.0, 24.869), (-15.0, 24.869)]
 
 
+CAO_VN = 30.0
+HE_SO_VN = 2.5
+TI_LE_BE_VN = 10.0
+
+
+def cao_vn(chu_dim, dai_be):
+    """Cao nhãn V/N theo tỉ lệ bản vẽ, đủ nhìn (người dùng chốt 05/12/2026, đơn 131540: 2.5 × dim đè dim / lỗ):
+    HE_SO_VN × chữ dim, không quá dài đường bẻ / TI_LE_BE_VN, không nhỏ hơn chữ dim. Không có dim → CAO_VN, cũng không quá dài / 10."""
+    tran = dai_be / TI_LE_BE_VN if dai_be > 0 else float("inf")
+    if chu_dim <= 0:
+        return max(min(CAO_VN, tran), 2.5)
+    return max(chu_dim, min(HE_SO_VN * chu_dim, tran))
+
+
+assert cao_vn(14.4, 120) == 14.4 and cao_vn(14.4, 1000) == 36.0 and cao_vn(2.5, 120) == 6.25 and cao_vn(0, 120) == 12.0
+
+
+def ky_hieu_be(msp, a, b, huong, goc=90, cao=CAO_VN, kieu="Standard"):
+    """Ký hiệu bẻ y như lệnh VN (More/lisp/Tao_ky_hieu_be(VN)_ZW.lsp): TEXT "V(90%%D)" / "N(90%%D)" trên 1-SUNPOU,
+    V đỏ (1) / N xanh (3), căn giữa-giữa tại trung điểm đường bẻ a→b, xoay theo đường bẻ đưa về [0, 180).
+    cao: cao_vn(chữ dim của tấm, dài đường bẻ) — NenVe / ky_hieu_be.py tự tính."""
+    huong = str(huong).upper()
+    if huong not in ("V", "N"):
+        raise ValueError("huong phai la V hoac N: %r" % huong)
+    goc_chu = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 360.0
+    if goc_chu >= 180.0:
+        goc_chu -= 180.0
+    if abs(goc_chu - 180.0) < 0.1:
+        goc_chu = 0.0
+    giua = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+    t = msp.add_text("%s(%s%%%%D)" % (huong, ("%g" % float(goc))), height=float(cao), rotation=goc_chu,
+                     dxfattribs={"layer": LOP_DIM, "color": 1 if huong == "V" else 3, "style": kieu})
+    t.set_placement(giua, align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+    return t
+
+
 def _tt(lop, net=None, mau=None):
     d = {"layer": lop}
     if net is not None:
@@ -155,6 +191,14 @@ class NenVe:
     def duong_be(self, a, b, mau=None):
         """Đường bẻ: LINE trên 0-KAKOU, nét DASHED."""
         return self.msp.add_line(a, b, dxfattribs=_tt(LOP_CAT, net=self.net_be, mau=mau))
+
+    def ky_hieu_be(self, a, b, huong, goc=90, cao=None):
+        """Nhãn V/N của đường bẻ a→b theo lệnh VN, cao = cao_vn(chữ dim, dài đường bẻ) — không tự ghi chữ V/N bằng chu()."""
+        if cao is None:
+            st = self.doc.dimstyles.get(self.kieu_dim) if self.kieu_dim in self.doc.dimstyles else None
+            txt = float(st.dxf.get("dimtxt", 0) or 0) if st is not None else 0.0
+            cao = cao_vn(txt * self.dimscale0 * self.ti_le, math.hypot(b[0] - a[0], b[1] - a[1]))
+        return ky_hieu_be(self.msp, a, b, huong, goc, cao, self.kieu_chu)
 
     def slit(self, a, b, mau=None):
         return self.msp.add_line(a, b, dxfattribs=_tt(LOP_SLIT, mau=mau))

@@ -38,6 +38,36 @@ fn lenh_ghi_tep(text: &str) -> Option<String> {
     rx.captures(text).map(|c| c[2].to_string())
 }
 
+struct AnDefpoints(cadcraft_mcp::Headless);
+
+impl AnDefpoints {
+    fn dat_defpoints(&mut self, on: bool) -> Option<bool> {
+        let l = self.0.session.doc_mut().ok()?.layer_mut("Defpoints")?;
+        Some(std::mem::replace(&mut l.on, on))
+    }
+}
+
+// Ảnh render như bản in: Defpoints không vẽ (dấu X PDMODE của defpoint dim bị CadCraft tính cỡ theo cả bản vẽ, thành đường chéo khắp khung).
+impl cadcraft_mcp::Backend for AnDefpoints {
+    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        if method != "ui.render" {
+            return self.0.call(method, params);
+        }
+        let cu = self.dat_defpoints(false);
+        let r = self.0.call(method, params);
+        if let Some(on) = cu {
+            self.dat_defpoints(on);
+        }
+        r
+    }
+    fn has_ui(&self) -> bool {
+        self.0.has_ui()
+    }
+    fn describe(&self) -> String {
+        self.0.describe()
+    }
+}
+
 pub struct Phien {
     server: cadcraft_mcp::Server,
     dang_mo: Option<PathBuf>,
@@ -66,7 +96,7 @@ impl Default for Phien {
         crate::thiet_lap_font_pub();
         cai_io();
         cadcraft_io::dwg_worker::use_own_worker();
-        Self { server: cadcraft_mcp::Server::new(Box::new(cadcraft_mcp::Headless::default())), dang_mo: None }
+        Self { server: cadcraft_mcp::Server::new(Box::new(AnDefpoints(cadcraft_mcp::Headless::default()))), dang_mo: None }
     }
 }
 
@@ -191,6 +221,33 @@ mod tests {
         for t in ["line 0,0 10,0", "circle 0,0 5", "dist 0,0 10,10", "move", "zoom e"] {
             assert!(lenh_ghi_tep(t).is_none(), "{t}");
         }
+    }
+
+    #[test]
+    fn render_khong_ve_defpoints() {
+        let d = std::env::temp_dir().join(format!("ohta_mcp_dp_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let dau = "0\nSECTION\n2\nHEADER\n9\n$PDMODE\n70\n3\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n10\n";
+        let co = d.join("co (2).dxf");
+        let khong = d.join("khong (2).dxf");
+        std::fs::write(&co, format!("{dau}0\nPOINT\n8\nDefpoints\n10\n5\n20\n5\n0\nLINE\n8\n0\n10\n0\n20\n9000\n11\n1\n21\n9000\n0\nENDSEC\n0\nEOF\n")).unwrap();
+        std::fs::write(&khong, format!("{dau}0\nLINE\n8\n0\n10\n0\n20\n9000\n11\n1\n21\n9000\n0\nENDSEC\n0\nEOF\n")).unwrap();
+        let mut p = Phien::default();
+        p.xu_ly(json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": cadcraft_mcp::PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}));
+        p.xu_ly(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+        let goi = |p: &mut Phien, ten: &str, a: Value| p.xu_ly(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": ten, "arguments": a}})).unwrap();
+        let anh = |p: &mut Phien, f: &Path| {
+            goi(p, "open", json!({"path": f.to_string_lossy()}));
+            let r = goi(p, "render", json!({"window": [[0, 0], [10, 10]], "width": 200, "background": "white"}));
+            r.pointer("/result/content/0/data").and_then(Value::as_str).expect("có ảnh").to_string()
+        };
+        let a_co = anh(&mut p, &co);
+        assert_eq!(a_co, anh(&mut p, &khong), "POINT trên Defpoints không được vẽ");
+        let lop_on = |p: &mut Phien| goi(p, "execute", json!({"command": "layer.list", "params": {}})).to_string();
+        goi(&mut p, "open", json!({"path": co.to_string_lossy()}));
+        assert!(!lop_on(&mut p).contains("\"on\":false"), "render xong phải bật lại Defpoints");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -8,7 +8,9 @@ Canh bao ghi o <tam>-tach.txt. Khong tu doan: khong du can cu thi chi bao.
 Thu tach o khoi doc (khong ghi gi): python tach_hinh.py --thu <thu muc don>  (dong CAN XAC NHAN = cau hoi cho nguoi dung)
 Anh so tung tam voi phieu:  python tach_hinh.py --so <thu muc don> [ten tam ...]
 Tu kiem:                    python tach_hinh.py --test
-Gioi han: khong xoay 90 / lat; khong nhan ELLIPSE, SPLINE; chua dinh vi theo layout / vung.
+Tam SIMA (M co 縞板 / Z=*-SIMA): CHI lat trai-phai khi xac dinh khach ve mat gan (ghi_chu_vi 'mat_gan=khach_ve',
+hoac ky hieu gan net lien tren hinh); net khuat / 'mat_gan=mat_sau' thi khong lat; khong ro thi khong lat + CAN XAC NHAN (don 131640).
+Gioi han: khong xoay 90; dim goc cua tam SIMA lat chua kiem; khong nhan ELLIPSE, SPLINE; chua dinh vi theo layout / vung.
 """
 import collections
 import glob
@@ -25,7 +27,8 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ezdxf
-from ezdxf import recover
+from ezdxf import recover, upright
+from ezdxf.math import Matrix44
 
 import ma_tam
 import moi_truong as mt
@@ -42,13 +45,77 @@ DAU_CHU_DAN = re.compile(r"(Ø|ø|φ|∅|C\d|R\d|キリ|M\d|タップ|マーキ�
 TAM = ("CENTER", "CHAIN", "DASHDOT", "\u9396\u7dda", "\u4e2d\u5fc3")
 KE_GAKI = ("\u30de\u30fc\u30ad\u30f3\u30b0", "\u30b1\u30ac\u30ad", "\u7f6b\u66f8", "\u7f6b\u304c\u304d", "\u7f6b\u63cf", "MARKING")
 _f, _pt = ma_tam._f, ma_tam._pt
+DAU_LAT = "SIMA: DA LAT TRAI-PHAI (khach ve mat gan)"
+DAU_KHONG_LAT = "SIMA: KHONG LAT (khach ve mat sau)"
+DAU_CHUA_RO = "SIMA: CHUA XAC DINH MAT GAN, CHUA LAT"
+MAT_GAN = re.compile(r"mat_gan\s*=\s*(khach_ve|mat_sau)")
+
+
+def mat_gan(t):
+    """'khach_ve' / 'mat_sau' theo chi_tiet (t['mat_gan'] hoac 'mat_gan=...' trong ghi chu), chua ghi -> None."""
+    if t.get("mat_gan") in ("khach_ve", "mat_sau"):
+        return t["mat_gan"]
+    m = MAT_GAN.search(" ".join(str(t.get(k) or "") for k in ("ghi_chu_vi", "ghi_chu_td", "ghi_chu_jp")))
+    return m.group(1) if m else None
+
+
+def ky_hieu_gan(u, W, H):
+    """Ky hieu gan (>= 4 net cheo ngan trong tam, khong thuoc vien): net lien -> 'khach_ve', net khuat -> 'mat_sau', khong ro -> None."""
+    h, k = u["h"], u["k"]
+    bo = {tuple(round(c, 2) for c in diem_giua(d)) for d in u["vien"] + [d for n in ("v_cat", "v_ke", "v_la", "v_tg") for v in u[n] for d in v]}
+
+    def cheo(d):
+        a, b = d[0], d[1]
+        dai = math.dist(a, b)
+        g = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 90
+        return (d[2][0] == "L" and 1.0 <= dai <= 0.2 * min(W, H) and abs(g - 45) <= 10 and trong(a, h, -TOL) and trong(b, h, -TOL)
+                and tuple(round(c, 2) for c in diem_giua(d)) not in bo)
+
+    lien = sum(1 for d in k.ro if cheo(d))
+    khuat = sum(1 for d, _ in k.khuat if cheo(d))
+    if (lien >= 4) == (khuat >= 4):
+        return None
+    return "khach_ve" if lien >= 4 else "mat_sau"
+
+
+def la_sima(t):
+    """Tam ton gan: M co 縞板, Z=*-SIMA hoac F-name co 裏から見た図 -> ban cat phai lat trai-phai."""
+    fn = [str(c) for c in t.get("fname") or []]
+    m = str(t.get("M") or next((c[2:] for c in fn if c.startswith("M=")), ""))
+    z = str(t.get("Z") or next((c[2:] for c in fn if c.startswith("Z=")), ""))
+    return "縞板" in m or z.strip().upper().endswith("-SIMA") or "裏から見た図" in fn
+
+
+def lat_trai_phai(doc):
+    """Lat modelspace x -> -x; tra so thuc the khong lat duoc (da xoa de khong chep sai cho)."""
+    m, bo = Matrix44.scale(-1, 1, 1), 0
+    msp = doc.modelspace()
+    for e in list(msp):
+        if e.dxftype() == "DIMENSION":
+            d = e.dxf
+            for a in ("defpoint", "defpoint2", "defpoint3", "defpoint4", "defpoint5", "text_midpoint"):
+                if d.hasattr(a):
+                    v = d.get(a)
+                    d.set(a, (-v.x, v.y, v.z))
+            if d.hasattr("angle"):
+                d.angle = (180.0 - d.angle) % 360
+            continue
+        try:
+            e.transform(m)
+        except Exception:
+            msp.delete_entity(e)
+            bo += 1
+    upright.upright_all(msp)
+    return bo
 
 
 def luot(msp, sau=0):
     for e in msp:
         if e.dxftype() == "INSERT" and sau < 4:
             try:
-                yield from luot(e.virtual_entities(), sau + 1)
+                con = list(e.virtual_entities())
+                upright.upright_all(con)
+                yield from luot(con, sau + 1)
             except Exception:
                 pass
         else:
@@ -190,11 +257,13 @@ def noi_chuoi(ds):
 class Khach:
     """Mot DXF khach da loc: cac vong kin, vong tron, net khac, dim."""
 
-    def __init__(self, tep):
+    def __init__(self, tep, lat=False):
         try:
             self.doc = ezdxf.readfile(tep)
         except Exception:
             self.doc = recover.readfile(tep)[0]
+        self.lat = lat
+        self.bo_lat = lat_trai_phai(self.doc) if lat else 0
         self.tep = tep
         self.tron, self.khuat, self.dims, ds = [], [], [], []
         self.co_ke = False
@@ -399,6 +468,7 @@ def net_tam(k, h):
 def ung_vien(k, W, H, t):
     """(ds ung vien du lo, ds ly do loai)."""
     can = ve.lo_tron(t)
+    lat = la_sima(t)
     khung = [(hop_bao(v), v, None) for v in k.vong]
     khung += [((x - r, y - r, x + r, y + r), [], (x, y, r)) for x, y, r in k.tron]
     ra, ly_do = [], []
@@ -410,7 +480,8 @@ def ung_vien(k, W, H, t):
                 if trong((x, y), h) and 2 * r < min(W, H) - TOL and (x, y, r) != dia]
         lo, thieu = [], []
         for x, y, r, nhan in can:
-            c = next((c for c in tron if abs(c[2] - r) <= 0.025 and math.dist(c[:2], (x, y)) <= TOL_LO and c not in lo), None)
+            c = next((c for q in ((x, y), (W - x, y))[:1 + lat] for c in tron
+                      if abs(c[2] - r) <= 0.025 and math.dist(c[:2], q) <= TOL_LO and c not in lo), None)
             if c:
                 lo.append(c)
             else:
@@ -872,9 +943,9 @@ def cham_hinh(p, u, dt, sai=0.1, ke_thoi=False):
     return not ke_thoi and any(abs(math.dist(p, (cx, cy)) - r) <= sai for cx, cy, r in dt[2])
 
 
-def ghi_py(tep_py, ten, W, H, ma):
+def ghi_py(tep_py, ten, W, H, ma, dau_sima=""):
     dau = ['"""Ho so code Python rieng cua tam %s - tach tu DXF khach (ADR 0014): day la BAN GOC, sua truc tiep o day.' % ten,
-           'Kich thuoc bao: %s x %s mm."""' % (_f(W), _f(H)), "import math", "import moi_truong as mt", "", "", "def ve_tam(nen):"]
+           'Kich thuoc bao: %s x %s mm.%s"""' % (_f(W), _f(H), " " + dau_sima + "." if dau_sima else ""), "import math", "import moi_truong as mt", "", "", "def ve_tam(nen):"]
     with open(tep_py, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(dau + ma) + "\n")
 
@@ -884,26 +955,48 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
     W, H = float(t.get("td_x") or t.get("x") or 0), float(t.get("td_y") or t.get("y") or 0)
     if W <= 0 or H <= 0:
         return {"ok": False, "ly_do": "tam chua co kich thuoc trai phang"}
-    ung, ly_do = [], []
-    for k in ds_dxf:
-        k = k if isinstance(k, Khach) else Khach(k)
-        u, l = ung_vien(k, W, H, t)
-        ung += u
-        ly_do += l
+    def tim(lat):
+        ung, ly_do = [], []
+        for i, k in enumerate(ds_dxf):
+            if not isinstance(k, Khach) or k.lat != lat:
+                ds_dxf[i] = k = Khach(k.tep if isinstance(k, Khach) else k, lat)
+            u, l = ung_vien(k, W, H, t)
+            ung += u
+            ly_do += l
+        ung.sort(key=lambda u: -len(u["dim"]))
+        return ung, ly_do
+
+    ds_dxf = list(ds_dxf)
+    ung, ly_do = tim(False)
     if not ung:
         return {"ok": False, "ly_do": ly_do[0] if ly_do else "khong tim thay vong kin co %g x %g" % (W, H)}
-    ung.sort(key=lambda u: -len(u["dim"]))
     u = ung[0]
+    dau_sima, ve_mat, nguon = "", None, ""
+    if la_sima(t):
+        ve_mat, nguon = mat_gan(t), "theo chi_tiet"
+        if not ve_mat:
+            ve_mat, nguon = ky_hieu_gan(u, W, H), "theo ky hieu gan tren hinh khach"
+        dau_sima = {"khach_ve": DAU_LAT, "mat_sau": DAU_KHONG_LAT}.get(ve_mat, DAU_CHUA_RO)
+        if ve_mat == "khach_ve":
+            ung, ly_do = tim(True)
+            if not ung:
+                return {"ok": False, "ly_do": "lat SIMA: " + (ly_do[0] if ly_do else "khong tim thay hinh sau khi lat")}
+            u = ung[0]
     ma, bao = viet_ma(u, t, W, H)
     hinh = lambda m: sorted(d for d in m if d.startswith(("    nen.duong(", "    nen.cung(", "    nen.lo_tron(")))
     khac = sum(1 for v in ung[1:] if hinh(viet_ma(v, t, W, H)[0]) != hinh(ma))
     if khac:
         bao.insert(0, "%d ung vien KHAC HINH cung co; da chon hinh nhieu dim nhat (%d dim) - so ky voi phieu" % (khac, len(u["dim"])))
+    if ve_mat:
+        bao.append("%s (%s)%s" % (dau_sima, nguon, ", bo %d thuc the khong lat duoc" % u["k"].bo_lat if u["k"].bo_lat else ""))
+    elif dau_sima:
+        bao.append("CAN XAC NHAN: tam SIMA chua xac dinh khach ve mat gan hay mat sau (khong thay ky hieu gan ro rang) - CHUA LAT. "
+                   "Xac dinh xong ghi 'mat_gan=khach_ve' (lat) hoac 'mat_gan=mat_sau' vao ghi_chu_vi, doi .py thanh .bak.py roi ve lai")
     bao.sort(key=lambda c: not c.startswith("CAN XAC NHAN"))
     os.makedirs(os.path.dirname(os.path.abspath(tep_py)), exist_ok=True)
     if os.path.exists(tep_py):
         shutil.copyfile(tep_py, tep_py[:-3] + ".bak.py")
-    ghi_py(tep_py, t["ten"], W, H, ma)
+    ghi_py(tep_py, t["ten"], W, H, ma, dau_sima)
     nen = mt.NenVe(moi_truong)
     ma_tam.chay_ma_tam(nen, tep_py)
     dong = t.get("fname") or []
@@ -918,7 +1011,7 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
         ma += ["    nen.chu(%s, %s, %r, cao=%s, lop='2-F-NAME')" % (
             _f(fx), _f(fy - i * mt.KHOANG_FNAME * f), s, _f(mt.CAO_FNAME * f)) for i, s in enumerate(dong)]
         ma.append("    nen.khung_in(%s)" % ", ".join(_f(v) for v in khung))
-        ghi_py(tep_py, t["ten"], W, H, ma)
+        ghi_py(tep_py, t["ten"], W, H, ma, dau_sima)
         nen = mt.NenVe(moi_truong)
         ma_tam.chay_ma_tam(nen, tep_py)
     if tep_dxf:
@@ -934,6 +1027,11 @@ def chuan_bi(viec, t, tep_py):
     if not tep_py:
         raise ValueError("tach hinh can duong dan file .py cua tam (tep_ma)")
     ghi_chu = tep_py[:-3] + "-tach.txt"
+    ct = os.path.join(os.path.dirname(os.path.abspath(viec["thu_muc_ra"])), "chi_tiet.json")
+    if la_sima(t) and os.path.isfile(ct):
+        with open(ct, encoding="utf-8") as f:
+            goc_t = next((x for x in json.load(f).get("tam") or [] if x.get("ten") == t.get("bango")), {})
+        t = dict(t, mat_gan=mat_gan(goc_t))
     if not os.path.exists(tep_py):
         goc = os.path.join(os.path.dirname(os.path.abspath(viec["thu_muc_ra"])), "goc")
         ds = sorted(glob.glob(os.path.join(glob.escape(goc), "**", "*.[dD][xX][fF]"), recursive=True))
@@ -945,6 +1043,12 @@ def chuan_bi(viec, t, tep_py):
         dong = ["tach tu %s: %d ung vien, %d dim" % (r["nguon"], r["ung_vien"], r["dim"])] + r["canh_bao"]
         with open(ghi_chu, "w", encoding="utf-8") as f:
             f.write("\n".join(dong) + "\n")
+    with open(tep_py, encoding="utf-8") as f:
+        ma = f.read()
+    can = {"khach_ve": DAU_LAT, "mat_sau": DAU_KHONG_LAT}.get(mat_gan(t))
+    if la_sima(t) and ("SIMA:" not in ma or (can and can not in ma)):
+        raise ValueError("tam SIMA: %s tach chua theo mat gan (%s) (don 131640): doi .py thanh .bak.py roi ve lai de tach lai"
+                         % (os.path.basename(tep_py), can or "chua co dau SIMA"))
     if not os.path.exists(ghi_chu):
         return []
     with open(ghi_chu, encoding="utf-8") as f:
@@ -1252,6 +1356,41 @@ def tu_kiem():
             chan5 = [(round(q.x, 2), round(q.y, 2)) for e in ds5 for q in (e.dxf.defpoint2, e.dxf.defpoint3) if abs(e.get_measurement() - 70) < 0.01]
             can(chan5 == [(80.0, 20.0), (150.0, 20.0)], "chan dim 70 dat ve tam lo, khong de o dau duong tam: %s" % chan5)
             can(not any(q.y < -0.01 for e in ds5 for q in (e.dxf.defpoint2, e.dxf.defpoint3)), "khong chan dim nao ngoai tam")
+        ts = dict(t, ten="S-1", fname=["N=S-1", "M=SS400 縞板", "T=6.0", "Q=1", "Z=SS400-SIMA", "裏から見た図"])
+        pys, ras = os.path.join(tm, "ho_so", "S-1.py"), os.path.join(tm, "ban_ve", "S-1.dxf")
+        kq = tach([goc], ts, mtr, pys, ras)
+        can(kq.get("ok") and any("CAN XAC NHAN: tam SIMA" in c for c in kq["canh_bao"]), "SIMA khong ky hieu gan: hoi, khong lat: %s" % kq.get("canh_bao"))
+        lo0 = ezdxf.readfile(ras).modelspace().query('CIRCLE[layer=="0-KAKOU"]')
+        can(len(lo0) == 1 and abs(lo0[0].dxf.center.x - 40) < 0.01, "SIMA chua ro mat: khong lat")
+        with open(pys, encoding="utf-8") as f:
+            can(DAU_CHUA_RO in f.read(), "SIMA chua ro: py ghi dau chua ro")
+        kq = tach([goc], dict(ts, ghi_chu_vi="khach ve mat sau: mat_gan=mat_sau"), mtr, pys, ras)
+        lo0 = ezdxf.readfile(ras).modelspace().query('CIRCLE[layer=="0-KAKOU"]')
+        can(kq.get("ok") and abs(lo0[0].dxf.center.x - 40) < 0.01 and not any("CAN XAC NHAN: tam SIMA" in c for c in kq["canh_bao"]),
+            "SIMA mat_gan=mat_sau: khong lat, khong hoi")
+        for a, b in [((70, 40), (75, 45)), ((75, 40), (80, 45)), ((70, 50), (75, 45)), ((80, 50), (75, 45))]:
+            m.add_line(P(*a), P(*b))
+        doc.saveas(goc)
+        kq = tach([goc], ts, mtr, pys, ras)
+        can(kq.get("ok"), "tam SIMA tach duoc (lo theo phieu chua lat van khop): %s" % kq.get("ly_do"))
+        can(any(DAU_LAT in c and "ky hieu" in c for c in kq.get("canh_bao") or []), "SIMA ky hieu gan net lien -> lat: %s" % kq.get("canh_bao"))
+        if kq.get("ok"):
+            msp = ezdxf.readfile(ras).modelspace()
+            lo = msp.query('CIRCLE[layer=="0-KAKOU"]')
+            can(len(lo) == 1 and abs(lo[0].dxf.center.x - 60) < 0.01, "SIMA: lo 40 lat thanh 60 (don 131640)")
+            dau = {(round(p.x, 2), round(p.y, 2)) for e in msp.query('LINE[layer=="0-KAKOU"]') for p in (e.dxf.start, e.dxf.end)}
+            can({(100.0, 10.0), (90.0, 0.0)} <= dau and (0.0, 0.0) in dau, "SIMA: goc vat 10 sang phai: %s" % sorted(dau))
+            b = bbox.extents(msp.query('*[layer=="0-KAKOU"]'), fast=False)
+            can(abs(b.extmin.x) < 0.01 and abs(b.size.x - 100) < 0.01, "SIMA: vien van dat o goc")
+            with open(pys, encoding="utf-8") as f:
+                can(DAU_LAT in f.read(), "SIMA: py ghi dau da lat")
+            can(not la_sima(t) and la_sima({"M": "SUS304 縞板"}) and la_sima({"Z": "ss400-sima"}), "nhan tam SIMA")
+            shutil.copyfile(py, pys)
+            try:
+                chuan_bi({"thu_muc_ra": tm, "moi_truong": mtr}, ts, pys)
+                can(False, "SIMA: py cu chua lat phai bi chan")
+            except ValueError as e:
+                can("131640" in str(e), "SIMA: bao py chua lat: %s" % e)
         don2 = os.path.join(tm, "don2")
         os.makedirs(os.path.join(don2, "ai", "goc"))
         doc.saveas(os.path.join(don2, "ai", "goc", "kh.dxf"))
