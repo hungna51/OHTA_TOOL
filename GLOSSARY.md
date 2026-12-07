@@ -159,7 +159,7 @@ Danh sách trên Teams (tab BÁO GIÁ ở kênh 見積り của OHTA-日本) mà
 _Avoid_: danh sách đơn (khi nói về báo giá)
 
 **Kênh đơn**:
-Kênh Teams có tab danh sách đơn (OHTA-日本); trao đổi về đơn và gửi check diễn ra ở đây.
+Kênh Teams có tab danh sách đơn (vd 注文書 - 新規 của OHTA-日本). Có thể có nhiều kênh đơn, mỗi kênh một danh sách đơn riêng, cột có thể khác nhau. Trao đổi về đơn và gửi check diễn ra ở kênh đơn chứa đơn đó.
 _Avoid_: kênh chat, nhóm (khi nói về kênh)
 
 **Kênh nhận đơn**:

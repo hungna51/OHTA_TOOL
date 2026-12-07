@@ -191,11 +191,11 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
                             title: "Mở thư mục đơn; tự tạo, tải tệp đính kèm về ai/goc và gộp 番号.PDF nếu chưa có",
                             onclick: move |_| {
                                 let p = PathBuf::from(config::thu_muc_goc()).join(&d_title_tm);
-                                let kq = if (state.o_xem)() == 0 { tao_moi_truong_ai(&p).map(|_| ()) } else { std::fs::create_dir_all(&p).map_err(|e| e.to_string()) };
+                                let kq = if crate::gui::la_o_don((state.o_xem)()) { tao_moi_truong_ai(&p).map(|_| ()) } else { std::fs::create_dir_all(&p).map_err(|e| e.to_string()) };
                                 match kq {
                                     Ok(_) => {
                                         mo_ngoai(&p.display().to_string());
-                                        if (state.o_xem)() == 0 {
+                                        if crate::gui::la_o_don((state.o_xem)()) {
                                             crate::gui::tai_tep_thu_muc(state, vec![(d_tm.clone(), p)]);
                                         }
                                     }
@@ -206,7 +206,7 @@ pub fn OrderDetailView(don_id: String, #[props(default)] nhung: bool) -> Element
                             span { "Thư mục" }
                         }
                     }
-                    if (state.o_xem)() == 0 && !nhung {{
+                    if crate::gui::la_o_don((state.o_xem)()) && !nhung {{
                         let aid = d.id.clone();
                         rsx! {
                             button {

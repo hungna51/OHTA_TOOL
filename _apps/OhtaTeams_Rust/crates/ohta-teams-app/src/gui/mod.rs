@@ -31,6 +31,7 @@ pub mod tro_ly_pane;
 pub mod gui_don_modal;
 pub mod khung_phai;
 pub mod phong_ai;
+pub mod tat_ca;
 
 pub fn anh_data_uri(path: &std::path::Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -55,6 +56,7 @@ pub enum Screen {
     Channels(String, String),
     Tabs(String, String, String, String),
     Orders,
+    TatCa,
     Detail(String),
     PhongAi(Option<String>),
 }
@@ -99,7 +101,7 @@ pub struct GuiState {
     pub show_thong_bao: Signal<bool>,
     pub da_nhac: Signal<(chrono::NaiveDate, Vec<String>)>,
     pub o_xem: Signal<usize>,
-    pub ds_nen: Signal<Option<DsNen>>,
+    pub ds_nen: Signal<Vec<DsNen>>,
     pub chon_cho_o: Signal<Option<usize>>,
     pub tro_ly: Signal<tro_ly_pane::TroLy>,
     pub hoi_thoai: Signal<std::collections::BTreeMap<String, tro_ly_pane::TroLy>>,
@@ -159,10 +161,11 @@ impl GuiState {
     }
 
     pub fn ghi_dang_lam(&self, ds: &[DonTeams]) -> Result<(), String> {
-        if *self.o_xem.peek() != 0 {
-            return Ok(());
+        let mut tat: Vec<DonTeams> = if la_o_don(*self.o_xem.peek()) { ds.to_vec() } else { Vec::new() };
+        for n in self.ds_nen.peek().iter().filter(|n| la_o_don(n.o)) {
+            tat.extend(n.don.iter().cloned());
         }
-        ghi_dang_lam_tu_don(ds)
+        ghi_dang_lam_tu_don(&tat)
     }
 
     pub fn dat_don_san(&mut self, cots: Vec<CotList>, ds: Vec<DonTeams>) {
@@ -304,7 +307,7 @@ fn ohta_teams_app_root() -> Element {
         show_thong_bao: Signal::new(false),
         da_nhac: Signal::new((Local::now().date_naive(), Vec::new())),
         o_xem: Signal::new(o_dau),
-        ds_nen: Signal::new(None),
+        ds_nen: Signal::new(Vec::new()),
         chon_cho_o: Signal::new(None),
         tro_ly: Signal::new(Default::default()),
         hoi_thoai: Signal::new(Default::default()),
@@ -370,7 +373,7 @@ fn ohta_teams_app_root() -> Element {
                 nhac_han(state, (state.o_xem)(), &(state.don)());
             }
             cap_nhat_delta_nen(state, &gc).await;
-            if let Some(n) = (state.ds_nen)() {
+            for n in (state.ds_nen)() {
                 nhac_han(state, n.o, &n.don);
             }
             match (state.screen)() {
@@ -469,12 +472,21 @@ fn ohta_teams_app_root() -> Element {
                 div { class: "hd-left",
                     div { class: "logo", "OT" }
                     span { class: "hd-title", "OHTA Teams" }
+                    if tab_cur.is_some() && config::cac_o().len() > 1 {
+                        button {
+                            class: "btn-hd",
+                            style: if matches!(cur_screen, Screen::TatCa) { "background:#FFFFFF;color:#3F46B5;font-weight:700;border-color:#FFFFFF;" } else { "background:transparent;color:rgba(255,255,255,.78);border-color:rgba(255,255,255,.35);" },
+                            title: "Đơn ở mọi kênh đã chọn",
+                            onclick: move |_| state.screen.set(Screen::TatCa),
+                            span { "Tất cả kênh" }
+                        }
+                    }
                     if tab_cur.is_some() {
                         for o in 0..config::SO_O_DS {
                             if let Some((tc, ten)) = config::o_danh_sach(o) {
                                 button {
                                     class: "btn-hd",
-                                    style: if o == (state.o_xem)() { "background:#FFFFFF;color:#3F46B5;font-weight:700;border-color:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.25);" } else { "background:transparent;color:rgba(255,255,255,.78);border-color:rgba(255,255,255,.35);" },
+                                    style: if o == (state.o_xem)() && !matches!(cur_screen, Screen::TatCa) { "background:#FFFFFF;color:#3F46B5;font-weight:700;border-color:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.25);" } else { "background:transparent;color:rgba(255,255,255,.78);border-color:rgba(255,255,255,.35);" },
                                     title: "{tc.nhom_ten} › {tc.kenh_ten} › {tc.tab_ten} — đổi trong Cài đặt → Danh sách",
                                     onclick: move |_| { spawn(async move { xem_o(state, o).await; }); },
                                     if o == (state.o_xem)() {
@@ -546,7 +558,7 @@ fn ohta_teams_app_root() -> Element {
                         if matches!((state.screen)(), Screen::PhongAi(_)) {
                             state.screen.set(Screen::Orders);
                         } else {
-                            let id = match (state.screen)() { Screen::Detail(id) if (state.o_xem)() == 0 => Some(id), _ => None };
+                            let id = match (state.screen)() { Screen::Detail(id) if la_o_don((state.o_xem)()) => Some(id), _ => None };
                             spawn(async move { mo_phong_ai(state, id).await; });
                         }
                     },
@@ -585,6 +597,7 @@ fn ohta_teams_app_root() -> Element {
                         rsx! { {render_nav(state, &t, Some(("Kênh", move || { let gid = gid.clone(); let gname = gname.clone(); spawn(async move { mo_kenh(state, gid, gname).await; }); })))} }
                     }
                     Screen::Orders => rsx! { order_list::OrderListView {} },
+                    Screen::TatCa => rsx! { tat_ca::TatCaKenhView {} },
                     Screen::Detail(ref id) => {
                         let id = id.clone();
                         rsx! { order_detail::OrderDetailView { don_id: id } }
@@ -941,34 +954,47 @@ async fn cap_nhat_delta(mut state: GuiState, gc: &GraphClient, tab_cfg: &TabDaCh
 }
 
 async fn cap_nhat_delta_nen(mut state: GuiState, gc: &GraphClient) {
-    let Some(n) = (state.ds_nen)() else { return };
-    let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
-    let kq = delta_ds(gc, &n.cfg, n.tab_don.as_ref(), n.moc.clone(), &n.don, &n.cots, &ten_map, &(state.toi_ten)(), n.o).await;
-    if (state.ds_nen)().map(|x| (x.o, x.cfg.list_id)) != Some((n.o, n.cfg.list_id.clone())) {
-        return;
-    }
-    match kq {
-        KqDelta::Xong(moc_moi, doi, tb) => {
-            let mut m = n;
-            m.moc = Some(moc_moi);
-            if let Some((ds, _)) = doi {
-                if m.o == 0 {
-                    let _ = ghi_dang_lam_tu_don(&ds);
+    for n in (state.ds_nen)() {
+        let ten_map: HashMap<String, String> = (state.danh_ba_du)().into_iter().collect();
+        let kq = delta_ds(gc, &n.cfg, n.tab_don.as_ref(), n.moc.clone(), &n.don, &n.cots, &ten_map, &(state.toi_ten)(), n.o).await;
+        let mut v = (state.ds_nen)();
+        let Some(vt) = v.iter().position(|x| x.o == n.o && x.cfg.list_id == n.cfg.list_id) else { continue };
+        match kq {
+            KqDelta::Xong(moc_moi, doi, tb) => {
+                v[vt].moc = Some(moc_moi);
+                if let Some((ds, _)) = doi {
+                    v[vt].don = ds;
                 }
-                m.don = ds;
+                state.ds_nen.set(v);
+                ghi_dang_lam_moi_o(state);
+                them_thong_bao(state, tb);
             }
-            state.ds_nen.set(Some(m));
-            them_thong_bao(state, tb);
+            KqDelta::ThuLai => {}
+            KqDelta::MocHong => tai_ds_nen(state, n.o).await,
         }
-        KqDelta::ThuLai => {}
-        KqDelta::MocHong => tai_ds_nen(state, n.o).await,
     }
 }
 
-pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
+fn dat_ds_nen(mut state: GuiState, o: usize, n: Option<DsNen>) {
+    let mut v = (state.ds_nen)();
+    v.retain(|x| x.o != o);
+    v.extend(n);
+    v.sort_by_key(|x| x.o);
+    state.ds_nen.set(v);
+}
+
+pub fn la_o_don(o: usize) -> bool {
+    !config::o_danh_sach(o).is_some_and(|x| config::la_bao_gia(&x.0))
+}
+
+fn ghi_dang_lam_moi_o(state: GuiState) {
+    let _ = state.ghi_dang_lam(&(state.don)());
+}
+
+pub async fn tai_ds_nen(state: GuiState, o: usize) {
     let Some(gc) = (state.gc)() else { return };
     let Some((cfg, _)) = config::o_danh_sach(o) else {
-        state.ds_nen.set(None);
+        dat_ds_nen(state, o, None);
         return;
     };
     let tab_don = gc.tab_don(&cfg.nhom_id, &cfg.kenh_id, &cfg.tab_ten, Some(&cfg.list_url)).await.ok().flatten();
@@ -984,10 +1010,8 @@ pub async fn tai_ds_nen(mut state: GuiState, o: usize) {
     if (state.o_xem)() == o {
         return;
     }
-    if o == 0 {
-        let _ = ghi_dang_lam_tu_don(&ds);
-    }
-    state.ds_nen.set(Some(DsNen { o, cfg, tab_don, don: ds, cots, moc }));
+    dat_ds_nen(state, o, Some(DsNen { o, cfg, tab_don, don: ds, cots, moc }));
+    ghi_dang_lam_moi_o(state);
 }
 
 pub async fn xem_o(mut state: GuiState, o: usize) {
@@ -1006,10 +1030,13 @@ pub async fn xem_o(mut state: GuiState, o: usize) {
         cots: (state.cots)(),
         moc: (state.moc_delta)().map(|x| x.1),
     });
-    let lay = (state.ds_nen)().filter(|n| n.o == o && n.cfg.list_id == cfg.list_id);
+    let lay = (state.ds_nen)().into_iter().find(|n| n.o == o && n.cfg.list_id == cfg.list_id);
     state.o_xem.set(o);
     config::set_o_dang_xem(o);
-    state.ds_nen.set(cat.filter(|c| !c.don.is_empty()));
+    dat_ds_nen(state, o, None);
+    if let Some(c) = cat.filter(|c| !c.don.is_empty()) {
+        dat_ds_nen(state, cur, Some(c));
+    }
     match lay {
         Some(n) => {
             state.tab_cfg.set(Some(n.cfg.clone()));
@@ -1040,7 +1067,7 @@ pub async fn mo_don_o(mut state: GuiState, o: usize, id: String) {
 }
 
 pub async fn mo_phong_ai(mut state: GuiState, id: Option<String>) {
-    if (state.o_xem)() != 0 {
+    if !la_o_don((state.o_xem)()) {
         xem_o(state, 0).await;
     }
     state.detail_editing_col.set(None);
@@ -1177,8 +1204,12 @@ pub async fn sau_dang_nhap(mut state: GuiState) {
     if let Some((tab_cfg, _)) = config::o_danh_sach((state.o_xem)()) {
         state.tab_cfg.set(Some(tab_cfg.clone()));
         tai_don_vao_state(state, tab_cfg).await;
-        let kia = 1 - (state.o_xem)();
-        spawn(async move { tai_ds_nen(state, kia).await; });
+        if config::cac_o().len() > 1 && matches!((state.screen)(), Screen::Orders) {
+            state.screen.set(Screen::TatCa);
+        }
+        for (kia, _, _) in config::cac_o().into_iter().filter(|x| x.0 != (state.o_xem)()) {
+            spawn(async move { tai_ds_nen(state, kia).await; });
+        }
     } else {
         mo_nhom(state).await;
     }
@@ -1413,7 +1444,7 @@ pub fn du_lieu_o(state: GuiState, o: usize) -> Option<(TabDaChon, Option<TabTeam
     if o == (state.o_xem)() {
         Some(((state.tab_cfg)()?, (state.tab_don)(), (state.don)(), (state.cots)()))
     } else {
-        (state.ds_nen)().filter(|n| n.o == o).map(|n| (n.cfg, n.tab_don, n.don, n.cots))
+        (state.ds_nen)().into_iter().find(|n| n.o == o).map(|n| (n.cfg, n.tab_don, n.don, n.cots))
     }
 }
 

@@ -196,6 +196,7 @@ pub async fn run_repl() -> i32 {
         match CliRoot::try_parse_from(&args) {
             Ok(parsed) => {
                 let use_json = parsed.json || state.json_mode;
+                crate::cli::dat_kenh(parsed.kenh.clone());
                 if let Some(cmd) = parsed.command {
                     match chay_lenh(cmd).await {
                         Ok((data, human)) => {
