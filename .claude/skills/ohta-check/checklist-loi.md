@@ -16,7 +16,7 @@ Số trong ngoặc là đơn đã từng lỗi ở điểm đó. Có đơn lỗi
 
 - [ ] **Chiều dài trải so với 材料表 của khách.** Lệch trên 1% phải giải thích được. (131355-3-011-2: bảng ghi 150×1850, trải 1665.94)
 - [ ] Tấm lốc: chiều dài trải = bán kính giữa độ dày × góc (rad). Không lấy kích thước phủ bì / dây cung. (131355-3-011-2: 1665.94 là dây cung, đúng là 1837.44)
-- [ ] Lỗ tap: vẽ lỗ mồi, không vẽ đường kính ren. Không bê nguyên đường tròn trong CAD khách. Khách ghi số khác chuẩn công ty thì theo khách. (130882-9: vẽ φ16, cần φ14)
+- [ ] Lỗ tap: vẽ lỗ mồi, không vẽ đường kính ren. Không bê nguyên đường tròn trong CAD khách. Đường kính lỗ mồi theo bảng TMT của công ty; khách chỉ định số khác hẳn thì theo khách. (130882-9: vẽ φ16, khách cần 下穴 14, bản sửa φ14.3)
 - [ ] Bo góc, vát: đếm đủ theo bản vẽ. (129471-1)
 - [ ] Vật liệu, độ dày, bề mặt (No.1 / 2B). (129756)
 
