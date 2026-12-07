@@ -21,7 +21,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 
 ## Tấm bẻ (người dùng chốt 07/12/2026, đơn 131563-1)
 
-Luật đầy đủ ở `_apps\OhtaTeams\ve_dxf\QUY_CHUAN_VE.md` mục "Tấm bẻ" (đọc khi vẽ tấm có `m`); mẫu `tam_be/be_4canh.py` làm sẵn tấm bẻ 4 cạnh có khe góc. Tóm tắt:
+Luật đầy đủ ở `_apps\OhtaTeams\ve_dxf\QUY_CHUAN_VE.md` mục "Tấm bẻ" (đọc khi vẽ tấm có `m`); mẫu `tam_be/be_4canh.py` làm sẵn tấm bẻ 4 cạnh (cánh đứng hoặc nghiêng góc tù: cánh thụt theo T, cánh nghiêng chạm trong, lỗ thoát góc; KHÔNG tự viết .py riêng cho khay nghiêng — đơn 131852-1 tự viết bị cấn góc). Tóm tắt:
 - Hình trải khách **chỉ tham khảo** trừ khi denta ẩn của khách khớp một dao V trong `trav_90.csv`; không khớp thì tính lại theo kích thước ngoài 3D + dao V đầu tiên đủ Lmin, đường bẻ vẽ đúng vị trí (chân ngoài − denta). Không ghi `V16` / `DENTA` lên bản vẽ, chỉ dòng `V=` trong F-name.
 - Mỗi đường bẻ có nhãn **`V(90°)` đỏ** (bẻ lên) hoặc **`N(90°)` xanh lá** (bẻ xuống), tâm chữ ở trung điểm đường bẻ, đường dọc xoay chữ, cỡ chữ theo `cao_fname`.
 - Thêm (không xoá) 6 dim theo đường bẻ tô đỏ: mép → đường bẻ → đường bẻ → mép, mỗi hướng ba dim.

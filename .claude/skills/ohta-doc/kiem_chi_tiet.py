@@ -20,9 +20,24 @@ def tim_ohta_tool():
     return m.group(1) if m else ""
 
 
-def doc_catalog(ohta):
-    with open(os.path.join(ohta, "01_Fname", "data", "catalog.csv"), encoding="utf-8-sig") as f:
-        return {r["M"].strip(): r for r in csv.DictReader(f)}
+def doc_catalog(ohta, cache=None):
+    # cùng nguồn tab FN (fname_store.rs): bản tải Google Sheet trước, rồi repo, cộng catalog_local.csv
+    cache = cache or os.path.join(os.environ.get("LOCALAPPDATA", ""), "OHTA_TOOL", "fname_data")
+    for p in (os.path.join(cache, "catalog.csv"), os.path.join(ohta, "01_Fname", "data", "catalog.csv")):
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8-sig") as f:
+                cat = {r["M"].strip(): r for r in csv.DictReader(f) if (r.get("M") or "").strip()}
+            break
+    else:
+        cat = {}
+    local = os.path.join(cache, "catalog_local.csv")
+    if os.path.isfile(local):
+        with open(local, encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                m = (r.get("M") or "").strip()
+                if m:
+                    cat[m] = {"M": m, "Loai": r.get("Loai", ""), "Z": r.get("Z", ""), "T_list": r.get("T_list", "")}
+    return cat
 
 
 def ds_mau(ohta):
@@ -58,7 +73,7 @@ def kiem(ct, catalog, mau):
             bao(f"Q={t.get('Q')} phải là số nguyên dương")
         m = str(t.get("M") or "").strip()
         if m and m not in catalog:
-            bao(f"M={m} không có trong 01_Fname/data/catalog.csv (sai tên vật liệu, F-name sẽ sai)")
+            bao(f"M={m} không có trong catalog tab FN (sai tên vật liệu, F-name sẽ sai)")
         elif m and so(t.get("T")) is not None:
             ds_t = [so(x) for x in catalog[m]["T_list"].split()]
             if so(t.get("T")) not in ds_t:
@@ -135,6 +150,14 @@ def tu_kiem():
     l, cb = kiem(dict(ct, tam=[dict(tot, M="SS400 縞板")]), catalog, mau)
     assert not l and any("131640" in c for c in cb), (l, cb)
     assert not kiem(dict(ct, tam=[dict(tot, M="ムキ 縞板", ghi_chu_jp="裏面CPL")]), catalog, mau)[0]
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "catalog.csv"), "w", encoding="utf-8") as f:
+            f.write("M,Loai,Z,T_list\nBON,BON,SPC,1.6\n")
+        with open(os.path.join(tmp, "catalog_local.csv"), "w", encoding="utf-8") as f:
+            f.write("Ngay,M,Loai,Z,T_list\n2026-12-07,SUS310S No.1,SUS,SUS-N2,10.0\n")
+        c = doc_catalog(tmp, tmp)
+        assert set(c) == {"BON", "SUS310S No.1"} and c["SUS310S No.1"]["T_list"] == "10.0", c
     print("tu kiem: dat")
     return 0
 

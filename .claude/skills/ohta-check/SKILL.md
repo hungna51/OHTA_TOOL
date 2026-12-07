@@ -26,6 +26,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 - So sánh từng hạng mục giữa bài người làm và bản làm lại:
   - **File S (`0-KAKOU`):** số lượng `LINE` / `ARC` / `CIRCLE`, bán kính góc `R`, vị trí & kích thước lỗ, đường bẻ, dim so bản khách, không lẫn rác mẫu cũ.
   - **F-name:** `N=`, `M=`, `T=`, `Q=`, `Z=`.
+  - **Lỗ taro / 下穴:** chạy `kiem_file_a.py` (tự so lỗ trong file A với chú thích `タップ` trong DXF khách, kể cả trong block). Lỗ bằng đúng cỡ ren (M16 → Ø16) là sai, phải là lỗ mồi theo bảng TMT (M16 → Ø14.3). Không có DXF khách → render vùng chú thích PDF ≥ 200 dpi và đọc từng ghi chú lỗ (đơn 130882: tấm -9 vẽ Ø16 thay vì 下穴 Ø14.3, check ngày 03/12 bỏ sót).
   - **CSV:** mã tấm, số lượng `Q`, vật liệu `M`, độ dày `T`, kích thước `X × Y`, đơn giá `単価` (kiểm cả công ty tính giá).
   - **`-番号.pdf`:** đủ trang, đã đánh bango tấm (đơn triển khai mới: chữ đỏ, viền đỏ, nền trắng) và áp đủ ý trong `注意`.
 
@@ -40,7 +41,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 
 Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm nay (hoặc hôm qua)".
 1. Liệt kê: `python -I <thư mục skill>\don_trong_ngay.py --ngay DD/MM/YYYY` (cột "Dữ liệu hoàn thành" bắt đầu bằng ngày đó; `--json` để xử lý tiếp, `--khong-lam-moi` dùng cache). Tên người: Giang / Lộc / Tuấn = "Nhóm nhân viên mới" (báo cáo vẫn ghi tên người), Nguyễn A Hùng = "AI làm", đơn không có người check = "Guro", mã đơn bắt đầu bằng C (ví dụ Ｃ131593) = "Dịch vụ CAD": không check như đơn thường, không đưa vào bảng vấn đề.
-2. Mỗi đơn, theo thứ tự: CSV so S so PDF khách (có bản 訂正版 trong chat thì lấy bản đó); `python -I <thư mục skill>\kiem_file_a.py <thư mục đơn>` (Q/M/T từng tấm so CSV, layer ngoài 0-KAKOU / 3-KEGAKI / 4-SHT / 2-F-NAME, đối tượng cấm, đầu mút nét hở hoặc chồng).
+2. Mỗi đơn, theo thứ tự: CSV so S so PDF khách (có bản 訂正版 trong chat thì lấy bản đó; ảnh PDF khách render ≥ 200 dpi, không ghép nhỏ — 55 dpi không đọc được ghi chú lỗ); `python -I <thư mục skill>\kiem_file_a.py <thư mục đơn>` (Q/M/T từng tấm so CSV, layer ngoài 0-KAKOU / 3-KEGAKI / 4-SHT / 2-F-NAME, đối tượng cấm, đầu mút nét hở hoặc chồng, lỗ bằng cỡ ren mà khách ghi `タップ`; dòng `?` = chưa so được lỗ taro, phải tự đọc PDF). Chat nhắc sửa một tấm ("sửa file A tấm -n") → mở đúng tấm đó so với bản vẽ khách, không chỉ ghi "chưa rõ đã sửa".
 3. Quy chuẩn đã chốt: không xét luật "tấm thon dài để đứng"; "1 bộ = N chi tiết" nhân chéo số lượng; tấm bẻ và 展開図 O-1 là cùng một chi tiết; giá trống là bình thường khi đơn không có "Công ty (cấp 1)"; đơn repeat không có file S / A; kín hở dùng tool CSV / libkt / KT ở tab More, không soi bằng mắt.
 4. Báo cáo: bảng cột mã đơn | người làm | người check | vấn đề | độ chắc chắn; vấn đề ≥ 50% phải chỉ rõ tấm nào, file nào, kèm ảnh để người dùng kiểm; liệt kê cả vấn đề còn tồn từ hôm trước.
 5. Hỏi lại người phụ trách trên Teams chỉ sau khi người dùng duyệt tin (người trong công ty, đơn ≥ 2 câu: `ohta-hoi/hoi_html.py`; hỏi khách: PDF qua mail); câu hỏi luôn là tin riêng, không gộp vào tin báo kết quả check.
