@@ -58,6 +58,8 @@ namespace CsvTool.Tests
                  "F-name có trường bị trống.");
             var txt = PhanTichKhung.DocFnameDim(KhungMau(text: new[] { Fn("N=A-2", false), Fn("M=SPHC", false), Fn("T=1.6", false), Fn("Q=3", false) }), "1-XY", 8);
             Kiem("FnameText: 4 TEXT rieng", txt.Tam == null ? txt.Loi : string.Join("|", txt.Tam.N, txt.Tam.M, txt.Tam.T, txt.Tam.Q), "A-2|SPHC|1.6|3");
+            var maN = PhanTichKhung.DocFnameDim(KhungMau(text: new[] { Fn("N=N96-4411-1", false), Fn("M=SS400", false), Fn("T=4.5", false), Fn("Q=1", false) }), "1-XY", 8);
+            Kiem("FnameText: ma bat dau bang N giu nguyen", maN.Tam == null ? maN.Loi : maN.Tam.N, "N96-4411-1");
             Kiem("FnameText: duoi 4 TEXT -> khong thay", Loi(KhungMau(text: new[] { Fn("N=A-2", false), Fn("M=SPHC", false), Fn("Q=3", false) })),
                  "Không tìm thấy F-name.");
 

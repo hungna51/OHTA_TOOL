@@ -1,16 +1,16 @@
 import csv
 import io
-import math
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 import ezdxf
+from ezdxf import path
 
 LAYER_HOP_LE = {"0-KAKOU", "3-KEGAKI", "4-SHT", "2-F-NAME"}
 LOAI_CAM = {"DIMENSION", "MTEXT", "INSERT", "HATCH", "LEADER", "MLEADER", "XLINE", "RAY", "WIPEOUT"}
-LOAI_NET = {"LINE", "ARC"}
+LOAI_NET = {"LINE", "ARC", "ELLIPSE", "SPLINE", "LWPOLYLINE", "POLYLINE"}
 BACKSLASH = chr(92)
 
 
@@ -65,29 +65,24 @@ def gom_fname(msp):
 
 def diem_ho(msp):
     cac_dau = Counter()
-    doan, cung = [], []
-    for e in msp:
-        if e.dxf.layer != "0-KAKOU" or e.dxftype() not in LOAI_NET:
+    doan = []
+    for so, e in enumerate(msp):
+        if e.dxf.layer != "0-KAKOU" or e.dxftype() not in LOAI_NET or e.dxf.linetype.upper().startswith("DASHED"):
             continue
-        if e.dxftype() == "LINE":
-            a, b = e.dxf.start, e.dxf.end
-            p, q = (round(a.x, 2), round(a.y, 2)), (round(b.x, 2), round(b.y, 2))
-            doan.append((p, q))
-        else:
-            c, r = e.dxf.center, e.dxf.radius
-            s, t = math.radians(e.dxf.start_angle), math.radians(e.dxf.end_angle)
-            p = (round(c.x + r * math.cos(s), 2), round(c.y + r * math.sin(s), 2))
-            q = (round(c.x + r * math.cos(t), 2), round(c.y + r * math.sin(t), 2))
-            cung.append((c.x, c.y, r, e.dxf.start_angle % 360, e.dxf.end_angle % 360))
-        cac_dau[p] += 1
-        cac_dau[q] += 1
+        diem = [(round(v.x, 2), round(v.y, 2)) for v in path.make_path(e).flattening(0.01)]
+        if len(diem) < 2:
+            continue
+        cac_dau[diem[0]] += 1
+        cac_dau[diem[-1]] += 1
+        doan += [(a, b, so, (diem[0], diem[-1])) for a, b in zip(diem, diem[1:])]
     ho = []
     for p, n in cac_dau.items():
         if n % 2 == 0:
             continue
         if any(q != p and abs(q[0] - p[0]) < 0.05 and abs(q[1] - p[1]) < 0.05 for q in cac_dau):
             continue
-        if tren_doan(p, doan) or tren_cung(p, cung):
+        cua_no = {so for _, _, so, dau in doan if p in dau}
+        if tren_doan(p, [(a, b) for a, b, so, _ in doan if so not in cua_no]):
             continue
         ho.append(p)
     return ho
@@ -103,16 +98,6 @@ def tren_doan(p, doan):
             continue
         t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2
         if 0 <= t <= 1 and abs(a[0] + t * dx - p[0]) < 0.05 and abs(a[1] + t * dy - p[1]) < 0.05:
-            return True
-    return False
-
-
-def tren_cung(p, cung):
-    for cx, cy, r, s, e in cung:
-        if abs(math.hypot(p[0] - cx, p[1] - cy) - r) >= 0.05:
-            continue
-        ang = math.degrees(math.atan2(p[1] - cy, p[0] - cx)) % 360
-        if (s <= e and s - 0.1 <= ang <= e + 0.1) or (s > e and (ang >= s - 0.1 or ang <= e + 0.1)):
             return True
     return False
 
@@ -186,6 +171,15 @@ def tu_kiem():
     fn = {"X-9": {"_p": Vec3(0, 0, 0)}}
     kq = lo_bang_co_ren(a, fn, {16.0, 12.0})
     assert len(kq) == 1 and "Ø16" in kq[0] and "14.3" in kq[0], kq
+    h = ezdxf.new().modelspace()
+    net = {"layer": "0-KAKOU"}
+    for a, b in (((0, 0), (10, 0)), ((10, 0), (10, 10)), ((0, 10), (0, 0))):
+        h.add_line(a, b, dxfattribs=net)
+    h.add_spline([(10, 10), (5, 12), (0, 10)], dxfattribs=net)
+    h.add_line((2, 5), (8, 5), dxfattribs={**net, "linetype": "DASHED"})
+    assert diem_ho(h) == [], diem_ho(h)
+    h.add_arc((50, 0), 5, 0, 180, dxfattribs=net)
+    assert len(diem_ho(h)) == 2, diem_ho(h)
     print("tự kiểm OK")
 
 

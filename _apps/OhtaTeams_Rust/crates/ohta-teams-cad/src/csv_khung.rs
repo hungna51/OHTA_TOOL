@@ -360,18 +360,17 @@ pub fn doc_fname_dim(k: &KhungTho, lop_dim: &str, dimzin: i32) -> Result<TamXuat
     } else if fn_text.len() >= 4 {
         for x in &fn_text {
             let s = x.noi_dung.as_str();
-            let cat = |c1: char| s.trim_start_matches([c1, '=']).to_string();
-            if s.starts_with("N=") {
-                n = Some(cat('N'));
+            if let Some(v) = s.strip_prefix("N=") {
+                n = Some(v.to_string());
             }
-            if s.starts_with("M=") {
-                m = Some(cat('M'));
+            if let Some(v) = s.strip_prefix("M=") {
+                m = Some(v.to_string());
             }
-            if s.starts_with("T=") {
-                t = Some(cat('T'));
+            if let Some(v) = s.strip_prefix("T=") {
+                t = Some(v.to_string());
             }
-            if s.starts_with("Q=") {
-                q = Some(cat('Q'));
+            if let Some(v) = s.strip_prefix("Q=") {
+                q = Some(v.to_string());
             }
         }
     }
@@ -459,7 +458,7 @@ mod tests {
         let dm = |l: f64| DimTho { lop: "1-xy".into(), co70: 32, do_dai: l, dimdec: 1, dx: 0.0, dy: 0.0 };
         let k = KhungTho { text: vec![tx("N=NN-1"), tx("M=SPHC"), tx("T=2.3"), tx("Q=10")], dim: vec![dm(700.0), dm(2260.04)], ..Default::default() };
         let t = doc_fname_dim(&k, LOP_DIM_MAC_DINH, 8).unwrap();
-        assert_eq!((t.n.as_str(), t.x.as_str(), t.y.as_str()), ("-1", "2260", "700"));
+        assert_eq!((t.n.as_str(), t.x.as_str(), t.y.as_str()), ("NN-1", "2260", "700"));
         assert_eq!(ma_don("131474-S.dxf"), "131474");
     }
 

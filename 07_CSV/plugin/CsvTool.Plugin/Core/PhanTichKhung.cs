@@ -191,10 +191,10 @@ namespace CsvTool.Core
                 foreach (var x in fnText)
                 {
                     string s = x.NoiDung ?? "";
-                    if (s.StartsWith("N=")) n = s.TrimStart('N', '=');
-                    if (s.StartsWith("M=")) m = s.TrimStart('M', '=');
-                    if (s.StartsWith("T=")) t = s.TrimStart('T', '=');
-                    if (s.StartsWith("Q=")) q = s.TrimStart('Q', '=');
+                    if (s.StartsWith("N=")) n = s.Substring(2);
+                    if (s.StartsWith("M=")) m = s.Substring(2);
+                    if (s.StartsWith("T=")) t = s.Substring(2);
+                    if (s.StartsWith("Q=")) q = s.Substring(2);
                 }
             }
             if (n == null || t == null || q == null || m == null) return (null, LoiKhongFname);
