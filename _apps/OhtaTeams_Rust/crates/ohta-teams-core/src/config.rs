@@ -138,7 +138,17 @@ fn chuoi_tab(t: &TabDaChon) -> String {
     .join("\n")
 }
 
-pub const SO_O_DS: usize = 2;
+pub const SO_O_DS: usize = 6;
+
+pub fn cac_o() -> Vec<(usize, TabDaChon, String)> {
+    (0..SO_O_DS).filter_map(|o| o_danh_sach(o).map(|(t, ten)| (o, t, ten))).collect()
+}
+
+// shortcut: nhận danh sách báo giá theo tên kênh/tab (見積 / BÁO GIÁ); thêm cờ riêng trong cài đặt nếu đặt tên khác
+pub fn la_bao_gia(t: &TabDaChon) -> bool {
+    let s = crate::parse_graph::bo_dau(&format!("{} {}", t.kenh_ten, t.tab_ten));
+    s.contains("見積") || s.contains("bao gia")
+}
 
 fn khoa_o(goc: &str, o: usize) -> String {
     if o == 0 { goc.to_string() } else { format!("{goc}_o{}", o + 1) }

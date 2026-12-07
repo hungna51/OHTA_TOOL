@@ -37,6 +37,10 @@ pub struct CliRoot {
     #[arg(long, global = true)]
     pub json: bool,
 
+    /// Chỉ tìm đơn trong danh sách có tên kênh/tab chứa chuỗi này (khi một mã có ở nhiều kênh).
+    #[arg(long, global = true)]
+    pub kenh: Option<String>,
+
     #[command(subcommand)]
     pub command: Option<Cmd>,
 }
@@ -234,6 +238,9 @@ pub enum NavAction {
         group_id: String,
         channel_id: String,
         tab_name: String,
+        /// Thêm vào các danh sách đã chọn thay vì thay danh sách đầu tiên.
+        #[arg(long)]
+        add: bool,
     },
 }
 
@@ -431,10 +438,107 @@ pub async fn nap_danh_sach(
         .ok()
         .flatten();
     let (cots, ds) = gc.tao_toan_bo_voi_url(&tho, tab_don.as_ref(), &tab_cfg.kenh_id);
-    if nguon == "graph" {
-        let _ = ghi_dang_lam_tu_don(&ds);
-    }
     Ok((cots, ds, tab_don, nguon))
+}
+
+#[derive(Debug)]
+pub struct DsKenh {
+    pub tab: TabDaChon,
+    pub cots: Vec<CotList>,
+    pub ds: Vec<DonTeams>,
+    pub tab_don: Option<TabTeams>,
+    pub nguon: String,
+}
+
+static KENH_CHI_DINH: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn dat_kenh(k: Option<String>) {
+    *KENH_CHI_DINH.lock().unwrap() = k;
+}
+
+pub async fn nap_tat_ca(gc: &GraphClient, refresh: bool) -> Result<Vec<DsKenh>, String> {
+    let cac = config::cac_o();
+    if cac.is_empty() {
+        return Err("Chưa chọn tab Lists (dùng nav select-tab trước)".into());
+    }
+    let mut kq = Vec::new();
+    for (_, tab, _) in cac {
+        match nap_danh_sach(gc, &tab, refresh).await {
+            Ok((cots, ds, tab_don, nguon)) => kq.push(DsKenh { tab, cots, ds, tab_don, nguon }),
+            Err(e) => eprintln!("Bỏ qua danh sách {} › {}: {e}", tab.kenh_ten, tab.tab_ten),
+        }
+    }
+    if kq.is_empty() {
+        return Err("Không tải được danh sách nào.".into());
+    }
+    if kq.iter().any(|k| k.nguon == "graph") {
+        ghi_dang_lam_gop(&kq);
+    }
+    Ok(kq)
+}
+
+pub fn ghi_dang_lam_gop(kq: &[DsKenh]) {
+    let ds: Vec<DonTeams> = kq.iter().filter(|k| !config::la_bao_gia(&k.tab)).flat_map(|k| k.ds.iter().cloned()).collect();
+    let _ = ghi_dang_lam_tu_don(&ds);
+}
+
+fn ten_ds(t: &TabDaChon) -> String {
+    format!("{} › {}", t.kenh_ten, t.tab_ten)
+}
+
+pub fn chon_ds<'a>(kq: &'a [DsKenh], ma: &str) -> Result<&'a DsKenh, String> {
+    let kenh = KENH_CHI_DINH.lock().unwrap().clone().map(|k| bo_dau(&k));
+    let trong: Vec<&DsKenh> = kq
+        .iter()
+        .filter(|k| kenh.as_deref().map(|c| bo_dau(&ten_ds(&k.tab)).contains(c)).unwrap_or(true))
+        .collect();
+    if trong.is_empty() {
+        return Err(format!("Không có danh sách nào khớp --kenh. Đang có: {}", kq.iter().map(|k| ten_ds(&k.tab)).collect::<Vec<_>>().join("; ")));
+    }
+    let mut co = Vec::new();
+    let mut loi_trung = None;
+    for k in &trong {
+        match tim_don(&k.ds, ma) {
+            Ok(_) => co.push(*k),
+            Err(e) if e.starts_with("Có ") => loi_trung = Some(format!("{e} (danh sách {})", ten_ds(&k.tab))),
+            Err(_) => {}
+        }
+    }
+    if co.is_empty() {
+        let tat_ca: Vec<DonTeams> = trong.iter().flat_map(|k| k.ds.iter().cloned()).collect();
+        return Err(loi_trung.unwrap_or_else(|| {
+            format!("Không tìm thấy đơn '{ma}' trong {} danh sách.{}", trong.len(), crate::cs_cli::goi_y_ma(&tat_ca, ma))
+        }));
+    }
+    let (bg, don): (Vec<&DsKenh>, Vec<&DsKenh>) = co.into_iter().partition(|k| config::la_bao_gia(&k.tab));
+    if !don.is_empty() && !bg.is_empty() {
+        return Err(format!(
+            "Dữ liệu lỗi: mã '{ma}' có ở cả danh sách đơn ({}) và danh sách báo giá ({}).",
+            don.iter().map(|k| ten_ds(&k.tab)).collect::<Vec<_>>().join(", "),
+            bg.iter().map(|k| ten_ds(&k.tab)).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    let nhom = if don.is_empty() { bg } else { don };
+    let sua_luc = |k: &DsKenh| {
+        tim_don(&k.ds, ma).ok().and_then(|d| d.tho.get("Modified").and_then(|v| v.as_str()).map(String::from)).unwrap_or_default()
+    };
+    let chon = *nhom.iter().max_by_key(|k| sua_luc(k)).unwrap();
+    if nhom.len() > 1 {
+        eprintln!(
+            "Cảnh báo: mã '{ma}' có ở {} danh sách ({}); lấy dòng sửa gần nhất ở {}. Dùng --kenh để chỉ rõ.",
+            nhom.len(),
+            nhom.iter().map(|k| ten_ds(&k.tab)).collect::<Vec<_>>().join(", "),
+            ten_ds(&chon.tab)
+        );
+    }
+    Ok(chon)
+}
+
+pub async fn nap_cho_ma(gc: &GraphClient, ma: &str, refresh: bool) -> Result<(Vec<DsKenh>, usize), String> {
+    let kq = nap_tat_ca(gc, refresh).await?;
+    let k = chon_ds(&kq, ma)?;
+    let i = kq.iter().position(|x| std::ptr::eq(x, k)).unwrap();
+    Ok((kq, i))
 }
 
 pub fn tim_don<'a>(ds: &'a [DonTeams], id_or_title: &str) -> Result<&'a DonTeams, String> {
@@ -616,6 +720,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                 "da_dang_nhap": co_token,
                 "tai_khoan": toi.as_ref().map(|x| json!({ "id": x.0, "ten": x.1 })),
                 "tab_chon": tab,
+                "cac_danh_sach": config::cac_o().into_iter().map(|(o, t, ten)| json!({ "o": o, "ten": ten, "bao_gia": config::la_bao_gia(&t), "tab": t })).collect::<Vec<_>>(),
                 "don_chon": config::don_chon(),
                 "thu_muc_goc": config::thu_muc_goc(),
                 "tu_lam_moi": config::tu_lam_moi(),
@@ -627,7 +732,10 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                 gc.thu_muc_teams().display(),
                 co_token,
                 toi.map(|x| x.1).unwrap_or_else(|| "chưa xác minh".into()),
-                tab.as_ref().map(|t| format!("{} › {} › {}", t.nhom_ten, t.kenh_ten, t.tab_ten)).unwrap_or_else(|| "chưa chọn".into()),
+                {
+                    let v: Vec<String> = config::cac_o().iter().map(|(_, t, _)| format!("{} › {} › {}", t.nhom_ten, t.kenh_ten, t.tab_ten)).collect();
+                    if v.is_empty() { "chưa chọn".into() } else { v.join("; ") }
+                },
                 config::don_chon(),
                 dl_info.map(|d| format!("{} đơn ({})", d.don.len(), d.luc)).unwrap_or_else(|| "chưa có".into())
             );
@@ -683,7 +791,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     .join("\n");
                 Ok((Value::Array(v), human))
             }
-            NavAction::SelectTab { group_id, channel_id, tab_name } => {
+            NavAction::SelectTab { group_id, channel_id, tab_name, add } => {
                 let nhoms = gc.nhom().await.map_err(|e| e.to_string())?;
                 let nhom_ten = nhoms.into_iter().find(|x| x.0 == group_id).map(|x| x.1).unwrap_or_else(|| group_id.clone());
                 let kenhs = gc.kenh_cua_nhom(&group_id).await.map_err(|e| e.to_string())?;
@@ -705,16 +813,27 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     list_id,
                     list_url,
                 };
-                config::ghi_tab_chon(&saved);
-                let msg = format!("Đã chọn tab: {} › {} › {}", saved.nhom_ten, saved.kenh_ten, saved.tab_ten);
+                let cac = config::cac_o();
+                let o = if !add {
+                    0
+                } else if let Some((o, _, _)) = cac.iter().find(|x| x.1.list_id == saved.list_id) {
+                    *o
+                } else {
+                    (0..config::SO_O_DS).find(|o| !cac.iter().any(|x| x.0 == *o)).ok_or("Đã đủ số danh sách tối đa")?
+                };
+                config::ghi_o_danh_sach(o, Some(&saved));
+                let msg = format!("Đã chọn tab (ô {}): {} › {} › {}", o + 1, saved.nhom_ten, saved.kenh_ten, saved.tab_ten);
                 Ok((serde_json::to_value(&saved).unwrap(), msg))
             }
         },
         Cmd::Orders(OrdersArgs { action }) => {
-            let tab_cfg = config::tab_chon().ok_or("Chưa chọn tab Lists (dùng nav select-tab trước)")?;
             match action {
                 OrdersAction::List { refresh, all, mine, user, quick, search, limit } => {
-                    let (_, ds, _, nguon) = nap_danh_sach(&gc, &tab_cfg, refresh).await?;
+                    let kq = nap_tat_ca(&gc, refresh).await?;
+                    let nguon = kq.iter().map(|k| k.nguon.as_str()).collect::<HashSet<_>>().into_iter().collect::<Vec<_>>().join(", ");
+                    let kenh_cua: Vec<(&DonTeams, String, bool)> =
+                        kq.iter().flat_map(|k| k.ds.iter().map(move |d| (d, ten_ds(&k.tab), config::la_bao_gia(&k.tab)))).collect();
+                    let ds: Vec<DonTeams> = kq.iter().flat_map(|k| k.ds.iter().cloned()).collect();
                     let toi_ten = if mine { gc.toi().await.ok().map(|x| x.1) } else { None };
                     let hom_nay = chrono::Local::now().date_naive();
                     let kw = search.as_deref().unwrap_or("");
@@ -736,7 +855,17 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     let total_matched = loc.len();
                     loc.truncate(limit);
 
-                    let items: Vec<Value> = loc.iter().map(|d| don_tom_tat(d, &pinned)).collect();
+                    let nhan = |d: &DonTeams| kenh_cua.iter().find(|x| std::ptr::eq(x.0, d) || (x.0.id == d.id && x.0.web_url == d.web_url)).map(|x| (x.1.clone(), x.2)).unwrap_or_default();
+                    let items: Vec<Value> = loc
+                        .iter()
+                        .map(|d| {
+                            let mut v = don_tom_tat(d, &pinned);
+                            let (kenh, bg) = nhan(d);
+                            v["kenh"] = json!(kenh);
+                            v["bao_gia"] = json!(bg);
+                            v
+                        })
+                        .collect();
                     let human = format!(
                         "Hiển thị {} / {} đơn khớp (tổng {}, nguồn: {})\n{}",
                         loc.len(),
@@ -745,9 +874,10 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         nguon,
                         loc.iter()
                             .map(|d| format!(
-                                "{}\t{}\t{}\t{}",
+                                "{}\t{}\t{}\t{}\t{}",
                                 d.id,
                                 d.title,
+                                nhan(d).0,
                                 d.han.map(|h| h.format("%d/%m").to_string()).unwrap_or_else(|| "--".into()),
                                 if d.trang_thai.is_empty() { &d.status_jp } else { &d.trang_thai }
                             ))
@@ -765,7 +895,8 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     ))
                 }
                 OrdersAction::Get { id_or_title, refresh } => {
-                    let (cots, ds, _, _) = nap_danh_sach(&gc, &tab_cfg, refresh).await?;
+                    let (mut kq, i) = nap_cho_ma(&gc, &id_or_title, refresh).await?;
+                    let DsKenh { tab: tab_cfg, cots, ds, .. } = kq.swap_remove(i);
                     let d = tim_don(&ds, &id_or_title)?;
                     let mut nhat = serde_json::Map::new();
                     let mut viet = serde_json::Map::new();
@@ -783,6 +914,8 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     }
                     let chains = doc_hoi_thoai(&d.hoi_thoai_meta);
                     let data = json!({
+                        "kenh": ten_ds(&tab_cfg),
+                        "bao_gia": config::la_bao_gia(&tab_cfg),
                         "summary": don_tom_tat(d, &config::don_chon()),
                         PHAN_NHAT: nhat,
                         PHAN_VIET: viet,
@@ -805,14 +938,33 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     Ok((data, human))
                 }
                 OrdersAction::Assign { ids, trien_khai, check, dry_run } => {
-                    let (_, ds, _, _) = nap_danh_sach(&gc, &tab_cfg, true).await?;
-                    let don = ids.iter().map(|i| tim_don(&ds, i).cloned()).collect::<Result<Vec<_>, _>>()?;
-                    crate::giao_don::chay(&gc, &tab_cfg, &don, trien_khai.as_deref(), check.as_deref(), dry_run).await
+                    let kq = nap_tat_ca(&gc, true).await?;
+                    let mut nhom: Vec<(usize, Vec<DonTeams>)> = Vec::new();
+                    for ma in &ids {
+                        let k = chon_ds(&kq, ma)?;
+                        let i = kq.iter().position(|x| std::ptr::eq(x, k)).unwrap();
+                        let d = tim_don(&k.ds, ma)?.clone();
+                        match nhom.iter_mut().find(|x| x.0 == i) {
+                            Some(x) => x.1.push(d),
+                            None => nhom.push((i, vec![d])),
+                        }
+                    }
+                    let mut data = Vec::new();
+                    let mut human = Vec::new();
+                    for (i, don) in nhom {
+                        let (v, h) = crate::giao_don::chay(&gc, &kq[i].tab, &don, trien_khai.as_deref(), check.as_deref(), dry_run).await?;
+                        data.push(v);
+                        human.push(h);
+                    }
+                    Ok((if data.len() == 1 { data.remove(0) } else { Value::Array(data) }, human.join("\n")))
                 }
                 OrdersAction::Edit { id_or_title, sets, etag, dry_run } => {
-                    let (cots, mut ds, tab_don, _) = nap_danh_sach(&gc, &tab_cfg, false).await?;
-                    let d = tim_don(&ds, &id_or_title)?.clone();
-                    let tu_don = danh_ba(&ds, &cots);
+                    let (mut kq, i) = nap_cho_ma(&gc, &id_or_title, false).await?;
+                    let tab_cfg = kq[i].tab.clone();
+                    let (cots, tab_don) = (kq[i].cots.clone(), kq[i].tab_don.clone());
+                    let ds = &mut kq[i].ds;
+                    let d = tim_don(ds, &id_or_title)?.clone();
+                    let tu_don = danh_ba(ds, &cots);
                     let danh_ba_du = match gc.nguoi_cong_ty_va_site(&tab_cfg.list_url).await {
                         Ok((ct, site, _)) => gop_danh_ba(&tu_don, &ct, &site),
                         Err(_) => tu_don,
@@ -866,19 +1018,20 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     if let Some(pos) = ds.iter().position(|x| x.id == updated.id) {
                         ds[pos] = updated.clone();
                     }
-                    let _ = ghi_dang_lam_tu_don(&ds);
+                    ghi_dang_lam_gop(&kq);
                     Ok((don_tom_tat(&updated, &config::don_chon()), format!("Đã lưu đơn {} ({}).", updated.title, updated.id)))
                 }
                 OrdersAction::Pin { id_or_title, clear } => {
-                    let (_, ds, _, _) = nap_danh_sach(&gc, &tab_cfg, false).await?;
+                    let kq = nap_tat_ca(&gc, false).await?;
                     if clear || id_or_title.is_none() {
                         config::set_don_chon("");
-                        let _ = ghi_dang_lam_tu_don(&ds);
+                        ghi_dang_lam_gop(&kq);
                         return Ok((json!({ "don_chon": "" }), "Đã bỏ ghim đơn đang làm.".into()));
                     }
-                    let target = tim_don(&ds, id_or_title.as_deref().unwrap())?;
+                    let ma = id_or_title.as_deref().unwrap();
+                    let target = tim_don(&chon_ds(&kq, ma)?.ds, ma)?;
                     config::set_don_chon(&target.id);
-                    let _ = ghi_dang_lam_tu_don(&ds);
+                    ghi_dang_lam_gop(&kq);
                     Ok((
                         json!({ "don_chon": target.id, "title": target.title }),
                         format!("Đã ghim 📌 đơn đang làm: {} ({})", target.title, target.id),
@@ -887,8 +1040,11 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
             }
         }
         Cmd::Files(FilesArgs { action }) => {
-            let tab_cfg = config::tab_chon().ok_or("Chưa chọn tab Lists")?;
-            let (_, ds, _, _) = nap_danh_sach(&gc, &tab_cfg, false).await?;
+            let ma = match &action {
+                FilesAction::List { id_or_title } | FilesAction::Download { id_or_title, .. } | FilesAction::Upload { id_or_title, .. } => id_or_title.clone(),
+            };
+            let (mut kq, i) = nap_cho_ma(&gc, &ma, false).await?;
+            let DsKenh { tab: tab_cfg, ds, .. } = kq.swap_remove(i);
             match action {
                 FilesAction::List { id_or_title } => {
                     let d = tim_don(&ds, &id_or_title)?;
@@ -950,8 +1106,19 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
             }
         }
         Cmd::Chat(ChatArgs { action }) => {
-            let tab_cfg = config::tab_chon().ok_or("Chưa chọn tab Lists")?;
-            let (cots, ds, tab_don, _) = nap_danh_sach(&gc, &tab_cfg, false).await?;
+            if let ChatAction::Forward { since } = action {
+                return chuyen_tiep_moi_ds(&gc, since).await;
+            }
+            let ma = match &action {
+                ChatAction::Read { id_or_title }
+                | ChatAction::Sync { id_or_title }
+                | ChatAction::Download { id_or_title, .. }
+                | ChatAction::Reply { id_or_title, .. }
+                | ChatAction::Create { id_or_title, .. } => id_or_title.clone(),
+                ChatAction::Forward { .. } => unreachable!(),
+            };
+            let (mut kq, i) = nap_cho_ma(&gc, &ma, false).await?;
+            let DsKenh { tab: tab_cfg, cots, ds, tab_don, .. } = kq.swap_remove(i);
             match action {
                 ChatAction::Read { id_or_title } => {
                     let d = tim_don(&ds, &id_or_title)?;
@@ -1087,73 +1254,93 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         tb,
                     ))
                 }
-                ChatAction::Forward { since } => {
-                    let kenh = kenh_pho_bien(&ds, 2);
-                    let dich = kenh.iter().find(|k| k.channel_id == tab_cfg.kenh_id).ok_or("Chưa xác định được kênh đích")?;
-                    let nguon = kenh.iter().find(|k| k.channel_id != tab_cfg.kenh_id).ok_or("Chưa xác định được kênh nguồn")?;
-                    let nhom_nguon = gc.nhom_cua_internal(&nguon.team_internal_id).await.map_err(|e| e.to_string())?.ok_or("Chưa vào nhóm nguồn")?;
-                    let nhom_dich = gc.nhom_cua_internal(&dich.team_internal_id).await.map_err(|e| e.to_string())?.ok_or("Chưa vào nhóm đích")?;
-                    let moc = since
-                        .as_deref()
-                        .and_then(|s| ohta_teams_core::parse_graph::doc_ngay(s))
-                        .or_else(|| config::moc_chuyen(0))
-                        .unwrap_or_else(|| {
-                            let today = chrono::Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap();
-                            chrono::TimeZone::from_local_datetime(&chrono::Local, &today).unwrap()
-                        })
-                        .naive_local();
-                    let tin = gc.tin_kenh_tu_moc(&nhom_nguon.0, &nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
-                    let mut don_theo_goc: HashMap<String, &DonTeams> = HashMap::new();
-                    let mut goc_set = HashSet::new();
-                    for d in &ds {
-                        for h in doc_hoi_thoai(&d.hoi_thoai_meta) {
-                            if h.channel_id == nguon.channel_id && h.team_internal_id == nguon.team_internal_id {
-                                goc_set.insert(h.conv_id.clone());
-                                don_theo_goc.insert(h.conv_id, d);
-                            }
-                        }
-                    }
-                    let can = tin_can_chuyen(&tin, moc, &goc_set);
-                    let mut by_goc: HashMap<String, Vec<ohta_teams_core::TinNhan>> = HashMap::new();
-                    for t in can {
-                        by_goc.entry(t.goc_id.clone()).or_default().push(t);
-                    }
-                    let all_tags = match gc.nguoi_cong_ty_va_site(&tab_cfg.list_url).await {
-                        Ok((_, _, t)) => t,
-                        Err(_) => Vec::new(),
-                    };
-                    let mut ten_nguoi = HashMap::new();
-                    for (id, ten) in danh_ba(&ds, &cots) {
-                        ten_nguoi.insert(id, ten);
-                    }
-                    let mut so = 0usize;
-                    for (goc_id, msgs) in by_goc {
-                        if let Some(d) = don_theo_goc.get(&goc_id) {
-                            so += gc
-                                .chuyen_tin_don(
-                                    &tab_cfg,
-                                    tab_don.as_ref(),
-                                    d,
-                                    &ds,
-                                    &msgs,
-                                    &nhom_nguon.1,
-                                    dich,
-                                    &nhom_dich.0,
-                                    &nhom_dich.1,
-                                    &cots,
-                                    &all_tags,
-                                    &ten_nguoi,
-                                )
-                                .await
-                                .map_err(|e| e.to_string())?;
-                        }
-                    }
-                    Ok((json!({ "forwarded": so }), format!("Đã chuyển tiếp {so} tin sang {}.", nhom_dich.1)))
-                }
+                ChatAction::Forward { .. } => unreachable!(),
             }
         }
         Cmd::Ai(_) | Cmd::Lab(_) | Cmd::Templates(_) | Cmd::LamDon(_) | Cmd::Cad(_) => unreachable!(),
     }
+}
+
+async fn chuyen_tiep_ds(gc: &GraphClient, k: &DsKenh, since: Option<&str>) -> Result<(usize, String), String> {
+    let (tab_cfg, cots, ds, tab_don) = (&k.tab, &k.cots, &k.ds, &k.tab_don);
+    let kenh = kenh_pho_bien(&ds, 2);
+    let dich = kenh.iter().find(|k| k.channel_id == tab_cfg.kenh_id).ok_or("chưa xác định được kênh đích")?;
+    let nguon = kenh.iter().find(|k| k.channel_id != tab_cfg.kenh_id).ok_or("chưa xác định được kênh nguồn")?;
+    let nhom_nguon = gc.nhom_cua_internal(&nguon.team_internal_id).await.map_err(|e| e.to_string())?.ok_or("Chưa vào nhóm nguồn")?;
+    let nhom_dich = gc.nhom_cua_internal(&dich.team_internal_id).await.map_err(|e| e.to_string())?.ok_or("Chưa vào nhóm đích")?;
+    let moc = since
+        .and_then(|s| ohta_teams_core::parse_graph::doc_ngay(s))
+        .or_else(|| config::moc_chuyen(0))
+        .unwrap_or_else(|| {
+            let today = chrono::Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap();
+            chrono::TimeZone::from_local_datetime(&chrono::Local, &today).unwrap()
+        })
+        .naive_local();
+    let tin = gc.tin_kenh_tu_moc(&nhom_nguon.0, &nguon.channel_id, moc).await.map_err(|e| e.to_string())?;
+    let mut don_theo_goc: HashMap<String, &DonTeams> = HashMap::new();
+    let mut goc_set = HashSet::new();
+    for d in ds.iter() {
+        for h in doc_hoi_thoai(&d.hoi_thoai_meta) {
+            if h.channel_id == nguon.channel_id && h.team_internal_id == nguon.team_internal_id {
+                goc_set.insert(h.conv_id.clone());
+                don_theo_goc.insert(h.conv_id, d);
+            }
+        }
+    }
+    let can = tin_can_chuyen(&tin, moc, &goc_set);
+    let mut by_goc: HashMap<String, Vec<ohta_teams_core::TinNhan>> = HashMap::new();
+    for t in can {
+        by_goc.entry(t.goc_id.clone()).or_default().push(t);
+    }
+    let all_tags = match gc.nguoi_cong_ty_va_site(&tab_cfg.list_url).await {
+        Ok((_, _, t)) => t,
+        Err(_) => Vec::new(),
+    };
+    let mut ten_nguoi = HashMap::new();
+    for (id, ten) in danh_ba(&ds, &cots) {
+        ten_nguoi.insert(id, ten);
+    }
+    let mut so = 0usize;
+    for (goc_id, msgs) in by_goc {
+        if let Some(d) = don_theo_goc.get(&goc_id) {
+            so += gc
+                .chuyen_tin_don(
+                    &tab_cfg,
+                    tab_don.as_ref(),
+                    d,
+                    &ds,
+                    &msgs,
+                    &nhom_nguon.1,
+                    dich,
+                    &nhom_dich.0,
+                    &nhom_dich.1,
+                    &cots,
+                    &all_tags,
+                    &ten_nguoi,
+                )
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok((so, nhom_dich.1))
+}
+
+async fn chuyen_tiep_moi_ds(gc: &GraphClient, since: Option<String>) -> Result<(Value, String), String> {
+    let kq = nap_tat_ca(gc, false).await?;
+    let mut tong = 0;
+    let mut dong = Vec::new();
+    for k in kq.iter().filter(|k| !config::la_bao_gia(&k.tab)) {
+        match chuyen_tiep_ds(gc, k, since.as_deref()).await {
+            Ok((so, nhom)) => {
+                tong += so;
+                dong.push(format!("{}: {so} tin sang {nhom}", ten_ds(&k.tab)));
+            }
+            Err(e) => dong.push(format!("{}: bỏ qua — {e}", ten_ds(&k.tab))),
+        }
+    }
+    Ok((json!({ "forwarded": tong, "chi_tiet": dong }), format!("Đã chuyển tiếp {tong} tin.
+{}", dong.join("
+"))))
 }
 
 async fn giai_quyet_don_ai(
@@ -1189,8 +1376,9 @@ async fn giai_quyet_don_ai(
     }
 
     if let Ok(gc) = tao_graph_client() {
-        if let Some(tab_cfg) = config::tab_chon() {
-            if let Ok((_, ds, _, _)) = nap_danh_sach(&gc, &tab_cfg, false).await {
+        if let Ok((mut kq, i)) = nap_cho_ma(&gc, id_or_title_or_dir, false).await {
+            let DsKenh { tab: tab_cfg, ds, .. } = kq.swap_remove(i);
+            {
                 if let Ok(don) = tim_don(&ds, id_or_title_or_dir).cloned() {
                     let dir = if !goc.trim().is_empty() {
                         PathBuf::from(goc.trim()).join(&don.title)
@@ -1657,5 +1845,47 @@ pub(crate) fn tu_chuyen_dwg(tep: impl IntoIterator<Item = PathBuf>) -> (Vec<Path
     {
         drop(tep);
         (Vec::new(), Vec::new())
+    }
+}
+
+#[cfg(test)]
+mod tests_nhieu_ds {
+    use super::*;
+
+    fn ds(kenh: &str, tab: &str, don: &[(&str, &str)]) -> DsKenh {
+        DsKenh {
+            tab: TabDaChon { kenh_ten: kenh.into(), tab_ten: tab.into(), ..Default::default() },
+            cots: Vec::new(),
+            ds: don
+                .iter()
+                .map(|(ma, luc)| {
+                    let mut d = DonTeams { id: format!("id-{ma}-{luc}"), title: (*ma).into(), ..Default::default() };
+                    d.tho.insert("Modified".into(), json!(luc));
+                    d
+                })
+                .collect(),
+            tab_don: None,
+            nguon: "cache".into(),
+        }
+    }
+
+    #[test]
+    fn chon_ds_theo_ma_qua_nhieu_kenh() {
+        let kq = vec![
+            ds("注文書 - 新規", "注文書2026.1-VN", &[("131540", "2026-11-01T00:00:00Z")]),
+            ds("注文書 - 追加", "注文書2026.2-VN", &[("131600", "2026-12-01T00:00:00Z"), ("131540", "2026-12-05T00:00:00Z")]),
+            ds("見積り", "BÁO GIÁ 2026", &[("M2026-01", "2026-12-01T00:00:00Z"), ("131700", "2026-12-01T00:00:00Z")]),
+        ];
+        dat_kenh(None);
+        assert_eq!(chon_ds(&kq, "131600").unwrap().tab.tab_ten, "注文書2026.2-VN");
+        assert_eq!(chon_ds(&kq, "131540").unwrap().tab.tab_ten, "注文書2026.2-VN");
+        assert_eq!(chon_ds(&kq, "M2026-01").unwrap().tab.kenh_ten, "見積り");
+        assert!(chon_ds(&kq, "999999").unwrap_err().contains("Không tìm thấy"));
+        let mut loi = kq;
+        loi[2].ds[1].title = "131600".into();
+        assert!(chon_ds(&loi, "131600").unwrap_err().contains("Dữ liệu lỗi"));
+        dat_kenh(Some("新規".into()));
+        assert_eq!(chon_ds(&loi, "131540").unwrap().tab.tab_ten, "注文書2026.1-VN");
+        dat_kenh(None);
     }
 }

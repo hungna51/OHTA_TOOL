@@ -69,8 +69,9 @@ pub fn MenuDonCay() -> Element {
     };
     let ma = ma_don(&tm);
     // Đơn Guro là quy trình riêng: không làm CAP / CSV ở đây.
-    let guro = (state.ds_nen)()
-        .and_then(|n| n.don.iter().find(|d| d.title.trim() == ma).map(|d| ohta_teams_core::gui_don::la_guro(&n.cots, d)))
+    let guro = std::iter::once(((state.cots)(), (state.don)()))
+        .chain((state.ds_nen)().into_iter().map(|n| (n.cots, n.don)))
+        .find_map(|(cots, don)| don.iter().find(|d| d.title.trim() == ma).map(|d| ohta_teams_core::gui_don::la_guro(&cots, d)))
         .unwrap_or(false);
     let csv_p = tm.join(format!("{}.csv", ohta_teams_ai::intake::ten_an_toan(&ma)));
     let hoi = hoi_csv().as_ref() == Some(&tm) && csv_p.is_file();

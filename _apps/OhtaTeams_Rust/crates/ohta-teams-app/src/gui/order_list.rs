@@ -225,7 +225,7 @@ pub fn OrderListView() -> Element {
                     KoboyoIcon { d: icons::CHECK, size: 13, color: "#FFFFFF" }
                     span { "Áp dụng" }
                 }
-                if (state.o_xem)() == 0 {
+                if crate::gui::la_o_don((state.o_xem)()) {
                 button {
                     class: "btn btn-sec btn-sm",
                     onclick: move |_| {

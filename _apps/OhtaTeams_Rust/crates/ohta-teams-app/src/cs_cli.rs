@@ -311,14 +311,10 @@ pub(crate) fn goi_y_ma(ds: &[DonTeams], ma: &str) -> String {
 }
 
 pub(crate) async fn tim_don(gc: &GraphClient, ma: &str) -> Result<(TabDaChon, Vec<CotList>, Vec<DonTeams>, DonTeams), String> {
-    let tab = config::tab_chon().ok_or("App chưa chọn kênh / danh sách đơn (mở OhtaTeams chọn tab trước).")?;
     bao("Đang tải danh sách đơn…");
-    let (cots, ds, _, _) = crate::cli::nap_danh_sach(gc, &tab, true).await?;
-    let khop: Vec<&DonTeams> = ds.iter().filter(|x| x.title.trim().eq_ignore_ascii_case(ma.trim())).collect();
-    if khop.len() != 1 {
-        return Err(format!("Tìm thấy {} đơn tên {ma} trong danh sách {} (cần đúng 1).{}", khop.len(), tab.tab_ten, goi_y_ma(&ds, ma)));
-    }
-    let d = khop[0].clone();
+    let (mut kq, i) = crate::cli::nap_cho_ma(gc, ma.trim(), true).await?;
+    let crate::cli::DsKenh { tab, cots, ds, .. } = kq.swap_remove(i);
+    let d = crate::cli::tim_don(&ds, ma.trim())?.clone();
     Ok((tab, cots, ds, d))
 }
 
