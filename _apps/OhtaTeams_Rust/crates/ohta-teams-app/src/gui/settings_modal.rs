@@ -308,10 +308,11 @@ pub fn SettingsModal() -> Element {
                     } else if (tab)() == 5 {
                         div { class: "card", style: "display:flex;flex-direction:column;gap:10px;",
                             strong { "Danh sách trên thanh đầu" }
-                            div { style: "color:#52606D;font-size:11.5px;", "Cả 2 danh sách cùng tự cập nhật và báo thông báo; nút trên thanh đầu để chuyển nhanh. Ô 1 là danh sách đơn (CLI và làm đơn dùng ô này)." }
-                            for o in 0..config::SO_O_DS {
+                            div { style: "color:#52606D;font-size:11.5px;", "Mọi danh sách đã chọn (đơn ở các kênh, báo giá) cùng tự cập nhật, báo thông báo, và CLI / làm đơn tìm mã đơn trên tất cả. Danh sách có 見積 / BÁO GIÁ trong tên kênh hoặc tab được coi là báo giá." }
+                            for o in (0..config::SO_O_DS).filter(|o| config::o_danh_sach(*o).is_some() || Some(*o) == (0..config::SO_O_DS).find(|k| config::o_danh_sach(*k).is_none())) {
                                 {
                                     let ds = config::o_danh_sach(o);
+                                    let nhan = match &ds { Some((t, _)) if config::la_bao_gia(t) => format!("Ô {} — Báo giá", o + 1), Some(_) => format!("Ô {} — Danh sách đơn", o + 1), None => format!("Ô {} — thêm danh sách", o + 1) };
                                     let duong = ds.as_ref().map(|(t, _)| format!("{} › {} › {}", t.nhom_ten, t.kenh_ten, t.tab_ten)).unwrap_or_else(|| "(chưa chọn)".into());
                                     let co = ds.is_some();
                                     let ten_hien = ten_o().get(o).cloned().unwrap_or_default();
@@ -319,7 +320,7 @@ pub fn SettingsModal() -> Element {
                                     rsx! {
                                         div { style: "border:1px solid #E4E7EB;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;",
                                             div { style: "display:flex;align-items:center;gap:8px;",
-                                                strong { style: "min-width:150px;", if o == 0 { "Ô 1 — Danh sách đơn" } else { "Ô 2 — Danh sách báo giá" } }
+                                                strong { style: "min-width:150px;", "{nhan}" }
                                                 span { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52606D;font-size:12px;", title: "{duong}", "{duong}" }
                                                 button {
                                                     class: "btn btn-sec btn-sm",
@@ -337,9 +338,9 @@ pub fn SettingsModal() -> Element {
                                                         onclick: move |_| {
                                                             config::ghi_o_danh_sach(o, None);
                                                             if (state.o_xem)() == o {
-                                                                spawn_forever(async move { crate::gui::xem_o(state, 0).await; state.ds_nen.set(None); });
+                                                                spawn_forever(async move { crate::gui::xem_o(state, 0).await; let mut v = (state.ds_nen)(); v.retain(|x| x.o != o); state.ds_nen.set(v); });
                                                             } else {
-                                                                state.ds_nen.set(None);
+                                                                let mut v = (state.ds_nen)(); v.retain(|x| x.o != o); state.ds_nen.set(v);
                                                             }
                                                             state.show_settings.set(false);
                                                         },
