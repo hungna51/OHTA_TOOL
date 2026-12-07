@@ -1,0 +1,35 @@
+# Checklist check đơn hằng ngày (rút từ đơn lỗi thật)
+
+Số trong ngoặc là đơn đã từng lỗi ở điểm đó. Có đơn lỗi mới thì thêm vào đúng mục, đừng tạo mục trùng.
+
+## A. Gom chỉ dẫn trước khi xem hình
+
+- [ ] Đọc hết mail, 注意, mọi PDF gửi thêm (注意点, trả lời câu hỏi), lấy bản mới nhất. Liệt kê từng chỉ dẫn, mỗi dòng ghi đã áp vào tấm nào. (131095, 129638, 129767)
+- [ ] Soi **chữ viết tay và chỗ tô màu** trên PDF khách, nhất là φ, キリ, 下穴, タップ, ピアス, ケガキ. Số viết tay thắng số in và số trong CAD khách. (131095: 10.2 phải là 13; 130882: 下穴)
+- [ ] Phạm vi: phần gạch X, phần che thì không làm. "Chỉ cụm khoanh đỏ" chưa rõ thì hỏi. (129378, 129767, 130510-1)
+
+## B. Số lượng
+
+- [ ] Q = số trên bản vẽ × số bộ trong mail / 注意. Một bộ có mấy chi tiết (tấm ốp đôi). Cộng tổng rồi so CSV. (130790, 129788, 129378)
+
+## C. Hình, lỗ, vật liệu
+
+- [ ] **Chiều dài trải so với 材料表 của khách.** Lệch trên 1% phải giải thích được. (131355-3-011-2: bảng ghi 150×1850, trải 1665.94)
+- [ ] Tấm lốc: chiều dài trải = bán kính giữa độ dày × góc (rad). Không lấy kích thước phủ bì / dây cung. (131355-3-011-2: 1665.94 là dây cung, đúng là 1837.44)
+- [ ] Lỗ tap: vẽ lỗ mồi, không vẽ đường kính ren. Không bê nguyên đường tròn trong CAD khách. Khách ghi số khác chuẩn công ty thì theo khách. (130882-9: vẽ φ16, cần φ14)
+- [ ] Bo góc, vát: đếm đủ theo bản vẽ. (129471-1)
+- [ ] Vật liệu, độ dày, bề mặt (No.1 / 2B). (129756)
+
+## D. Bẻ và khắc
+
+- [ ] Từng tấm bẻ: hướng V / N và mặt kegaki so hình chiếu khách. (130627, 130205, 130681-1, 131003)
+- [ ] Đường gióng của từng kích thước chạm góc trong hay ngoài; R là R trong hay R ngoài. Không suy từ phép cộng. (131665: báo lệch nhầm)
+
+## E. Đơn repeat / tham khảo
+
+- [ ] So cũ với mới từng lỗ, đường bẻ, kích thước. Đổi dù một lỗ thì làm mới. (130859, 130205)
+
+## F. Trước khi nộp
+
+- [ ] F-name không trùng giữa các tấm trong file đặt vật liệu. (129378: mất 1 tấm)
+- [ ] Lỗi người check đã nêu: mở lại đúng bản sẽ nộp để xác nhận đã sửa. (130627)
