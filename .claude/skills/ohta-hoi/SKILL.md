@@ -82,7 +82,7 @@ Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trá
 ## Chọn định dạng theo người nhận (người dùng chốt 04/12/2026)
 
 - **Hỏi người trong công ty (người phụ trách, người check đơn)**, đơn từ 2 câu trở lên: dùng trang HTML. Ghi json câu hỏi theo [hoi_html.md](hoi_html.md) (mẫu [mau_hoi_html/mau.json](mau_hoi_html/mau.json)), chạy `python -I <thư mục skill>\hoi_html.py <json> --out ai\<mã>-hoi.html`, rồi gửi một tin ngắn tag người nhận đính tệp đó bằng `chat reply … --file`. Người nhận chọn đáp án, bấm "Sao chép câu trả lời" và dán vào chuỗi Teams; đọc lại `chat read <mã> --json` để lấy câu trả lời.
-- **Hỏi khách**: dùng PDF tĩnh (`pdf_hoi.py`), vì khách chỉ nhận qua mail và mở được PDF, không gửi được HTML. Nhãn bằng tiếng Nhật.
+- **Hỏi khách**: dùng PDF tĩnh, vì khách chỉ nhận qua mail và mở được PDF, không gửi được HTML: tờ hỏi ghép mỗi câu một trang (`hoi_ghep.py`, mục "Tờ hỏi khách" bên dưới), duyệt bản Việt trước rồi mới làm bản Nhật.
 - Tool tự giới hạn 3 câu, tiêu đề 60 và tóm tắt 140 ký tự: vượt thì rút gọn, phần dài vào `chi_tiet`.
 - Mỗi câu có ô bổ sung thông tin; dạng câu có nhánh, nhập số, xác nhận văn bản, chọn theo tấm, đánh dấu trên ảnh: xem `hoi_html.md`.
 - Tab "Dữ liệu của khách": điền `khach` từ `files list` (tệp trong đơn) và `chat read` (tệp mới trong chat, kèm người gửi); PDF tải về mở luôn, tệp khác có nút mở trên Teams.
@@ -90,14 +90,16 @@ Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trá
 - Đơn chỉ 1 câu hỏi người trong công ty vẫn theo bước 3 (một tin, một ảnh, ADR 0015).
 - Câu hỏi luôn gửi thành tin riêng, không gộp chung vào tin gửi check (ohta-gui) hay báo kết quả check; một câu thì một tin một ảnh, nhiều câu thì một tin ngắn đính trang HTML.
 
-## Tờ hỏi khách trên chính phiếu của khách (người dùng chốt 05/12/2026, đơn 131733)
+## Tờ hỏi khách (người dùng chốt 05/12/2026 đơn 131733, sửa 08/12/2026 đơn 131871)
 
-Khi người phụ trách bảo "hỏi khách" (khách nhận qua mail / FAX), tờ hỏi là **chính trang PDF của khách** (注文書 / bản vẽ), không phải trang mới:
+Khi người phụ trách bảo "hỏi khách" (khách nhận qua mail / FAX), làm tờ hỏi **dạng ghép, mỗi câu một trang**. Câu hỏi không được rải ở hai nơi (phiếu một chỗ, bản vẽ một chỗ):
 
-- Tên tệp: `ai\<mã>-お問い合わせ.pdf`.
-- **Ô "オオタNo. <mã>"** đỏ, nền trắng, ở góc trên bên trái trang (chỗ trống, không che chữ khách).
-- **Khung đỏ chỉ quanh đúng con số / ký hiệu đang hỏi** (vd chữ `18x27`), không khoanh cả hình. Đánh số ①, ② cạnh khung.
-- Câu hỏi tiếng Nhật, chữ đỏ, trong một ô viền đỏ nền trắng đặt ở **phần trống của trang** (dòng trống của bảng…), không che dòng tấm, giá, chú thích khách. Mỗi câu: `①…はどちらでしょうか。` + `A：… ※現状はAで作図しています` + `B：…` + dòng `※…前提です。` cho điều đang ngầm hiểu + `ご指示をお願いいたします。`.
-- Có so sánh hình thì đặt nhỏ sơ đồ A/B (cắt nửa phải ảnh `ai\hoi_<Qn>.png` của `anh_hoi.py`) cạnh câu hỏi trong ô.
-- Làm bằng `python -I <thư mục skill>\hoi_tren_phieu.py ai\hoi_khach.json` (toạ độ = tỉ lệ 0..1 của trang đã xoay, như người nhìn thấy; script tự xử lý trang xoay). Mẫu json: `D:\OneDrive - OFT\DTK\131733\ai\hoi_khach.json`. Mở `ai\<mã>-お問い合わせ.png` kiểm: khung đúng số, chữ không đè thông tin khách.
-- Gửi: một tin tiếng Việt ngắn tag người phụ trách, đính PDF (`chat reply … --file ai\<mã>-お問い合わせ.pdf`), vd "Đơn <mã>: em gửi file hỏi khách về <chỗ hỏi>, nhờ anh chuyển khách giúp em ạ." Ghi câu vào `hoi_dap.json` (Qn, `tra_loi` trống).
+- **Một trang = một câu** (A4 ngang): tiêu đề `オオタNo. <mã>　お問い合わせ（n）`; đoạn cắt **phiếu (注文書)** có dòng tấm đang hỏi, phóng to ở trên; đoạn cắt **bản vẽ của khách** có chỗ đang hỏi ở dưới / bên phải; một **callout** (ô viền đỏ, nền trắng) chứa câu hỏi ở khoảng trống.
+- **Khung đỏ** quanh đúng con số / ký hiệu đang hỏi, ở **cả phiếu lẫn bản vẽ** (vd `16.00X146` trên phiếu và số `12` trên hình cạnh), không khoanh cả hình.
+- **Mũi tên gấp khúc** (đoạn ngang / dọc): đi ra từ **một gốc ở giữa một cạnh** của callout, rẽ nhánh tới từng khung. Đường đi chạy trong khoảng trống / cột trống (vd cột `単価` trống của phiếu), **né chữ của tấm** (vật liệu, độ dày, số lượng, trọng lượng, chú thích khách); chỉ được cắt ngang đường kẻ bảng / nét vẽ. Không dùng mũi tên chéo dài đè lên số.
+- Nội dung mỗi câu: `①…どちらでしょうか。` + `A：… ※現状はAで作図しています` + `B：…` + dòng `※…前提です。` cho điều đang ngầm hiểu + `ご指示をお願いいたします。` (script tự thêm dòng cuối).
+- **Duyệt tiếng Việt trước**: chạy `vi` → `ai\<mã>-hoi-khach-VI.pdf`, gửi người dùng (SendUserFile) duyệt nội dung + mũi tên; duyệt xong mới chạy `ja` → `ai\<mã>-お問い合わせ.pdf`. Font tiếng Việt (Arial) không có ①② và kana: bản VI ghi `(1)(2)`, `pierce`.
+- Lệnh: `python -I <thư mục skill>\hoi_ghep.py ai\hoi_ghep.json vi|ja`. Mẫu json: [mau_hoi_ghep.json](mau_hoi_ghep.json) (đơn 131871). Toạ độ `vung` / `khung` = point trên trang khách **đã xoay** — render `page.get_pixmap(dpi=72)` thì pixel = point. Toạ độ `hop` / `qua` = point trên trang ghép 842×595; điểm `qua` viết được `"g"`, `"g+15"` (theo gốc), `"k"` (theo điểm đích) để một json chạy đúng cho cả hai thứ tiếng (hộp tiếng Nhật rộng khác). Mở `<tên>-<trang>.png` kiểm từng trang: khung đúng số, mũi tên không đè chữ của tấm, callout không đè hình.
+- **Gửi**: một tin ngắn tag người phụ trách **và người check**, đính cả bản Nhật + bản Việt: `chat reply <mã> --channel … --tag "<phụ trách>" --tag "<người check>" --file ai\<mã>-お問い合わせ.pdf --file ai\<mã>-hoi-khach-VI.pdf --text "@<phụ trách> @<người check>\nEm gửi file hỏi khách đơn <mã> (bản Nhật + bản Việt), anh xác nhận giúp em rồi chuyển khách ạ."`. Không chép lại nội dung câu hỏi vào tin. Ghi `hoi_dap.json`: `tra_loi` = "<phụ trách> <ngày>: hỏi khách (<tệp>)".
+- Phụ trách bảo tạm làm theo một phương án trong khi hỏi khách: **hỏi người dùng** vẽ lại ngay hay chờ khách (đơn 131871: người dùng chọn chờ khách); ghi vào `ai\ban_giao.md`.
+- `hoi_tren_phieu.py` (viết thẳng lên trang phiếu) chỉ còn dùng cho câu đơn giản chỉ cần phiếu, không cần bản vẽ.
