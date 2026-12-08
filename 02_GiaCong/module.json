@@ -1,0 +1,13 @@
+{
+  "id": "giacong",
+  "enabled": true,
+  "adminOnly": true,
+  "order": 20,
+  "tabTitle": "Gia công",
+  "title": "Gia công",
+  "version": "0.1",
+  "stage": "beta",
+  "description": "Vẽ từ mẫu biên dạng (ve.py) rồi chèn vào bản vẽ",
+  "accentColor": "#B5651D",
+  "tools": []
+}

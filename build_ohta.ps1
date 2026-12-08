@@ -18,6 +18,10 @@ $HasAi = Test-Path $AiProj
 $CsvProj     = Join-Path $OhtaRoot "07_CSV\plugin\CsvTool.Plugin\CsvTool.Plugin.csproj"
 $CsvTestProj = Join-Path $OhtaRoot "07_CSV\plugin\CsvTool.Tests\CsvTool.Tests.csproj"
 $HasCsv = Test-Path $CsvProj
+# 02_GiaCong: DLL rieng GIACONGTOOL.dll cua tab Gia cong (ve tu mau bang ve.py)
+$GcProj     = Join-Path $OhtaRoot "02_GiaCong\plugin\GiaCongTool.Plugin\GiaCongTool.Plugin.csproj"
+$GcTestProj = Join-Path $OhtaRoot "02_GiaCong\plugin\GiaCongTool.Tests\GiaCongTool.Tests.csproj"
+$HasGc = Test-Path $GcProj
 # 06_Teams: DLL rieng TEAMSTOOL.dll cua tab Teams (ADR 0008)
 $TeamsProj     = Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Plugin\TeamsTool.Plugin.csproj"
 $TeamsTestProj = Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Tests\TeamsTool.Tests.csproj"
@@ -88,6 +92,12 @@ if ($HasCsv) {
         throw "Bien dich CsvTool.Plugin (07_CSV) THAT BAI!"
     }
 }
+if ($HasGc) {
+    dotnet build $GcProj @BuildArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Bien dich GiaCongTool.Plugin (02_GiaCong) THAT BAI!"
+    }
+}
 if ($HasTeams) {
     dotnet build $TeamsProj @BuildArgs
     if ($LASTEXITCODE -ne 0) {
@@ -155,6 +165,7 @@ if ($HasZwCad) {
     Publish-CadDll (Join-Path $OhtaRoot "03_Guro\plugin\GroTool.Plugin\bin\Release\net48") (Join-Path $OhtaRoot "03_Guro\bin\ZwCAD") "ZWCAD" "GROTOOL"
     if ($HasAi) { Publish-CadDll (Join-Path $OhtaRoot "05_AI\plugin\AiTool.Plugin\bin\Release\net48") (Join-Path $OhtaRoot "05_AI\bin\ZwCAD") "ZWCAD" "AITOOL" }
     if ($HasCsv) { Publish-CadDll (Join-Path $OhtaRoot "07_CSV\plugin\CsvTool.Plugin\bin\Release\net48") (Join-Path $OhtaRoot "07_CSV\bin\ZwCAD") "ZWCAD" "CSVTOOL" }
+    if ($HasGc) { Publish-CadDll (Join-Path $OhtaRoot "02_GiaCong\plugin\GiaCongTool.Plugin\bin\Release\net48") (Join-Path $OhtaRoot "02_GiaCong\bin\ZwCAD") "ZWCAD" "GIACONGTOOL" }
     if ($HasTeams) { Publish-CadDll (Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Plugin\bin\Release\net48") (Join-Path $OhtaRoot "06_Teams\bin\ZwCAD") "ZWCAD" "TEAMSTOOL" }
 }
 if ($AutoCadSdkDir) {
@@ -162,6 +173,7 @@ if ($AutoCadSdkDir) {
     Publish-CadDll (Join-Path $OhtaRoot "03_Guro\plugin\GroTool.Plugin\bin\Release\$AutoCadTfm") (Join-Path $OhtaRoot "03_Guro\bin\AutoCAD") "AutoCAD $AutoCadYear" "GROTOOL"
     if ($HasAi) { Publish-CadDll (Join-Path $OhtaRoot "05_AI\plugin\AiTool.Plugin\bin\Release\$AutoCadTfm") (Join-Path $OhtaRoot "05_AI\bin\AutoCAD") "AutoCAD $AutoCadYear" "AITOOL" }
     if ($HasCsv) { Publish-CadDll (Join-Path $OhtaRoot "07_CSV\plugin\CsvTool.Plugin\bin\Release\$AutoCadTfm") (Join-Path $OhtaRoot "07_CSV\bin\AutoCAD") "AutoCAD $AutoCadYear" "CSVTOOL" }
+    if ($HasGc) { Publish-CadDll (Join-Path $OhtaRoot "02_GiaCong\plugin\GiaCongTool.Plugin\bin\Release\$AutoCadTfm") (Join-Path $OhtaRoot "02_GiaCong\bin\AutoCAD") "AutoCAD $AutoCadYear" "GIACONGTOOL" }
     if ($HasTeams) { Publish-CadDll (Join-Path $OhtaRoot "06_Teams\plugin\TeamsTool.Plugin\bin\Release\$AutoCadTfm") (Join-Path $OhtaRoot "06_Teams\bin\AutoCAD") "AutoCAD $AutoCadYear" "TEAMSTOOL" }
 }
 
@@ -184,6 +196,12 @@ if ($HasCsv) {
     dotnet run --project $CsvTestProj -c Release --nologo
     if ($LASTEXITCODE -ne 0) {
         throw "Unit Tests CsvTool.Tests (07_CSV) THAT BAI!"
+    }
+}
+if ($HasGc) {
+    dotnet run --project $GcTestProj -c Release --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unit Tests GiaCongTool.Tests (02_GiaCong) THAT BAI!"
     }
 }
 if ($HasTeams) {

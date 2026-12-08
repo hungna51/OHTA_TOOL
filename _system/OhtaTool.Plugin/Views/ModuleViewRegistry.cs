@@ -62,6 +62,13 @@ namespace OhtaTool.Plugin.Views
 
             Register("csv", csvFactory);
             Register("07_CSV", csvFactory);
+
+            Func<ModuleManifest, Action, FrameworkElement> giaCongFactory = (manifest, reloadCallback) =>
+                DllTabLoader.TaoGiaoDien(manifest, "GIACONGTOOL", "GiaCongTool.GiaCongOhtaTab", "Gia công") ??
+                new ModuleTabControl(new ModuleTabViewModel(manifest, reloadCallback));
+
+            Register("giacong", giaCongFactory);
+            Register("02_GiaCong", giaCongFactory);
         }
 
         public static void Register(string moduleIdOrFolder, Func<ModuleManifest, Action, FrameworkElement> viewFactory)

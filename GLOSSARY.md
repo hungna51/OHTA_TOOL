@@ -46,6 +46,14 @@ _Avoid_: file S của tấm
 Lấy hình và dim của một tấm từ bản vẽ CAD của khách làm bản vẽ tấm, thay cho vẽ lại.
 _Avoid_: trích xuất, copy CAD
 
+**Mẫu biên dạng**:
+Hình chuẩn có tham số (tấm 4 cạnh, đa giác, tấm bẻ, hộp, tấm cuốn…); nhập số đo là ra hình trải phẳng theo bản chuẩn xưởng.
+_Avoid_: template, mẫu vẽ
+
+**Vẽ từ mẫu**:
+Tạo bản vẽ tấm bằng cách chọn một mẫu biên dạng và điền tham số, thay cho vẽ tay hay tách hình.
+_Avoid_: gia công nhanh, vẽ nhanh
+
 **Chú dẫn**:
 Chữ có đường chỉ vào lỗ, vát hoặc dấu khắc của một tấm (`3-Ø6`, `2-C12`, `マーキング`). Khác **Ghi chú** (chữ cạnh hình ghi độ dày, số lượng, vật liệu).
 _Avoid_: ghi chú lỗ, leader

@@ -1,7 +1,7 @@
 {
   "id": "csv",
   "enabled": true,
-  "order": 70,
+  "order": 25,
   "tabTitle": "CSV",
   "title": "CSV",
   "version": "6.1.0",

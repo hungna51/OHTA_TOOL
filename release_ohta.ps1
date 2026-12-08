@@ -52,6 +52,7 @@ $Dlls = @(
     "03_Guro/bin/ZwCAD/GROTOOL.dll",  "03_Guro/bin/AutoCAD/GROTOOL.dll",
     "05_AI/bin/ZwCAD/AITOOL.dll",     "05_AI/bin/AutoCAD/AITOOL.dll",
     "07_CSV/bin/ZwCAD/CSVTOOL.dll",   "07_CSV/bin/AutoCAD/CSVTOOL.dll",
+    "02_GiaCong/bin/ZwCAD/GIACONGTOOL.dll", "02_GiaCong/bin/AutoCAD/GIACONGTOOL.dll",
     "06_Teams/bin/ZwCAD/TEAMSTOOL.dll", "06_Teams/bin/AutoCAD/TEAMSTOOL.dll",
     # ung dung OHTA chinh (Rust, ADR 0011): GUI + CLI-Anything (lamdon cap-csv lam CAP khong can ZWCAD).
     # ohta-cad-mcp.exe va app CadCraft (bin/cadcraft) chi cho may dev / agent: khong dua vao goi (~140 MB)
