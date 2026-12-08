@@ -100,9 +100,11 @@ namespace OhtaTool.Tests
                 Check("Tab 1 doc duoc data/catalog.csv du 13 vat lieu chuan",
                     catalog.Materials.Count == 13, $"Count={catalog.Materials.Count}");
 
-                Check("Tab 2 la 03_Guro", modules[1].FolderName == "03_Guro", modules[1].FolderName);
-                Check("Tab 2 co README.md va rules/ rieng",
-                    File.Exists(modules[1].ReadmePath) && Directory.Exists(modules[1].RulesDirectoryPath));
+                Check("Tab 2-4 la Gia cong, CSV, Guro",
+                    modules[1].FolderName == "02_GiaCong" && modules[2].FolderName == "07_CSV" && modules[3].FolderName == "03_Guro",
+                    modules[1].FolderName + ", " + modules[2].FolderName + ", " + modules[3].FolderName);
+                Check("Tab Guro co README.md va rules/ rieng",
+                    File.Exists(modules[3].ReadmePath) && Directory.Exists(modules[3].RulesDirectoryPath));
                 Check("Tab cuoi la More (More, order 90)",
                     modules[modules.Count - 1].FolderName == "More", modules[modules.Count - 1].FolderName);
                 Check("Khong co tab tu thu muc docs / graphify-out",
