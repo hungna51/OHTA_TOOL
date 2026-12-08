@@ -318,7 +318,7 @@ pub fn TroLyPane(don: Option<DonHoiThoai>, on_an: EventHandler<()>) -> Element {
     let ten = |ds: &[(&str, &str)], ma: &str| ds.iter().find(|x| x.0 == ma).map(|x| x.1.to_string()).unwrap_or_else(|| ma.to_string());
     let (cd_nhan, cd_mo_ta) = CHE_DO.iter().find(|x| x.0 == che_do).map(|x| (x.1, x.2)).unwrap_or((CHE_DO[0].1, CHE_DO[0].2));
     let skills = if mo() == "skill" { goc_ohta(state).map(|g| tro_ly::ds_skill(&g)).unwrap_or_default() } else { Vec::new() };
-    let la_bao_gia = (state.o_xem)() != 0;
+    let la_bao_gia = !crate::gui::la_o_don((state.o_xem)());
     rsx! {
             div { style: "flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;",
                 div { style: "display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #E4E7EB;background:#fff;",

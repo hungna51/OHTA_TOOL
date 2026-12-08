@@ -19,6 +19,14 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 4. **Không** chạy checklist dim và `kiem_dim.py` cho tấm này (so dim chép từ DXF khách với chính DXF đó thì luôn đạt).
 5. Báo `tach hinh khong duoc (…)` → đổi `bien_dang` sang mẫu biên dạng, đọc thêm `dinh` / `dim_khach` như ohta-doc, vẽ theo đường dưới đây.
 
+## Tấm bẻ (người dùng chốt 07/12/2026, đơn 131563-1)
+
+Luật đầy đủ ở `_apps\OhtaTeams\ve_dxf\QUY_CHUAN_VE.md` mục "Tấm bẻ" (đọc khi vẽ tấm có `m`); mẫu `tam_be/be_4canh.py` làm sẵn tấm bẻ 4 cạnh có khe góc. Tóm tắt:
+- Hình trải khách **chỉ tham khảo** trừ khi denta ẩn của khách khớp một dao V trong `trav_90.csv`; không khớp thì tính lại theo kích thước ngoài 3D + dao V đầu tiên đủ Lmin, đường bẻ vẽ đúng vị trí (chân ngoài − denta). Không ghi `V16` / `DENTA` lên bản vẽ, chỉ dòng `V=` trong F-name.
+- Mỗi đường bẻ có nhãn **`V(90°)` đỏ** (bẻ lên) hoặc **`N(90°)` xanh lá** (bẻ xuống), tâm chữ ở trung điểm đường bẻ, đường dọc xoay chữ, cỡ chữ theo `cao_fname`.
+- Thêm (không xoá) 6 dim theo đường bẻ tô đỏ: mép → đường bẻ → đường bẻ → mép, mỗi hướng ba dim.
+- Hình chiếu góc thứ ba: mặt cắt Y (Z) bên TRÁI hình trải, mặt cắt X (U) bên DƯỚI thẳng hàng; dim ngoài đáy + chân tô đỏ, dim độ dày giữa đáy, không chữ tên view; dim không được va nhau.
+
 ## Tấm vẽ bằng mẫu
 
 Chạy `--ve-lai <thư mục đơn>`. Đọc mọi dòng `@`; xem từng `ai\ban_ve\<mã>-n.png` so với bản vẽ khách: viền, lỗ, **đủ dim + đúng vị trí dim theo bản khách** (kể cả nét đánh dấu `3-KEGAKI` / `マーキング`, dim `DIMALIGNED` vuông góc 2 đường song song, vát `2-C...`, dùng chung **1 kiểu `ISO-26`** với `dimdec=2, dimzin=8`). Sau khi sửa phải **kiểm tra so khớp từng chỉ số `DIMENSION` với DXF gốc của khách** và báo lại nếu PDF khách làm tròn khác số đo thực. F-name (M / Z đúng bảng, cỡ chữ theo cỡ tấm). Sai → sửa `chi_tiet.json` (hoặc mẫu vẽ / DXF) rồi chạy lại.

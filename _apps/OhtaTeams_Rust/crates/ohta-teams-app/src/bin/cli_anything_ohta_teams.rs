@@ -11,6 +11,7 @@ fn main() {
     #[cfg(feature = "cadcraft")]
     let _ = ohta_teams_ai::pipeline::CHUYEN_DWG.set(|tm| ohta_teams_cad::chuyen_dxf::tu_chuyen_thu_muc(tm).1);
     let cli = CliRoot::parse();
+    ohta_teams_app::cli::dat_kenh(cli.kenh.clone());
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
