@@ -31,6 +31,10 @@ LECH_FNAME = 100.0
 DUOI_FNAME = 98.0
 LE_KHUNG = 30.0
 CO_TI_LE = 400.0
+CO_TAM_DAI = 635.0
+CANH_DAI = 3000.0
+TI_LE_DAI = 1.8
+BUOC_DIM_DAI = 60.0
 TI_LE_NHO_NHAT = 0.35
 TI_LE_KHUNG = 2 ** 0.5
 CO_KEGAKI = 5.0
@@ -262,19 +266,22 @@ class NenVe:
         mt.append_reactor_handle(ld.dxf.handle)
         return mt
 
-    def dim_ngang(self, x0, x1, y, y_dim, lop=LOP_DIM, chu="<>", y_a=None, y_b=None, vi_tri_chu=None):
+    def ov_mau(self, mau):
+        return self.ov(None if mau is None else {"dimclrd": int(mau), "dimclre": int(mau), "dimclrt": int(mau)})
+
+    def dim_ngang(self, x0, x1, y, y_dim, lop=LOP_DIM, chu="<>", y_a=None, y_b=None, vi_tri_chu=None, mau=None):
         """Dim ngang đo x0 → x1 tại cao độ y, đường dim ở y_dim. chu: chữ thay số đo ("<>" = số đo, vd "100P×5=500").
         y_a / y_b: đường gióng mỗi đầu kéo từ điểm thật (vd tâm lỗ) thay vì mép tấm. vi_tri_chu=(x, y): chữ ra ngoài (dim ngắn ở đầu chuỗi)."""
         d = self.msp.add_linear_dim(base=(x0, y_dim), p1=(x0, y if y_a is None else y_a), p2=(x1, y if y_b is None else y_b), angle=0, text=chu, location=vi_tri_chu,
-                                    dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
+                                    dimstyle=self.kieu_dim, override=self.ov_mau(mau), dxfattribs={"layer": lop})
         d.render()
         return d
 
-    def dim_doc(self, y0, y1, x, x_dim, lop=LOP_DIM, vi_tri_chu=None, chu="<>", x_a=None, x_b=None):
+    def dim_doc(self, y0, y1, x, x_dim, lop=LOP_DIM, vi_tri_chu=None, chu="<>", x_a=None, x_b=None, mau=None):
         """Dim dọc đo y0 → y1 tại hoành độ x, đường dim ở x_dim. vi_tri_chu=(x, y): đặt chữ ra ngoài khi đoạn ngắn (vd 2 dim nửa chiều cao).
         x_a / x_b: đường gióng mỗi đầu kéo từ điểm thật (vd tâm lỗ)."""
         d = self.msp.add_linear_dim(base=(x_dim, y0), p1=(x if x_a is None else x_a, y0), p2=(x if x_b is None else x_b, y1), angle=90, location=vi_tri_chu, text=chu,
-                                    dimstyle=self.kieu_dim, override=self.ov(), dxfattribs={"layer": lop})
+                                    dimstyle=self.kieu_dim, override=self.ov_mau(mau), dxfattribs={"layer": lop})
         d.render()
         return d
 
@@ -346,17 +353,42 @@ assert khoang_dim(80, 80) == (32.0, 32.0) and khoang_dim(600, 140) == (80.0, 44.
 
 
 def ti_le_dim(w, h):
-    """Tỉ lệ dim theo cạnh lớn tấm: ≥ CO_TI_LE → 1; nhỏ hơn thu theo, không dưới TI_LE_NHO_NHAT."""
-    return max(TI_LE_NHO_NHAT, min(1.0, max(w, h) / CO_TI_LE)) if max(w, h) > 0 else 1.0
+    """Tỉ lệ dim theo cạnh lớn tấm: < CO_TI_LE thu theo (không dưới TI_LE_NHO_NHAT), tới CO_TAM_DAI là 1,
+    tấm dài hơn tăng tuyến tính, CANH_DAI → TI_LE_DAI (người dùng chốt 09/12/2026, đơn 131905: 3000 × 333 chữ dim ≈ 26).
+    shortcut: đường tăng chỉ chốt từ một bản (3000 → 1.8), có bản chuẩn tấm 1000–2000 thì chỉnh."""
+    canh = max(w, h)
+    if canh <= 0:
+        return 1.0
+    if canh > CO_TAM_DAI:
+        return 1.0 + (TI_LE_DAI - 1.0) * (canh - CO_TAM_DAI) / (CANH_DAI - CO_TAM_DAI)
+    return max(TI_LE_NHO_NHAT, min(1.0, canh / CO_TI_LE))
+
+
+def khoang_dim_nen(w, h, ti_le):
+    """(viền → hàng dim đầu, giữa các hàng) đã nhân tỉ lệ. Tấm dài (ti_le > 1): từ 80 / 44 về 60 / 60 ở TI_LE_DAI
+    (bản 131905: tầng cách 60 với chữ 26), lớn hơn nữa tăng theo chữ."""
+    if ti_le <= 1.0:
+        le, buoc = khoang_dim(w, h)
+        return max(10.0, le * ti_le), max(8.0, buoc * ti_le)
+    k = (ti_le - 1.0) / (TI_LE_DAI - 1.0)
+    if k >= 1.0:
+        return BUOC_DIM_DAI * ti_le / TI_LE_DAI, BUOC_DIM_DAI * ti_le / TI_LE_DAI
+    return LE_DIM + k * (BUOC_DIM_DAI - LE_DIM), BUOC_DIM + k * (BUOC_DIM_DAI - BUOC_DIM)
+
+
+CANH_FNAME_LON = 2000.0
 
 
 def cao_fname(canh_lon):
-    """Cao chữ F-name theo cạnh lớn tấm (bậc như bản người sửa 131464: 68×35 → 6, 125 / 190 → 12): < 100 → 6, < 400 → 12, còn lại 24."""
-    return 6.0 if canh_lon < 100 else 12.0 if canh_lon < 400 else CAO_FNAME
+    """Cao chữ F-name theo cạnh lớn tấm (bậc như bản người sửa 131464: 68×35 → 6, 125 / 190 → 12): < 100 → 6, < 400 → 12, < 2000 → 24,
+    tấm dài hơn 48 (bản người dùng 131905, 3000 × 333)."""
+    return 6.0 if canh_lon < 100 else 12.0 if canh_lon < 400 else CAO_FNAME if canh_lon < CANH_FNAME_LON else 2 * CAO_FNAME
 
 
 assert cao_fname(68) == 6.0 and cao_fname(125) == 12.0 and cao_fname(190) == 12.0 and cao_fname(400) == 24.0
 assert ti_le_dim(635, 460) == 1.0 and ti_le_dim(100, 50) == 0.35 and ti_le_dim(200, 80) == 0.5
+assert abs(ti_le_dim(3000, 333) - 1.8) < 1e-9 and 1.0 < ti_le_dim(1200, 300) < 1.8 and cao_fname(3000) == 48.0 and cao_fname(1999) == 24.0
+assert khoang_dim_nen(600, 140, 1.0) == (80.0, 44.0) and khoang_dim_nen(3000, 333, 1.8) == (60.0, 60.0)
 
 
 def do_rong_chu(s, cao, font="MS PGothic.ttf"):
@@ -370,6 +402,28 @@ def do_rong_chu(s, cao, font="MS PGothic.ttf"):
 
 
 assert do_rong_chu("Ø12", 14) > 20
+
+
+NGAN_DIM = 25.0
+
+
+def chu_ngoai(i, n, a, b, duong, doc, s=1.0):
+    """Chỗ đặt chữ dim thứ i / n của chuỗi: đoạn đầu / cuối ngắn hơn NGAN_DIM → ra ngoài (trước a / sau b);
+    đoạn giữa quá hẹp (< 8*s) → lệch xuống dưới/phải đường dim để tránh đè chữ; còn lại None (giữa đường dim)."""
+    if n < 2:
+        return None
+    if 0 < i < n - 1:
+        if b - a < 8.0 * s:
+            m = (a + b) / 2.0
+            return (duong + 6.0 * s, m) if doc else (m, duong - 6.0 * s)
+        return None
+    if b - a >= NGAN_DIM * s:
+        return None
+    v = a - NGAN_DIM * s if i == 0 else b + NGAN_DIM * s
+    return (duong, v) if doc else (v, duong)
+
+
+assert chu_ngoai(0, 6, 0, 10, 530, 0) == (-25.0, 530) and chu_ngoai(5, 6, 620, 635, 530, 0) == (660.0, 530) and chu_ngoai(2, 6, 160, 170, 530, 0) is None
 
 
 def khung_a(x0, y0, x1, y1):
@@ -397,18 +451,23 @@ def bao_tat_ca(nen, ds=None):
 def ve_khoi_tren(nen, ve_khoi, hop_duoi, khe, cx):
     """Xếp một khối (vd mặt cắt cuộn + dim + ghi chú) NGAY TRÊN hộp hop_duoi (x0, y0, x1, y1), tâm ngang cx, cách khe — không chạm nhau.
     ve_khoi(cx, cy) vẽ khối quanh tâm (cx, cy): vẽ nháp tại (0, 0) để đo hộp bao thật (cả chữ dim), xoá nháp, rồi vẽ thật. → cy."""
+    cy = hop_duoi[3] + khe - do_khoi(nen, ve_khoi)[1]
+    ve_khoi(cx, cy)
+    return cy
+
+
+def do_khoi(nen, ve_khoi):
+    """Vẽ nháp ve_khoi(0, 0), đo hộp bao thật (cả chữ dim) rồi xoá nháp → (x0, y0, x1, y1) của khối khi đặt tại (0, 0)."""
     cu = {e.dxf.handle for e in nen.msp}
     ve_khoi(0.0, 0.0)
     nhap = [e for e in nen.msp if e.dxf.handle not in cu]
-    day = bao_tat_ca(nen, nhap)[1]
+    hop = bao_tat_ca(nen, nhap)
     for e in nhap:
         khoi = e.dxf.get("geometry") if e.dxftype() in ("DIMENSION", "ARC_DIMENSION") else None
         nen.msp.delete_entity(e)
         if khoi and khoi in nen.doc.blocks:
             nen.doc.blocks.delete_block(khoi, safe=False)
-    cy = hop_duoi[3] + khe - day
-    ve_khoi(cx, cy)
-    return cy
+    return hop
 
 
 def khung_bao(nen):
