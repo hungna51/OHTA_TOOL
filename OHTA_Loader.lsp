@@ -34,6 +34,7 @@
 (defun ohta--thu-muc-hop-le-p ( dir / d )
   (setq d (ohta--bo-gach-cuoi dir))
   (and d
+       (not (wcmatch (strcase d) "*\\.CLAUDE\\WORKTREES\\*"))
        (or
          (vl-file-directory-p (strcat d "\\_system"))
          (findfile (strcat d "\\GEMINI.md"))
