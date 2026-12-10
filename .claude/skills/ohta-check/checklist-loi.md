@@ -17,13 +17,18 @@ Số trong ngoặc là đơn đã từng lỗi ở điểm đó. Có đơn lỗi
 - [ ] **Chiều dài trải so với 材料表 của khách.** Lệch trên 1% phải giải thích được. (131355-3-011-2: bảng ghi 150×1850, trải 1665.94)
 - [ ] Tấm lốc: chiều dài trải = bán kính giữa độ dày × góc (rad). Không lấy kích thước phủ bì / dây cung. (131355-3-011-2: 1665.94 là dây cung, đúng là 1837.44)
 - [ ] Lỗ tap: vẽ lỗ mồi, không vẽ đường kính ren. Không bê nguyên đường tròn trong CAD khách. Đường kính lỗ mồi theo bảng TMT của công ty; khách chỉ định số khác hẳn thì theo khách. (130882-9: vẽ φ16, khách cần 下穴 14, bản sửa φ14.3)
+- [ ] Lỗ nhỏ: so Ø với bảng mở lỗ TruLaser3060 (`_apps/OhtaTeams/data/quy_chuan/3_kiem_tra/02-laser-va-may-uon.md`, A-1-4); Ø ≥ Ø tối thiểu là mở được, không báo. (131883-3)
+- [ ] Vị trí lỗ theo dim khách, không mặc định giữa bề rộng; bản quét mờ có 見積No thì lấy bản vẽ rõ ở đơn báo giá. (131891: dim 13 từ mép trên, vẽ nhầm 12.5)
+- [ ] Tấm cặp / đối xứng (2枚: -A, -B): đọc kỹ ghi chú chỉ gia công lỗ một bên (`こちら側の板に加工のこと`), không tự copy lỗ/tap sang cả 2 tấm. (130582-25-6-2A/2B)
 - [ ] Bo góc, vát: đếm đủ theo bản vẽ. (129471-1)
-- [ ] Vật liệu, độ dày, bề mặt (No.1 / 2B). (129756)
+- [ ] Vật liệu, độ dày, bề mặt (No.1 / 2B). (129756, 130582-25-6-4: PL5 xuất nhầm T=6.0)
 
 ## D. Bẻ và khắc
 
 - [ ] Từng tấm bẻ: hướng V / N và mặt kegaki so hình chiếu khách. (130627, 130205, 130681-1, 131003)
 - [ ] Đường gióng của từng kích thước chạm góc trong hay ngoài; R là R trong hay R ngoài. Không suy từ phép cộng. (131665: báo lệch nhầm)
+- [ ] Đường gióng chạm mép, góc hay **tâm cung** (chấm tâm, mũi tên R chỉ vào chấm). (131654-1: 65 tới tâm R27.5, vẽ tới góc → dài thừa 22.4)
+- [ ] Triển khai cụm ghép hàn tấm mỏng (ホッパー, T ≤ 3.0): tránh triển khai giáp góc nhọn (`角付け`) gây hở/tốn công hàn; kiểm tra mặt ghép trong/ngoài theo bản vẽ. (130582-25-3)
 
 ## E. Đơn repeat / tham khảo
 

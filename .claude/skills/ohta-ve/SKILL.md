@@ -7,7 +7,7 @@ description: >
 
 # Vẽ đơn OHTA
 
-Trong ohta-lamdon chạy chung một khối B (vẽ → tự kiểm → CSV); phần vẽ gồm **5a Vẽ** (`--ve-lai`, đọc dòng `@`, sửa `chi_tiet.json` / mẫu vẽ khi lỗi) và phần tự kiểm **5b** (xem ảnh render, checklist dim, `kiem_dim.py`; khi tự kiểm theo nhóm riêng thì chỉ ghi đề xuất sửa vào `aiban_giao.md`; trong khối B chạy một mình thì tự sửa và vẽ lại). Đối chiếu với khách bằng `ai\doc_text.md` và DXF khách; chỉ mở ảnh PDF khách khi chỗ đó là `khong_chac`.
+Trong ohta-lamdon chạy chung một khối B (vẽ → tự kiểm → CSV); phần vẽ gồm **5a Vẽ** (`--ve-lai`, đọc dòng `@`, sửa `chi_tiet.json` / mẫu vẽ khi lỗi) và phần tự kiểm **5b** (xem ảnh render, checklist dim, `kiem_dim.py`; khi tự kiểm theo nhóm riêng thì chỉ ghi đề xuất sửa vào `aiban_giao.md`; trong khối B chạy một mình thì tự sửa và vẽ lại). Đối chiếu với khách bằng `ai\doc_text.md` và DXF khách; chỉ mở ảnh PDF khách khi chỗ đó là `khong_chac`. **Ngoại lệ — bản quét / FAX / vẽ tay** (không có DXF khách, trang trong `doc_text.md` trống): `doc_text` và `chi_tiet.json` đều là AI tự đọc, so với chúng là tự so với mình. Phải mở ảnh trang khách (≥ 200 dpi) cạnh `<mã>-n.png` từng tấm, xem mỗi đường gióng chạm mép, góc hay **tâm cung** (đơn 131654-1: 65 tới tâm R27.5, vẽ tới góc, tự kiểm không phát hiện). Dòng `tâm lệch` trong `thieu_dim` là lỗi, phải sửa.
 
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Cần `ai\chi_tiet.json` (chưa có → làm ohta-doc trước).
 

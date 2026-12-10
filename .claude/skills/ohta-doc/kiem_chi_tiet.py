@@ -97,6 +97,13 @@ def kiem(ct, catalog, mau):
                 bao(f"lỗ Ø{lo.get('d')}: so_luong={lo.get('so_luong')} khác số vị trí {len(lo.get('vi_tri') or [])}")
             if (so(lo.get("d")) or 0) <= 0:
                 bao(f"lỗ có d={lo.get('d')} không hợp lệ")
+            if not lo.get("lo_giua") and bd != "tach_hinh":
+                for truc, loai, dai in (("x", "ngang", so(t.get("td_x"))), ("y", "doc", so(t.get("td_y")))):
+                    giua = [v[truc] for v in lo.get("vi_tri") or [] if dai and so(v.get(truc)) == dai / 2]
+                    dau = {so(d.get(k)) for d in t.get("dim_khach") or [] if d.get("loai") == loai for k in ("tu", "den")}
+                    if giua and dai / 2 not in dau:
+                        canh_bao.append(f"{ten}: lỗ Ø{lo.get('d')} đặt giữa {truc}={giua[0]} mà không dim '{loai}' nào chạm tâm lỗ: đọc lại "
+                            "dim vị trí lỗ (thường đo từ một mép), khách thật sự không ghi thì thêm lo_giua='<lý do>' (đơn 131891)")
         chu = " ".join(str(t.get(k) or "") for k in ("ghi_chu_jp", "ghi_chu_vi", "mo_ta", "kich_thuoc"))
         if re.search(r"P\.?\s?C\.?\s?D", chu, re.I) and not any(d.get("loai") == "pcd" for d in t.get("dim_khach") or []):
             bao("bản vẽ có PCD nhưng dim_khach không có dòng loai=pcd (đơn 131303-1)")
@@ -145,6 +152,10 @@ def tu_kiem():
     for hong_ds in ("12 +0.15/+0.05", "1132 0/-2"):
         assert kiem(dict(ct, tam=[dict(tot, dung_sai=hong_ds)]), catalog, mau)[0], hong_ds
     assert kiem({"tam": [tot], "ghi_chu_don": {}}, catalog, mau)[0]
+    giua = dict(tot, lo=[{"d": 14, "so_luong": 1, "vi_tri": [{"x": 10, "y": 25}]}])
+    assert any("131891" in c for c in kiem(dict(ct, tam=[giua]), catalog, mau)[1])
+    assert kiem(dict(ct, tam=[dict(giua, dim_khach=[{"loai": "doc", "tu": 25, "den": 50}])]), catalog, mau) == ([], [])
+    assert kiem(dict(ct, tam=[dict(giua, lo=[dict(giua["lo"][0], lo_giua="khach ghi doi xung")])]), catalog, mau) == ([], [])
     assert kiem(dict(ct, hoi_dap=[{"q": "x", "tra_loi": ""}]), catalog, mau)[0]
     assert kiem(dict(ct, tam=[dict(tot, vung={})]), catalog, mau) == ([], ["1: thiếu vung, ô mã -番号 sẽ nằm ở lề (đơn 131520)"])
     l, cb = kiem(dict(ct, tam=[dict(tot, M="SS400 縞板")]), catalog, mau)
