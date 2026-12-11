@@ -2517,7 +2517,7 @@
       (progn
         (setq ss2 (ssadd))
         (foreach e (cdr o) (ssadd e ss2))
-        (vl-catch-all-apply 'vl-cmdf (list "_.-OVERKILL" ss2 "" ""))
+        (vl-catch-all-apply 'vl-cmdf (list "_.-OVERKILL" ss2 "" "_Endtoend" "_No" ""))
         (foreach e (cdr o) (if (null (entget e)) (setq xoa (1+ xoa))))
       )
     )
