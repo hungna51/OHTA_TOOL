@@ -571,6 +571,17 @@ namespace ZwCadPlugin.ViewModels
             SauKhiLamMoi?.Invoke();
         }
 
+        public void XoaDanhSach()
+        {
+            _allPlates.Clear();
+            _daQuetTam = false;
+            _banVeDuLieu = null;
+            OnPropertyChanged(nameof(LechBanVe));
+            OnPropertyChanged(nameof(ThongBaoLechBanVe));
+            UpdateStatistics();
+            _filteredPlates.Refresh();
+        }
+
         public void LamMoiVaDongBoCsv()
         {
             RefreshFromDrawing();

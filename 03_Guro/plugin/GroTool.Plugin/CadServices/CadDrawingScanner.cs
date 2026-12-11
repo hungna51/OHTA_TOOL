@@ -29,6 +29,24 @@ namespace ZwCadPlugin.CadServices
 
         public static int SoKhungTrong { get; private set; }
 
+        public static bool CoDuLieuGro()
+        {
+            Document doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc == null) return false;
+            try
+            {
+                using (doc.LockDocument())
+                using (Transaction tr = doc.Database.TransactionManager.StartTransaction())
+                {
+                    var apps = (RegAppTable)tr.GetObject(doc.Database.RegAppTableId, OpenMode.ForRead);
+                    bool co = apps.Has(AppNameGroMetadata);
+                    tr.Commit();
+                    return co;
+                }
+            }
+            catch (Exception ex) { OhtaBugBridge.Log("GRO/CadDrawingScanner", ex); return false; }
+        }
+
         public static List<PlateItem> ScanPlates()
         {
             var plates = new List<PlateItem>();
