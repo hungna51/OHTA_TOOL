@@ -95,6 +95,31 @@ namespace CsvTool.CadServices
             return kq;
         }
 
+        public static int OmSatFname(Document doc, IEnumerable<ObjectId> khung)
+        {
+            Database db = doc.Database;
+            int sua = 0;
+            using (doc.LockDocument())
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                var vung = khung.Select(id => DinhKhung((Entity)tr.GetObject(id, OpenMode.ForRead), out _)).Where(d => d.Count > 0)
+                                .Select(d => (X0: d.Min(p => p.X), X1: d.Max(p => p.X), Y0: d.Min(p => p.Y), Y1: d.Max(p => p.Y))).ToList();
+                foreach (ObjectId id in (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForRead))
+                {
+                    if (!(tr.GetObject(id, OpenMode.ForRead) is MText mt) || mt.Width <= 0 ||
+                        !string.Equals(mt.Layer, PhanTichKhung.LopFname, StringComparison.OrdinalIgnoreCase)) continue;
+                    Extents3d h;
+                    try { h = mt.GeometricExtents; } catch { continue; }
+                    if (!vung.Any(v => h.MinPoint.X <= v.X1 && h.MaxPoint.X >= v.X0 && h.MinPoint.Y <= v.Y1 && h.MaxPoint.Y >= v.Y0)) continue;
+                    mt.UpgradeOpen();
+                    mt.Width = 0;
+                    sua++;
+                }
+                tr.Commit();
+            }
+            return sua;
+        }
+
         public static (List<KhungTho> Khung, int Dimzin) Quet(Document doc, IEnumerable<ObjectId> khung)
         {
             Database db = doc.Database;

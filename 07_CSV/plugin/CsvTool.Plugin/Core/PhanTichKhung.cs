@@ -38,6 +38,7 @@ namespace CsvTool.Core
         public const string LopFname = "2-F-NAME";
 
         private const string LoiKhongFname = "Không tìm thấy F-name.";
+        public const string LoiKhungKhongFname = "Không tìm thấy F-name trong khung in. Đưa F-name vào trong khung rồi quét lại.";
         private const string LoiAlignedXien = "2 dim Aligned không theo phương X và Y (cần 1 dim ngang, 1 dim đứng).";
         private const string LoiSoDim = "Sai số dim tổng (cần 2 dim, hoặc 1 dim phi).";
 
