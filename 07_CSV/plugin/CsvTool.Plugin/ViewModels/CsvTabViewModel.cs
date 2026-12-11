@@ -80,6 +80,10 @@ namespace CsvTool.ViewModels
 
         public ICommand QuetVungCmd { get; }
         public ICommand QuetToanCmd { get; }
+        public ICommand KiemTraLaiCmd { get; }
+        private Document _docQuet;
+        private List<Autodesk_ObjectId> _idQuet;
+        private bool _quetToan;
         public ICommand CaiDatCmd { get; }
         public ICommand ChiTietCmd { get; }
 
@@ -110,8 +114,9 @@ namespace CsvTool.ViewModels
             try { CaiDat = CaiDatRegistry.Doc(); } catch { CaiDat = new CaiDatCsv(); }
             DocNhanh();
 
-            QuetVungCmd = new Lenh(() => GoiQuet(false));
-            QuetToanCmd = new Lenh(() => GoiQuet(true));
+            QuetVungCmd = new Lenh(() => GoiQuet("CSVQUETVUNG"));
+            QuetToanCmd = new Lenh(() => GoiQuet("CSVQUETTOAN"));
+            KiemTraLaiCmd = new Lenh(() => GoiQuet("CSVKIEMTRALAI"));
             CaiDatCmd = new Lenh(MoCaiDat);
             ChiTietCmd = new Lenh(() => ChiTiet = !ChiTiet);
             MoFile10Cmd = new Lenh(() => Mo(File10));
@@ -133,16 +138,16 @@ namespace CsvTool.ViewModels
         private int _cheDo;
         private int? _soKhung;
 
-        private void GoiQuet(bool toan)
+        private void GoiQuet(string lenh)
         {
             LoiThietLap = KiemTruocQuet();
-            if (LoiThietLap != null) return;
+            if (LoiThietLap != null) { TabDangChon = 0; return; }
             try
             {
                 Document doc = CadApplication.DocumentManager.MdiActiveDocument;
                 if (doc == null) return;
                 string huy = Convert.ToInt32(CadApplication.GetSystemVariable("CMDACTIVE")) == 0 ? "" : "\x03\x03";
-                doc.SendStringToExecute(huy + (toan ? "CSVQUETTOAN\n" : "CSVQUETVUNG\n"), true, false, true);
+                doc.SendStringToExecute(huy + lenh + "\n", true, false, true);
             }
             catch (Exception ex) { LoiThietLap = "Không chạy được lệnh quét: " + ex.Message; }
         }
@@ -176,7 +181,7 @@ namespace CsvTool.ViewModels
             TabDangChon = 0;
         }
 
-        public void QuetTuLenh(Document doc, bool toan)
+        public void QuetTuLenh(Document doc, bool toan, List<Autodesk_ObjectId> idsSan = null)
         {
             CloudLoiTam.Xoa();
             NapThietLap(doc);
@@ -184,7 +189,17 @@ namespace CsvTool.ViewModels
             if (LoiThietLap != null) { TabDangChon = 0; return; }
             CaiDat.CheDoTinh = _cheDo;
             Luu();
-            QuetCad(doc, toan, TinhGiaBat, CongTy);
+            QuetCad(doc, toan, TinhGiaBat, CongTy, idsSan);
+        }
+
+        public void KiemTraLai(Document doc)
+        {
+            if (doc != _docQuet) { TrangThai = "Chưa quét bản vẽ này. Bấm quét trước."; return; }
+            List<Autodesk_ObjectId> ids = _quetToan ? null : _idQuet.Where(id => !id.IsErased).ToList();
+            if (ids != null && ids.Count == 0) { TrangThai = "Khung đã quét không còn trên bản vẽ. Quét lại."; return; }
+            int tab = TabDangChon;
+            QuetTuLenh(doc, _quetToan, ids);
+            if (LoiThietLap == null) TabDangChon = tab;
         }
 
         private void NapThietLap(Document doc)
@@ -384,10 +399,13 @@ namespace CsvTool.ViewModels
             SauGiaVl();
         }
 
-        private void QuetCad(Document doc, bool toanBanVe, bool tinhGia, string congTy)
+        private void QuetCad(Document doc, bool toanBanVe, bool tinhGia, string congTy, List<Autodesk_ObjectId> idsSan = null)
         {
-            List<Autodesk_ObjectId> ids = toanBanVe ? QuetKhungCad.TatCaKhung(doc, CaiDat.LopKhungDung) : QuetKhungCad.ChonVung(doc, CaiDat.LopKhungDung);
+            List<Autodesk_ObjectId> ids = idsSan ?? (toanBanVe ? QuetKhungCad.TatCaKhung(doc, CaiDat.LopKhungDung) : QuetKhungCad.ChonVung(doc, CaiDat.LopKhungDung));
             if (ids == null) { TrangThai = "Đã huỷ quét."; return; }
+            _docQuet = doc;
+            _idQuet = ids;
+            _quetToan = toanBanVe;
             string ghiChuOk;
             try { int xoa = QuetKhungCad.Overkill(doc, ids); ghiChuOk = xoa > 0 ? " OVERKILL bỏ " + xoa + " đối tượng trùng." : ""; }
             catch (Exception ex) { ghiChuOk = " Không chạy được OVERKILL: " + ex.Message; }
