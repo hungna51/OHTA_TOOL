@@ -2,6 +2,15 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
+## v1.5.1
+
+- **GRO không còn biến nét dim thành nét cắt**: bước dọn nét trùng không nối các đoạn dim nối đuôi nhau nữa. Sửa thêm lỗi mất tấm khi lọc cạnh khung, và ghi CSV vẫn được khi máy lỗi ADODB.Stream.
+- **Tab Guro không tự quét khi chuyển sang bản vẽ khác đơn Guro**: chỉ tự quét khi tab đang mở và bản vẽ đã chạy GRO.
+- **Tab CSV**: tự thu gọn khung MText của F-name trước khi quét; khung in không có F-name thì báo ở tab Error (trước đây bỏ qua tấm mà không báo); thêm nút **Kiểm tra lại**; báo rõ lý do khi không tải được danh sách công ty; không còn cắt mất chữ N đầu mã tấm; Khung_IN tự nới khi F-name dài hơn.
+- **Tab Gia công mới**: vẽ từ mẫu biên dạng rồi chèn vào bản vẽ.
+- **Tab More thêm 6 lệnh**: `BN` bẻ nhanh, `DSC` đặt DIMSCALE, `FQD` sắp lại chữ dim sau QDIM, `NMK` tạo mã khắc từ F-name, `MC` mirror cụm quanh tâm, `DSL` vẽ spline nhanh.
+- **OhtaTeams**: tải được đơn ở mọi kênh đã chọn.
+
 ## v1.5.0
 
 - **Tab CSV mở cho mọi máy, bỏ nhãn beta** (v6.1): quét theo vùng / toàn bản vẽ, tính giá tự động, file A, PDF, kiểm Fname, báo lỗi theo từng tấm. Cần chuỗi kết nối bảng giá (⚙ của tab CSV) mới tính được tiền; xin quản lý.
