@@ -391,10 +391,12 @@ namespace CsvTool.ViewModels
             string ghiChuOk;
             try { int xoa = QuetKhungCad.Overkill(doc, ids); ghiChuOk = xoa > 0 ? " OVERKILL bỏ " + xoa + " đối tượng trùng." : ""; }
             catch (Exception ex) { ghiChuOk = " Không chạy được OVERKILL: " + ex.Message; }
+            try { int om = QuetKhungCad.OmSatFname(doc, ids); if (om > 0) ghiChuOk += " Đã thu gọn " + om + " MText F-name."; }
+            catch (Exception ex) { ghiChuOk += " Không thu gọn được MText F-name: " + ex.Message; }
             var (daChon, dimzin) = QuetKhungCad.Quet(doc, ids);
             if (!daChon.Any(k => PhanTichKhung.CoFname(k) && !PhanTichKhung.LaKhungChuThich(k)))
             {
-                TrangThai = "Vùng chọn không có khung tấm. Giữ nguyên danh sách.";
+                TrangThai = "Không tìm thấy F-name trong khung in đã chọn. Giữ nguyên danh sách.";
                 return;
             }
             _bangGia = null;
@@ -470,8 +472,14 @@ namespace CsvTool.ViewModels
 
             var tot = new List<(TamXuat Tam, KhungTho Khung, string CanhBao)>();
             var loi = new List<DongTam>();
-            foreach (KhungTho k in khung.Where(PhanTichKhung.CoFname))
+            foreach (KhungTho k in khung)
             {
+                if (!PhanTichKhung.CoFname(k))
+                {
+                    if (!khung.Any(o => o != k && o.MinX <= k.MinX && o.MaxX >= k.MaxX && o.MinY <= k.MinY && o.MaxY >= k.MaxY))
+                        loi.Add(new DongTam(this, k, null, PhanTichKhung.LoiKhungKhongFname));
+                    continue;
+                }
                 if (PhanTichKhung.LaKhungChuThich(k))
                 {
                     loi.Add(new DongTam(this, k, null, PhanTichKhung.LoiKhungChuThich) { BoQua = true });
