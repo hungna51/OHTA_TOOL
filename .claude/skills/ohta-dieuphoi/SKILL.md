@@ -25,6 +25,8 @@ Phiên này chỉ **điều phối**: mở phiên con, đọc báo cáo ngắn, 
 
 **Luật phản hồi xác nhận (người dùng chốt 02/12/2026):** mỗi khi một phiên con cần xác nhận (có câu hỏi Qn, phiên con báo "đang chờ người dùng", dừng ở nhóm "vẫn phải dừng", hoặc nhờ quyết định), phiên điều phối **phản hồi người dùng ngay trong lượt đó**, không để dồn lại tới cuối lô: nêu đơn, từng câu hỏi, đề xuất, **đường dẫn ảnh tuyệt đối** (và gửi tệp ảnh bằng SendUserFile), kết bằng một câu hỏi chốt. Trả lời của người dùng chép nguyên vào `tra_loi` rồi nhắn lại đúng phiên con. Phiên con chỉ báo "chờ gửi" (đã dry-run) thì không phải câu hỏi: phiên điều phối gửi thay như bước 7.
 
+**Luật độ khó 1 (người dùng chốt 11/12/2026):** đơn có cột **Độ khó (1-5)** = 1 thì được **tự quyết hết** và **nộp check luôn**, không hỏi xác nhận, không chờ duyệt tin chạy thử (thay cho bước 3 và Luật phản hồi xác nhận). Phiên con vẫn chỉ `--dry-run`, phiên điều phối gửi thật như bước 7; mọi chỗ tự quyết ghi vào tin gửi check. Vẫn phải dừng ở nhóm "vẫn phải dừng" bên dưới; chưa biết người check thì vẫn hỏi (bước 2). Chỉ áp cho **gửi check**, không áp cho gửi hoàn thành. Cột trống hoặc từ 2 trở lên: như cũ.
+
 ## Mẫu lời dặn cho phiên con
 
 Mỗi phiên con nhận (thay `<mã>`, `<người check>`):
