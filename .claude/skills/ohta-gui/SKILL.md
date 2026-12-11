@@ -27,6 +27,7 @@ Gửi check **trước khi CAP**. Gói gồm đúng các tệp sau; thiếu tệ
 - CSV cũ hơn `-s.dxf` → xuất lại (ohta-cap mục "CSV để gửi check").
 - Công ty chưa có trong database giá → không xuất được CSV: báo người dùng thêm công ty, thêm xong mới xuất và gửi.
 
+0. `python -I kiem_goi_check.py <thư mục đơn>` (cạnh tệp này) phải in `DUOC GUI CHECK`: chi_tiet.json đạt luật, không còn luật 🔴 trong `ai\kiem_tra.json`, đủ `ai\ban_ve`, `-s.dxf` mới hơn ban_ve, CSV khớp Q / M / T. Hook `hook_chan_gui.py` chặn `send-check` thật khi chưa đạt; báo lỗi cho người dùng, không lách.
 1. Hỏi người cần tag nếu người dùng chưa nói (không tag mặc định ai).
 2. Chạy thử `lamdon send-check <mã> --ai "<tên model>(<mức nỗ lực đang dùng>)" --tag <tên> --dry-run`. Cho người dùng xem nguyên tin, tệp trong gói (dòng `[THỬ] Trong gói`), các cột đơn sẽ đổi.
 3. Người dùng đồng ý → chạy lại không `--dry-run`. Báo dòng "Đã gửi…" và các dòng cột đơn đã đổi.

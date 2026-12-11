@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -178,6 +179,18 @@ namespace ZwCadPlugin.Tests
             Kiem("ten don  '26015-1-S.dwg' -> 26015-1", CsvGro.TenDon("26015-1-S.dwg"), "26015-1");
             Kiem("ten don  'test.dwg' -> test", CsvGro.TenDon("test.dwg"), "test");
             Kiem("ten don  'plan-a.dwg' -> plan (giong lisp, cat ca chu a)", CsvGro.TenDon("plan-a.dwg"), "plan");
+            string thuMucGhi = Path.Combine(Path.GetTempPath(), "gro_ghi_csv_" + Guid.NewGuid().ToString("N"), "ĐƠN THÁNG 12");
+            Directory.CreateDirectory(thuMucGhi);
+            string fGhi = Path.Combine(thuMucGhi, "131804.csv");
+            File.WriteAllText(fGhi, "cu\r\ncu\r\ncu\r\n");
+            string loiGhi = CsvGro.GhiDe(fGhi, "131804,1,SS400,9\r\nあ,ư\r\n");
+            byte[] bGhi = File.ReadAllBytes(fGhi);
+            Kiem("ghi CSV du phong (muc ADODB loi): ghi de, UTF-8 co BOM, giu chu Nhat/Viet",
+                 (loiGhi ?? "ok") + "|" + (bGhi[0] == 0xEF && bGhi[1] == 0xBB && bGhi[2] == 0xBF) + "|" + CsvGro.Doc(bGhi).Dong.Count + "|" + CsvGro.Doc(bGhi).Dong[1],
+                 "ok|True|2|あ,ư");
+            using (File.Open(fGhi, FileMode.Open, FileAccess.Read, FileShare.None))
+                Kiem("ghi CSV du phong: file dang bi khoa -> tra ve cau loi", CsvGro.GhiDe(fGhi, "x") != null, true);
+            Directory.Delete(Path.GetDirectoryName(thuMucGhi), true);
             string goc = "test-1,1,SS400,9,test-\r\ntest-2,2,SS400,9,test-,m\r\ntest-3,1,SPHC,3.20,test-,k\r\n";
             byte[] bom = new byte[] { 0xEF, 0xBB, 0xBF };
             byte[] du = bom.Concat(Encoding.UTF8.GetBytes(goc)).ToArray();
@@ -1216,6 +1229,16 @@ namespace ZwCadPlugin.Tests
             };
             var vk = VongKin.TrenLayer("goc", ss);
             Kiem("vong kin = 4 net, thu tu sau 3 luot tia (dao moi luot)", string.Join(",", vk.Select(n => n.Handle)), "R4,R3,R2,R1");
+            var trung = new List<NetVk>(ss)
+            {
+                VK("G1", "LINE", "goc", 5905.4, 5346.0, 5905.4, 5301.6),
+                VK("G2", "LINE", "goc", 5905.4, 5301.6, 5905.4, 5346.0),
+                VK("R1b", "LINE", "goc", 10, 0, 0, 0),
+                VK("D1", "LINE", "goc", 200, 0, 210, 0),
+                VK("D2", "ARC", "goc", 210, 0, 200, 0),
+            };
+            Kiem("don 131813-2: 2 LINE trung khit KHONG la vong kin; trung tren vong that van giu; LINE+ARC chung 2 dau van la vong",
+                 string.Join(",", VongKin.TrenLayer("goc", trung).Select(n => n.Handle).OrderBy(h => h)), "D1,D2,R1,R1b,R2,R3,R4");
             Kiem("khoa diem: 1234.25 -> 1234.3 (nua ra xa 0)", VongKin.Tron1(1234.25), "1234.3");
             Kiem("khoa diem: 9.99999999 va 10.0000001 cung khoa", VongKin.Tron1(9.99999999) == VongKin.Tron1(10.0000001), true);
             Kiem("khoa diem: -0.04 -> 0.0", VongKin.Tron1(-0.04), "0.0");
@@ -1487,6 +1510,22 @@ namespace ZwCadPlugin.Tests
             var kq3 = QuetHinh.Gom(n3, kb, null);
             Kiem("khung pham vi: van 2 hinh (bo khung, mep khung, net ngoai)", kq3.Hinh.Count, 2);
             Kiem("  so net sau loc = 10 (11 + 3, bo khung + mep + 2 net ngoai khung)", kq3.SoNetSauLoc, 10);
+            var t34 = new List<NetKakou>
+            {
+                new NetKakou(0, new Hop(4638.13, 5387.43, 4638.13, 5507.43)),
+                new NetKakou(1, new Hop(6595.13, 5387.43, 6595.13, 5507.43)),
+                new NetKakou(2, new Hop(4638.13, 5507.43, 6595.13, 5507.43)),
+                new NetKakou(3, new Hop(4638.13, 5387.43, 6595.13, 5387.43)),
+            };
+            var kb34 = new List<Hop>
+            {
+                new Hop(2310.23, 3961.82, 12387.50, 9470.73),
+                new Hop(9271.47, 5506.65, 11306.33, 6574.58),
+                new Hop(8543.76, 4466.15, 11620.22, 5387.68),
+            };
+            var kq34 = QuetHinh.Gom(t34, kb34, null);
+            Kiem("tam 34: net dai cung Y canh khung vung o xa KHONG bi bo -> 1 hinh 1957x120",
+                 kq34.Hinh.Count + "/" + Math.Round(kq34.Hinh[0].Bb.W) + "x" + Math.Round(kq34.Hinh[0].Bb.H), "1/1957x120");
             var kq4 = QuetHinh.Gom(nets, null, new List<Diem> { new Diem(10, 10), new Diem(90, 40) });
             Kiem("hinh chua 2 ghi chu -> bao khung nham; lo ben trong thanh hinh rieng", kq4.LoiKhung.Count + "/" + kq4.Hinh.Count, "1/2");
             var gop = new List<NetKakou>();

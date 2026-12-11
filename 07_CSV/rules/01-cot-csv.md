@@ -32,6 +32,7 @@ UTF-8 có BOM, CRLF sau mọi dòng. Mở độc quyền cả hai trước khi g
 Kết quả quét của khung → `data\<đơn>-data.csv` theo tên N → không có thì báo "Chưa có thông tin tấm". **Không đọc text trên layer `KHUNG_IN`**, text còn sót trên bản vẽ cũ bị bỏ qua.
 
 ## Kiểm lỗi từng khung
+0. Trước khi quét, MTEXT trên `2-F-NAME` chạm khung được đặt width = 0 (hộp ôm sát chữ). Khung không có F-name (và không nằm trong khung khác) → thẻ lỗi, chặn xuất CSV.
 1. F-name: trộn MTEXT + TEXT · nhiều hơn 1 MTEXT · không thấy · TEXT dưới 4 dòng (lisp bỏ qua) · trường N/M/T/Q rỗng.
 2. Dim tổng (layer dim, cờ 70): dim thẳng `32/160` phải đúng 2; không có thì lấy nếu có đúng 2 dim Aligned `33/161`, 1 cái nằm ngang và 1 cái thẳng đứng (xiên thì báo lỗi); không có nữa thì dim phi `3/35/163` phải đúng 1 (X = Y).
 3. Biên dạng: xem `PhanTichHinh`, báo đủ mọi lỗi của tấm. Gồm **nét trắng sai layer**: curve trong khung, màu trắng (ACI 7, RGB 255, ByBlock, hoặc ByLayer với layer trắng), không ở `0-KAKOU` / `2-F-NAME` / layer khung.

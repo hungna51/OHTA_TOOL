@@ -619,6 +619,8 @@
                     </TabItem.Header>
                     <ScrollViewer x:Name="CuonLoi" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="8">
+                            <Button Style="{StaticResource NutPhu}" Margin="0,0,0,6" Padding="6,5" Content="Kiểm tra lại"
+                                    Command="{Binding KiemTraLaiCmd}" ToolTip="Quét lại đúng các khung của lần quét trước"/>
                             <TextBlock Text="Không có lỗi hay cảnh báo." Foreground="#2E7D32" Margin="2,4"
                                        Visibility="{Binding KhongCoLoi, Converter={StaticResource HienKhi}}"/>
                             <ItemsControl ItemsSource="{Binding DsLoi}">

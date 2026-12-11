@@ -91,8 +91,10 @@ namespace ZwCadPlugin.Core
                     foreach (Hop kb in kBoxes)
                     {
                         double kw = kb.W, kh = kb.H;
-                        if (iw > 0.4 * kw && (Math.Abs(ib.Y1 - kb.Y1) <= 5.0 || Math.Abs(ib.Y2 - kb.Y2) <= 5.0)) return false;
-                        if (ih > 0.4 * kh && (Math.Abs(ib.X1 - kb.X1) <= 5.0 || Math.Abs(ib.X2 - kb.X2) <= 5.0)) return false;
+                        bool trongX = ib.X1 >= kb.X1 - 5.0 && ib.X2 <= kb.X2 + 5.0;
+                        bool trongY = ib.Y1 >= kb.Y1 - 5.0 && ib.Y2 <= kb.Y2 + 5.0;
+                        if (trongX && iw > 0.4 * kw && (Math.Abs(ib.Y1 - kb.Y1) <= 5.0 || Math.Abs(ib.Y2 - kb.Y2) <= 5.0)) return false;
+                        if (trongY && ih > 0.4 * kh && (Math.Abs(ib.X1 - kb.X1) <= 5.0 || Math.Abs(ib.X2 - kb.X2) <= 5.0)) return false;
                     }
                     return true;
                 }).ToList();

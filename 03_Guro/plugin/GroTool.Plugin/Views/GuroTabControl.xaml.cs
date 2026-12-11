@@ -19,11 +19,7 @@ namespace ZwCadPlugin.Views
             _vm = vm;
             DataContext = vm;
             Focusable = true;
-            IsVisibleChanged += (s, e) =>
-            {
-                if (IsVisible) _vm.NapLayer();
-                else CloudLoiCad.Xoa();
-            };
+            IsVisibleChanged += (s, e) => _vm.DatHien(IsVisible);
             KeyDown += (s, e) =>
             {
                 if (e.Key != Key.Escape) return;

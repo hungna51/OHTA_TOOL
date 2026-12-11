@@ -17,7 +17,13 @@
     "lisp/GOMDXF.lsp",
     "lisp/Tao_ky_hieu_be(VN)_ZW.lsp",
     "lisp/tao file catia va file a tu file s(s2a,s2c).lsp",
-    "lisp/TXTEXP_nhieu_doi_tuong (xt) ZW.lsp"
+    "lisp/TXTEXP_nhieu_doi_tuong (xt) ZW.lsp",
+    "lisp/be_nhanh.lsp",
+    "lisp/dimscale_nhanh.lsp",
+    "lisp/fix_qdim.lsp",
+    "lisp/n_ma_khac.lsp",
+    "lisp/mirror_tam.lsp",
+    "lisp/ve_spline_nhanh 1.lsp"
   ],
   "groups": [
     "Xử lý nét",
@@ -112,6 +118,78 @@
       "command": "XT",
       "lispFile": "lisp/TXTEXP_nhieu_doi_tuong (xt) ZW.lsp",
       "description": "EXPTEXT nhiều text cùng lúc nhưng không bị lỗi nét"
+    },
+    {
+      "id": "u_bn",
+      "category": "Gia công",
+      "name": "Bẻ nhanh",
+      "badge": "BN",
+      "command": "BN",
+      "lispFile": "lisp/be_nhanh.lsp",
+      "description": "Chọn tập A, tập B, text V: dồn 2 tập vào nhau 2×delta, cạnh đối diện chỉ đi delta và đổi nét DASHED"
+    },
+    {
+      "id": "u_dsc",
+      "category": "Dim",
+      "name": "Đặt DIMSCALE",
+      "badge": "DSC",
+      "command": "DSC",
+      "lispFile": "lisp/dimscale_nhanh.lsp",
+      "description": "Đặt DIMSCALE: nhập số hoặc pick một dim có sẵn để lấy theo"
+    },
+    {
+      "id": "u_fqd",
+      "category": "Dim",
+      "name": "Fix QDIM",
+      "badge": "FQD",
+      "command": "FQD",
+      "lispFile": "lisp/fix_qdim.lsp",
+      "description": "Quét dim sau QDIM: chữ dim không vừa thì đẩy ra ngoài đầu/cuối hàng trên đường dim; kẹt giữa thì đưa lên kèm leader"
+    },
+    {
+      "id": "u_nmk",
+      "category": "Gia công",
+      "name": "Mã khắc từ N=",
+      "badge": "NMK",
+      "command": "NMK",
+      "lispFile": "lisp/n_ma_khac.lsp",
+      "description": "Tạo mã khắc = giá trị N= của F-name rồi đưa vào hình theo quy tắc mã khắc của Guro"
+    },
+    {
+      "id": "u_mc",
+      "category": "Xử lý nét",
+      "name": "Mirror tâm",
+      "badge": "MC",
+      "command": "MC",
+      "lispFile": "lisp/mirror_tam.lsp",
+      "description": "Mirror cụm quanh tâm bounding box, dóng trục bằng chuột (xoá bản gốc)"
+    },
+    {
+      "id": "u_mcx",
+      "category": "Xử lý nét",
+      "name": "Mirror trục X",
+      "badge": "MCX",
+      "command": "MCX",
+      "lispFile": "lisp/mirror_tam.lsp",
+      "description": "Lật cụm qua trục X đi qua tâm bounding box (xoá bản gốc)"
+    },
+    {
+      "id": "u_mcy",
+      "category": "Xử lý nét",
+      "name": "Mirror trục Y",
+      "badge": "MCY",
+      "command": "MCY",
+      "lispFile": "lisp/mirror_tam.lsp",
+      "description": "Lật cụm qua trục Y đi qua tâm bounding box (xoá bản gốc)"
+    },
+    {
+      "id": "u_dsl",
+      "category": "Xử lý nét",
+      "name": "Draw SpLine",
+      "badge": "DSL",
+      "command": "DSL",
+      "lispFile": "lisp/ve_spline_nhanh 1.lsp",
+      "description": "vẽ SPline nhanh"
     }
   ]
 }

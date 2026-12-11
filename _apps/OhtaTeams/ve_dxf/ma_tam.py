@@ -8,6 +8,7 @@ import ast
 import importlib.util
 import math
 import os
+import re
 import uuid
 
 _TU_CAM = (
@@ -81,6 +82,9 @@ def _mau_arg(e):
     return ", mau=%d" % c if 1 <= c <= 255 and c != 256 else ""
 
 
+_NHAN_VN = re.compile(r"^\s*([VNvn])\s*\(\s*([\d.]+)\s*(?:%%[dD]|°|\\U\+00B0)\s*\)\s*$")
+
+
 def _mau_val(e):
     c = int(e.dxf.get("color", 256) or 256)
     return c if 1 <= c <= 255 and c != 256 else None
@@ -148,6 +152,14 @@ def xuat_ma_tam(nen, t, tep_py):
         elif lop == mt.LOP_KEGAKI and dx == "LINE":
             kg_lines.append("    nen.duong_lop(%r, %s, %s%s)" % (mt.LOP_KEGAKI, _pt(e.dxf.start), _pt(e.dxf.end), mau_arg))
 
+        elif lop == "0" and dx in ("LINE", "LWPOLYLINE"):
+            if dx == "LINE":
+                tam_lines.append("    nen.duong_lop('0', %s, %s%s)" % (_pt(e.dxf.start), _pt(e.dxf.end), mau_arg))
+            else:
+                pts = [tuple(p) for p in e.get_points("xy")]
+                for a, b in zip(pts, pts[1:] + (pts[:1] if e.closed else [])):
+                    tam_lines.append("    nen.duong_lop('0', %s, %s%s)" % (_pt(a), _pt(b), mau_arg))
+
         elif lop == mt.LOP_KHUNG and dx == "LWPOLYLINE":
             pts = list(e.get_points("xy"))
             if len(pts) >= 4:
@@ -178,6 +190,14 @@ def xuat_ma_tam(nen, t, tep_py):
             ins = e.dxf.insert
             cao = float(e.dxf.get("char_height", nen.cao_chu) or nen.cao_chu)
             dim_lines.append("    nen.chu(%s, %s, %r, cao=%s, lop=%r)" % (_f(ins.x), _f(ins.y), e.text, _f(cao), lop))
+
+        elif dx == "TEXT" and lop == mt.LOP_DIM and _NHAN_VN.match(e.dxf.text or ""):
+            m = _NHAN_VN.match(e.dxf.text)
+            g = e.dxf.align_point if e.dxf.get("halign", 0) or e.dxf.get("valign", 0) else e.dxf.insert
+            r = math.radians(float(e.dxf.get("rotation", 0) or 0))
+            dim_lines.append("    nen.ky_hieu_be(%s, %s, %r, %s, cao=%s)" % (
+                _pt((g.x - math.cos(r), g.y - math.sin(r))), _pt((g.x + math.cos(r), g.y + math.sin(r))),
+                m.group(1).upper(), _f(m.group(2)), _f(e.dxf.height)))
 
         elif dx == "TEXT":
             ins = e.dxf.insert
@@ -247,6 +267,10 @@ def _xuat_dim(e, lop, mt):
         chu = e.dxf.get("text", "") or "<>"
         lop_arg = (", lop=%r" % lop) if lop != mt.LOP_DIM else ""
         chu_arg = (", chu=%r" % chu) if chu != "<>" else ""
+        mau = e.override().get("dimclrt")
+        mau_arg = (", mau=%d" % int(mau)) if mau and 1 <= int(mau) <= 255 else ""
+        tm = e.dxf.get("text_midpoint")
+        vt_arg = (", vi_tri_chu=%s" % _pt(tm)) if tm is not None and e.dxf.dimtype & 128 else ""
         if kieu in (0, 1):
             base = e.dxf.defpoint
             p1 = e.dxf.get("defpoint2", base)
@@ -255,13 +279,13 @@ def _xuat_dim(e, lop, mt):
             if ang < 1.0 or ang > 179.0:
                 ya = (", y_a=%s" % _f(p1.y)) if abs(p1.y - p2.y) > 1e-4 else ""
                 yb = (", y_b=%s" % _f(p2.y)) if abs(p1.y - p2.y) > 1e-4 else ""
-                return "    nen.dim_ngang(%s, %s, %s, %s%s%s%s%s)" % (
-                    _f(p1.x), _f(p2.x), _f(p1.y), _f(base.y), lop_arg, chu_arg, ya, yb)
+                return "    nen.dim_ngang(%s, %s, %s, %s%s%s%s%s%s%s)" % (
+                    _f(p1.x), _f(p2.x), _f(p1.y), _f(base.y), lop_arg, chu_arg, ya, yb, vt_arg, mau_arg)
             if abs(ang - 90.0) < 1.0:
                 xa = (", x_a=%s" % _f(p1.x)) if abs(p1.x - p2.x) > 1e-4 else ""
                 xb = (", x_b=%s" % _f(p2.x)) if abs(p1.x - p2.x) > 1e-4 else ""
-                return "    nen.dim_doc(%s, %s, %s, %s%s%s%s%s)" % (
-                    _f(p1.y), _f(p2.y), _f(p1.x), _f(base.x), lop_arg, chu_arg, xa, xb)
+                return "    nen.dim_doc(%s, %s, %s, %s%s%s%s%s%s%s)" % (
+                    _f(p1.y), _f(p2.y), _f(p1.x), _f(base.x), lop_arg, chu_arg, xa, xb, vt_arg, mau_arg)
             return "    nen.dim_xien(%s, %s, %s%s)" % (_pt(p1), _pt(p2), _pt(base), lop_arg)
         if kieu == 4:
             tam = e.dxf.defpoint

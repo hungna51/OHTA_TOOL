@@ -29,6 +29,9 @@ namespace CsvTool
         [CommandMethod("CSVQUETTOAN", CommandFlags.UsePickSet)]
         public void QuetToan() => Chay((vm, doc) => vm.QuetTuLenh(doc, true));
 
+        [CommandMethod("CSVKIEMTRALAI")]
+        public void KiemTraLai() => Chay((vm, doc) => vm.KiemTraLai(doc));
+
         [CommandMethod("CSVXUATA")]
         public void XuatA() => Chay((vm, doc) => vm.XuatNgay(true, false));
 

@@ -138,7 +138,9 @@ def anh_huong_dan(moi_truong, thu_muc):
             mod.ve(nen, t)
             x0, y0, x1, y1 = mt.khung_bao(nen)
             them_chung(nen, t, x0, y0, x1, y1, chi_dim=True, tu_dim=bool(getattr(mod, "TU_DIM", False)))
-            nhan = [(t["x"], "x"), (t["y"], "y")] + [(float(v), k) for k, v in t["tham_so"].items()]
+            if hasattr(mod, "ve_sau") and not getattr(mod, "TU_DIM", False):
+                mod.ve_sau(nen, t)
+            nhan =[(t["x"], "x"), (t["y"], "y")] + [(float(v), k) for k, v in t["tham_so"].items()]
             for e in list(nen.msp.query("DIMENSION")):
                 so = float(e.get_measurement())
                 chu = next((k for v, k in nhan if abs(v - so) <= 0.01), None)
@@ -550,26 +552,7 @@ assert chuoi_khach({"dim_khach": [{"loai": "ngang", "tu": 0, "den": 635}, {"loai
                    "ngang", 0, 635) == [([0, 10, 160], None), ([0, 190, 310], 20)]
 
 
-NGAN_DIM = 25.0
-
-
-def chu_ngoai(i, n, a, b, duong, doc, s=1.0):
-    """Chỗ đặt chữ dim thứ i / n của chuỗi: đoạn đầu / cuối ngắn hơn NGAN_DIM → ra ngoài (trước a / sau b);
-    đoạn giữa quá hẹp (< 8*s) → lệch xuống dưới/phải đường dim để tránh đè chữ; còn lại None (giữa đường dim)."""
-    if n < 2:
-        return None
-    if 0 < i < n - 1:
-        if b - a < 8.0 * s:
-            m = (a + b) / 2.0
-            return (duong + 6.0 * s, m) if doc else (m, duong - 6.0 * s)
-        return None
-    if b - a >= NGAN_DIM * s:
-        return None
-    v = a - NGAN_DIM * s if i == 0 else b + NGAN_DIM * s
-    return (duong, v) if doc else (v, duong)
-
-
-assert chu_ngoai(0, 6, 0, 10, 530, 0) == (-25.0, 530) and chu_ngoai(5, 6, 620, 635, 530, 0) == (660.0, 530) and chu_ngoai(2, 6, 160, 170, 530, 0) is None
+from moi_truong import NGAN_DIM, chu_ngoai  # noqa: E402
 
 
 def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False):
@@ -586,8 +569,7 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False)
         if not chi_dim:
             dat_fname_khung(nen, t, x0, y1, cx=(x0 + x1) / 2.0)
         return thieu
-    le, buoc = mt.khoang_dim(x1 - x0, y1 - y0)
-    le, buoc = max(10.0, le * nen.ti_le), max(8.0, buoc * nen.ti_le)
+    le, buoc = mt.khoang_dim_nen(x1 - x0, y1 - y0, nen.ti_le)
     ck_x, ck_y = chuoi_khach(t, "ngang", x0, x1), chuoi_khach(t, "doc", y0, y1)
     tren = bool(ck_x or ck_y)
     import chan_dim
@@ -655,23 +637,28 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False)
     elif any(d.get("loai") == "pcd" for d in t.get("dim_khach", []) or []):
         dx = dy = []   # khách cho PCD: không tự dựng chuỗi dim toạ độ lỗ (người check xoá hết, đơn 131303-1)
     else:
-        mx = chuoi(list(t.get("be_x", [])) + [k[0] for k in kg] + nen.moc_x + lo_x, x0, x1)
-        my = chuoi(list(t.get("be_y", [])) + nen.moc_y + lo_y, y0, y1)
+        be_x, be_y = ([], []) if getattr(nen, "dim_be_rieng", False) else (list(t.get("be_x", [])), list(t.get("be_y", [])))
+        mx = chuoi(be_x + [k[0] for k in kg] + nen.moc_x + lo_x, x0, x1)
+        my = chuoi(be_y + nen.moc_y + lo_y, y0, y1)
         mx = [m for m in mx if chan_dim.chan(hinh, "x", m, y0 - le) is not None]
         my = [m for m in my if chan_dim.chan(hinh, "y", m, x1 + le) is not None]
         dx, dy = doan_gop(mx) if len(mx) > 2 else [], doan_gop(my) if len(my) > 2 else []
         dx, dy = dx[:1] if len(dx) == 2 else dx, dy[:1] if len(dy) == 2 else dy
         for i in range(0, len(dx), mt.MOC_TOI_DA):
-            for a, b, chu in dx[i:i + mt.MOC_TOI_DA]:
-                ya, yb2 = chan2("x", a, b, y0 - le - hang_x * buoc)
+            hang = dx[i:i + mt.MOC_TOI_DA]
+            for j, (a, b, chu) in enumerate(hang):
+                yd = y0 - le - hang_x * buoc
+                ya, yb2 = chan2("x", a, b, yd)
                 if ya is not None and yb2 is not None:
-                    nen.dim_ngang(a, b, y0, y0 - le - hang_x * buoc, chu=chu, y_a=ya, y_b=yb2)
+                    nen.dim_ngang(a, b, y0, yd, chu=chu, y_a=ya, y_b=yb2, vi_tri_chu=chu_ngoai(j, len(hang), a, b, yd, 0, nen.ti_le))
             hang_x += 1
         for i in range(0, len(dy), mt.MOC_TOI_DA):
-            for a, b, chu in dy[i:i + mt.MOC_TOI_DA]:
-                xa, xb2 = chan2("y", a, b, x1 + le + hang_y * buoc)
+            hang = dy[i:i + mt.MOC_TOI_DA]
+            for j, (a, b, chu) in enumerate(hang):
+                xd = x1 + le + hang_y * buoc
+                xa, xb2 = chan2("y", a, b, xd)
                 if xa is not None and xb2 is not None:
-                    nen.dim_doc(a, b, x1, x1 + le + hang_y * buoc, chu=chu, x_a=xa, x_b=xb2)
+                    nen.dim_doc(a, b, x1, xd, chu=chu, x_a=xa, x_b=xb2, vi_tri_chu=chu_ngoai(j, len(hang), a, b, xd, 1, nen.ti_le))
             hang_y += 1
     co_them = [(l, v) for k, v in nhan_goc for l in (("r",) if k == "R" else ("ngang", "doc"))]
     for g in t.get("lo", []) or []:
@@ -701,11 +688,17 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False)
     thieu = list(dict.fromkeys(thieu_lo + bo + thieu))
     if chi_dim:
         return thieu
-    dat_fname_khung(nen, t, x0, y1, None if tren else y_tong - mt.DUOI_FNAME * nen.ti_le_fname)
+    dat_fname_khung(nen, t, x0, y1, None if tren else y_tong - mt.DUOI_FNAME * nen.ti_le_fname, **fname_giua(x0, x1))
     return thieu
 
 
-def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None):
+def fname_giua(x0, x1):
+    """Tấm dài (ngang ≥ CANH_FNAME_LON): F-name canh giữa dưới tấm, không nới khung đối xứng (bản người dùng 131905)."""
+    import moi_truong as mt
+    return {"cx": (x0 + x1) / 2.0, "doi_xung": False} if x1 - x0 >= mt.CANH_FNAME_LON else {}
+
+
+def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None, doi_xung=True):
     """F-name (2-F-NAME) dưới hình (cách mép trái 100) hoặc bên phải (cạnh trên) — bên nào Khung_IN nhỏ hơn — rồi Khung_IN bao hết (cả F-name).
     Chỗ đặt tính từ hộp bao, AI không truyền vị trí. y_fname: chân dòng đầu khi đặt dưới (None → dưới mọi thứ đã vẽ 40 + cao chữ).
     cx (mẫu cuộn): khối F-name canh giữa tại cx, dưới hình; hộp bao nới đối xứng quanh cx → lề trái = lề phải, lề trên = lề dưới (khung_a giữ tâm)."""
@@ -724,7 +717,7 @@ def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None):
     for fx, fy in cho:
         nen.fname(fx, fy, t.get("fname", []))
         bx0, by0, bx1, by1 = mt.bao_tat_ca(nen)
-        if cx is not None:
+        if cx is not None and doi_xung:
             nua = max(cx - bx0, bx1 - cx)
             bx0, bx1 = cx - nua, cx + nua
         le_k = mt.LE_KHUNG * f
@@ -735,6 +728,24 @@ def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None):
             nen.msp.delete_entity(e)
     nen.fname(tot[0][0], tot[0][1], t.get("fname", []))
     nen.khung_in(*tot[1])
+
+
+def noi_khung(nen):
+    """Khung_IN ghi cứng trong .py hụt chữ (vd đổi bango dài hơn, đơn 131613) → vẽ lại bao hết, giữ lề LE_KHUNG."""
+    import moi_truong as mt
+    from ezdxf import bbox
+    khung = list(nen.msp.query('LWPOLYLINE[layer=="%s"]' % mt.LOP_KHUNG))
+    if len(khung) != 1:
+        return False
+    k = bbox.extents(khung)
+    fn = next(iter(nen.msp.query('TEXT[layer=="%s"]' % mt.LOP_FNAME)), None)
+    le = mt.LE_KHUNG * (fn.dxf.height / mt.CAO_FNAME if fn is not None else 1.0)
+    b = mt.bao_tat_ca(nen, [e for e in nen.msp if e.dxf.layer != mt.LOP_KHUNG])
+    if b[0] - le >= k.extmin.x - 0.01 and b[1] - le >= k.extmin.y - 0.01 and b[2] + le <= k.extmax.x + 0.01 and b[3] + le <= k.extmax.y + 0.01:
+        return False
+    nen.msp.delete_entity(khung[0])
+    nen.khung_in(*mt.khung_a(b[0] - le, b[1] - le, b[2] + le, b[3] + le))
+    return True
 
 
 def ve_tam(viec, t, mau, so_tay, co_anh):
@@ -763,6 +774,7 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
             dat_fname_khung(nen, t, x0, y1)
         if tach:
             tach_hinh.kiem_fname(nen, t)
+        noi_khung(nen)
         thieu, canh_bao = [], bao_tach
     else:
         ten = t.get("bien_dang", "")
@@ -781,7 +793,12 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
         x0, y0, x1, y1 = mt.khung_bao(nen)
         if x1 <= x0 or y1 <= y0:
             raise ValueError("mẫu '%s' không vẽ viền cắt nào" % ten)
-        thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")), nhan_goc=nhan_goc, tu_dim=tu_dim)
+        ve_sau = None if tu_dim else getattr(mod, "ve_sau", None)
+        thieu = them_chung(nen, t, x0, y0, x1, y1, chi_dim=bool(viec.get("chi_hinh")) or ve_sau is not None, nhan_goc=nhan_goc, tu_dim=tu_dim)
+        if ve_sau is not None:
+            thieu += ve_sau(nen, t) or []
+            if not viec.get("chi_hinh"):
+                dat_fname_khung(nen, t, x0, y1, **fname_giua(x0, x1))
         import chua_chac
         chua_chac.to_vang(nen, t, diem_goc)
         if tep_ma and not tu_dim:

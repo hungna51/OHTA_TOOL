@@ -610,9 +610,15 @@ namespace OhtaTool.Tests
                 {
                     TraVThuData.Header,
                     "SUS,9,60,V40,15,85494-2-1,Bẻ thử,2600,40,50,12.3",
-                    "SUS,9,70,V40,13,X1,Bẻ thử,,,,"
+                    "SUS,9,70,V40,13,X1,Bẻ thử,,,,",
+                    "SS,4.5,90,V16,3.4,131665-7,Nội suy,,,,"
                 }) + "\n");
                 TraVCalculator.Load(FnameDir, cache);
+
+                var ss45 = TraVCalculator.GetBendOptionsForFname("SS400", "4.5", 90);
+                Check("Dao V16 chi co o bang thu van duoc gop khi trav_90 da co V25/V32/V40",
+                    ss45.Exists(c => c.FormattedText == "V=16-3.4(90°)") && ss45.Exists(c => c.DieLabel == "V25"),
+                    string.Join(", ", ss45.ConvertAll(c => c.FormattedText)));
 
                 var c60 = TraVCalculator.GetBendOptionsForFname("SUS304 2B", "9", 60).Find(c => c.DieLabel == "V40");
                 Check("Be thu co thong so dao -> hien 最長 / L / Z / Rend, khong co R",

@@ -51,6 +51,8 @@ namespace ZwCadPlugin.ViewModels
         private HashSet<string> _bangoDaCoSht = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _banVeDaOverkill = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool _dangDongBoLamMoi;
+        private bool _dangHien;
+        private bool _choQuet;
         private bool _dangChoOverkill;
 
         public PlatePaletteViewModel Dst { get; } = new PlatePaletteViewModel();
@@ -111,7 +113,7 @@ namespace ZwCadPlugin.ViewModels
                 }
                 catch { }
             }
-            LamMoi();
+            LamMoi(tuDoiBanVe: true);
 
             if (JapanNoteTranslator.NenTuCapNhat(DateTime.Today))
                 _ = TuCapNhatGhiChuAsync();
@@ -413,18 +415,35 @@ namespace ZwCadPlugin.ViewModels
         public string NhacMoError => "⚠ Còn " + TongMucError + " mục cần kiểm tra / xử lý";
 
 
-        public void LamMoi()
+        public void LamMoi() => LamMoi(tuDoiBanVe: false);
+
+        private void LamMoi(bool tuDoiBanVe)
         {
+            _choQuet = false;
             try { _caiDat = GroRegistry.Doc(); }
             catch (Exception ex) { OhtaBugBridge.Log("GRO/GuroTabViewModel", ex); TrangThai = "Không đọc được cài đặt: " + ex.Message; }
             Bao(nameof(UseVung));
             Bao(nameof(UseXln));
             Bao(nameof(TomTat));
             NapLayer();
-            if (Dst.DoiBanVe())
+            if (!Dst.DoiBanVe())
+                CapNhatTatCaNhan();
+            else if (!tuDoiBanVe || CadDrawingScanner.CoDuLieuGro())
                 KiemTraLai();
             else
-                CapNhatTatCaNhan();
+            {
+                Dst.XoaDanhSach();
+                XoaKetQuaKiemTra();
+                TrangThai = "Bản vẽ này không có dữ liệu GRO nên không tự quét.";
+            }
+        }
+
+        public void DatHien(bool hien)
+        {
+            _dangHien = hien;
+            if (!hien) CloudLoiCad.Xoa();
+            else if (_choQuet) LamMoi(tuDoiBanVe: true);
+            else NapLayer();
         }
 
         private void KhiDoiBanVe()
@@ -432,7 +451,11 @@ namespace ZwCadPlugin.ViewModels
             try
             {
                 CloudLoiCad.Xoa();
-                _dispatcher.BeginInvoke(new Action(LamMoi));
+                _dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_dangHien) LamMoi(tuDoiBanVe: true);
+                    else _choQuet = true;
+                }));
             }
             catch { }
         }
@@ -557,13 +580,7 @@ namespace ZwCadPlugin.ViewModels
             CloudLoiCad.Xoa();
             if (doc == null)
             {
-                Dst.Dsn.DatChanQuet();
-                Dst.DatChuaQuetNet();
-                _ketQuaKinHo.Clear();
-                _bangoDaCoSht.Clear();
-                DsMucError.Clear();
-                DsMucDaXuLy.Clear();
-                CapNhatTatCaNhan();
+                XoaKetQuaKiemTra();
                 return;
             }
 
@@ -607,6 +624,17 @@ namespace ZwCadPlugin.ViewModels
             }
 
             XayDungDanhSachError(doc);
+            CapNhatTatCaNhan();
+        }
+
+        private void XoaKetQuaKiemTra()
+        {
+            Dst.Dsn.DatChanQuet();
+            Dst.DatChuaQuetNet();
+            _ketQuaKinHo.Clear();
+            _bangoDaCoSht.Clear();
+            DsMucError.Clear();
+            DsMucDaXuLy.Clear();
             CapNhatTatCaNhan();
         }
 

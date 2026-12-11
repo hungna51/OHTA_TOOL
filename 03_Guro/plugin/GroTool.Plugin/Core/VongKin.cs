@@ -52,8 +52,12 @@ namespace ZwCadPlugin.Core
             {
                 doi = false;
                 var deg = new Dictionary<string, int>(StringComparer.Ordinal);
+                var daDem = new HashSet<string>(StringComparer.Ordinal);
                 foreach (Rec r in recs)
                 {
+                    if (!deg.ContainsKey(r.K1)) deg[r.K1] = 0;
+                    if (!deg.ContainsKey(r.K2)) deg[r.K2] = 0;
+                    if (r.N.Loai == "LINE" && !daDem.Add(string.CompareOrdinal(r.K1, r.K2) < 0 ? r.K1 + "|" + r.K2 : r.K2 + "|" + r.K1)) continue;
                     deg[r.K1] = deg.TryGetValue(r.K1, out int a) ? a + 1 : 1;
                     deg[r.K2] = deg.TryGetValue(r.K2, out int b) ? b + 1 : 1;
                 }

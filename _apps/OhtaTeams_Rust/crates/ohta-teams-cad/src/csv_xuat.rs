@@ -410,7 +410,7 @@ fn la_dong_fname(s: &str) -> bool {
 
 pub fn kiem_tra_dong_fname(dong: &[String], khong_can_z: &dyn Fn(&str) -> bool) -> Option<String> {
     let ds: Vec<&str> = dong.iter().map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
-    let bat = |x: &str, k: &str| x.len() >= k.len() && x[..k.len()].eq_ignore_ascii_case(k);
+    let bat = |x: &str, k: &str| x.len() >= k.len() && x.is_char_boundary(k.len()) && x[..k.len()].eq_ignore_ascii_case(k);
     let m = ds.iter().find(|x| bat(x, "M=")).map(|x| x[2..].trim().to_string());
     let mut loi = Vec::new();
     for k in ["N=", "M=", "T=", "Q=", "Z="] {
@@ -557,6 +557,7 @@ mod tests {
             "F-name có 5 dòng, cần 4: thiếu dòng Z=, dòng thừa \"23213\". Xoá chữ thừa trên layer 2-F-NAME trong khung."
         );
         assert_eq!(kiem_tra_dong_fname(&s(&["N=1", "M=AL", "T=3", "Q=1"]), &|m| m == "AL"), None);
+        assert_eq!(kiem_tra_dong_fname(&s(&["N=1", "M=SS400 縞板", "T=6.0", "Q=1", "Z=SS400-SIMA", "裏から見た図"]), &|_| false), None);
         let tt = ThongTinTam { loai_gia_cong: "m(pitchi)".into(), ..Default::default() };
         assert_eq!(kiem_tra(&tt).as_deref(), Some(LOI_THIEU_PITCHI));
     }
