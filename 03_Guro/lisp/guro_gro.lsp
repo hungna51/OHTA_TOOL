@@ -9439,6 +9439,37 @@
   )
 )
 
+(defun gro--chan-doan-text-thieu-hinh (text-reps shapes assigned-primary vungs / tr s best-d d bb-gh cd s2 dd)
+  (foreach tr text-reps
+    (if (null (assoc (nth 0 tr) assigned-primary))
+      (progn
+        (setq bb-gh (gro--it-bbox (nth 1 tr)))
+        (foreach cd (nth 4 tr) (setq bb-gh (gro--bb-gop-2 bb-gh (gro--it-bbox cd))))
+        (gro--tt-in (strcat "\n[CHAN DOAN] Text #" (itoa (nth 0 tr)) " khong co hinh chinh: vung=" (vl-princ-to-string (nth 6 tr))
+                            " bb=" (gro--mk-bb-str bb-gh) " pt=" (vl-princ-to-string (gro--it-pt (nth 1 tr)))))
+        (setq best-d nil)
+        (foreach s shapes
+          (setq d (gro--khoang-cach-hinh-text (nth 2 s) bb-gh (gro--it-pt (nth 1 tr))))
+          (setq best-d (cons (list d s) best-d))
+        )
+        (setq best-d (vl-sort best-d '(lambda (a b) (< (car a) (car b)))))
+        (setq dd 0)
+        (foreach s2 best-d
+          (if (< dd 3)
+            (gro--tt-in (strcat "\n    hinh #" (itoa (nth 0 (cadr s2))) " d=" (rtos (car s2) 2 1)
+                                " vung=" (vl-princ-to-string (nth 4 (cadr s2)))
+                                " bb=" (gro--mk-bb-str (nth 2 (cadr s2)))
+                                " giao(no)=" (if (gro--bb-giao-nhau-p (gro--bbox-no-text bb-gh (gro--it-h (nth 1 tr)))
+                                                                     (gro--bbox-no-hinh (nth 2 (cadr s2)) nil)) "co" "khong")
+                                " dung=" (if (assoc (nth 0 (cadr s2)) (mapcar '(lambda (x) (cons (nth 0 (cdr x)) (car x))) assigned-primary)) "da co text khac" "chua dung")))
+          )
+          (setq dd (1+ dd))
+        )
+      )
+    )
+  )
+)
+
 (defun gro--tao-khung-dong-thuan (notes bang lay-cat max-dist khungs-pham-vi 
                                   cum-khois-map / text-reps it stt cand-items 
                                   bb-rep c-rep is-mage tr-vid co-vung shapes 
@@ -9551,6 +9582,7 @@
                                                    max-dist
                              )
       )
+      (gro--chan-doan-text-thieu-hinh text-reps shapes assigned-primary khungs-pham-vi)
       (gro--moc "khung: tach tam gop text thieu")
       (setq assigned-primary (gro--tach-tam-gop-cho-text-thieu text-reps assigned-primary shapes co-vung lay-cat))
       (setq used-sids (mapcar '(lambda (x) (nth 0 (cdr x))) assigned-primary)
