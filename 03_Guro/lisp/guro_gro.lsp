@@ -9534,9 +9534,11 @@
 
       (gro--moc "khung: ghep hinh chinh")
       (setq assigned-primary (gro--ghep-hinh-chinh shapes 
-                                                   (mapcar '(lambda (tr) 
+                                                   (mapcar '(lambda (tr / bb-gh cd)
+                                                              (setq bb-gh (gro--it-bbox (nth 1 tr)))
+                                                              (foreach cd (nth 4 tr) (setq bb-gh (gro--bb-gop-2 bb-gh (gro--it-bbox cd))))
                                                               (list (nth 0 tr) 
-                                                                    (nth 2 tr) 
+                                                                    bb-gh 
                                                                     (gro--it-pt (nth 1 tr)) 
                                                                     (nth 6 tr) 
                                                                     (gro--it-h (nth 1 tr))
