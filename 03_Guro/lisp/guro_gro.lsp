@@ -6963,7 +6963,33 @@
 
 (defun gro--vid-so (v) (if (numberp v) v -1))
 
-(defun gro--ghep-hc-tham-so (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
+(defun gro--ep-sach (v / bad)
+  (cond
+    ((null v) nil)
+    ((numberp v)
+      (if (< (abs v) 1e12) v (progn (setq gro--ep-bad (1+ gro--ep-bad)) 0.0))
+    )
+    ((listp v)
+      (if (vl-list-length v)
+        (mapcar 'gro--ep-sach v)
+        (progn (setq gro--ep-bad (1+ gro--ep-bad)) nil)
+      )
+    )
+    (t (setq gro--ep-bad (1+ gro--ep-bad)) -1)
+  )
+)
+
+(defun gro--ghep-hc-tham-so (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi / kq)
+  (setq gro--ep-bad 0)
+  (setq kq (gro--ghep-hc-tham-so-tho pending bent all-shapes max-ray-dist co-vung khungs-pham-vi))
+  (setq kq (gro--ep-sach kq))
+  (if (> gro--ep-bad 0)
+    (gro--princ (strcat "\n[GHEPHC] Da sua " (itoa gro--ep-bad) " gia tri khong hop le (NaN/Inf/ename/cap cham) truoc khi goi C#."))
+  )
+  kq
+)
+
+(defun gro--ghep-hc-tham-so-tho (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
   (list
     (mapcar '(lambda (s) (append (list (nth 0 s)) (nth 2 s) (list (gro--vid-so (nth 4 s))))) all-shapes)
     (mapcar 'car pending)
