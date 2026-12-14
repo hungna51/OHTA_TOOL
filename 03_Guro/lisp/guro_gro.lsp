@@ -7004,10 +7004,32 @@
   (if (> gro--ep-bad 0)
     (gro--princ (strcat "\n[GHEPHC] Da sua " (itoa gro--ep-bad) " gia tri khong hop le (NaN/Inf/ename/cap cham) truoc khi goi C#."))
   )
-  kq
+  (gro--ghep-hc-ra-chuoi kq)
 )
 
-(defun gro--ghep-hc-tham-so-tho (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
+(defun gro--ghep-hc-ra-chuoi (kq / out s b c ids)
+  (setq out nil)
+  (foreach s (nth 0 kq)
+    (setq out (cons (strcat "S|" (gro--mk-so (nth 0 s)) "|" (gro--mk-so (nth 1 s)) "|" (gro--mk-so (nth 2 s)) "|"
+                            (gro--mk-so (nth 3 s)) "|" (gro--mk-so (nth 4 s)) "|" (gro--mk-so (nth 5 s)))
+                    out))
+  )
+  (foreach s (nth 1 kq) (setq out (cons (strcat "P|" (gro--mk-so s)) out)))
+  (foreach b (nth 2 kq)
+    (setq ids "")
+    (foreach s (nth 2 b) (setq ids (strcat ids (if (= ids "") "" ",") (gro--mk-so s))))
+    (setq out (cons (strcat "B|" (gro--mk-so (nth 0 b)) "|" (gro--mk-so (nth 1 b)) "|" ids) out))
+  )
+  (foreach c (nth 6 kq)
+    (setq out (cons (strcat "C|" (gro--mk-so (nth 0 c)) "|" (gro--mk-so (nth 1 c)) "|" (gro--mk-so (nth 2 c)) "|"
+                            (gro--mk-so (nth 3 c)) "|" (gro--mk-so (nth 4 c)) "|" (gro--mk-so (nth 5 c)))
+                    out))
+  )
+  (setq out (cons (strcat "M|" (gro--mk-so (nth 3 kq)) "|" (gro--mk-so (nth 4 kq)) "|" (gro--mk-so (nth 5 kq))) out))
+  (reverse out)
+)
+
+(defun gro--ghep-hc-tham-so-tho(pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
   (list
     (mapcar '(lambda (s) (append (list (nth 0 s)) (nth 2 s) (list (gro--vid-so (nth 4 s))))) all-shapes)
     (mapcar 'car pending)
