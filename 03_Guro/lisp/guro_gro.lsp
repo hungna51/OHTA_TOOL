@@ -6979,10 +6979,28 @@
   )
 )
 
+(defun gro--ep-dem (v)
+  (if (listp v)
+    (apply '+ 2 (mapcar 'gro--ep-dem v))
+    1
+  )
+)
+
+(defun gro--ep-ghi-chan-doan (kq / f)
+  (gro--princ
+    (strcat "\n[GHEPHC] doi so: " (itoa (length (nth 0 kq))) " hinh, "
+            (itoa (length (nth 1 kq))) " cho, " (itoa (length (nth 2 kq))) " cum, "
+            (itoa (length (nth 6 kq))) " vet cat, tong " (itoa (gro--ep-dem kq)) " phan tu resbuf."))
+  (if (setq f (open (strcat (getenv "TEMP") "\\gro_ghephc_args.txt") "w"))
+    (progn (write-line (vl-prin1-to-string kq) f) (close f))
+  )
+)
+
 (defun gro--ghep-hc-tham-so (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi / kq)
   (setq gro--ep-bad 0)
   (setq kq (gro--ghep-hc-tham-so-tho pending bent all-shapes max-ray-dist co-vung khungs-pham-vi))
   (setq kq (gro--ep-sach kq))
+  (gro--ep-ghi-chan-doan kq)
   (if (> gro--ep-bad 0)
     (gro--princ (strcat "\n[GHEPHC] Da sua " (itoa gro--ep-bad) " gia tri khong hop le (NaN/Inf/ename/cap cham) truoc khi goi C#."))
   )
