@@ -2599,17 +2599,18 @@
   best
 )
 
-(defun gro--vung-giao (bb vungs / i best bestdt dt v) 
-  (setq i    0
-        best nil
+(defun gro--vung-giao (bb vungs / i best bestgd gd v) 
+  (setq i      0
+        best   nil
+        bestgd -1.0
   )
   (foreach v vungs 
     (if (gro--bb-giao-p bb (cadr v)) 
       (progn 
-        (setq dt (gro--bbox-dt (cadr v)))
-        (if (or (null best) (< dt bestdt)) 
+        (setq gd (gro--bb-giao-dt bb (cadr v)))
+        (if (or (null best) (> gd (+ bestgd 1e-6)))
           (setq best   i
-                bestdt dt
+                bestgd gd
           )
         )
       )
