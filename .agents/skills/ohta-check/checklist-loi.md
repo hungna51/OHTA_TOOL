@@ -38,3 +38,4 @@ Số trong ngoặc là đơn đã từng lỗi ở điểm đó. Có đơn lỗi
 
 - [ ] F-name không trùng giữa các tấm trong file đặt vật liệu. (129378: mất 1 tấm)
 - [ ] Lỗi người check đã nêu: mở lại đúng bản sẽ nộp để xác nhận đã sửa. (130627)
+- [ ] Lỗi đã thoát tới khách: ghi vào [so-loi.md](so-loi.md), rà đơn cùng người làm (131355-3-011-2)
