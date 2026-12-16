@@ -47,12 +47,12 @@
   (if 
     (and (setq sel (ssget)) 
          (progn
-           ;; Lấy HS lần trước: biến toàn cục -> registry -> mặc định 1.0
+           ;; Lay HS lan truoc: bien toan cuc -> registry -> mac dinh 1.0
            (if (not *Bou_HS*)
              (setq *Bou_HS*
                     (cond ((distof (cond ((vl-registry-read "HKEY_CURRENT_USER\\Software\\LispBou" "HS")) ("")) 2))
                           (1.0))))
-           (setq hs (getreal (strcat "\nNhập HS [1 = giữ nguyên] <" (rtos *Bou_HS* 2 4) ">: "))
+           (setq hs (getreal (strcat "\nNhap HS [1 = giu nguyen] <" (rtos *Bou_HS* 2 4) ">: "))
                  hs (if (or (not hs) (<= hs 0.0)) *Bou_HS* hs)
                  *Bou_HS* hs)
            (vl-registry-write "HKEY_CURRENT_USER\\Software\\LispBou" "HS" (rtos hs 2 8))

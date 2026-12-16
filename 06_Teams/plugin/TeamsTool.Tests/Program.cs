@@ -517,9 +517,13 @@ namespace TeamsTool.Tests
             Kiem("luat: khong chac (bo o da sua) / canh 18 giua Lmin / canh 12 < Lmin nho nhat",
                  Tim("khong_chac") + "|" + vd.First(x => x.Ma.EndsWith("|khong_chac")).NoiDung.Contains("ô: M —") + "|" + Tim("canh_0") + "|" + Tim("canh_1"),
                  "vang/noi_bo|True|vang/tu_xu_ly|do/khach/LL");
-            Kiem("luat: R10 an 1 lan / R12 pitchi / lo 10 < Lmin 15 / lo 22 giua / taro M6 t4.5 khong bao / lo 3 < t",
+            Kiem("luat: R10 an 1 lan / R12 pitchi / lo 10 < Lmin 15 / lo 22 giua / taro M6 t4.5 khong bao / lo 3 >= O toi thieu TruLaser 2 khong bao",
                  Tim("r_1") + "|" + Tim("r_2") + "|" + Tim("lo_be_0") + "|" + Tim("lo_be_1") + "|" + Tim("taro_2") + "|" + Tim("lo_nho_3"),
-                 "info/tu_xu_ly|vang/tu_xu_ly|do/khach/LL|vang/tu_xu_ly|-|vang/noi_bo");
+                 "info/tu_xu_ly|vang/tu_xu_ly|do/khach/LL|vang/tu_xu_ly|-|-");
+            Kiem("LoToiThieu TruLaser: SS t4.5 / SUS t3 / AL t2 / SS t100 ngoai bang",
+                 string.Join("|", new[] { PhongKiemTra.LoToiThieu("", "SS400", 4.5), PhongKiemTra.LoToiThieu("", "SUS304", 3), PhongKiemTra.LoToiThieu("", "A5052", 2), PhongKiemTra.LoToiThieu("", "SS400", 100) }
+                     .Select(v => v?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")),
+                 "2|1.5|1.5|null");
             Kiem("luat: tam khong moi bo qua / cuon R ngoai 53.2 < 100 / thieu Q / SS t3.2",
                  vd.Any(x => x.Tam.StartsWith("B-1")) + "|" + vd.Any(x => x.Tam.StartsWith("C-1") && x.MucQc.StartsWith("C-2") && x.NoiDung.Contains("53.2 < 100")) + "|" +
                  vd.Any(x => x.Tam.StartsWith("C-1") && x.Ma.EndsWith("|thieu_q") && x.Muc == VanDe.Do) + "|" + vd.Any(x => x.Tam.StartsWith("C-1") && x.Ma.EndsWith("|ss32")),
