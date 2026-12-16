@@ -267,5 +267,19 @@ foreach ($f in $LspFiles) {
     Write-Host "  [OK] LISP chuan ASCII & can bang ngoac: $($f.Name)" -ForegroundColor Green
 }
 
+Write-Host "`n[+] Kiem tra .agents/skills co dong bo voi .claude/skills..." -ForegroundColor Cyan
+$SkillSync = Join-Path $OhtaRoot ".claude\dong_bo_skill.py"
+$Py = Get-Command python -ErrorAction SilentlyContinue
+if ($Py -and (Test-Path $SkillSync)) {
+    & $Py.Source -I $SkillSync
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  [!] .agents/skills lech .claude/skills: chay 'python -I .claude\dong_bo_skill.py --chep' de dong bo (khong chan build)" -ForegroundColor Yellow
+    } else {
+        Write-Host "  [OK] Hai ban skill giong het" -ForegroundColor Green
+    }
+} else {
+    Write-Host "  [!] Khong co python hoac dong_bo_skill.py -> bo qua kiem skill" -ForegroundColor Yellow
+}
+
 Write-Host "`n=== HOAN TAT: DU AN OHTA_TOOL SAN SANG TREN CA ZWCAD VA AUTOCAD ===" -ForegroundColor Green
 
