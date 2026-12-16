@@ -6,7 +6,7 @@
   "title": "More",
   "version": "1.2",
   "description": "Bổ sung các lisp tùy chỉnh",
-  "accentColor": "#EF6C00",
+  "accentColor": "#C62828",
   "startupLisp": [
     "lisp/Catdim_CD_BD.lsp",
     "lisp/FnameMoveTextKe.LSP",
@@ -23,7 +23,9 @@
     "lisp/fix_qdim.lsp",
     "lisp/n_ma_khac.lsp",
     "lisp/mirror_tam.lsp",
-    "lisp/ve_spline_nhanh 1.lsp"
+    "lisp/khe_ho.lsp",
+    "lisp/ve_spline_nhanh 1.lsp",
+    "lisp/tao_khung_bao.lsp"
   ],
   "groups": [
     "Xử lý nét",
@@ -65,16 +67,6 @@
       "command": "FMK",
       "lispFile": "lisp/FnameMoveTextKe.LSP",
       "description": "Move fname vào mã khắc"
-    },
-    {
-      "id": "u_cn",
-      "category": "Gia công",
-      "name": "CN",
-      "badge": "CN",
-      "command": "CN",
-      "lispFile": "lisp/lispcuonv2.2(fix)(CN).LSP",
-      "icon": "icons/94dbc305cb145caff577e5b8d0a90273.png",
-      "description": "lisp làm nhanh tấm gia công cuộn"
     },
     {
       "id": "u_kee",
@@ -183,6 +175,15 @@
       "description": "Lật cụm qua trục Y đi qua tâm bounding box (xoá bản gốc)"
     },
     {
+      "id": "u_khe",
+      "category": "Gia công",
+      "name": "Khe hở",
+      "badge": "KHE",
+      "command": "KHE",
+      "lispFile": "lisp/khe_ho.lsp",
+      "description": "Chọn vùng, pick nét bao, nét mẫu, chọn hướng hở Top/Bottom/Left/Right, nhập rộng/dài: mỗi nét mẫu thành rãnh hở ra nét bao, đường bao vẫn kín"
+    },
+    {
       "id": "u_dsl",
       "category": "Xử lý nét",
       "name": "Draw SpLine",
@@ -190,6 +191,15 @@
       "command": "DSL",
       "lispFile": "lisp/ve_spline_nhanh 1.lsp",
       "description": "vẽ SPline nhanh"
+    },
+    {
+      "id": "u_bou",
+      "category": "Gia công",
+      "name": "BOU",
+      "badge": "BOU",
+      "command": "BOU",
+      "lispFile": "lisp/tao_khung_bao.lsp",
+      "description": "tạo khung bao"
     }
   ]
 }

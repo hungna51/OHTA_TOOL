@@ -173,6 +173,52 @@ pub async fn gui_chuoi(
 
 pub async fn chuan_bi(gc: &GraphClient, g: &Path, ma: &str, loai: Loai, tm: &Path) -> Result<KeHoach, String> {
     let (tab, cots, ds, don) = crate::cs_cli::tim_don(gc, ma).await?;
+    lap_ke_hoach(gc, g, tab, cots, ds, don, loai, tm).await
+}
+
+fn ten_tu_danh_ba(danh_ba: &[(String, String)], id: &str) -> String {
+    danh_ba
+        .iter()
+        .find(|(k, _)| k == id)
+        .map(|(_, v)| v.clone())
+        .unwrap_or_else(|| format!("#{id}"))
+}
+
+pub async fn chuan_bi_nhanh(
+    gc: &GraphClient,
+    g: &Path,
+    ma: &str,
+    loai: Loai,
+    tm: &Path,
+    san: Option<(TabDaChon, Vec<CotList>, Vec<DonTeams>, DonTeams)>,
+    danh_ba: &[(String, String)],
+) -> Result<KeHoach, String> {
+    if let Some((tab, cots, ds, don_cu)) = san {
+        if let Ok(js) = gc.tai_mot_don(&tab.site_id, &tab.list_id, &don_cu.id).await {
+            if let Some(mut don_moi) = doc_don(&js, &cots, &khop_cot(&cots), &|id| ten_tu_danh_ba(danh_ba, id)).into_iter().next() {
+                if don_moi.web_url.is_empty() {
+                    don_moi.web_url = don_cu.web_url;
+                }
+                if don_moi.check.starts_with('#') && !don_cu.check.is_empty() {
+                    don_moi.check = don_cu.check;
+                }
+                return lap_ke_hoach(gc, g, tab, cots, ds, don_moi, loai, tm).await;
+            }
+        }
+    }
+    chuan_bi(gc, g, ma, loai, tm).await
+}
+
+async fn lap_ke_hoach(
+    gc: &GraphClient,
+    g: &Path,
+    tab: TabDaChon,
+    cots: Vec<CotList>,
+    ds: Vec<DonTeams>,
+    don: DonTeams,
+    loai: Loai,
+    tm: &Path,
+) -> Result<KeHoach, String> {
     let ma = don.title.trim().to_string();
     let tt = trang_thai(&cots, &don);
     let guro = la_guro(&cots, &don);

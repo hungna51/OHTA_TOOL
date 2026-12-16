@@ -45,6 +45,42 @@ internal static class Program
         try { MauVe.TaoViec("", "", "", mau, "A", 1, fname, false); Kiem(false, "o sai bao loi"); }
         catch (FormatException) { Kiem(true, "o sai bao loi"); }
 
+        var cIn = new CuonThongSo { ToanPhan = true, R = 250, Goc = 360, T = 2.0, RTheoNgoai = false };
+        Kiem(Math.Abs(MauVe.TinhChieuDaiCuon(cIn) - 2.0 * Math.PI * 251.0) < 0.01, "cuon toan phan R trong");
+        var c1Out = new CuonThongSo { ToanPhan = false, R = 80, Goc = 180, T = 2.0, L1 = 200, L2 = 50, RTheoNgoai = true };
+        Kiem(Math.Abs(MauVe.TinhChieuDaiCuon(c1Out) - (250.0 + Math.PI * 79.0)) < 0.01, "cuon 1 phan R ngoai");
+        Kiem(MauVe.TaoDuongTrungHoaCuon(c1Out).Count > 10, "tao duong trung hoa cuon");
+
+        var cat = MauVe.ParseCatalogFname(new[] { "M,Loai,Z,T_list", "SS400,SS,SS400,3.2 4.5", "SPHC,SS,SPC,1.6 2.3" });
+        Kiem(cat.Count == 2 && cat[1].Z == "SPC" && cat[1].TList.SequenceEqual(new[] { "1.6", "2.3" }), "doc catalog fname");
+
+        MauVe.KiemDieuKienCuon(new CuonThongSo { R = 100, T = 3.2, Y = 1600, RTheoNgoai = false }, out bool ok1);
+        MauVe.KiemDieuKienCuon(new CuonThongSo { R = 120, T = 4.5, Y = 1000, RTheoNgoai = true }, out bool ok2);
+        MauVe.KiemDieuKienCuon(new CuonThongSo { R = 350, T = 9.0, Y = 2200, RTheoNgoai = false }, out bool ok3);
+        Kiem(ok1 && !ok2 && ok3, "dieu kien cuon may nho / may lon");
+        var bParse = BangDieuKienCuon.ParseJson(BangDieuKienCuon.MacDinh().ToJson());
+        Kiem(bParse.MayNho.Count == 5 && bParse.MayLonLMax == 2300, "luu doc dieu kien cuon");
+
+        var vOk = new VatThongSo { A = 200, B = 100, T = 6.0, TThuc = 6.0, GocVat = 60.0 };
+        Kiem(Math.Abs(vOk.TinhK() - 10.39) < 0.01, "vat tinh k=10.39");
+        Kiem(VatQuyChuan.KiemDieuKien(vOk).Dat, "vat dat chuan VK-2000");
+
+        var vGuro = new VatThongSo { A = 500, B = 200, T = 6.0, TThuc = 0, GocVat = 45.0, LaDonGuro = true };
+        Kiem(Math.Abs(vGuro.TinhK() - 5.4) < 0.01, "vat guro t6 goc 45 dung t_thuc=5.4");
+
+        var vFail = new VatThongSo { A = 2100, B = 80, T = 4.5, TThuc = 4.5, GocVat = 30.0 };
+        var kqFail = VatQuyChuan.KiemDieuKien(vFail);
+        Kiem(!kqFail.Dat && kqFail.Loi.Count == 4, "vat vuot nguong VK-2000 bao du 4 loi");
+
+        vOk.BatTatCanh(0);
+        Kiem(vOk.CoCanh(2) && vOk.CoCanh(0), "vat chon nhieu canh");
+        vOk.BatTatCanh(2);
+        vOk.BatTatCanh(0);
+        Kiem(vOk.CanhChon.Count == 1 && vOk.CoCanh(0), "vat giu toi thieu 1 canh");
+
+        vOk.DatDaGiac(new[] { new Diem2D(0, 0), new Diem2D(200, 0), new Diem2D(160, 120), new Diem2D(0, 120) });
+        Kiem(VatThongSo.TinhDoanKegaki(vOk.LayDinhHienTai(), 0, 10, out var k1, out var k2) && Math.Abs(k1.Y - 10) < 0.01 && Math.Abs(k2.Y - 10) < 0.01, "kegaki da giac huong vao trong");
+
         Console.WriteLine(_loi == 0 ? "GiaCongTool.Tests: tat ca PASS" : "GiaCongTool.Tests: " + _loi + " FAIL");
         return _loi == 0 ? 0 : 1;
     }

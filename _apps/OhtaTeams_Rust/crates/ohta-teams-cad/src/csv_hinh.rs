@@ -10,7 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::csv_khung::{hop, KhungTho, LOP_FNAME};
 
 pub const LOP_TAPU_MAC_DINH: &str = "TAPU_TMT";
-pub const DUNG_SAI_KHE_HO: f64 = 0.01;
+pub const DUNG_SAI_KHE_HO: f64 = 0.0001;
 pub const BUOC_SPLINE: f64 = 1.0;
 const EPS_KHUNG: f64 = 1e-6;
 const LOP_KAKOU: &str = "0-KAKOU";

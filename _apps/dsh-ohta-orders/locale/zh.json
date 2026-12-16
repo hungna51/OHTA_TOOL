@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Teams 订单",
+    "description": "在左侧边栏添加一个面板，通过 OhtaTeams CLI 使用 Microsoft Graph 读取 Microsoft Teams 订单列表。",
+    "detail": "docs/DETAIL.md"
+  }
+}

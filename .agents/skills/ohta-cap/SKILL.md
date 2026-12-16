@@ -3,7 +3,7 @@ name: ohta-cap
 description: >
   CAP một đơn OHTA: xuất <mã>.csv có tính giá + file A <mã>-A.dxf + <mã>.pdf từ <mã>-s.dxf, bằng ZWCAD riêng chạy thu nhỏ.
   Cũng xuất riêng CSV để gửi check (chưa phải CAP). Dùng khi người dùng bảo "CAP đơn <mã>", "xuất CSV / file A / PDF đơn …",
-  "xuất lại CSV có tính tiền", hoặc sau ohta-ve trong ohta-lamdon (chỉ CSV).
+  "xuất lại CSV có tính tiền", "tính tiền đơn … theo phiếu / giá vật liệu", hoặc sau ohta-ve trong ohta-lamdon (chỉ CSV).
 ---
 
 # CAP đơn OHTA
@@ -16,6 +16,19 @@ Trước khi gửi check **chỉ xuất CSV**. CAP (đủ ba tệp) làm **sau k
 
 Lấy từ cột **Công ty (cấp 1)** của đơn: dòng `Công ty (cấp 1): …` của `lamdon start <mã> --dry-run`. Truyền đúng tên đó cho lệnh xuất. Công ty có mục trong [cong-ty.md](../ohta-lamdon/cong-ty.md) → theo mục đó.
 **Đơn có báo giá** (注意 `見積No…`, tệp khách có giá `@…` theo từng mục): **giá trong CSV lấy đúng giá đã báo khách cho từng tấm — không tính lại**: thêm `--gia-bao-gia "<tên tấm>=<giá>"` (mỗi tấm một cờ) vào `lamdon cap-csv`, rồi báo lại (người dùng chốt 30/11/2026, đơn 131498).
+
+## Giá theo tổng tiền vật liệu mua riêng
+
+Phụ trách gửi phiếu mua vật liệu riêng cho đơn (母材発注, "dùng hết cả tấm", vật liệu chỉ dùng cho đơn này), hoặc vật liệu không có giá trong database (vd `磨き材SS相当`, SS400 t28 đơn giá 0) → **không** để công cụ tự tính, tính tay rồi ghi bằng `--gia-bao-gia` (người dùng chốt 16/12/2026, đơn 131353-1-1, 131355-3):
+
+1. **Tiền VL mỗi độ dày** = cộng các dòng phiếu cùng độ dày; tính **hết** vào đơn, kể cả phần thừa.
+2. **Chia cho từng tấm theo cân nặng** của các tấm cùng độ dày: `kg = (X+10) × (Y+10) × T × 7.85 / 1 000 000`; VL/tấm = tiền VL độ dày × kg tấm / tổng (kg tấm × Q). Tấm to chịu nhiều hơn, tấm cùng cỡ bằng nhau. Không chia một đơn giá/kg chung cho mọi độ dày, không chia đều theo số tấm.
+3. **Giá tấm** = VL/tấm × 1.3 (hệ số không ưu đãi SS) × 20/11, làm tròn 10 yên. Nhân cả hai (không chỉ luật 20/11 của công cụ). Giá cắt / lỗ không cộng thêm.
+4. Ghi: `lamdon cap-csv <thư mục đơn> "<công ty>" --no-file-a --no-pdf --gia-bao-gia "<tấm>=<giá>"` cho từng tấm (công ty chưa có trong database giá → truyền một công ty không ưu đãi, không đặc biệt; giá tay nên tên công ty không ảnh hưởng).
+5. Tin gửi phụ trách ghi rõ từng bước: tiền VL từng độ dày, công thức kg, tổng kg, VL/tấm × 1.3 × 20/11 = giá × Q, tổng đơn.
+
+Ví dụ 131355-3-005-7 (t28, 405×211, Q3, phiếu 1 tấm 350×650 = 9,380 yên): 9,380 / 3 = 3,127 → × 1.3 × 20/11 = **7,390**/tấm.
+Phiếu có giá lệch cột / vô lý theo kg (đơn 131353-1-1: giá đúng ghi ở cột 備考 bên phải) → hỏi phụ trách, không tự đoán.
 
 ## CSV để gửi check
 

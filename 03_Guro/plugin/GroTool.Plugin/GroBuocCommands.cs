@@ -355,6 +355,8 @@ namespace ZwCadPlugin
             try
             {
                 List<object> a = CadServices.LispCay.Doc(rb);
+                if (a.Count >= 2 && a[0] is string cheS && a[1] is string)
+                    return CadServices.GhepHinhChieuCad.Chay(doc, GroCongTac.TenCheDo(GroCongTac.DocCheDo(cheS)), CadServices.GhepHinhChieuCad.TuChuoi(a.GetRange(1, a.Count - 1)));
                 if (a.Count < 8 || !(a[0] is string che)) return null;
                 return CadServices.GhepHinhChieuCad.Chay(doc, GroCongTac.TenCheDo(GroCongTac.DocCheDo(che)), a.GetRange(1, 7));
             }

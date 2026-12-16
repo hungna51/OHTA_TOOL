@@ -2599,17 +2599,18 @@
   best
 )
 
-(defun gro--vung-giao (bb vungs / i best bestdt dt v) 
-  (setq i    0
-        best nil
+(defun gro--vung-giao (bb vungs / i best bestgd gd v) 
+  (setq i      0
+        best   nil
+        bestgd -1.0
   )
   (foreach v vungs 
     (if (gro--bb-giao-p bb (cadr v)) 
       (progn 
-        (setq dt (gro--bbox-dt (cadr v)))
-        (if (or (null best) (< dt bestdt)) 
+        (setq gd (gro--bb-giao-dt bb (cadr v)))
+        (if (or (null best) (> gd (+ bestgd 1e-6)))
           (setq best   i
-                bestdt dt
+                bestgd gd
           )
         )
       )
@@ -6963,7 +6964,73 @@
 
 (defun gro--vid-so (v) (if (numberp v) v -1))
 
-(defun gro--ghep-hc-tham-so (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
+(defun gro--ep-sach (v / bad)
+  (cond
+    ((null v) nil)
+    ((numberp v)
+      (if (< (abs v) 1e12) v (progn (setq gro--ep-bad (1+ gro--ep-bad)) 0.0))
+    )
+    ((listp v)
+      (if (vl-list-length v)
+        (mapcar 'gro--ep-sach v)
+        (progn (setq gro--ep-bad (1+ gro--ep-bad)) nil)
+      )
+    )
+    (t (setq gro--ep-bad (1+ gro--ep-bad)) -1)
+  )
+)
+
+(defun gro--ep-dem (v)
+  (if (listp v)
+    (apply '+ 2 (mapcar 'gro--ep-dem v))
+    1
+  )
+)
+
+(defun gro--ep-ghi-chan-doan (kq / f)
+  (gro--princ
+    (strcat "\n[GHEPHC] doi so: " (itoa (length (nth 0 kq))) " hinh, "
+            (itoa (length (nth 1 kq))) " cho, " (itoa (length (nth 2 kq))) " cum, "
+            (itoa (length (nth 6 kq))) " vet cat, tong " (itoa (gro--ep-dem kq)) " phan tu resbuf."))
+  (if (setq f (open (strcat (getenv "TEMP") "\\gro_ghephc_args.txt") "w"))
+    (progn (write-line (vl-prin1-to-string kq) f) (close f))
+  )
+)
+
+(defun gro--ghep-hc-tham-so (pending bent all-shapes max-ray-dist co-vung khungs-pham-vi / kq)
+  (setq gro--ep-bad 0)
+  (setq kq (gro--ghep-hc-tham-so-tho pending bent all-shapes max-ray-dist co-vung khungs-pham-vi))
+  (setq kq (gro--ep-sach kq))
+  (gro--ep-ghi-chan-doan kq)
+  (if (> gro--ep-bad 0)
+    (gro--princ (strcat "\n[GHEPHC] Da sua " (itoa gro--ep-bad) " gia tri khong hop le (NaN/Inf/ename/cap cham) truoc khi goi C#."))
+  )
+  (gro--ghep-hc-ra-chuoi kq)
+)
+
+(defun gro--ghep-hc-ra-chuoi (kq / out s b c ids)
+  (setq out nil)
+  (foreach s (nth 0 kq)
+    (setq out (cons (strcat "S|" (gro--mk-so (nth 0 s)) "|" (gro--mk-so (nth 1 s)) "|" (gro--mk-so (nth 2 s)) "|"
+                            (gro--mk-so (nth 3 s)) "|" (gro--mk-so (nth 4 s)) "|" (gro--mk-so (nth 5 s)))
+                    out))
+  )
+  (foreach s (nth 1 kq) (setq out (cons (strcat "P|" (gro--mk-so s)) out)))
+  (foreach b (nth 2 kq)
+    (setq ids "")
+    (foreach s (nth 2 b) (setq ids (strcat ids (if (= ids "") "" ",") (gro--mk-so s))))
+    (setq out (cons (strcat "B|" (gro--mk-so (nth 0 b)) "|" (gro--mk-so (nth 1 b)) "|" ids) out))
+  )
+  (foreach c (nth 6 kq)
+    (setq out (cons (strcat "C|" (gro--mk-so (nth 0 c)) "|" (gro--mk-so (nth 1 c)) "|" (gro--mk-so (nth 2 c)) "|"
+                            (gro--mk-so (nth 3 c)) "|" (gro--mk-so (nth 4 c)) "|" (gro--mk-so (nth 5 c)))
+                    out))
+  )
+  (setq out (cons (strcat "M|" (gro--mk-so (nth 3 kq)) "|" (gro--mk-so (nth 4 kq)) "|" (gro--mk-so (nth 5 kq))) out))
+  (reverse out)
+)
+
+(defun gro--ghep-hc-tham-so-tho(pending bent all-shapes max-ray-dist co-vung khungs-pham-vi)
   (list
     (mapcar '(lambda (s) (append (list (nth 0 s)) (nth 2 s) (list (gro--vid-so (nth 4 s))))) all-shapes)
     (mapcar 'car pending)
@@ -9373,6 +9440,37 @@
   )
 )
 
+(defun gro--chan-doan-text-thieu-hinh (text-reps shapes assigned-primary vungs / tr s best-d d bb-gh cd s2 dd)
+  (foreach tr text-reps
+    (if (null (assoc (nth 0 tr) assigned-primary))
+      (progn
+        (setq bb-gh (gro--it-bbox (nth 1 tr)))
+        (foreach cd (nth 4 tr) (setq bb-gh (gro--bb-gop-2 bb-gh (gro--it-bbox cd))))
+        (gro--tt-in (strcat "\n[CHAN DOAN] Text #" (itoa (nth 0 tr)) " khong co hinh chinh: vung=" (vl-princ-to-string (nth 6 tr))
+                            " bb=" (gro--mk-bb-str bb-gh) " pt=" (vl-princ-to-string (gro--it-pt (nth 1 tr)))))
+        (setq best-d nil)
+        (foreach s shapes
+          (setq d (gro--khoang-cach-hinh-text (nth 2 s) bb-gh (gro--it-pt (nth 1 tr))))
+          (setq best-d (cons (list d s) best-d))
+        )
+        (setq best-d (vl-sort best-d '(lambda (a b) (< (car a) (car b)))))
+        (setq dd 0)
+        (foreach s2 best-d
+          (if (< dd 3)
+            (gro--tt-in (strcat "\n    hinh #" (itoa (nth 0 (cadr s2))) " d=" (rtos (car s2) 2 1)
+                                " vung=" (vl-princ-to-string (nth 4 (cadr s2)))
+                                " bb=" (gro--mk-bb-str (nth 2 (cadr s2)))
+                                " giao(no)=" (if (gro--bb-giao-nhau-p (gro--bbox-no-text bb-gh (gro--it-h (nth 1 tr)))
+                                                                     (gro--bbox-no-hinh (nth 2 (cadr s2)) nil)) "co" "khong")
+                                " dung=" (if (assoc (nth 0 (cadr s2)) (mapcar '(lambda (x) (cons (nth 0 (cdr x)) (car x))) assigned-primary)) "da co text khac" "chua dung")))
+          )
+          (setq dd (1+ dd))
+        )
+      )
+    )
+  )
+)
+
 (defun gro--tao-khung-dong-thuan (notes bang lay-cat max-dist khungs-pham-vi 
                                   cum-khois-map / text-reps it stt cand-items 
                                   bb-rep c-rep is-mage tr-vid co-vung shapes 
@@ -9468,9 +9566,11 @@
 
       (gro--moc "khung: ghep hinh chinh")
       (setq assigned-primary (gro--ghep-hinh-chinh shapes 
-                                                   (mapcar '(lambda (tr) 
+                                                   (mapcar '(lambda (tr / bb-gh cd)
+                                                              (setq bb-gh (gro--it-bbox (nth 1 tr)))
+                                                              (foreach cd (nth 4 tr) (setq bb-gh (gro--bb-gop-2 bb-gh (gro--it-bbox cd))))
                                                               (list (nth 0 tr) 
-                                                                    (nth 2 tr) 
+                                                                    bb-gh 
                                                                     (gro--it-pt (nth 1 tr)) 
                                                                     (nth 6 tr) 
                                                                     (gro--it-h (nth 1 tr))
@@ -9483,6 +9583,7 @@
                                                    max-dist
                              )
       )
+      (gro--chan-doan-text-thieu-hinh text-reps shapes assigned-primary khungs-pham-vi)
       (gro--moc "khung: tach tam gop text thieu")
       (setq assigned-primary (gro--tach-tam-gop-cho-text-thieu text-reps assigned-primary shapes co-vung lay-cat))
       (setq used-sids (mapcar '(lambda (x) (nth 0 (cdr x))) assigned-primary)

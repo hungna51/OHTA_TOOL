@@ -1,0 +1,36 @@
+{
+  "ten_mau": "Mau don hang Co/Khong - phan loai do kho 1-5",
+  "phien_ban": "1.0",
+  "cau_hoi": [
+    { "id": "q1", "noi_dung": "Co tu 4 loai tam tro len?" },
+    { "id": "q2", "noi_dung": "Tong so luong tu 10 chi tiet tro len?" },
+    { "id": "q3", "noi_dung": "Co lo taro (ren M)?" },
+    { "id": "q4", "noi_dung": "Co tu 4 duong gap tro len?" },
+    { "id": "q5", "noi_dung": "Co hinh cong / uon?" },
+    { "id": "q6", "noi_dung": "Co dung sai chat (< +-0.1 mm)?" },
+    { "id": "q7", "noi_dung": "Co don repeat / tham khao don cu?" },
+    { "id": "q8", "noi_dung": "Co vat lieu kho (SUS, nhom day, thep hinh)?" },
+    { "id": "q9", "noi_dung": "Ban ve khach thieu hoac mau thuan?" },
+    { "id": "q10", "noi_dung": "Can hoi lai khach / nguoi phu trach?" }
+  ],
+  "quy_doi": {
+    "theo_so_co": [
+      { "tu": 0, "den": 1, "do_kho": 1 },
+      { "tu": 2, "den": 3, "do_kho": 2 },
+      { "tu": 4, "den": 5, "do_kho": 3 },
+      { "tu": 6, "den": 7, "do_kho": 4 },
+      { "tu": 8, "den": 10, "do_kho": 5 }
+    ],
+    "cong_them_1_neu_co": ["q9", "q10"],
+    "toi_da": 5
+  },
+  "ca_kiem_thu": [
+    { "ten": "A - khong co gi", "co": [], "so_co": 0, "do_kho_mong_doi": 1 },
+    { "ten": "B - taro + gap nhieu", "co": ["q3", "q4"], "so_co": 2, "do_kho_mong_doi": 2 },
+    { "ten": "C - nhieu tam, nhieu chi tiet, taro, gap", "co": ["q1", "q2", "q3", "q4"], "so_co": 4, "do_kho_mong_doi": 3 },
+    { "ten": "D - phuc tap", "co": ["q1", "q3", "q4", "q5", "q6", "q7"], "so_co": 6, "do_kho_mong_doi": 4 },
+    { "ten": "E - chi thieu ban ve (cong them 1)", "co": ["q9"], "so_co": 1, "do_kho_mong_doi": 2 },
+    { "ten": "F - 4 muc co + thieu ban ve (cong them 1)", "co": ["q1", "q2", "q3", "q4", "q9"], "so_co": 5, "do_kho_mong_doi": 4 },
+    { "ten": "G - tat ca Co (chan o 5)", "co": ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"], "so_co": 10, "do_kho_mong_doi": 5 }
+  ]
+}

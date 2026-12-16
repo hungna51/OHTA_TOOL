@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1000" height="900" fill="#232830"/>
+  <text x="500" y="52" fill="#fff" font-size="34" font-weight="700" text-anchor="middle">FQD — Fix QDIM</text>
+  <text x="500" y="84" fill="#9aa4b2" font-size="17" text-anchor="middle">Tự sửa chữ dim bị chồng sau khi QDIM</text>
+
+  <g stroke="#ddd" fill="none" stroke-width="1.5">
+    <path d="M60 140 H230 V675 H60"/>
+    <path d="M560 140 H730 V675 H560"/>
+  </g>
+  <g id="lo" stroke="#ddd" fill="none" stroke-width="1.5">
+    <circle cx="212" cy="150" r="4"/><circle cx="212" cy="182.5" r="4"/>
+    <circle cx="212" cy="332.5" r="4"/><circle cx="212" cy="482.5" r="4"/>
+    <circle cx="212" cy="632.5" r="4"/><circle cx="212" cy="665" r="4"/>
+  </g>
+  <use href="#lo" x="500"/>
+
+  <g id="chain" stroke="#aaa" stroke-width="1.2" fill="none">
+    <path d="M230 140 H335 M230 675 H335" />
+    <path d="M216 150 H335 M216 182.5 H335 M216 332.5 H335 M216 482.5 H335 M216 632.5 H335 M216 665 H335" stroke-dasharray="10 6"/>
+    <path d="M325 140 V675"/>
+  </g>
+  <use href="#chain" x="500"/>
+
+  <g fill="#bbb" font-size="17" text-anchor="middle">
+    <text transform="translate(318 407.5) rotate(-90)">150</text>
+    <text transform="translate(318 257.5) rotate(-90)">150</text>
+    <text transform="translate(318 557.5) rotate(-90)">150</text>
+    <text transform="translate(318 145) rotate(-90)">10</text>
+    <text transform="translate(318 166) rotate(-90)">32.5</text>
+    <text transform="translate(318 670) rotate(-90)">10</text>
+    <text transform="translate(318 649) rotate(-90)">32.5</text>
+  </g>
+  <g fill="none" stroke="#ff5a5a" stroke-width="2.5">
+    <ellipse cx="312" cy="158" rx="22" ry="40"/>
+    <ellipse cx="312" cy="657" rx="22" ry="40"/>
+  </g>
+
+  <g fill="#bbb" font-size="17" text-anchor="middle">
+    <text transform="translate(818 407.5) rotate(-90)">150</text>
+    <text transform="translate(818 257.5) rotate(-90)">150</text>
+    <text transform="translate(818 557.5) rotate(-90)">150</text>
+  </g>
+  <g stroke="#aaa" stroke-width="1.2" fill="none">
+    <path d="M825 140 V108 M825 675 V707"/>
+    <path d="M825 166 L855 196 V236 M825 649 L855 679 V719"/>
+  </g>
+  <g fill="#7ee08a" font-size="17" text-anchor="middle">
+    <text transform="translate(818 122) rotate(-90)">10</text>
+    <text transform="translate(818 693) rotate(-90)">10</text>
+    <text transform="translate(870 216) rotate(-90)">32.5</text>
+    <text transform="translate(870 699) rotate(-90)">32.5</text>
+  </g>
+
+  <text x="200" y="110" fill="#ff8a8a" font-size="22" font-weight="700" text-anchor="middle">TRƯỚC — chữ chồng nhau</text>
+  <text x="700" y="110" fill="#7ee08a" font-size="22" font-weight="700" text-anchor="middle">SAU khi chạy FQD</text>
+  <path d="M420 407 H500" stroke="#fff" stroke-width="3" marker-end="url(#m)"/>
+  <defs><marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#fff"/></marker></defs>
+
+  <rect x="40" y="748" width="920" height="132" rx="10" fill="#2d333d"/>
+  <g fill="#e8e8e8" font-size="18">
+    <text x="64" y="782"><tspan font-weight="700" fill="#ffd166">Cách dùng:</tspan> QDIM như bình thường → gõ <tspan font-weight="700" fill="#ffd166">FQD</tspan> → quét chọn các dim</text>
+    <text x="64" y="814">• Dim <tspan font-weight="700">đầu / cuối</tspan> hàng: chữ đẩy ra ngoài trên đường dim, không leader, giữ nguyên độ cao</text>
+    <text x="64" y="844">• Dim <tspan font-weight="700">kẹp giữa</tspan> 2 dim: chữ đưa lên kèm leader, tự tránh chữ khác</text>
+    <text x="64" y="870" fill="#9aa4b2" font-size="15">Chỉ sửa dim có chữ không vừa hoặc chồng chữ khác · Bỏ qua dim đã chỉnh tay · Ctrl+Z hoàn tác 1 lần</text>
+  </g>
+</svg>

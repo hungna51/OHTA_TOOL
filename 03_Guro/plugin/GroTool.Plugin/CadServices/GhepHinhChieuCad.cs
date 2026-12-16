@@ -19,6 +19,31 @@ namespace ZwCadPlugin.CadServices
 
         private static int? Vung(object o) => LispCay.So(o) is double d && d >= 0 ? (int)d : (int?)null;
 
+        public static List<object> TuChuoi(List<object> dong)
+        {
+            var hinh = new List<object>(); var cho = new List<object>(); var cum = new List<object>();
+            var cat = new List<object>(); double ray = 0, vung = 0, nKhung = 0;
+            foreach (object o in dong)
+            {
+                string[] p = (o as string ?? "").Split('|');
+                double D(int i) => i < p.Length && double.TryParse(p[i], NumberStyles.Float, Inv, out double d) ? d : 0;
+                switch (p[0])
+                {
+                    case "S": hinh.Add(new List<object> { D(1), D(2), D(3), D(4), D(5), D(6) }); break;
+                    case "P": cho.Add(D(1)); break;
+                    case "B":
+                        var ids = new List<object>();
+                        foreach (string t in (p.Length > 3 ? p[3] : "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+                            if (double.TryParse(t, NumberStyles.Float, Inv, out double h)) ids.Add(h);
+                        cum.Add(new List<object> { D(1), D(2), ids });
+                        break;
+                    case "C": cat.Add(new List<object> { D(1), D(2), D(3), D(4), D(5), D(6) }); break;
+                    case "M": ray = D(1); vung = D(2); nKhung = D(3); break;
+                }
+            }
+            return new List<object> { hinh, cho, cum, ray, vung, nKhung, cat };
+        }
+
         public static object Chay(Document doc, string cheDo, List<object> a)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();

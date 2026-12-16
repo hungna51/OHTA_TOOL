@@ -1,0 +1,3 @@
+- insert:
+    - id: ohta-orders
+      name: '@local/ohta-orders'
