@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 import re
 import sys
 from collections import Counter
@@ -161,10 +162,16 @@ def kiem_lo_taro(thu_muc, msp, fname):
     return lo_bang_co_ren(msp, fname, co), None
 
 
+def bung_khoi(e):
+    if e.dxftype() != "INSERT":
+        return [e]
+    return [y for x in e.virtual_entities() if x.dxf.layer in ("0", "0-KAKOU") for y in bung_khoi(x)]
+
+
 def net_cat(msp):
     ds = []
-    for e in msp:
-        if e.dxf.layer != "0-KAKOU" or e.dxftype() not in LOAI_NET | {"CIRCLE"}:
+    for e in (y for x in msp if x.dxf.layer == "0-KAKOU" for y in bung_khoi(x)):
+        if e.dxftype() not in LOAI_NET | {"CIRCLE"}:
             continue
         try:
             d = np.array([(v.x, v.y) for v in path.make_path(e).flattening(0.01)])
@@ -204,7 +211,9 @@ def gom_tam(msp):
         return None
     hop = np.array([np.r_[np.vstack([ds[i][0] for i in g]).min(0), np.vstack([ds[i][0] for i in g]).max(0)] for g in nhom])
     dt = (hop[:, 2] - hop[:, 0]) * (hop[:, 3] - hop[:, 1])
-    vo = np.where((dt > 0) & np.array([not (len(g) == 1 and ds[g[0]][1]) for g in nhom]))[0]
+    tron = np.array([len(g) == 1 and ds[g[0]][1] for g in nhom])
+    nam_trong = [((hop[:, 0] <= h[0]) & (hop[:, 1] <= h[1]) & (hop[:, 2] >= h[2]) & (hop[:, 3] >= h[3]) & (dt > dt[i])).any() if tron[i] else False for i, h in enumerate(hop)]
+    vo = np.where((dt > 0) & ~np.array(nam_trong))[0]
     return ds, nhom, hop, dt, vo
 
 
@@ -415,10 +424,17 @@ def vung_chinh(khung, ten, can):
         info.append((ks, dem, hop))
     du = [x for x in info if all(x[1][t] == 1 for t in can)]
     ta = lambda h: "(%.0f, %.0f)-(%.0f, %.0f)" % h
+    so_cum = 1
+    co = [x for x in info if can & set(x[1])]
+    if not du and len(co) > 1 and all(sum((x[1] for x in co), Counter())[t] == 1 for t in can):
+        hop = tuple(f(x[2][i] for x in co) for i, f in enumerate((min, min, max, max)))
+        du, so_cum = [([k for x in co for k in x[0]], None, hop)], len(co)
     if len(du) == 1:
         ks, _, hop = du[0]
         if len(info) > 1:
-            luu_y.append("File S: vùng chính %s (%d Khung_IN); bỏ qua %d vùng nháp ngoài vùng chính" % (ta(hop), len(ks), len(info) - 1))
+            nhap = len(info) - so_cum
+            luu_y.append("File S: vùng chính %s (%d Khung_IN%s)%s" % (
+                ta(hop), len(ks), ", ghép %d cụm cách xa" % so_cum if so_cum > 1 else "", "; bỏ qua %d vùng nháp ngoài vùng chính" % nhap if nhap else ""))
         return ks, hop, loi, luu_y
     if not du:
         gan = max(info, key=lambda x: (len(can & set(x[1])), -sum(x[1].values())), default=None)
@@ -554,6 +570,28 @@ def tu_kiem():
     assert len(kq) == 3 and "T-2: F-name trong file A nằm ngoài" in kq[1] and "T-3: hình" in kq[2], kq
     assert kich_thuoc_csv({"T-1": ["T-1", "1", "SS", "1.6", "", "", "100", "50"]}, tam_a) == []
     assert len(kich_thuoc_csv({"T-1": ["T-1", "1", "SS", "1.6", "", "", "100.2", "50"]}, tam_a)) == 1
+    def ve_vanh(m, x0, khung=False):
+        m.add_circle((x0, 0), 55, dxfattribs=net)
+        m.add_circle((x0, 0), 25, dxfattribs=net)
+        m.add_text("N=R-1", dxfattribs={"layer": "2-F-NAME", "insert": (x0 + 30, 0)})
+        if khung:
+            m.add_lwpolyline([(x0 - 60, -60), (x0 + 60, -60), (x0 + 60, 60), (x0 - 60, 60)], close=True, dxfattribs={"layer": "Khung_IN"})
+
+    va = ezdxf.new().modelspace()
+    ve_tam(va, 0, 0, 5.5, khung=False)
+    ve_vanh(va, 500)
+    tam_v = gan_ten(va)
+    assert loi_fname_a(tam_v) == [] and kich_thuoc_csv({"R-1": ["R-1", "1", "SS", "3.2", "", "", "110", "110"]}, tam_v) == [], tam_v
+    vd = ezdxf.new()
+    vs = vd.modelspace()
+    ve_tam(vs, 0, 0, 5.5)
+    ve_vanh(vs, 400, khung=True)
+    assert so_a_s(tam_v, vs) == ([], []), so_a_s(tam_v, vs)
+    lo = [e for e in vs.query("CIRCLE") if abs(e.dxf.radius - 25) < 0.01][0]
+    vd.blocks.new("LO").add_circle((0, 0), 25)
+    vs.delete_entity(lo)
+    vs.add_blockref("LO", (400, 0), dxfattribs=net)
+    assert so_a_s(tam_v, vs) == ([], []), so_a_s(tam_v, vs)
     fs = ezdxf.new().modelspace()
     ve_tam(fs, 1000, 500, 5.5, quay=True)
     assert so_a_s(tam_a, fs) == ([], []), so_a_s(tam_a, fs)
@@ -575,6 +613,12 @@ def tu_kiem():
     ve_tam(fs6, 250, 0, 5.5)
     loi, ly = so_a_s(tam_a, fs6)
     assert "không vùng Khung_IN nào đủ" in loi[0] and "trùng ['T-1']" in loi[0], loi
+    kv = [(0, 0, 100, 100), (5000, 0, 5100, 100), (90000, 0, 90100, 100)]
+    tv = [("T-1", Vec3(50, 50, 0)), ("T-2", Vec3(5050, 50, 0)), ("X-9", Vec3(90050, 50, 0))]
+    ks, hop, loi, ly = vung_chinh(kv, tv, {"T-1", "T-2"})
+    assert len(ks) == 2 and hop == (0, 0, 5100, 100) and loi == [] and "ghép 2 cụm" in ly[0] and "bỏ qua 1 vùng nháp" in ly[0], (ks, hop, loi, ly)
+    _, hop, loi, _ = vung_chinh(kv, tv[:2] + [("T-1", Vec3(90050, 50, 0))], {"T-1", "T-2"})
+    assert hop is None and "không vùng Khung_IN nào đủ" in loi[0], loi
     fs2 = ezdxf.new().modelspace()
     ve_tam(fs2, 0, 0, 5.5, khung=False)
     fs2.add_line((60, 0), (60, 50), dxfattribs=net)
@@ -681,6 +725,7 @@ def kiem(thu_muc):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+    logging.getLogger("ezdxf").setLevel(logging.ERROR)
     if len(sys.argv) < 2:
         raise SystemExit("python -I kiem_file_a.py <thư mục chứa <mã>-A.dxf và <mã>.csv> [thư mục khác ...] | --tach-s <thư mục đơn> <thư mục ra> | --so-a <A1.dxf> <A2.dxf> | --test")
     if sys.argv[1] == "--test":
