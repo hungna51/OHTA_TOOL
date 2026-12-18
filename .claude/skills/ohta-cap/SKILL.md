@@ -23,12 +23,22 @@ Phụ trách gửi phiếu mua vật liệu riêng cho đơn (母材発注, "dù
 
 1. **Tiền VL mỗi độ dày** = cộng các dòng phiếu cùng độ dày; tính **hết** vào đơn, kể cả phần thừa.
 2. **Chia cho từng tấm theo cân nặng** của các tấm cùng độ dày: `kg = (X+10) × (Y+10) × T × 7.85 / 1 000 000`; VL/tấm = tiền VL độ dày × kg tấm / tổng (kg tấm × Q). Tấm to chịu nhiều hơn, tấm cùng cỡ bằng nhau. Không chia một đơn giá/kg chung cho mọi độ dày, không chia đều theo số tấm.
-3. **Giá tấm** = VL/tấm × 1.3 (hệ số không ưu đãi SS) × 20/11, làm tròn 10 yên. Nhân cả hai (không chỉ luật 20/11 của công cụ). Giá cắt / lỗ không cộng thêm.
+3. **Giá tấm** = VL/tấm × hệ số × 20/11, **làm tròn LÊN** 10 yên (572.5 → 580; người dùng chốt 18/12/2026). Hệ số: **1.3 chỉ cho thép SS** (không ưu đãi); **vật liệu khác (nhôm A…, inox SUS…) dùng 1.2** (hệ số "Đặt ngoài" trong bảng giá) — người dùng chốt 18/12/2026, đơn 131937 nhôm A5052 tính nhầm 1.3. Nhân cả hai (không chỉ luật 20/11 của công cụ). Tấm có bẻ: cộng thêm 300 ¥ mỗi đường bẻ (tối thiểu của công cụ). Giá cắt / lỗ không cộng thêm.
 4. Ghi: `lamdon cap-csv <thư mục đơn> "<công ty>" --no-file-a --no-pdf --gia-bao-gia "<tấm>=<giá>"` cho từng tấm (công ty chưa có trong database giá → truyền một công ty không ưu đãi, không đặc biệt; giá tay nên tên công ty không ảnh hưởng).
 5. Tin gửi phụ trách ghi rõ từng bước: tiền VL từng độ dày, công thức kg, tổng kg, VL/tấm × 1.3 × 20/11 = giá × Q, tổng đơn.
 
 Ví dụ 131355-3-005-7 (t28, 405×211, Q3, phiếu 1 tấm 350×650 = 9,380 yên): 9,380 / 3 = 3,127 → × 1.3 × 20/11 = **7,390**/tấm.
 Phiếu có giá lệch cột / vô lý theo kg (đơn 131353-1-1: giá đúng ghi ở cột 備考 bên phải) → hỏi phụ trách, không tự đoán.
+
+## Vật liệu đặt ngoài theo đơn giá/kg (bảng giá thiếu giá hoặc phiếu đã đặt cả bộ)
+
+Phụ trách ghi **đơn giá/kg** của vật liệu đặt ngoài (vd 760 ¥/kg SUS304 2B) cho các tấm **chưa có báo giá** — tấm khách đã báo giá giữ nguyên, không đụng (người dùng chốt 18/12/2026, đơn 131532, 131976):
+
+1. Tiền VL tấm = `(X+10) × (Y+10) × T × tỷ trọng / 1 000 000` × đơn giá/kg × **hệ số "Đặt ngoài" 1.2** (SS thép 1.3). Tỷ trọng theo bảng giá (SUS 8, A5052 2.52).
+2. Giá tấm = tiền VL × **25/17** nếu inox SUS (× 20/11 nếu không phải inox) khi tiền VL chiếm phần lớn (> 68 % inox / > 55 % khác); còn lại = tiền VL + cắt + gia công (lỗ, bẻ…).
+3. **Làm tròn LÊN 10 yên.**
+4. Cách làm nhanh: ghi tiền VL vào cột `Tien vat lieu(nhap san)` của `data\<mã>-data.csv` (Gia bao gia trống, Gia tay 0), chạy `lamdon cap-csv`; công cụ tính cắt / bẻ / lỗ và luật tỷ trọng. Công cụ làm tròn gần nhất → đối chiếu rồi đặt lại bằng `--gia-bao-gia "<tấm>=<giá làm tròn lên>"`.
+5. Phiếu mua cả bộ mà một phần tấm đã báo giá → chỉ tính tấm mới theo đơn giá/kg, **không** chia tổng tiền phiếu cho các tấm mới.
 
 ## CSV để gửi check
 
