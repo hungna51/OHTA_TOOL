@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::gui::{mo_ngoai, GuiState, TienDoDon};
-use crate::gui_don::{chay_cap_nen, chuan_bi, cot_check, gui, KeHoach, Loai};
+use crate::gui_don::{chay_cap_nen, chuan_bi_nhanh, cot_check, gui, KeHoach, Loai};
 use crate::tu_cap::YeuCau;
 use dioxus::prelude::*;
 use ohta_teams_core::config;
@@ -191,9 +191,29 @@ pub fn GuiDonModal(tm: PathBuf, loai_dau: Loai) -> Element {
         lan.set(nay);
         kh.set(None);
         loi.set(String::new());
+        let ma = ma_don(&tm);
+        let san = {
+            let tim = |tab: Option<config::TabDaChon>, cots: Vec<ohta_teams_core::CotList>, ds: Vec<ohta_teams_core::DonTeams>| {
+                let tab = tab?;
+                let mut khop = ds.iter().filter(|d| d.title.trim().eq_ignore_ascii_case(ma.trim()));
+                let d = khop.next()?.clone();
+                if khop.next().is_some() {
+                    return None;
+                }
+                Some((tab, cots, ds, d))
+            };
+            let tat_ca: Vec<_> = std::iter::once(tim(state.tab_cfg.peek().clone(), state.cots.peek().clone(), state.don.peek().clone()))
+                .chain(state.ds_nen.peek().iter().map(|n| tim(Some(n.cfg.clone()), n.cots.clone(), n.don.clone())))
+                .flatten()
+                .collect();
+            let (don, bg): (Vec<_>, Vec<_>) = tat_ca.into_iter().partition(|(t, _, _, _)| !config::la_bao_gia(t));
+            let nhom = if don.is_empty() { bg } else { don };
+            if nhom.len() == 1 { nhom.into_iter().next() } else { None }
+        };
+        let db = state.danh_ba_du.peek().clone();
         spawn(async move {
             let r = match (state.gc)() {
-                Some(gc) => chuan_bi(&gc, &crate::cs_cli::goc(), &ma_don(&tm), l, &tm).await,
+                Some(gc) => chuan_bi_nhanh(&gc, &crate::cs_cli::goc(), &ma, l, &tm, san, &db).await,
                 None => Err("Chưa đăng nhập Teams.".into()),
             };
             if *lan.peek() != nay {

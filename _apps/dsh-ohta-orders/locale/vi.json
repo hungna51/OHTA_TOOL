@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Đơn hàng Teams",
+    "description": "Thêm mục ở thanh bên trái để xem danh sách đơn trong Microsoft Teams, đọc qua Microsoft Graph bằng CLI OhtaTeams.",
+    "detail": "docs/DETAIL.md"
+  }
+}

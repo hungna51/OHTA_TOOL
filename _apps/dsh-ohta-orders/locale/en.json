@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Team orders",
+    "description": "Adds a left-sidebar panel that lists the Microsoft Teams order list, read through Microsoft Graph via the OhtaTeams CLI.",
+    "detail": "docs/DETAIL.md"
+  }
+}

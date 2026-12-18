@@ -1122,7 +1122,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
             match action {
                 ChatAction::Read { id_or_title } => {
                     let d = tim_don(&ds, &id_or_title)?;
-                    let chains = doc_hoi_thoai(&d.hoi_thoai_meta);
+                    let chains = gc.hoi_thoai_don(d, &tab_cfg.nhom_id, &tab_cfg.kenh_id).await;
                     let mut kq = Vec::new();
                     let mut lines = Vec::new();
                     for h in &chains {

@@ -477,6 +477,28 @@ pub fn bang_vat_lieu_cho_ai(catalog_csv: &str) -> String {
     )
 }
 
+/// Ø lỗ nhỏ nhất mở được (QC A-1-4, bảng "Tiêu chuẩn mở lỗ - TruLaser3060 12kw"); t lẻ lấy cột dày kế trên.
+/// None = độ dày ngoài bảng (ô trống) — không mở lỗ bằng laser được.
+pub fn lo_toi_thieu(loai: Option<&str>, m: &str, t: f64) -> Option<f64> {
+    const COT_T: &[f64] = &[1.0, 1.2, 1.5, 1.6, 2.0, 2.3, 3.0, 3.2, 4.0, 4.5, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0, 15.0, 16.0, 19.0, 20.0, 22.0, 25.0, 30.0, 35.0, 40.0, 50.0];
+    const SS: &[f64] = &[0.5, 0.6, 0.8, 0.8, 1.0, 1.1, 1.2, 1.5, 1.8, 2.0, 2.2, 2.4, 3.0, 3.0, 3.5, 3.5, 4.0, 4.6, 5.0, 5.6, 8.7, 10.0, 11.0, 12.0, 13.0];
+    const SUS: &[f64] = &[0.5, 0.8, 0.8, 0.8, 1.0, 1.2, 1.5, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0, 20.0];
+    const AL: &[f64] = &[1.0, 1.0, 1.2, 1.2, 1.5, 1.7, 2.0, 2.5, 2.5, 3.5, 3.5, 4.0, 5.0, 5.0, 7.0, 7.0, 8.0, 9.3, 10.0, 11.0, 12.0, 15.0, 20.0, 20.0, 20.0];
+    const CU: &[f64] = &[0.5, 0.5, 0.6, 0.6, 0.8, 1.0, 1.2, 2.0, 2.0, 2.2, 2.2, 2.4, 3.2, 3.2, 4.0, 4.0, 5.0];
+    let u = format!("{} {}", loai.unwrap_or(""), m).to_uppercase();
+    let hang = if u.contains("SUS") {
+        SUS
+    } else if u.starts_with("AL") || u.contains(" AL") || u.contains("アルミ") || u.contains(" A5") || u.contains(" A1") {
+        AL
+    } else if u.starts_with("CU") || u.contains(" CU") || u.contains(" C1") || u.contains('銅') || u.contains("真鍮") {
+        CU
+    } else {
+        SS
+    };
+    let i = COT_T.iter().position(|&c| t <= c + 1e-6)?;
+    hang.get(i).copied()
+}
+
 pub fn taro(loai: Option<&str>, m_co: &str, t: f64) -> Option<char> {
     const COT_SS: &[f64] = &[2.3, 3.2, 4.5, 6.0, 9.0, 12.0, 16.0, 19.0, 22.0, 25.0];
     const COT_SUS: &[f64] = &[4.0, 5.0, 6.0, 8.0, 9.0, 10.0, 12.0, 18.0, 25.0];
@@ -994,13 +1016,17 @@ pub fn luat(tam: &[&TamAi], tv: &[DongTvMin], catalog_csv: &str) -> Vec<VanDe> {
                 }
             } else if d > 0.0 {
                 if let Some(t3) = t_val {
-                    if d < t3 {
+                    let toi_thieu = lo_toi_thieu(loai.as_deref(), &t.m, t3);
+                    if toi_thieu.map_or(true, |m| d < m) {
                         them(
                             &format!("lo_nho_{i}"),
                             MUC_VANG,
                             NHOM_NOI_BO,
                             "A-1-4",
-                            format!("Lỗ Ø{} < t{} — xác nhận khả năng mở lỗ laser (chưa có bảng mở lỗ).", f2(d), t.t),
+                            match toi_thieu {
+                                Some(m) => format!("Lỗ Ø{} < Ø tối thiểu {} (TruLaser3060 12kw, {} t{}) — không mở được, xác nhận quản lý / bên Nhật.", f2(d), f2(m), t.m, t.t),
+                                None => format!("Lỗ Ø{} trên {} t{}: ngoài bảng mở lỗ TruLaser3060 — xác nhận quản lý / bên Nhật.", f2(d), t.m, t.t),
+                            },
                             false,
                         );
                     }
@@ -1282,5 +1308,15 @@ mod tests {
         };
         let ds = luat(&[&t_sai], &[], cat);
         assert!(ds.iter().any(|v| v.ma.ends_with("|td_sai_X") && v.muc == MUC_DO));
+    }
+
+    #[test]
+    fn lo_toi_thieu_bang_trulaser() {
+        assert_eq!(lo_toi_thieu(Some("SS"), "SS400", 6.0), Some(2.4));
+        assert_eq!(lo_toi_thieu(Some("SUS"), "SUS304", 50.0), Some(20.0));
+        assert_eq!(lo_toi_thieu(Some("AL"), "A5052", 3.0), Some(2.0));
+        assert_eq!(lo_toi_thieu(None, "CU", 12.0), Some(5.0));
+        assert_eq!(lo_toi_thieu(Some("SS"), "SS400", 5.5), Some(2.4));
+        assert_eq!(lo_toi_thieu(Some("SS"), "SS400", 40.0), None);
     }
 }

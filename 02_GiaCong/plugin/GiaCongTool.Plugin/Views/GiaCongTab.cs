@@ -90,8 +90,31 @@ namespace GiaCongTool.Views
             };
             nut.Click += (s, e) =>
             {
-                var hop = new VeTuMauWindow(m, _ve, DocAnh(m.Anh), _mau) { Owner = Window.GetWindow(this) };
-                if (hop.ShowDialog() == true)
+                if (m.Nhom == "tam_vat")
+                {
+                    GiaCongCommands.GuiMoVat();
+                    return;
+                }
+                if (m.Nhom == "tam_cuon")
+                {
+                    var hopCuon = new TamCuonWindow(_ve, m.Ten == "cuon_1phan");
+                    if (GiaCongCommands.MoHopThoai(hopCuon) == true)
+                    {
+                        if (hopCuon.Xuat3D != null)
+                        {
+                            Bao("Pick điểm trên CAD để chèn khối 3D.", Brushes.SeaGreen);
+                            GiaCongCommands.GuiChen3D(hopCuon.Xuat3D);
+                        }
+                        else
+                        {
+                            Bao(hopCuon.KetQua, hopCuon.CoCanhBao ? Brushes.DarkOrange : Brushes.SeaGreen);
+                            GiaCongCommands.GuiChen(hopCuon.Dxf);
+                        }
+                    }
+                    return;
+                }
+                var hop = new VeTuMauWindow(m, _ve, DocAnh(m.Anh), _mau);
+                if (GiaCongCommands.MoHopThoai(hop) == true)
                 {
                     Bao(hop.KetQua, hop.CoCanhBao ? Brushes.DarkOrange : Brushes.SeaGreen);
                     GiaCongCommands.GuiChen(hop.Dxf);

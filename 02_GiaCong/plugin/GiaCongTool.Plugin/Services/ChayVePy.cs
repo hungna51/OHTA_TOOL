@@ -14,13 +14,14 @@ namespace GiaCongTool.Services
 
         public ChayVePy(string thuMucModule)
         {
-            string goc = Path.GetDirectoryName(Path.GetFullPath(thuMucModule).TrimEnd('\\', '/'));
-            ThuMucVe = Path.Combine(goc, "_apps", "OhtaTeams", "ve_dxf");
+            GocOhta = Path.GetDirectoryName(Path.GetFullPath(thuMucModule).TrimEnd('\\', '/'));
+            ThuMucVe = Path.Combine(GocOhta, "_apps", "OhtaTeams", "ve_dxf");
             VePy = Path.Combine(ThuMucVe, "ve.py");
             ThuVien = Path.Combine(ThuMucVe, "thu_vien");
-            MoiTruong = Path.Combine(goc, "_apps", "OhtaTeams", "data", "quy_chuan", "4_trien_khai", "moi_truong", "moi-truong-ve.dxf");
+            MoiTruong = Path.Combine(GocOhta, "_apps", "OhtaTeams", "data", "quy_chuan", "4_trien_khai", "moi_truong", "moi-truong-ve.dxf");
         }
 
+        public string GocOhta { get; }
         public string ThuMucVe { get; }
         public string VePy { get; }
         public string ThuVien { get; }

@@ -32,8 +32,8 @@ namespace GiaCongTool.Views
             Title = "Vẽ từ mẫu — " + mau.Ten;
             SizeToContent = SizeToContent.WidthAndHeight;
             ResizeMode = ResizeMode.NoResize;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            ShowInTaskbar = false;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            ShowInTaskbar = true;
 
             var goc = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12) };
             var trai = new StackPanel { Width = 300, Margin = new Thickness(0, 0, 12, 0) };

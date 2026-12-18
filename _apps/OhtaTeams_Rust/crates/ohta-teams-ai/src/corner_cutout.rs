@@ -291,6 +291,23 @@ pub fn ke_gaki_json(chu: &str) -> Result<String, String> {
     serde_json::to_string(&ds).map_err(|e| e.to_string())
 }
 
+pub fn parse_tham_so_json(chu: &str) -> serde_json::Map<String, Value> {
+    let mut d = serde_json::Map::new();
+    for muc in chu.split([';', '\n']) {
+        if let Some(i) = muc.find('=') {
+            let ten = muc[..i].trim();
+            let val = muc[i + 1..].trim();
+            if !ten.is_empty() && !val.is_empty() {
+                let v = so(val)
+                    .map(crate::ai_schema::so_json)
+                    .unwrap_or_else(|| Value::String(val.to_string()));
+                d.insert(ten.to_string(), v);
+            }
+        }
+    }
+    d
+}
+
 pub fn parse_tham_so(chu: &str) -> HashMap<String, f64> {
     let mut d = HashMap::new();
     for muc in chu.split([';', '\n']) {

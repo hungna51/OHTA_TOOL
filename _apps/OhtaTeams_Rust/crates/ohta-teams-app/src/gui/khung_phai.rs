@@ -2,7 +2,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use crate::gui::{mo_don_o, mo_ngoai, GuiState};
+use crate::gui::{mo_don_o, mo_ngoai, GuiState, Screen};
 use dioxus::prelude::*;
 use ohta_teams_core::config;
 use ohta_teams_core::parse_graph::bo_dau;
@@ -74,8 +74,49 @@ pub fn CayDon() -> Element {
     let mut loc = use_signal(String::new);
     let mut tat_ca = use_signal(|| false);
     let mut tick = use_signal(|| 0u32);
+    let mut last_detail = use_signal(|| None::<String>);
     let _ = tick();
     let goc = PathBuf::from(config::thu_muc_goc().trim());
+    let detail_don: Option<DonTeams> = match (state.screen)() {
+        Screen::Detail(id) => (state.don.peek())
+            .iter()
+            .find(|x| x.id == id)
+            .cloned()
+            .or_else(|| state.ds_nen.peek().iter().flat_map(|n| n.don.iter()).find(|x| x.id == id).cloned()),
+        _ => None,
+    };
+    use_effect(move || {
+        let cur = match (state.screen)() {
+            Screen::Detail(id) => Some(id),
+            _ => None,
+        };
+        if *last_detail.peek() == cur {
+            return;
+        }
+        last_detail.set(cur.clone());
+        match cur {
+            Some(id) => {
+                let d = (state.don.peek())
+                    .iter()
+                    .find(|x| x.id == id)
+                    .cloned()
+                    .or_else(|| state.ds_nen.peek().iter().flat_map(|n| n.don.iter()).find(|x| x.id == id).cloned());
+                if let Some(d) = d {
+                    let ma = d.title.trim().to_string();
+                    loc.set(ma.clone());
+                    let p = PathBuf::from(config::thu_muc_goc().trim()).join(&ma);
+                    if p.is_dir() {
+                        let mut m = mo.peek().clone();
+                        m.insert(p);
+                        mo.set(m);
+                    }
+                }
+            }
+            None => {
+                loc.set(String::new());
+            }
+        }
+    });
     let don: Vec<DonTeams> = crate::gui::du_lieu_o(state, 0).map(|x| x.2).unwrap_or_default();
     let theo_ten: HashMap<String, DonTeams> = don.iter().map(|d| (d.title.clone(), d.clone())).collect();
     let q = bo_dau(&loc());
@@ -92,6 +133,12 @@ pub fn CayDon() -> Element {
         v.sort_by_key(|d| (d.han.is_none(), d.han));
         v.into_iter().map(|d| (goc.join(&d.title), Some(d))).filter(|(p, _)| p.is_dir()).collect()
     };
+    if let Some(d) = detail_don {
+        let p = goc.join(d.title.trim());
+        if p.is_dir() && !ds.iter().any(|(x, _)| x == &p) {
+            ds.insert(0, (p, Some(d)));
+        }
+    }
     if !q.is_empty() {
         ds.retain(|(p, _)| bo_dau(&p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).contains(&q));
     }

@@ -423,7 +423,32 @@ def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
     return xs, ys, phi, thieu
 
 
-def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), le=None, buoc=None, tren=False, hinh=None):
+def lech_tam_r(msp, d, sai=0.05):
+    """dim_khach R có khai tâm (tu, den): cung cùng R gần nhất phải có tâm cách đó ≤ sai (131654-1: 65 tới tâm R27.5, vẽ tới góc)."""
+    import moi_truong as mt
+    if d.get("loai") != "r" or not (d.get("tu") or d.get("den")):
+        return None
+    so, tu, den = float(d.get("gia_tri", 0) or 0), float(d.get("tu") or 0), float(d.get("den") or 0)
+    kc = sorted((((e.dxf.center.x - tu) ** 2 + (e.dxf.center.y - den) ** 2) ** 0.5, e.dxf.center.x, e.dxf.center.y)
+                for e in msp.query('ARC[layer=="%s"]' % mt.LOP_CAT) if abs(float(e.dxf.radius) - so) <= 0.05)
+    if kc and kc[0][0] > sai:
+        return "R%g tâm lệch %.2f: khách (%g, %g), vẽ (%.2f, %.2f) — kiểm dim tới tâm cung" % (so, kc[0][0], tu, den, kc[0][1], kc[0][2])
+    return None
+
+
+def _thu_lech_tam_r():
+    import ezdxf
+    import moi_truong as mt
+    msp = ezdxf.new().modelspace()
+    msp.add_arc((87.3663, 16), 27.5, 144.42, 215.58, dxfattribs={"layer": mt.LOP_CAT})
+    d = {"loai": "r", "gia_tri": 27.5, "tu": 65, "den": 16}
+    assert "tâm lệch 22.37" in lech_tam_r(msp, d)
+    msp.add_arc((65, 16), 27.5, 144.42, 215.58, dxfattribs={"layer": mt.LOP_CAT})
+    assert lech_tam_r(msp, d) is None
+    assert lech_tam_r(msp, {"loai": "r", "gia_tri": 27.5}) is None
+
+
+def du_dim_khach(nen, t,x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), le=None, buoc=None, tren=False, hinh=None):
     """Quy tắc 12/11: bản vẽ phải có ĐỦ kích thước khách (dim_khach). So với dim đã vẽ (kể cả dim tổng sắp vẽ);
     thiếu dim ngang / dọc → thêm một hàng dim (dưới / phải, sau chuỗi dim); thiếu R có tâm → dim R; còn lại báo thiếu.
     co_them = [(loai, số)] đã thể hiện bằng nhãn (C / R góc, rộng × dài lỗ dài, bước P của chuỗi gộp) — coi là đủ.
@@ -434,9 +459,12 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
     hinh = chan_dim.hinh_tu_nen(nen) if hinh is None else hinh
     le, buoc = le or mt.LE_DIM, buoc or mt.BUOC_DIM
     co = dim_da_ve(nen) + [("ngang", x1 - x0), ("doc", y1 - y0)] + [("phi", d) for d in lo_phi] + list(co_them)
-    thieu = []
+    thieu, so_pcd = [], 0
     for d in t.get("dim_khach", []):
         loai, so = d.get("loai", ""), float(d.get("gia_tri", 0) or 0)
+        loi_tam = lech_tam_r(nen.msp, d)
+        if loi_tam:
+            thieu.append(loi_tam)
         if so <= 0 or any(l == loai and abs(m - so) <= 0.05 for l, m in co):
             continue
         tu, den = float(d.get("tu", 0) or 0), float(d.get("den", 0) or 0)
@@ -459,7 +487,8 @@ def du_dim_khach(nen, t, x0, y0, x1, y1, hang_x, hang_y, lo_phi=(), co_them=(), 
             hang_y += 1
         elif loai == "pcd":
             # PCD: vòng chia qua tâm nhóm lỗ; tu / den = tâm (bỏ trống = tâm khung bao tấm)
-            nen.vong_pcd(tu if (tu or den) else (x0 + x1) / 2.0, den if (tu or den) else (y0 + y1) / 2.0, so, goc=90.0, le=le / 2.0)
+            nen.vong_pcd(tu if (tu or den) else (x0 + x1) / 2.0, den if (tu or den) else (y0 + y1) / 2.0, so, goc=270.0 if so_pcd % 2 else 90.0, le=le / 2.0)
+            so_pcd += 1  # PCD thứ hai xuống dưới, không chồng chữ PCD đầu (đơn 131883-3)
         elif loai in ("xien", "goc"):
             loi = ve_dim_diem(nen, hinh, loai, so, d.get("diem"), (x0, y0, x1, y1), le)
             if loi:
@@ -565,7 +594,7 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False)
     chi_dim: bỏ F-name + khung (ảnh hướng dẫn). tu_dim: mẫu (TU_DIM, vd cuon) tự vẽ đủ dim → chỉ F-name + Khung_IN."""
     import moi_truong as mt
     if tu_dim:
-        thieu = ["mẫu '%s' chưa vẽ %s — thêm tay trên CAD" % (t.get("bien_dang"), k) for k in ("lo", "ke_gaki", "slit") if t.get(k)]
+        thieu = ["mẫu '%s' chưa vẽ %s — thêm tay trên CAD" % (t.get("bien_dang"), k) for k in ("lo", "ke_gaki", "slit") if t.get(k) and k not in (t.get("_mau_da_ve") or ())]
         if not chi_dim:
             dat_fname_khung(nen, t, x0, y1, cx=(x0 + x1) / 2.0)
         return thieu

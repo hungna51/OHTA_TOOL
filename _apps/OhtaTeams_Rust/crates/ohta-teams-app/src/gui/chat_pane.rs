@@ -371,7 +371,10 @@ async fn tai_tat_ca_chuoi(
     let don_list = (state.don)();
     let Some(d) = don_list.iter().find(|x| x.id == don_id) else { return; };
     let tab_cfg = (state.tab_cfg)();
-    let cua = doc_hoi_thoai(&d.hoi_thoai_meta);
+    let cua = match tab_cfg.as_ref() {
+        Some(tc) => gc.hoi_thoai_don(d, &tc.nhom_id, &tc.kenh_id).await,
+        None => doc_hoi_thoai(&d.hoi_thoai_meta),
+    };
     let mut da_dung = HashSet::new();
     let mut cot_defs: Vec<(HoiThoai, Option<HoiThoai>)> = Vec::new();
     let mut pop = kenh_pho_bien(&don_list, 2);

@@ -4,7 +4,6 @@ use crate::ai_schema::{
 use futures_util::StreamExt;
 use ohta_teams_core::config::{doc_reg, ghi_reg, thu_muc_goc};
 use regex::Regex;
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -336,7 +335,7 @@ pub async fn gui_claude(
     if key.trim().is_empty() {
         return Err("Chưa có API Key Claude (05_AI\\data\\ai.key hoặc Cài đặt AI)".into());
     }
-    let client = Client::builder()
+    let client = ohta_teams_core::graph_client::http_client_builder()
         .timeout(Duration::from_secs(240))
         .build()
         .map_err(|e| e.to_string())?;
@@ -530,7 +529,7 @@ pub async fn gui_openai(
     }
     let body: Value =
         serde_json::from_str(body_json).map_err(|e| format!("Body JSON lỗi: {e}"))?;
-    let client = Client::builder()
+    let client = ohta_teams_core::graph_client::http_client_builder()
         .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| e.to_string())?;

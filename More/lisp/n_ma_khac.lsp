@@ -45,19 +45,28 @@
   cum
 )
 
-(defun nmk--chu (e / ed)
-  (setq ed (entget e))
-  (if (= (cdr (assoc 0 ed)) "MTEXT")
-    (vla-get-TextString (vlax-ename->vla-object e))
-    (cdr (assoc 1 ed))
+(defun nmk--chu (e / ed tp s a r)
+  (setq ed (entget e) tp (cdr (assoc 0 ed)))
+  (cond
+    ((wcmatch tp "MTEXT,MULTILEADER")
+     (setq r (vl-catch-all-apply 'vla-get-TextString (list (vlax-ename->vla-object e))))
+     (if (vl-catch-all-error-p r) (cdr (assoc 1 ed)) r))
+    ((= tp "INSERT")
+     (setq s "" a (entnext e))
+     (while (and a (= (cdr (assoc 0 (entget a))) "ATTRIB"))
+       (setq s (strcat s "," (cdr (assoc 1 (entget a)))) a (entnext a)))
+     s)
+    (t (cdr (assoc 1 ed)))
   )
 )
 
 (defun nmk--n (s / p q)
   (if (setq p (vl-string-search "N=" s))
     (progn
-      (setq s (substr s (+ p 3)) q (vl-string-search "," s))
-      (setq s (vl-string-trim " {}" (if q (substr s 1 q) s)))
+      (setq s (substr s (+ p 3)))
+      (foreach k '("," "\\P" "\n" "\r" ";" " ")
+        (if (setq q (vl-string-search k s)) (setq s (substr s 1 q))))
+      (setq s (vl-string-trim " {}" s))
       (if (/= s "") s)
     )
   )
@@ -95,10 +104,10 @@
         (setq e (ssname ss i) i (1+ i)
               ed (entget e) lay (strcase (cdr (assoc 8 ed))) typ (cdr (assoc 0 ed)))
         (cond
-          ((wcmatch typ "TEXT,MTEXT")
+          ((wcmatch typ "TEXT,MTEXT,MULTILEADER,INSERT")
            (cond
-             ((and (= lay "2-F-NAME") (setq n (nmk--n (nmk--chu e)))) (setq fns (cons (list e n) fns)))
              ((= lay "3-KEGAKI") (setq mks (cons (nmk--chu e) mks) khac (cons e khac)))
+             ((setq n (nmk--n (nmk--chu e))) (setq fns (cons (list e n) fns)))
              (t (setq khac (cons e khac)))
            ))
           ((and (= lay "0-KAKOU") (setq bb (nmk--bb e))) (setq kak (cons bb kak)))
@@ -106,7 +115,13 @@
       )
       (setq cums (nmk--gom kak))
       (cond
-        ((null fns) (princ "\n[NMK] Khong co F-name (2-F-NAME) nao co N=."))
+        ((null fns)
+         (princ "\n[NMK] Khong co text F-name nao co N= trong vung chon. Da chon:")
+         (setq i 0)
+         (repeat (sslength ss)
+           (setq e (ssname ss i) i (1+ i) ed (entget e))
+           (princ (strcat "\n   " (cdr (assoc 0 ed)) " | layer " (cdr (assoc 8 ed)) " | "
+                          (substr (cond ((nmk--chu e)) ("")) 1 60)))))
         ((null cums) (princ "\n[NMK] Khong co hinh 0-KAKOU nao."))
         (t
          (vla-StartUndoMark doc)

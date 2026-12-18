@@ -181,6 +181,24 @@ namespace TeamsTool.Core
             return d;
         }
 
+        // QC A-1-4, bảng "Tiêu chuẩn mở lỗ - TruLaser3060 12kw"; t lẻ lấy cột dày kế trên; null = ngoài bảng (không mở bằng laser)
+        static readonly double[] CotT = { 1.0, 1.2, 1.5, 1.6, 2.0, 2.3, 3.0, 3.2, 4.0, 4.5, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0, 15.0, 16.0, 19.0, 20.0, 22.0, 25.0, 30.0, 35.0, 40.0, 50.0 };
+        static readonly double[] LoSS = { 0.5, 0.6, 0.8, 0.8, 1.0, 1.1, 1.2, 1.5, 1.8, 2.0, 2.2, 2.4, 3.0, 3.0, 3.5, 3.5, 4.0, 4.6, 5.0, 5.6, 8.7, 10.0, 11.0, 12.0, 13.0 };
+        static readonly double[] LoSUS = { 0.5, 0.8, 0.8, 0.8, 1.0, 1.2, 1.5, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0, 20.0 };
+        static readonly double[] LoAL = { 1.0, 1.0, 1.2, 1.2, 1.5, 1.7, 2.0, 2.5, 2.5, 3.5, 3.5, 4.0, 5.0, 5.0, 7.0, 7.0, 8.0, 9.3, 10.0, 11.0, 12.0, 15.0, 20.0, 20.0, 20.0 };
+        static readonly double[] LoCU = { 0.5, 0.5, 0.6, 0.6, 0.8, 1.0, 1.2, 2.0, 2.0, 2.2, 2.2, 2.4, 3.2, 3.2, 4.0, 4.0, 5.0 };
+
+        public static double? LoToiThieu(string loai, string m, double t)
+        {
+            string u = ((loai ?? "") + " " + (m ?? "")).ToUpperInvariant();
+            double[] hang = u.Contains("SUS") ? LoSUS
+                : u.StartsWith("AL") || u.Contains(" AL") || u.Contains("アルミ") || u.Contains(" A5") || u.Contains(" A1") ? LoAL
+                : u.StartsWith("CU") || u.Contains(" CU") || u.Contains(" C1") || u.Contains("銅") || u.Contains("真鍮") ? LoCU
+                : LoSS;
+            int i = Array.FindIndex(CotT, c => t <= c + 1e-6);
+            return i >= 0 && i < hang.Length ? hang[i] : (double?)null;
+        }
+
         public static char? Taro(string loai, string mCo, double t)
         {
             bool sus = loai != null && loai.StartsWith("SUS", StringComparison.OrdinalIgnoreCase);
@@ -313,8 +331,10 @@ namespace TeamsTool.Core
                         else if (kq == 'g')
                             Them("taro_" + i, VanDe.Vang, VanDe.NoiBo, "E-1-2", "Taro " + taro + " t" + t.T + " ô xám bảng taro — xác nhận lại với xưởng.");
                     }
-                    else if (d > 0 && T is double t3 && d < t3)
-                        Them("lo_nho_" + i, VanDe.Vang, VanDe.NoiBo, "A-1-4", "Lỗ Ø" + F(d) + " < t" + t.T + " — xác nhận khả năng mở lỗ laser (chưa có bảng mở lỗ).");
+                    else if (d > 0 && T is double t3 && !(LoToiThieu(loai, t.M, t3) is double toi && d >= toi))
+                        Them("lo_nho_" + i, VanDe.Vang, VanDe.NoiBo, "A-1-4", LoToiThieu(loai, t.M, t3) is double m
+                            ? "Lỗ Ø" + F(d) + " < Ø tối thiểu " + F(m) + " (TruLaser3060 12kw, " + t.M + " t" + t.T + ") — không mở được, xác nhận quản lý / bên Nhật."
+                            : "Lỗ Ø" + F(d) + " trên " + t.M + " t" + t.T + ": ngoài bảng mở lỗ TruLaser3060 — xác nhận quản lý / bên Nhật.");
                 }
             }
             if (tv.Count == 0)

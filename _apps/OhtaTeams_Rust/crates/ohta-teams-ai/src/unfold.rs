@@ -2,7 +2,7 @@ use crate::ai_schema::{
     body_claude, khoi, kieu, lua_chon, mang, obj, parse_claude_envelope, pdf_khoi, TokenUsage,
 };
 use crate::ai_schema::so_json;
-use crate::corner_cutout::{doc_goc, doc_khoet, goc_json, khoet_json, parse_tham_so};
+use crate::corner_cutout::{doc_goc, doc_khoet, goc_json, khoet_json, parse_tham_so, parse_tham_so_json};
 use crate::plate_spec::{chua_chac_con_lai, TamAi};
 use crate::qc_rules::{so, ten_tam, VanDe, TT_BO_QUA};
 use crate::trav::TraVCandidate;
@@ -599,10 +599,7 @@ pub fn viec_ve(
                 }
             })
             .collect();
-        let mut ts = Map::new();
-        for (k, v) in parse_tham_so(&t.tham_so) {
-            ts.insert(k, so_json(v));
-        }
+        let ts = parse_tham_so_json(&t.tham_so);
         let goc_val = doc_goc(&t.goc).map(|g| goc_json(&g)).unwrap_or_default();
         let khoet_val = doc_khoet(&t.khoet).map(|k| khoet_json(&k)).unwrap_or_default();
         tam.push(json!({
@@ -1290,5 +1287,22 @@ mod tests {
         gan(trai("0 c180r904.5 0", "Out", ""), 2834.97);
         gan(trai("0 c360r900 0", "", ""), 5668.06); // không có mặt → In
         gan(trai("0 c360r900 0", "", "m=0"), 5668.06);
+    }
+
+    #[test]
+    fn viec_ve_giu_tham_so_chu() {
+        let mut t = TamAi { ten: "131941-6".into(), tham_so: "huong=V; dn=4.8".into(), ..Default::default() };
+        t.t = "6".into();
+        let tk = TamTrienKhai {
+            kieu: "be".into(),
+            x_phang: Some(2306.0),
+            y_phang: Some(482.8),
+            be_y: vec![89.2, 393.6],
+            ..Default::default()
+        };
+        let v: Value = serde_json::from_str(&viec_ve("131941", &[(&t, &tk)], "", "", &[])).unwrap();
+        let ts = &v["tam"][0]["tham_so"];
+        assert_eq!(ts["huong"], "V");
+        assert_eq!(ts["dn"], 4.8);
     }
 }

@@ -63,6 +63,45 @@ struct CachePhien {
     tab_don: HashMap<String, TabTeams>,
 }
 
+pub fn http_client_builder() -> reqwest::ClientBuilder {
+    let mut builder = Client::builder();
+    let mut seen = std::collections::HashSet::new();
+    for var in ["SSL_CERT_FILE", "CURL_CA_BUNDLE"] {
+        let Some(path) = std::env::var_os(var) else {
+            continue;
+        };
+        if path.is_empty() || !seen.insert(path.clone()) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let begin = "-----BEGIN CERTIFICATE-----";
+        let end = "-----END CERTIFICATE-----";
+        let mut rest = text.as_ref();
+        let mut added = false;
+        while let Some(i) = rest.find(begin) {
+            let from = &rest[i..];
+            let Some(j) = from.find(end) else {
+                break;
+            };
+            let pem_end = j + end.len();
+            if let Ok(cert) = reqwest::Certificate::from_pem(from[..pem_end].as_bytes()) {
+                builder = builder.add_root_certificate(cert);
+                added = true;
+            }
+            rest = &from[pem_end..];
+        }
+        if !added {
+            if let Ok(cert) = reqwest::Certificate::from_pem(&bytes) {
+                builder = builder.add_root_certificate(cert);
+            }
+        }
+    }
+    builder
+}
+
 #[derive(Clone)]
 pub struct GraphClient {
     http: Client,
@@ -72,7 +111,7 @@ pub struct GraphClient {
 
 impl GraphClient {
     pub fn new(thu_muc_teams: PathBuf) -> Result<Self, LoiTeams> {
-        let http = Client::builder()
+        let http = http_client_builder()
             .gzip(true)
             .deflate(true)
             .timeout(Duration::from_secs(120))
@@ -897,6 +936,145 @@ impl GraphClient {
             url = if het { None } else { trang_sau(&js) };
         }
         Ok(kq)
+    }
+
+    pub async fn tim_chuoi_don_search(&self, tieu_de: &str) -> Vec<HoiThoai> {
+        let td = tieu_de.trim();
+        if td.is_empty() {
+            return Vec::new();
+        }
+        let body = json!({
+            "requests": [{
+                "entityTypes": ["chatMessage"],
+                "query": { "queryString": td },
+                "from": 0,
+                "size": 25
+            }]
+        })
+        .to_string();
+        let Ok(res) = self.gui(Method::POST, "/search/query", Some(&body), Some(SCOPE_CHAT_DOC), None, None, None).await else {
+            return Vec::new();
+        };
+        let Ok(js) = res.text().await else { return Vec::new(); };
+        let Ok(v) = serde_json::from_str::<Value>(&js) else { return Vec::new(); };
+        let mut out = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let hits = v
+            .get("value")
+            .and_then(|x| x.as_array())
+            .and_then(|a| a.first())
+            .and_then(|r| r.get("hitsContainers"))
+            .and_then(|x| x.as_array())
+            .and_then(|a| a.first())
+            .and_then(|c| c.get("hits"))
+            .and_then(|x| x.as_array());
+        for h in hits.into_iter().flatten() {
+            let Some(res) = h.get("resource") else { continue; };
+            let ci = res.get("channelIdentity");
+            let cid = ci.and_then(|c| c.get("channelId")).and_then(|x| x.as_str()).unwrap_or("");
+            let tid = ci.and_then(|c| c.get("teamId")).and_then(|x| x.as_str()).unwrap_or("");
+            if cid.is_empty() || tid.is_empty() {
+                continue;
+            }
+            let subj = res.get("subject").and_then(|x| x.as_str()).unwrap_or("").trim();
+            let khop_subj = subj.eq_ignore_ascii_case(td)
+                || subj
+                    .strip_prefix("Re:")
+                    .or_else(|| subj.strip_prefix("RE:"))
+                    .map(|s| s.trim().eq_ignore_ascii_case(td))
+                    == Some(true);
+            if !khop_subj {
+                continue;
+            }
+            let goc_id = res
+                .get("replyToId")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| res.get("id").and_then(|x| x.as_str()))
+                .unwrap_or("");
+            if goc_id.is_empty() || !seen.insert(format!("{cid}|{goc_id}")) {
+                continue;
+            }
+            if let Some(team_internal_id) = self.internal_cua_nhom(tid).await {
+                out.push(HoiThoai {
+                    conv_id: goc_id.to_string(),
+                    channel_id: cid.to_string(),
+                    team_internal_id,
+                });
+            }
+        }
+        out
+    }
+
+    pub async fn tim_chuoi_don_trong_kenh(
+        &self,
+        nhom_id: &str,
+        channel_id: &str,
+        tieu_de: &str,
+        don_id: &str,
+    ) -> Vec<HoiThoai> {
+        let td = tieu_de.trim();
+        if nhom_id.is_empty() || channel_id.is_empty() || td.is_empty() {
+            return Vec::new();
+        }
+        let Some(team_internal_id) = self.internal_cua_nhom(nhom_id).await else {
+            return Vec::new();
+        };
+        let mut url = Some(format!(
+            "/teams/{nhom_id}/channels/{}/messages?$top=50",
+            urlencoding::encode(channel_id)
+        ));
+        let sub1 = format!("subEntityId={don_id}");
+        let sub2 = format!("subEntityId%22%3A%22{don_id}%22");
+        for _ in 0..5 {
+            let Some(u) = url else { break; };
+            let Ok(js) = self.get_json(&u, Some(SCOPE_CHAT_DOC), None).await else { break; };
+            let Ok(v) = serde_json::from_str::<Value>(&js) else { break; };
+            for m in v.get("value").and_then(|x| x.as_array()).into_iter().flatten() {
+                let id = m.get("id").and_then(|x| x.as_str()).unwrap_or("");
+                if id.is_empty() {
+                    continue;
+                }
+                let subj = m.get("subject").and_then(|x| x.as_str()).unwrap_or("").trim();
+                let khop_subj = subj.eq_ignore_ascii_case(td)
+                    || subj
+                        .strip_prefix("Re:")
+                        .or_else(|| subj.strip_prefix("RE:"))
+                        .map(|s| s.trim().eq_ignore_ascii_case(td))
+                        == Some(true);
+                let khop_att = !don_id.is_empty()
+                    && m.get("attachments")
+                        .and_then(|x| x.as_array())
+                        .into_iter()
+                        .flatten()
+                        .any(|a| {
+                            let c = a.get("content").and_then(|x| x.as_str()).unwrap_or("");
+                            let cu = a.get("contentUrl").and_then(|x| x.as_str()).unwrap_or("");
+                            c.contains(&sub1) || c.contains(&sub2) || cu.contains(&sub1) || cu.contains(&sub2)
+                        });
+                if khop_subj || khop_att {
+                    return vec![HoiThoai {
+                        conv_id: id.to_string(),
+                        channel_id: channel_id.to_string(),
+                        team_internal_id,
+                    }];
+                }
+            }
+            url = trang_sau(&js);
+        }
+        Vec::new()
+    }
+
+    pub async fn hoi_thoai_don(&self, d: &DonTeams, nhom_id: &str, channel_id: &str) -> Vec<HoiThoai> {
+        let da_co = doc_hoi_thoai(&d.hoi_thoai_meta);
+        if !da_co.is_empty() {
+            return da_co;
+        }
+        let s = self.tim_chuoi_don_search(&d.title).await;
+        if !s.is_empty() {
+            return s;
+        }
+        self.tim_chuoi_don_trong_kenh(nhom_id, channel_id, &d.title, &d.id).await
     }
 
     pub async fn dang_tra_loi(&self, nhom_id: &str, h: &HoiThoai, body: &str) -> Result<(), LoiTeams> {
