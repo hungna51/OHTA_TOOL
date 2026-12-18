@@ -17,7 +17,9 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 - **Tab More thêm 3 lệnh**: **`VN`** tạo ký hiệu bẻ theo góc bẻ, **`S2A`** tạo file A nhanh từ file S, **`XT`** EXPTEXT nhiều text cùng lúc không lỗi nét (ZWCAD). Lệnh **`KT`** kiểm tra kín hở vẫn ở tab More.
 - **Web hướng dẫn tương tác** `_docs\huong-dan\huong-dan-v1.5.0.html`: KT / VN / S2A / XT, quy trình CSV, cách tính tiền (có máy tính thử), phần cài đặt, Guro và Google Sheet (Fname), so bản mới với bản cũ. Mở bằng trình duyệt, không cần mạng.
 
-## Chưa phát hành
+## v1.5.2
+
+- **GRO ghép hình chính chắc hơn**: chọn vùng có diện tích giao lớn nhất với hộp text (text lệch nhẹ không bị xếp vào vùng nhỏ hơn), ghi chú gia công không gộp vào hộp text khi tạo khung, sửa lỗi `eInvalidResBuf` khi gọi ghép hình chiếu, thêm chẩn đoán text không có hình chính.
 
 - **Kiểm dim bắt được dim đặt sai chỗ**: `kiem_dim.py` của skill `ohta-ve` so thêm hướng đo, phía đặt đường dim, hai chân dim và tâm dim Ø / R theo từng tấm, báo `SAI VI TRI`; trước đây dim đúng số nhưng nằm sai phía vẫn qua.
 - **Gửi check trước khi CAP**: gói gửi check đơn mới chỉ còn `<mã>-s.dxf`, `<mã>-番号.pdf` và `<mã>.csv` (đơn repeat một phần thêm `-rp.csv` và `<mã>.pdf` tấm repeat; repeat hoàn toàn và GURO giữ nguyên). AI gửi thì thiếu tệp hoặc CSV cũ hơn `-s.dxf` bị chặn; người tự gửi trong ứng dụng không bị chặn vì tệp. `--text-file` giờ vẫn đóng gói tệp. CAP làm sau khi người check đồng ý; gửi hoàn thành không đổi.
