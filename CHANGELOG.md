@@ -2,21 +2,6 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
-## v1.5.1
-
-- **GRO không còn biến nét dim thành nét cắt**: bước dọn nét trùng không nối các đoạn dim nối đuôi nhau nữa. Sửa thêm lỗi mất tấm khi lọc cạnh khung, và ghi CSV vẫn được khi máy lỗi ADODB.Stream.
-- **Tab Guro không tự quét khi chuyển sang bản vẽ khác đơn Guro**: chỉ tự quét khi tab đang mở và bản vẽ đã chạy GRO.
-- **Tab CSV**: tự thu gọn khung MText của F-name trước khi quét; khung in không có F-name thì báo ở tab Error (trước đây bỏ qua tấm mà không báo); thêm nút **Kiểm tra lại**; báo rõ lý do khi không tải được danh sách công ty; không còn cắt mất chữ N đầu mã tấm; Khung_IN tự nới khi F-name dài hơn.
-- **Tab Gia công mới**: vẽ từ mẫu biên dạng rồi chèn vào bản vẽ.
-- **Tab More thêm 6 lệnh**: `BN` bẻ nhanh, `DSC` đặt DIMSCALE, `FQD` sắp lại chữ dim sau QDIM, `NMK` tạo mã khắc từ F-name, `MC` mirror cụm quanh tâm, `DSL` vẽ spline nhanh.
-- **OhtaTeams**: tải được đơn ở mọi kênh đã chọn.
-
-## v1.5.0
-
-- **Tab CSV mở cho mọi máy, bỏ nhãn beta** (v6.1): quét theo vùng / toàn bản vẽ, tính giá tự động, file A, PDF, kiểm Fname, báo lỗi theo từng tấm. Cần chuỗi kết nối bảng giá (⚙ của tab CSV) mới tính được tiền; xin quản lý.
-- **Tab More thêm 3 lệnh**: **`VN`** tạo ký hiệu bẻ theo góc bẻ, **`S2A`** tạo file A nhanh từ file S, **`XT`** EXPTEXT nhiều text cùng lúc không lỗi nét (ZWCAD). Lệnh **`KT`** kiểm tra kín hở vẫn ở tab More.
-- **Web hướng dẫn tương tác** `_docs\huong-dan\huong-dan-v1.5.0.html`: KT / VN / S2A / XT, quy trình CSV, cách tính tiền (có máy tính thử), phần cài đặt, Guro và Google Sheet (Fname), so bản mới với bản cũ. Mở bằng trình duyệt, không cần mạng.
-
 ## v1.5.2
 
 - **GRO ghép hình chính chắc hơn**: chọn vùng có diện tích giao lớn nhất với hộp text (text lệch nhẹ không bị xếp vào vùng nhỏ hơn), ghi chú gia công không gộp vào hộp text khi tạo khung, sửa lỗi `eInvalidResBuf` khi gọi ghép hình chiếu, thêm chẩn đoán text không có hình chính.
@@ -38,6 +23,21 @@ Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_oh
 - **Cột đơn tự cập nhật**: bấm ▶ Bắt đầu ở phòng 1 (hoặc dòng lệnh `--nhan-don <mã>`) ghi Người triển khai = người đăng nhập và đổi Trạng thái "Chưa triển khai" thành "Đang triển khai"; gửi check bằng `--gui-chuoi-don` ghi Người check = người được tag, đổi "Đang triển khai" thành "Đang check". Người cũ bị ghi đè được báo lại; đơn Đã hoàn thành / STOP không đổi Trạng thái.
 - OhtaTeams dòng lệnh **`--gui-chuoi-don <mã> --ai "<model>(<mức>)" --tag <tên>`**: tự soạn tin trả lời chuỗi đơn theo mẫu `_apps\OhtaTeams\data\mau_tin_don.txt` (nhãn AI, sửa tay -s.dxf, chỗ nhờ check kỹ, câu hỏi đã xác nhận, chuyện còn phải hỏi khách) và tự đóng gói `<mã>.zip`; `chi_tiet.json` thêm `hoi_dap` (câu hỏi Q1, Q2… + trả lời) và `can_check`.
 - Bảng triển khai của AI chuyển vào `ai\<đơn>-ai.csv`; `<đơn>.csv` ở thư mục đơn giờ là CSV có tính tiền.
+
+## v1.5.1
+
+- **GRO không còn biến nét dim thành nét cắt**: bước dọn nét trùng không nối các đoạn dim nối đuôi nhau nữa. Sửa thêm lỗi mất tấm khi lọc cạnh khung, và ghi CSV vẫn được khi máy lỗi ADODB.Stream.
+- **Tab Guro không tự quét khi chuyển sang bản vẽ khác đơn Guro**: chỉ tự quét khi tab đang mở và bản vẽ đã chạy GRO.
+- **Tab CSV**: tự thu gọn khung MText của F-name trước khi quét; khung in không có F-name thì báo ở tab Error (trước đây bỏ qua tấm mà không báo); thêm nút **Kiểm tra lại**; báo rõ lý do khi không tải được danh sách công ty; không còn cắt mất chữ N đầu mã tấm; Khung_IN tự nới khi F-name dài hơn.
+- **Tab Gia công mới**: vẽ từ mẫu biên dạng rồi chèn vào bản vẽ.
+- **Tab More thêm 6 lệnh**: `BN` bẻ nhanh, `DSC` đặt DIMSCALE, `FQD` sắp lại chữ dim sau QDIM, `NMK` tạo mã khắc từ F-name, `MC` mirror cụm quanh tâm, `DSL` vẽ spline nhanh.
+- **OhtaTeams**: tải được đơn ở mọi kênh đã chọn.
+
+## v1.5.0
+
+- **Tab CSV mở cho mọi máy, bỏ nhãn beta** (v6.1): quét theo vùng / toàn bản vẽ, tính giá tự động, file A, PDF, kiểm Fname, báo lỗi theo từng tấm. Cần chuỗi kết nối bảng giá (⚙ của tab CSV) mới tính được tiền; xin quản lý.
+- **Tab More thêm 3 lệnh**: **`VN`** tạo ký hiệu bẻ theo góc bẻ, **`S2A`** tạo file A nhanh từ file S, **`XT`** EXPTEXT nhiều text cùng lúc không lỗi nét (ZWCAD). Lệnh **`KT`** kiểm tra kín hở vẫn ở tab More.
+- **Web hướng dẫn tương tác** `_docs\huong-dan\huong-dan-v1.5.0.html`: KT / VN / S2A / XT, quy trình CSV, cách tính tiền (có máy tính thử), phần cài đặt, Guro và Google Sheet (Fname), so bản mới với bản cũ. Mở bằng trình duyệt, không cần mạng.
 
 ## v1.4.5
 
