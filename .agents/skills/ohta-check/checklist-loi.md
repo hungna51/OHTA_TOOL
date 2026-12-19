@@ -22,6 +22,8 @@ Số trong ngoặc là đơn đã từng lỗi ở điểm đó. Có đơn lỗi
 - [ ] Tấm cặp / đối xứng (2枚: -A, -B): đọc kỹ ghi chú chỉ gia công lỗ một bên (`こちら側の板に加工のこと`), không tự copy lỗ/tap sang cả 2 tấm. (130582-25-6-2A/2B)
 - [ ] Bo góc, vát: đếm đủ theo bản vẽ. (129471-1)
 - [ ] Vật liệu, độ dày, bề mặt (No.1 / 2B). (129756, 130582-25-6-4: PL5 xuất nhầm T=6.0)
+- [ ] Tấm tách hình: chạy `python -I "%USERPROFILE%\.claude\skills\ohta-ve\kiem_tach_hinh.py" <thư mục đơn>`, mọi `THIEU` của hình chi tiết phải giải thích được. Bản vẽ có hình lắp ráp + hình chi tiết cùng kích thước thì nguồn phải là hình chi tiết; vòng bóng số không phải lỗ. Rãnh nhỏ (3–4 mm) không nhìn bằng ảnh, phải so bằng script. (131611: thiếu 2 rãnh cắm 3.4×15.3, check bằng mắt bỏ sót, hàng đã giao)
+- [ ] Đơn đã sửa và gửi check lại: chỉ OK khi đã mở đúng bản sửa cuối; người làm gửi hoàn thành trước khi người check trả lời thì báo. (131611)
 
 ## D. Bẻ và khắc
 

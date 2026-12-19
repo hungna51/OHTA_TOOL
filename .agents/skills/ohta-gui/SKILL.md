@@ -38,6 +38,8 @@ Xong khi: có dòng "Đã gửi lên chuỗi đơn", hoặc người dùng dừn
 
 Cần CAP xong (người check đã đồng ý): bị chặn khi thiếu CSV / file A / PDF hoặc `-s.dxf` mới hơn file A (đơn GURO: cần CSV và PDF). Chưa CAP → làm ohta-cap trước.
 
+**Người check phải đồng ý với lần gửi check CUỐI.** Đọc chat (`chat read <mã>`): sau tin gửi check mới nhất phải có tin OK của người check. Đã sửa và gửi check lại mà người check chưa trả lời thì không gửi hoàn thành, báo người dùng chờ (đơn 131611: gửi hoàn thành 9 phút sau lần gửi check thứ hai, chưa ai check lại, tấm thiếu 2 rãnh đến tay khách).
+
 1. Chạy thử `lamdon send-done <mã> --dry-run`. Người tag lấy từ bảng ⚙ → Nhân viên → Người phụ trách; muốn khác thì `--tag`, sửa tin thì `--text-file`.
 2. Cho người dùng xem nguyên tin, người tag, tệp trong gói, các cột sẽ đổi (trạng thái, ngày, số tấm theo CSV). Đơn còn "Câu hỏi - xác nhận": hỏi đã được trả lời chưa; chỉ thêm `--answered` khi người dùng xác nhận.
 3. Người dùng đồng ý → chạy lại không `--dry-run`. Lỗi "Đã đính … nhưng CHƯA gửi được tin": gói đã nằm trên đơn, đừng chạy lại lệnh (sẽ đính thêm `(2)`); gửi tin bằng `chat reply` sau khi hỏi người dùng.
