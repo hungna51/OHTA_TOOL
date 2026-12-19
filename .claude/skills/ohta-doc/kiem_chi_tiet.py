@@ -15,9 +15,16 @@ def tim_ohta_tool():
         if os.path.isfile(os.path.join(p, "01_Fname", "data", "catalog.csv")):
             return p
         p = os.path.dirname(p)
-    with open(os.path.join(TU_DAY, "SKILL.md"), encoding="utf-8") as f:
-        m = re.search(r"OHTA_TOOL trên máy này: `([^`]+)`", f.read())
-    return m.group(1) if m else ""
+    # bản cài có thể thiếu dòng này ở SKILL.md của chính nó: tìm cả các skill cùng thư mục
+    for md in [os.path.join(TU_DAY, "SKILL.md")] + sorted(glob.glob(os.path.join(TU_DAY, "..", "*", "SKILL.md"))):
+        try:
+            with open(md, encoding="utf-8") as f:
+                m = re.search(r"OHTA_TOOL trên máy này: `([^`]+)`", f.read())
+        except OSError:
+            continue
+        if m and os.path.isfile(os.path.join(m.group(1), "01_Fname", "data", "catalog.csv")):
+            return m.group(1)
+    return ""
 
 
 def doc_catalog(ohta, cache=None):
