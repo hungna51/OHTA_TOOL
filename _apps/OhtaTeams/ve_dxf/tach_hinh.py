@@ -1016,7 +1016,14 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
             if not ung:
                 return {"ok": False, "ly_do": "lat SIMA: " + (ly_do[0] if ly_do else "khong tim thay hinh sau khi lat")}
             u = ung[0]
+    hd = u["h"]
+    Wd, Hd = round(hd[2] - hd[0], 3), round(hd[3] - hd[1], 3)
+    lech = [] if abs(Wd - W) <= 0.005 and abs(Hd - H) <= 0.005 else [
+        "CAN XAC NHAN: chi_tiet ghi td %gx%g nhung hinh khach do duoc %gx%g - dim va khung ve theo so do; "
+        "sua td_x / td_y / kich_thuoc trong chi_tiet.json cho dung (don 131611: 2015.49 thay vi 2015.4)" % (W, H, Wd, Hd)]
+    W, H = Wd, Hd
     ma, bao = viet_ma(u, t, W, H)
+    bao = lech + bao
     hinh = lambda m: sorted(d for d in m if d.startswith(("    nen.duong(", "    nen.cung(", "    nen.lo_tron(")))
     khac = [v for v in ung[1:] if hinh(viet_ma(v, t, W, H)[0]) != hinh(ma)]
     mo_ta = lambda v: "(%g, %g): %d dim, %d net khuat, %s" % (
@@ -1489,6 +1496,10 @@ def tu_kiem():
 
         kq = tach([goc], dict(t, td_x="111"), mtr, py, ra)
         can(not kq.get("ok") and "khong tim thay" in kq.get("ly_do", ""), "khong co hinh dung co thi bao")
+        kq = tach([goc], dict(t, td_x="100.09"), mtr, py, ra)
+        tong = sorted(round(float(e.get_measurement()), 3) for e in ezdxf.readfile(ra).modelspace().query('DIMENSION[layer=="1-XY"]')) if kq.get("ok") else []
+        can(kq.get("ok") and 100.0 in tong and 100.09 not in tong and any("CAN XAC NHAN" in c and "100.09" in c for c in kq["canh_bao"]),
+            "td_x lech hinh khach: dim theo so do + bao (131611): %s %s" % (tong, kq.get("canh_bao", [])[:1]))
         kq = tach([goc], dict(t, lo=[{"d": 22, "so_luong": 1, "vi_tri": [{"x": 40, "y": 30}]}]), mtr, py, ra)
         can(not kq.get("ok") and "lo" in kq.get("ly_do", ""), "thieu lo theo phieu thi khong nhan")
         chu_nhat = lambda nen, x0, y0, w, h, mau=1: [nen.add_line((x0 + a[0], y0 + a[1]), (x0 + b[0], y0 + b[1]), dxfattribs={
