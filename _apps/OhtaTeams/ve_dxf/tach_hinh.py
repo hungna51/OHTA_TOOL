@@ -1,7 +1,8 @@
 """Tach hinh mot tam phang tu DXF khach thanh ai\\ho_so\\<tam>\\<tam>.py (ADR 0014).
 
 Chay qua ve.py (lamdon redraw): tam co bien_dang = "tach_hinh" trong chi_tiet.json, chua co .py thi tim trong ai\\goc\\*.dxf
-vong kin cung co (td_x x td_y) va du lo, chon hinh nhieu dim nhat, chep vien, lo, ranh, dau khac, duong tam, dim ve goc (0, 0),
+vong kin cung co (td_x x td_y) va du lo, chon hinh nhieu dim nhat, hoa thi hinh khong net khuat, nam trong block
+(hinh chi tiet, khong phai hinh lap rap - don 131611); van hoa ma khac hinh thi CAN XAC NHAN. Chep vien, lo, ranh, dau khac, duong tam, dim ve goc (0, 0),
 them dim tong 1-XY, F-name, Khung_IN. Da co .py thi KHONG BAO GIO dung lai (muon tach lai: xoa .py, ban cu o .bak.py).
 Canh bao ghi o <tam>-tach.txt. Khong tu doan: khong du can cu thi chi bao.
 
@@ -162,6 +163,10 @@ def diem_giua(d):
     return (cx + r * math.cos(g), cy + r * math.sin(g))
 
 
+def khoa_doan(d):
+    return tuple(round(c, 2) for c in diem_giua(d))
+
+
 def hop_bao(ds):
     xs, ys = [], []
     for a, b, h in ds:
@@ -269,7 +274,8 @@ class Khach:
         self.co_ke = False
         self.chu_dan = []
         self.chu_tu_do = []
-        for e in self._thanh_phan():
+        self.tu_khoi = set()
+        for e, khoi in self._thanh_phan():
             t = e.dxftype()
             if t == "LEADER":
                 self._leader(e)
@@ -291,7 +297,10 @@ class Khach:
                         if not any(math.dist(c, q) <= NUT for q in self.tron):
                             self.tron.append(c)
                 elif la_lien(self.doc, lt):
-                    ds += [d for d in doan_cua(e) if math.dist(d[0], d[1]) > NUT]
+                    moi = [d for d in doan_cua(e) if math.dist(d[0], d[1]) > NUT]
+                    ds += moi
+                    if khoi:
+                        self.tu_khoi |= {khoa_doan(d) for d in moi}
                 else:
                     self.khuat += [(d, lt) for d in doan_cua(e)]
             except Exception:
@@ -306,12 +315,12 @@ class Khach:
                     self.vong.append(v)
 
     def _thanh_phan(self):
-        """Cac thuc the cua ban khach, bo cac khoi chu dan (ghi nho rieng)."""
+        """(thuc the, nam trong block?) cua ban khach, bo cac khoi chu dan (ghi nho rieng)."""
         for e in self.doc.modelspace():
             if e.dxftype() != "INSERT":
-                yield e
+                yield e, False
             elif not self._ghi_chu(e):
-                yield from luot([e])
+                yield from ((c, True) for c in luot([e]))
 
     def _ghi_chu(self, e):
         """INSERT la chu dan (1 chu + 1..3 net, co the them mui ten) thi ghi nho, tra True."""
@@ -441,8 +450,16 @@ def kieu_vong(v):
     return collections.Counter(d[2][-1] for d in v).most_common(1)[0][0]
 
 
+def kin_that(v):
+    h = hop_bao(v)
+    return not any(d[2][0] == "N" for d in v) and min(h[2] - h[0], h[3] - h[1]) > TOL
+
+
 def phan_loai(k, vien, h):
-    """Vong kin nam trong tam -> (cat, ke gaki, chua ro). Cat = cung kieu net (layer, mau) voi vien;."""
+    """Vong kin nam trong tam -> (cat, ke gaki, chua ro, tam giac nho).
+
+    Ban ve co chu ケガキ: vong khac kieu net (layer, mau) voi vien -> ke gaki; khong co thi vong kin that cung cat
+    (don 131611: vien mau 1, 47 lo + 2 ranh mau 4 tung bi bo het), vong phai noi khe / det (ky hieu mui ten, don 132177) thi khong."""
     trong_tam = [v for v in k.vong if v is not vien
                  and trong(hop_bao(v)[:2], h, -TOL) and trong(hop_bao(v)[2:], h, -TOL)]
     if not vien:
@@ -454,7 +471,7 @@ def phan_loai(k, vien, h):
     cat, ke, la = [], [], []
     for v in trong_tam:
         if kieu_vong(v) != goc:
-            (ke if k.co_ke else la).append(v)
+            (ke if k.co_ke else cat if kin_that(v) else la).append(v)
         else:
             (la if k.co_ke and not co_khac else cat).append(v)
     return cat, ke, la, tg
@@ -463,6 +480,22 @@ def phan_loai(k, vien, h):
 def net_tam(k, h):
     """Duong / cung tam (net cham gach) nam trong tam."""
     return [d for d, lt in k.khuat if any(s in lt for s in TAM) and trong(diem_giua(d), h)]
+
+
+def so_khuat(k, h):
+    """So net khuat / net dut (khong tinh net tam) nam trong tam: hinh lap rap ve chi tiet an bang net khuat."""
+    return sum(1 for d, lt in k.khuat if not any(s in lt for s in TAM) and trong(diem_giua(d), h, -TOL))
+
+
+def trong_khoi(k, vien):
+    """Vien phan lon tu mot block (hinh chi tiet khach hay dong block, hinh lap rap ve net roi); doan bi cat tai dau cut co the khong khop."""
+    ds = [d for d in vien if d[2][0] != "N"]
+    return 2 * sum(khoa_doan(d) in k.tu_khoi for d in ds) > len(ds)
+
+
+def thu_tu(u):
+    """Khoa xep ung vien: nhieu dim truoc, roi khong net khuat, roi nam trong block."""
+    return (-len(u["dim"]), u["khuat"] > 0, not u["khoi"])
 
 
 def ung_vien(k, W, H, t):
@@ -511,7 +544,7 @@ def ung_vien(k, W, H, t):
                 dim.remove(e)
                 bo_vong.append(e)
         ra.append({"v_cat": v_cat, "v_ke": v_ke, "v_la": v_la, "v_tg": v_tg, "bo_vong": bo_vong, "h": h, "vien": v, "dia": dia, "lo": lo, "la": [c for c in tron if c not in lo],
-                   "dim": dim, "bo": bo, "k": k})
+                   "dim": dim, "bo": bo, "k": k, "khuat": so_khuat(k, h), "khoi": trong_khoi(k, v) if v else False})
     return ra, ly_do
 
 
@@ -782,8 +815,10 @@ def viet_ma(u, t, W, H):
                       ("v_la", "khong cat, khong chep (khong du can cu la ranh hay dau khac)")):
         for v in u[nhom]:
             h = hop_bao(v)
+            khac_net = nhom == "v_cat" and kieu_vong(v) != kieu_vong(u["vien"])
             bao.append("vong kin ben trong %gx%g tai (%g, %g): %s - kiem voi phieu" % (
-                round(h[2] - h[0], 2), round(h[3] - h[1], 2), *tron2(h[:2]), cau))
+                round(h[2] - h[0], 2), round(h[3] - h[1], 2), *tron2(h[:2]),
+                "DA CAT (net lien khac kieu net vien, ban ve khong co chu ke gaki)" if khac_net else cau))
     bao += ["noi khe %g mm tai (%g, %g) tren vien" % (round(h[1], 2), *tron2(a)) for a, b, h in cat if h[0] == "N"]
     cat = gop_thang(cat)
     for a, b, h in cat:
@@ -819,8 +854,7 @@ def viet_ma(u, t, W, H):
         bao.append("%d net lien trong tam CHUA chep (kiem co phai ke gaki): %s" % (
             len(ro), "; ".join("(%g, %g)-(%g, %g)" % (*tron2(a), *tron2(b)) for a, b, _ in ro[:8])))
     tam = net_tam(k, h_tam)
-    khac = sum(1 for d, lt in k.khuat
-               if not any(s in lt for s in TAM) and trong(d[0], h_tam, -TOL) and trong(d[1], h_tam, -TOL))
+    khac = u["khuat"]
     if khac:
         bao.append("%d net khuat / net dut trong tam khong chep" % khac)
     if tam:
@@ -963,7 +997,7 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
             u, l = ung_vien(k, W, H, t)
             ung += u
             ly_do += l
-        ung.sort(key=lambda u: -len(u["dim"]))
+        ung.sort(key=thu_tu)
         return ung, ly_do
 
     ds_dxf = list(ds_dxf)
@@ -982,11 +1016,24 @@ def tach(ds_dxf, t, moi_truong, tep_py, tep_dxf):
             if not ung:
                 return {"ok": False, "ly_do": "lat SIMA: " + (ly_do[0] if ly_do else "khong tim thay hinh sau khi lat")}
             u = ung[0]
+    hd = u["h"]
+    Wd, Hd = round(hd[2] - hd[0], 3), round(hd[3] - hd[1], 3)
+    lech = [] if abs(Wd - W) <= 0.005 and abs(Hd - H) <= 0.005 else [
+        "CAN XAC NHAN: chi_tiet ghi td %gx%g nhung hinh khach do duoc %gx%g - dim va khung ve theo so do; "
+        "sua td_x / td_y / kich_thuoc trong chi_tiet.json cho dung (don 131611: 2015.49 thay vi 2015.4)" % (W, H, Wd, Hd)]
+    W, H = Wd, Hd
     ma, bao = viet_ma(u, t, W, H)
+    bao = lech + bao
     hinh = lambda m: sorted(d for d in m if d.startswith(("    nen.duong(", "    nen.cung(", "    nen.lo_tron(")))
-    khac = sum(1 for v in ung[1:] if hinh(viet_ma(v, t, W, H)[0]) != hinh(ma))
-    if khac:
-        bao.insert(0, "%d ung vien KHAC HINH cung co; da chon hinh nhieu dim nhat (%d dim) - so ky voi phieu" % (khac, len(u["dim"])))
+    khac = [v for v in ung[1:] if hinh(viet_ma(v, t, W, H)[0]) != hinh(ma)]
+    mo_ta = lambda v: "(%g, %g): %d dim, %d net khuat, %s" % (
+        round(v["h"][0], 2), round(v["h"][1], 2), len(v["dim"]), v["khuat"], "trong block" if v["khoi"] else "net roi")
+    if any(thu_tu(v) == thu_tu(u) for v in khac) or (u["khuat"] and any(not v["khuat"] for v in khac)):
+        bao.insert(0, "CAN XAC NHAN: %d hinh KHAC NHAU cung co %gx%g, khong phan duoc hinh chi tiet; tam lay %s; con lai %s - "
+                      "xem PDF chon hinh chi tiet (hinh lap rap co net khuat / bong so), lay sai thi sua tay py (don 131611)"
+                   % (len(khac) + 1, W, H, mo_ta(u), "; ".join(mo_ta(v) for v in khac)))
+    elif khac:
+        bao.insert(0, "%d ung vien KHAC HINH cung co; da chon %s - so ky voi phieu" % (len(khac), mo_ta(u)))
     if ve_mat:
         bao.append("%s (%s)%s" % (dau_sima, nguon, ", bo %d thuc the khong lat duoc" % u["k"].bo_lat if u["k"].bo_lat else ""))
     elif dau_sima:
@@ -1138,6 +1185,7 @@ def main_thu(argv, moi_truong=None):
             print("   ! " + c)
             if c.startswith("CAN XAC NHAN"):
                 de = ("lay gia tri giua, phu trach xac nhan" if "dung sai" in c
+                      else "doi chieu PDF, lay hinh chi tiet (khong net khuat)" if "hinh KHAC NHAU" in c
                       else "giu theo DXF khach (dim to vang), hoi khach xac nhan so do")
                 hoi.append("Q: [%s] %s | de xuat: %s" % (bg, c[len("CAN XAC NHAN: "):], de))
     if hoi:
@@ -1448,8 +1496,48 @@ def tu_kiem():
 
         kq = tach([goc], dict(t, td_x="111"), mtr, py, ra)
         can(not kq.get("ok") and "khong tim thay" in kq.get("ly_do", ""), "khong co hinh dung co thi bao")
+        kq = tach([goc], dict(t, td_x="100.09"), mtr, py, ra)
+        tong = sorted(round(float(e.get_measurement()), 3) for e in ezdxf.readfile(ra).modelspace().query('DIMENSION[layer=="1-XY"]')) if kq.get("ok") else []
+        can(kq.get("ok") and 100.0 in tong and 100.09 not in tong and any("CAN XAC NHAN" in c and "100.09" in c for c in kq["canh_bao"]),
+            "td_x lech hinh khach: dim theo so do + bao (131611): %s %s" % (tong, kq.get("canh_bao", [])[:1]))
         kq = tach([goc], dict(t, lo=[{"d": 22, "so_luong": 1, "vi_tri": [{"x": 40, "y": 30}]}]), mtr, py, ra)
         can(not kq.get("ok") and "lo" in kq.get("ly_do", ""), "thieu lo theo phieu thi khong nhan")
+        chu_nhat = lambda nen, x0, y0, w, h, mau=1: [nen.add_line((x0 + a[0], y0 + a[1]), (x0 + b[0], y0 + b[1]), dxfattribs={
+            "color": mau}) for a, b in [((0, 0), (w, 0)), ((w, 0), (w, h)), ((w, h), (0, h)), ((0, h), (0, 0))]]
+        doc6 = ezdxf.new(setup=True)
+        m6 = doc6.modelspace()
+        chu_nhat(m6, 7000, 0, 120, 50)
+        chu_nhat(m6, 7020, 20, 10, 10)
+        for x in (7050, 7053.4):
+            m6.add_line((x, 0), (x, 15.3), dxfattribs={"linetype": "DASHED"})
+        ct6 = doc6.blocks.new("GRP-4138")
+        chu_nhat(ct6, 0, 0, 120, 50)
+        chu_nhat(ct6, 50, 0.5, 3.4, 15.3, mau=4)
+        chu_nhat(ct6, 80, 20, 10, 10, mau=4)
+        for a, b in [((95, 30), (100, 30)), ((102, 30), (110, 30)), ((110, 30), (102.5, 40)), ((102.5, 40), (95, 30))]:
+            ct6.add_line(a, b, dxfattribs={"color": 4})
+        m6.add_blockref("GRP-4138", (8000, 0))
+        goc6 = os.path.join(tm, "goc6.dxf")
+        doc6.saveas(goc6)
+        py6, ra6 = os.path.join(tm, "ho_so", "T-6.py"), os.path.join(tm, "ban_ve", "T-6.dxf")
+        kq = tach([goc6], {"ten": "T-6", "td_x": "120", "td_y": "50", "lo": []}, mtr, py6, ra6)
+        can(kq.get("ok") and kq["goc"][0] == 8000 and not any("hinh KHAC NHAU" in c for c in kq["canh_bao"]),
+            "hai hinh cung co cung 0 dim: lay hinh trong block khong net khuat, khong lay hinh lap rap (don 131611): %s" % kq)
+        if kq.get("ok"):
+            net6 = ezdxf.readfile(ra6).modelspace().query('LINE[layer=="0-KAKOU"]')
+            can(len(net6) == 12, "vong kin mau 4 trong vien mau 1, ban ve khong co chu ke gaki: cat ca ranh 3.4x15.3 (don 131611): %d net" % len(net6))
+            can(sum("khac kieu net vien" in c for c in kq["canh_bao"]) == 2, "bao da cat vong khac kieu net: %s" % kq["canh_bao"])
+            can(any("15x10" in c and "khong cat" in c for c in kq["canh_bao"]), "vong phai noi khe khac kieu net (ky hieu, don 132177): khong cat: %s" % kq["canh_bao"])
+        doc7 = ezdxf.new(setup=True)
+        m7 = doc7.modelspace()
+        for x0, lo_x in ((7000, 20), (8000, 60)):
+            chu_nhat(m7, x0, 0, 120, 50)
+            chu_nhat(m7, x0 + lo_x, 20, 10, 10)
+        goc7 = os.path.join(tm, "goc7.dxf")
+        doc7.saveas(goc7)
+        kq = tach([goc7], {"ten": "T-7", "td_x": "120", "td_y": "50", "lo": []}, mtr, os.path.join(tm, "ho_so", "T-7.py"), None)
+        can(kq.get("ok") and kq["canh_bao"][0].startswith("CAN XAC NHAN") and "hinh KHAC NHAU" in kq["canh_bao"][0],
+            "hai hinh khac nhau khong phan duoc: CAN XAC NHAN dau bao cao, khong chon im lang: %s" % kq.get("canh_bao"))
     print("tu kiem:", "DAT" if not loi else "HONG\n - " + "\n - ".join(loi))
     return 1 if loi else 0
 

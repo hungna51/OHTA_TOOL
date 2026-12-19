@@ -59,6 +59,17 @@ def kiem_goi(tm, ct, kiem_tra, ten_ban_ve, s_dxf, csv_rows, repeat_hoan_toan=Fal
     return loi, canh_bao
 
 
+def kiem_doc_lap(cdl, moc_cdl, moc_goi):
+    if cdl is None:
+        return ["chưa có ai/check_doc_lap.json: chạy khối C (subagent check độc lập, ohta-lamdon/check_doc_lap.md), không tự check"]
+    if moc_goi and moc_cdl < moc_goi - 2:
+        return ["check_doc_lap.json cũ hơn gói (-s.dxf / CSV / 番号.pdf): sửa xong phải chạy lại khối C"]
+    if str(cdl.get("ket_qua") or "").upper() == "OK" or str(cdl.get("xac_nhan") or "").strip():
+        return []
+    return [f"check độc lập: {v.get('tam', '')}: {str(v.get('mo_ta', ''))[:90]}" for v in cdl.get("van_de") or []] or \
+        ["check độc lập chưa OK (ket_qua khác OK, không có van_de)"]
+
+
 def chay(tm):
     ma = os.path.basename(os.path.normpath(tm))
     with open(os.path.join(tm, "ai", "chi_tiet.json"), encoding="utf-8") as o:
@@ -84,6 +95,12 @@ def chay(tm):
                       repeat_hoan_toan)
     loi += l2
     canh_bao += c2
+    if not repeat_hoan_toan:
+        f_cdl = os.path.join(tm, "ai", "check_doc_lap.json")
+        goi = [f for f in (f_s, os.path.join(tm, f"{ma}.csv"), os.path.join(tm, f"{ma}-番号.pdf")) if os.path.isfile(f)]
+        loi += kiem_doc_lap(json.load(open(f_cdl, encoding="utf-8")) if os.path.isfile(f_cdl) else None,
+                            os.path.getmtime(f_cdl) if os.path.isfile(f_cdl) else 0,
+                            max((os.path.getmtime(f) for f in goi), default=0))
     for s in canh_bao:
         print("CANH BAO", s)
     for s in loi:
@@ -110,6 +127,11 @@ def tu_kiem():
     assert kiem_goi("x/1", ct, kt, bv, 200.0, [rows[0], ["1-1", "3", "SS400", "6"], rows[2]])[0]
     assert kiem_goi("x/1", ct, kt, bv, 200.0, [rows[0], ["1-1", "2", "SUS304", "6"], rows[2]])[0]
     assert kiem_goi("x/1", ct, kt, bv, 200.0, [rows[0], ["1-1", "2", "SS400", "4.5"], rows[2]])[0]
+    assert kiem_doc_lap(None, 0, 100.0)
+    assert kiem_doc_lap({"ket_qua": "OK"}, 50.0, 100.0)
+    assert not kiem_doc_lap({"ket_qua": "OK"}, 150.0, 100.0)
+    assert kiem_doc_lap({"ket_qua": "LOI", "van_de": [{"tam": "1", "mo_ta": "X 2015.5 khac dim khach 2015.4"}]}, 150.0, 100.0)
+    assert not kiem_doc_lap({"ket_qua": "LOI", "van_de": [{"tam": "1"}], "xac_nhan": "phu trach dong y"}, 150.0, 100.0)
     print("tu kiem: dat")
     return 0
 

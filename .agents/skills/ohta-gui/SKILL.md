@@ -27,7 +27,7 @@ Gửi check **trước khi CAP**. Gói gồm đúng các tệp sau; thiếu tệ
 - CSV cũ hơn `-s.dxf` → xuất lại (ohta-cap mục "CSV để gửi check").
 - Công ty chưa có trong database giá → không xuất được CSV: báo người dùng thêm công ty, thêm xong mới xuất và gửi.
 
-0. `python -I kiem_goi_check.py <thư mục đơn>` (cạnh tệp này) phải in `DUOC GUI CHECK`: chi_tiet.json đạt luật, không còn luật 🔴 trong `ai\kiem_tra.json`, đủ `ai\ban_ve`, `-s.dxf` mới hơn ban_ve, CSV khớp Q / M / T. Hook `hook_chan_gui.py` chặn `send-check` thật khi chưa đạt; báo lỗi cho người dùng, không lách.
+0. `python -I kiem_goi_check.py <thư mục đơn>` (cạnh tệp này) phải in `DUOC GUI CHECK`: chi_tiet.json đạt luật, không còn luật 🔴 trong `ai\kiem_tra.json`, đủ `ai\ban_ve`, `-s.dxf` mới hơn ban_ve, CSV khớp Q / M / T, có `ai\check_doc_lap.json` OK mới hơn gói (khối C, subagent check độc lập — xem ohta-lamdon). Hook `hook_chan_gui.py` chặn `send-check` thật khi chưa đạt; báo lỗi cho người dùng, không lách.
 1. Hỏi người cần tag nếu người dùng chưa nói (không tag mặc định ai).
 2. Chạy thử `lamdon send-check <mã> --ai "<tên model>(<mức nỗ lực đang dùng>)" --tag <tên> --dry-run`. Cho người dùng xem nguyên tin, tệp trong gói (dòng `[THỬ] Trong gói`), các cột đơn sẽ đổi.
 3. Người dùng đồng ý → chạy lại không `--dry-run`. Báo dòng "Đã gửi…" và các dòng cột đơn đã đổi.
@@ -37,6 +37,8 @@ Xong khi: có dòng "Đã gửi lên chuỗi đơn", hoặc người dùng dừn
 ## Gửi hoàn thành
 
 Cần CAP xong (người check đã đồng ý): bị chặn khi thiếu CSV / file A / PDF hoặc `-s.dxf` mới hơn file A (đơn GURO: cần CSV và PDF). Chưa CAP → làm ohta-cap trước.
+
+**Người check phải đồng ý với lần gửi check CUỐI.** Đọc chat (`chat read <mã>`): sau tin gửi check mới nhất phải có tin OK của người check. Đã sửa và gửi check lại mà người check chưa trả lời thì không gửi hoàn thành, báo người dùng chờ (đơn 131611: gửi hoàn thành 9 phút sau lần gửi check thứ hai, chưa ai check lại, tấm thiếu 2 rãnh đến tay khách).
 
 1. Chạy thử `lamdon send-done <mã> --dry-run`. Người tag lấy từ bảng ⚙ → Nhân viên → Người phụ trách; muốn khác thì `--tag`, sửa tin thì `--text-file`.
 2. Cho người dùng xem nguyên tin, người tag, tệp trong gói, các cột sẽ đổi (trạng thái, ngày, số tấm theo CSV). Đơn còn "Câu hỏi - xác nhận": hỏi đã được trả lời chưa; chỉ thêm `--answered` khi người dùng xác nhận.
