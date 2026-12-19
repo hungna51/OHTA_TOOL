@@ -402,7 +402,7 @@ fn la_dong_fname(s: &str) -> bool {
     let s = s.trim();
     let bat = |p: &str| s.len() >= p.len() && s.is_char_boundary(p.len()) && s[..p.len()].eq_ignore_ascii_case(p);
     !s.is_empty()
-        && (["N=", "M=", "T=", "Q=", "Z=", "V=", "V1=", "V2=", "V3=", "U=", "内R"].iter().any(|p| bat(p))
+        && (["N=", "M=", "T=", "Q=", "Z=", "V=", "V1=", "V2=", "V3=", "U=", "E=", "内R"].iter().any(|p| bat(p))
             || s.starts_with("シマ目")
             || s.starts_with("裏から見た図")
             || s.contains("発押し"))
@@ -556,6 +556,7 @@ mod tests {
             kiem_tra_dong_fname(&s(&["N=1", "M=SS400", "T=3.2", "Q=1", "23213"]), &|_| false).unwrap(),
             "F-name có 5 dòng, cần 4: thiếu dòng Z=, dòng thừa \"23213\". Xoá chữ thừa trên layer 2-F-NAME trong khung."
         );
+        assert_eq!(kiem_tra_dong_fname(&s(&["N=1", "M=SS400", "T=3.2", "Q=1", "Z=SPC", "E=25-5(79°)"]), &|_| false), None);
         assert_eq!(kiem_tra_dong_fname(&s(&["N=1", "M=AL", "T=3", "Q=1"]), &|m| m == "AL"), None);
         assert_eq!(kiem_tra_dong_fname(&s(&["N=1", "M=SS400 縞板", "T=6.0", "Q=1", "Z=SS400-SIMA", "裏から見た図"]), &|_| false), None);
         let tt = ThongTinTam { loai_gia_cong: "m(pitchi)".into(), ..Default::default() };

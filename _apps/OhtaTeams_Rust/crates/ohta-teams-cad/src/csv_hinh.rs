@@ -989,7 +989,7 @@ fn duong_be(d: &DuLieuHinh, chu_quanh: &[ChuHinh], dan: &[GhiChuDan], fname: &st
         for g in &nhom {
             cong(&mut kq, g.dai(), 1);
         }
-    } else if !fname.contains("V=") && !co_shimame(fname) {
+    } else if !fname.contains("V=") && !fname.contains("E=") && !co_shimame(fname) {
         for g in &nhom {
             cong(&mut kq, g.dai(), 2);
         }
@@ -1095,6 +1095,7 @@ static RX_U: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\U\+([0-9A-Fa-f]{4
 static RX_SARA: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("\u{76BF}\\s*(\u{30E2}\u{30DF}|\u{3082}\u{307F}|\u{63C9}|\u{52A0}\u{5DE5}|\u{53D6}|\u{30B6}\u{30B0}\u{30EA}|\u{3056}\u{3050}\u{308A})|\u{30B5}\u{30E9}\\s*(\u{30E2}\u{30DF}|\u{3082}\u{307F}|\u{63C9}|\u{52A0}\u{5DE5}|\u{53D6})|\u{3055}\u{3089}\u{3082}\u{307F}").unwrap()
 });
+static RX_DAO_E: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"E=\d+(\.\d+)?-\d+(\.\d+)?\(").unwrap());
 static RX_TAPU: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)\u{30BF}\u{30C3}\u{30D7}|\\bTAP\\b").unwrap());
 static RX_MA_MTEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\[A-OQ-Za-z][^;\\]*;|[{}]").unwrap());
 static RX_TICH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*[-‐−–ー]").unwrap());
@@ -1161,7 +1162,7 @@ pub fn loai_gia_cong(chu: &[ChuHinh], co_duong_be: bool, co_tapu: bool, co_sara:
     for c in chu {
         let v = giai_ma(&c.noi_dung);
         let hoa = v.to_uppercase();
-        if hoa.contains("V=") || hoa.contains("U=") || hoa.contains("P=") || hoa.contains("R=") || co_poshi(&c.noi_dung) || (co_shimame(&c.noi_dung) && v.contains(HIKISHIRO)) {
+        if hoa.contains("V=") || hoa.contains("U=") || hoa.contains("P=") || hoa.contains("R=") || RX_DAO_E.is_match(&hoa) || co_poshi(&c.noi_dung) || (co_shimame(&c.noi_dung) && v.contains(HIKISHIRO)) {
             m = true;
         }
         if v.contains(MAGE_KAKUDO) {
@@ -1194,7 +1195,7 @@ const DUNG_SAI_GOC: f64 = 1.0;
 const DUNG_SAI_CUON: f64 = 2.0;
 const GOC_TIEP_TUYEN: f64 = 3.0;
 
-static RX_V: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^V=(?<dao>\d+(?:\.\d+)?)-(?<d>-?\d+(?:\.\d+)?)\((?<g>\d+(?:\.\d+)?)°\)$").unwrap());
+static RX_V: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[VE]=(?<dao>\d+(?:\.\d+)?)-(?<d>-?\d+(?:\.\d+)?)\((?<g>\d+(?:\.\d+)?)°\)$").unwrap());
 static RX_SIMA: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^シマ目[外内]\s*V(?<dao>\d+(?:\.\d+)?)引代\s*(?<d>-?\d+(?:\.\d+)?)\s*\((?<g>\d+(?:\.\d+)?)°\)$").unwrap());
 
@@ -1392,6 +1393,7 @@ mod tests {
     #[test]
     fn doc_v_va_loai() {
         assert_eq!(doc_v("V=6-1.2(90°)"), Some((90.0, 1.2)));
+        assert_eq!(doc_v("E=25-5(79°)"), Some((79.0, 5.0)));
         assert_eq!(doc_v("シマ目外 V6引代 1.2(90°)"), Some((90.0, 1.2)));
         let c = |s: &str| ChuHinh { lop: "x".into(), noi_dung: s.into(), min_x: 0.0, min_y: 0.0, max_x: 0.0, max_y: 0.0 };
         assert_eq!(loai_gia_cong(&[c("V=6-1.2(90°)"), c("曲げ角度"), c("4-M5タップ")], false, false, false), "m, m(pitchi), t");

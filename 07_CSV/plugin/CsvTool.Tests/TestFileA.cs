@@ -55,6 +55,8 @@ namespace CsvTool.Tests
                  "F-name có 5 dòng: 2 dòng Q=, thiếu dòng Z=. Xoá chữ thừa trên layer 2-F-NAME trong khung.");
             var khongZ = new[] { "N=A", "M=SPHC", "T=2.3", "Q=1" };
             Kiem("KiemTraDongFname: vat lieu khong co Z trong danh sach -> duoc thieu Z", PhanTichKhung.KiemTraDongFname(khongZ, m => m == "SPHC"), null);
+            Kiem("KiemTraDongFname: E= la dao nhan", PhanTichKhung.KiemTraDongFname(new[] { "N=1", "M=SS400", "T=3.2", "Q=1", "Z=SPC", "E=25-5(79°)" }), null);
+            Kiem("BeTuFname: E=", string.Join(";", PhanTichKhung.BeTuFname(new[] { "E=25-5(79°)" })), "(79, 5)");
             Kiem("KiemTraDongFname: vat lieu co Z -> van bat Z", PhanTichKhung.KiemTraDongFname(khongZ, m => false), "F-name có 4 dòng: thiếu dòng Z=. Xoá chữ thừa trên layer 2-F-NAME trong khung.");
             var gc = new ThongTinTam(); gc.DuongBe.Add((100, 1));
             Kiem("In PDF: tam be la tam gia cong", PhanTichKhung.LaTamGiaCong(gc), true);

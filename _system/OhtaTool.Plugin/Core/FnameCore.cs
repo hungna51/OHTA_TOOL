@@ -600,6 +600,7 @@ namespace OhtaTool.Plugin.Core
                    s.StartsWith("V2=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("V3=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("U=", StringComparison.OrdinalIgnoreCase) ||
+                   s.StartsWith("E=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("シマ目", StringComparison.Ordinal);
         }
 
@@ -623,6 +624,7 @@ namespace OhtaTool.Plugin.Core
                    s.StartsWith("V2=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("V3=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("U=", StringComparison.OrdinalIgnoreCase) ||
+                   s.StartsWith("E=", StringComparison.OrdinalIgnoreCase) ||
                    s.StartsWith("シマ目", StringComparison.Ordinal) ||
                    s.StartsWith("裏から見た図", StringComparison.Ordinal) ||
                    s.IndexOf("発押し", StringComparison.Ordinal) >= 0 ||

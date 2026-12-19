@@ -503,7 +503,7 @@ namespace CsvTool.Core
             var kq = new List<(int Dai, int SoLuong)>();
             if (!CoPoshi(fname))
                 foreach (NhomBe g in nhom) Cong(kq, g.Dai, 1);
-            else if (!fname.Contains("V=") && !CoShimame(fname))
+            else if (!fname.Contains("V=") && !fname.Contains("E=") && !CoShimame(fname))
                 foreach (NhomBe g in nhom) Cong(kq, g.Dai, 2);
             else
             {
@@ -603,6 +603,7 @@ namespace CsvTool.Core
         private static bool CoShimame(string s) => GiaiMa(s).Contains(Shimame) || (s ?? "").Contains("\\U+30B7");
 
         private static readonly Regex RxSara = new Regex("\u76BF\\s*(\u30E2\u30DF|\u3082\u307F|\u63C9|\u52A0\u5DE5|\u53D6|\u30B6\u30B0\u30EA|\u3056\u3050\u308A)|\u30B5\u30E9\\s*(\u30E2\u30DF|\u3082\u307F|\u63C9|\u52A0\u5DE5|\u53D6)|\u3055\u3089\u3082\u307F", RegexOptions.Compiled);
+        private static readonly Regex RxDaoE = new Regex(@"E=\d+(\.\d+)?-\d+(\.\d+)?\(", RegexOptions.Compiled);
         private static readonly Regex RxTapu = new Regex("\u30BF\u30C3\u30D7|\\bTAP\\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex RxMaMtext = new Regex(@"\\[A-OQ-Za-z][^;\\]*;|[{}]", RegexOptions.Compiled);
         private static readonly Regex RxTich = new Regex(@"^\s*(\d+)\s*[xX×*]\s*(\d+)\s*[-‐−–ー]", RegexOptions.Compiled);
@@ -772,7 +773,7 @@ namespace CsvTool.Core
             {
                 if (c.NoiDung == null) continue;
                 string v = GiaiMa(c.NoiDung), hoa = v.ToUpperInvariant();
-                if (hoa.Contains("V=") || hoa.Contains("U=") || hoa.Contains("P=") || hoa.Contains("R=") || CoPoshi(c.NoiDung) ||
+                if (hoa.Contains("V=") || hoa.Contains("U=") || hoa.Contains("P=") || hoa.Contains("R=") || RxDaoE.IsMatch(hoa) || CoPoshi(c.NoiDung) ||
                     (CoShimame(c.NoiDung) && v.Contains(Hikishiro))) m = true;
                 if (v.Contains(MageKakudo)) pitchi = true;
                 if (RxTapu.IsMatch(ChuanChu(c.NoiDung))) t = true;

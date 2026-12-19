@@ -75,7 +75,7 @@ namespace CsvTool.Core
             tt.LoaiGiaCong = string.IsNullOrEmpty(tt.LoaiGiaCong) ? loai : tt.LoaiGiaCong + ", " + loai;
 
         public static List<(double Goc, double Denta)> BeTuFname(IEnumerable<string> dong) =>
-            dong.Select(x => KiemTraFname.DocV(x, out _, out double denta, out string goc) &&
+            dong.Select(x => KiemTraFname.DocV((x ?? "").Trim().StartsWith("E=") ? "V=" + x.Trim().Substring(2) : x, out _, out double denta, out string goc) &&
                              double.TryParse(goc, NumberStyles.Float, CultureInfo.InvariantCulture, out double g) ? (g, denta) : (-1.0, 0.0))
                 .Where(x => x.Item1 > 0).ToList();
 
