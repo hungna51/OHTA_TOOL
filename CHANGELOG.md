@@ -2,6 +2,13 @@
 
 Mỗi bản phát hành có một mục `## vX.Y.Z` ở đầu file. `release_ohta.ps1` lấy nội dung mục đó làm ghi chú Release trên GitHub, và hộp thoại "Có bản mới" trên máy đội cũng hiện đúng nội dung này — viết ngắn, cho người dùng xưởng đọc.
 
+## v1.5.3
+
+- **Giá vật liệu đặt ngoài / tiền VL nhập tay tính lại** (tool CSV, `lamdon cap-csv` và web tính tiền): tổng = tiền VL × hệ số (**1.3** thép đen; **1.2** inox SUS, nhôm, đồng) + cắt + gia công; lấy tiền VL **chưa nhân hệ số** chia tổng: thép > 55 % → VL × 20/11, inox SUS > 68 % → VL × 25/17, còn lại = tổng; **làm tròn lên** 10 yên. Chỉ cần ghi tiền VL vào cột `Tien vat lieu(nhap san)`, không phải tính tay rồi ghi đè giá. Vật liệu có giá trong database tính như cũ. Ví dụ đơn 132026 (SUS304 t19, VL 100,320) = 147,530 yên.
+- **CSV nhận `E=` trong F-name** là dòng dao nhấn.
+- **Tách hình chi tiết chắc hơn** (đơn 131611): lấy đúng hình chi tiết, không lấy nhầm hình lắp ráp; dim tổng theo số đo hình khách, báo khi lệch.
+- Skill `ohta-lamdon` / `ohta-check`: check độc lập bằng subagent trước mỗi lần gửi check.
+
 ## v1.5.2
 
 - **GRO ghép hình chính chắc hơn**: chọn vùng có diện tích giao lớn nhất với hộp text (text lệch nhẹ không bị xếp vào vùng nhỏ hơn), ghi chú gia công không gộp vào hộp text khi tạo khung, sửa lỗi `eInvalidResBuf` khi gọi ghép hình chiếu, thêm chẩn đoán text không có hình chính.
