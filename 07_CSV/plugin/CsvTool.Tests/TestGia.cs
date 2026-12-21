@@ -187,8 +187,8 @@ namespace CsvTool.Tests
                 var cb = TinhGia.ApDung(new[] { x }, new GiaDon { CongTy = congTy }, b);
                 return cb.ContainsKey("V") ? "thieu" : x.Tt.GiaBaoGia;
             }
-            Kiem("VL tay: VL qua 55% -> VL x 20/11 (1000 / 1016.8)", GiaVlTay("SS400", "6.0", "0", "TH", "1000"), "1820");
-            Kiem("VL tay: VL duoi 55% -> VL + cat (10 + 16.8)", GiaVlTay("SS400", "6.0", "0", "TH", "10"), "30");
+            Kiem("VL tay: VL qua 55% -> VL x 20/11 (1000 / 1000x1.3+16.8), len 10", GiaVlTay("SS400", "6.0", "0", "TH", "1000"), "1820");
+            Kiem("VL tay: VL duoi 55% -> VLx1.3 + cat len 10 (13 + 16.8)", GiaVlTay("SS400", "6.0", "0", "TH", "10"), "30");
             Kiem("VL tay: VL khach cap khong nhan 0.15", GiaVlTay("SS400", "6.0", "2", "TH", "1000"), "1820");
             Kiem("VL tay: cong ty theo kg khong de", GiaVlTay("SS400", "6.0", "0", "DB1", "1000"), "1820");
             Kiem("VL tay: chi gia cong lay dung so nhap, khong cat", GiaVlTay("SS400", "6.0", "1", "TH", "1000"), "1000");

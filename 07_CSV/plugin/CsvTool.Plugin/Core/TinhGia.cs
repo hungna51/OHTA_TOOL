@@ -93,7 +93,7 @@ namespace CsvTool.Core
             bool coSus = hoa.Contains("SUS");
             bool datNgoai = g.DonGia == 0 && v.DonGiaDatNgoai > 0;
             b.CongTyUuDai.TryGetValue(v.CongTy ?? "", out bool uuDai);
-            double heSoVL = datNgoai ? (coSus || hoa.StartsWith("A") ? 1.2 : 1.3)
+            double heSoVL = datNgoai ? HeSoDatNgoai(hoa)
                           : Hs(b.HeSoVL, (uuDai ? "Ưu đãi " : "Không ưu đãi ") + (coSus ? "SUS" : "SS"), 1);
             double donGia = datNgoai ? v.DonGiaDatNgoai : g.DonGia;
 
@@ -114,8 +114,8 @@ namespace CsvTool.Core
             double giaCong = tienLo + tienTappu + tienSara + tienBe + TienPitchi(v, b) + TienCuon(v, b) + tienVat;
 
             bool laInox = hoa.StartsWith("SUS");
-            double tho = LuatTiTrong(kl * donGia, tienVL + tienCat + giaCong, laInox);
-            var kq = new KetQuaGia { KlThucTe = kl, KlThuong = kl, TienVL = tienVL, TienCat = tienCat, TongGiaCong = giaCong, Gia1Tam = Tron10(tho) };
+            double gia1Tam = datNgoai ? LuatDatNgoai(kl * donGia, tienVL + tienCat + giaCong, laInox) : Tron10(LuatTiTrong(kl * donGia, tienVL + tienCat + giaCong, laInox));
+            var kq = new KetQuaGia { KlThucTe = kl, KlThuong = kl, TienVL = tienVL, TienCat = tienCat, TongGiaCong = giaCong, Gia1Tam = gia1Tam };
 
             if (v.CheDoTinh == 0 && !coSus && b.DacBiet.TryGetValue(v.CongTy ?? "", out CongTyDacBiet db))
             {
@@ -134,8 +134,8 @@ namespace CsvTool.Core
             }
             else if (v.TienVLTay != null)
             {
-                kq.TienVL = v.TienVLTay.Value; kq.KlThucTe = kl; kq.DonGiaKg = 0; kq.TienCat = tienCat; kq.TongGiaCong = giaCong;
-                kq.Gia1Tam = Tron10(LuatTiTrong(kq.TienVL, kq.TienVL + tienCat + giaCong, laInox));
+                kq.TienVL = v.TienVLTay.Value * HeSoDatNgoai(hoa); kq.KlThucTe = kl; kq.DonGiaKg = 0; kq.TienCat = tienCat; kq.TongGiaCong = giaCong;
+                kq.Gia1Tam = LuatDatNgoai(v.TienVLTay.Value, kq.TienVL + tienCat + giaCong, laInox);
             }
             else if (v.CheDoTinh == 2)
             {
@@ -149,6 +149,15 @@ namespace CsvTool.Core
 
         public static double ApToiThieu(double gia, double soLuong, double toiThieu, double buToiDa) =>
             gia >= toiThieu || soLuong <= 0 ? gia : Math.Min(toiThieu, Math.Floor((gia + buToiDa / soLuong) / 10 + 1e-9) * 10);
+
+        static double HeSoDatNgoai(string hoa) =>
+            hoa.Contains("SUS") || hoa.StartsWith("A") || hoa.StartsWith("CU") || hoa.StartsWith("C1") || hoa.StartsWith("C2") ? 1.2 : 1.3;
+
+        static double LuatDatNgoai(double vlTho, double tong, bool laInox)
+        {
+            double tho = LuatTiTrong(vlTho, tong, laInox);
+            return Math.Ceiling(tho / 10 - 1e-9) * 10;
+        }
 
         static double LuatTiTrong(double vlTho, double tong, bool laInox)
         {

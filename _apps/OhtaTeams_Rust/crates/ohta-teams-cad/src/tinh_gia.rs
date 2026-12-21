@@ -213,6 +213,19 @@ fn luat_ti_trong(vl_tho: f64, tong: f64, la_inox: bool) -> f64 {
     }
 }
 
+fn he_so_dat_ngoai(hoa: &str) -> f64 {
+    if hoa.contains("SUS") || hoa.starts_with('A') || hoa.starts_with("CU") || hoa.starts_with("C1") || hoa.starts_with("C2") {
+        1.2
+    } else {
+        1.3
+    }
+}
+
+fn luat_dat_ngoai(vl_tho: f64, tong: f64, la_inox: bool) -> f64 {
+    let tho = luat_ti_trong(vl_tho, tong, la_inox);
+    ((tho / 10.0) - 1e-9).ceil() * 10.0
+}
+
 pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
     if v.vat_lieu.is_empty() || v.do_day <= 0.0 || v.x <= 0.0 || v.y <= 0.0 || v.so_luong <= 0.0 {
         return Err("Thiếu vật liệu, độ dày, kích thước hoặc số lượng.".into());
@@ -223,11 +236,7 @@ pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
     let dat_ngoai = g.don_gia == 0.0 && v.don_gia_dat_ngoai > 0.0;
     let uu_dai = b.cong_ty_uu_dai.get(&v.cong_ty).copied().unwrap_or(false);
     let he_so_vl = if dat_ngoai {
-        if co_sus || hoa.starts_with('A') {
-            1.2
-        } else {
-            1.3
-        }
+        he_so_dat_ngoai(&hoa)
     } else {
         hs_ten(&b.he_so_vl, &format!("{}{}", if uu_dai { "Ưu đãi " } else { "Không ưu đãi " }, if co_sus { "SUS" } else { "SS" }), 1.0)
     };
@@ -250,8 +259,12 @@ pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
     let gia_cong = tien_lo + tien_tappu + tien_sara + tien_be + tien_pitchi(v, b) + tien_cuon(v, b) + tien_vat;
 
     let la_inox = hoa.starts_with("SUS");
-    let tho = luat_ti_trong(kl * don_gia, tien_vl + tien_cat + gia_cong, la_inox);
-    let mut kq = KetQuaGia { kl_thuc_te: kl, kl_thuong: kl, tien_vl, tien_cat, tong_gia_cong: gia_cong, gia1_tam: tron10(tho), ..Default::default() };
+    let gia1_tam = if dat_ngoai {
+        luat_dat_ngoai(kl * don_gia, tien_vl + tien_cat + gia_cong, la_inox)
+    } else {
+        tron10(luat_ti_trong(kl * don_gia, tien_vl + tien_cat + gia_cong, la_inox))
+    };
+    let mut kq = KetQuaGia { kl_thuc_te: kl, kl_thuong: kl, tien_vl, tien_cat, tong_gia_cong: gia_cong, gia1_tam, ..Default::default() };
 
     if v.che_do_tinh == 0 && !co_sus {
         if let Some(db) = b.dac_biet.get(&v.cong_ty) {
@@ -274,12 +287,12 @@ pub fn tinh(v: &DauVaoGia, b: &BangGia) -> Result<KetQuaGia, String> {
         kq.tong_gia_cong = gia_cong - tien_lo;
         kq.gia1_tam = tron10(kq.tien_vl + kq.tong_gia_cong);
     } else if let Some(tay) = v.tien_vl_tay {
-        kq.tien_vl = tay;
+        kq.tien_vl = tay * he_so_dat_ngoai(&hoa);
         kq.kl_thuc_te = kl;
         kq.don_gia_kg = 0.0;
         kq.tien_cat = tien_cat;
         kq.tong_gia_cong = gia_cong;
-        kq.gia1_tam = tron10(luat_ti_trong(kq.tien_vl, kq.tien_vl + tien_cat + gia_cong, la_inox));
+        kq.gia1_tam = luat_dat_ngoai(tay, kq.tien_vl + tien_cat + gia_cong, la_inox);
     } else if v.che_do_tinh == 2 {
         kq.tien_vl *= 0.15;
         kq.gia1_tam = tron10(kq.tien_vl + kq.tien_cat + kq.tong_gia_cong);
@@ -497,6 +510,24 @@ mod tests {
         b.gia_toi_thieu = 0.0;
         let v = DauVaoGia { vat_lieu: "SPCC".into(), do_day: 1.0, x: 10.0, y: 10.0, so_luong: 1.0, ..Default::default() };
         assert_eq!(tinh(&v, &b).unwrap_err(), "Chưa có giá: SPCC dày 1.");
+    }
+
+    #[test]
+    fn luat_55_68_vl_dat_ngoai_va_nhap_tay() {
+        let b = bang_gia_gia();
+        let tay = |m: &str, t: f64, vl: f64| {
+            let v = DauVaoGia { vat_lieu: m.into(), do_day: t, x: 1335.0, y: 480.0, so_luong: 1.0, cong_ty: "TH".into(), tien_vl_tay: Some(vl), ..Default::default() };
+            tinh(&v, &b).unwrap().gia1_tam
+        };
+        assert_eq!(tay("SUS304", 9.0, 100320.0), 147530.0);
+        assert_eq!(tay("SS400", 6.0, 10000.0), 18190.0);
+        let kq = tinh(&DauVaoGia { vat_lieu: "SS400".into(), do_day: 6.0, x: 1335.0, y: 480.0, so_luong: 1.0, cong_ty: "TH".into(), tien_vl_tay: Some(100.0), ..Default::default() }, &b).unwrap();
+        assert_eq!(kq.gia1_tam, ((100.0 * 1.3 + kq.tien_cat + kq.tong_gia_cong) / 10.0_f64).ceil() * 10.0);
+        let mut b2 = bang_gia_gia();
+        b2.dong.push(dong("SUS304", 19.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.93));
+        let v = DauVaoGia { vat_lieu: "SUS304".into(), do_day: 19.0, x: 1335.0, y: 480.0, so_luong: 1.0, cong_ty: "TH".into(), don_gia_dat_ngoai: 1000.0, ..Default::default() };
+        let kq = tinh(&v, &b2).unwrap();
+        assert_eq!(kq.gia1_tam, (kq.kl_thuc_te * 1000.0 * 25.0 / 17.0 / 10.0).ceil() * 10.0);
     }
 
     #[test]
