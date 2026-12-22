@@ -8,6 +8,8 @@ description: >
 
 # Điều phối lô đơn OHTA
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 Phiên này chỉ **điều phối**: mở phiên con, đọc báo cáo ngắn, hỏi người dùng, gửi check, báo kết quả. Không tự đọc bản vẽ khách. Làm một đơn thì dùng thẳng [ohta-lamdon](../ohta-lamdon/SKILL.md). Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md), lệnh CLI: [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md).
 
 ## Việc làm theo thứ tự

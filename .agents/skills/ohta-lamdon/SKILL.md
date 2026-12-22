@@ -9,6 +9,8 @@ description: >
 
 # Làm đơn OHTA
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 Hội thoại chính chỉ **điều phối**: gọi từng khối bằng Agent, đọc báo cáo ngắn, hỏi người dùng, chuyển khối. Không tự đọc ảnh bản vẽ ở hội thoại chính. Luật chung: [cong-cu.md](cong-cu.md).
 
 ## Bảng khối (model / mức chỉ áp cho Claude Code — Agent `model`, `effort`)

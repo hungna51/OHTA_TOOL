@@ -8,6 +8,8 @@ description: >
 
 # Hỏi người phụ trách xác nhận
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Gửi tin thay người dùng: chỉ gửi thật sau khi người dùng duyệt nguyên tin và ảnh.
 
 1. **Người nhận**: `orders get <mã> --refresh --json` → cột `担当者 (Phụ Trách)` (vd `チャック`). Tên tag Teams = tên người

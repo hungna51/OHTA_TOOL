@@ -8,6 +8,8 @@ description: >
 
 # Gửi đơn OHTA
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Gửi tin thay người dùng: chỉ gửi thật sau khi người dùng duyệt tin chạy thử.
 
 Chỉ nói "gửi đơn" mà không rõ loại → hỏi **gửi check** hay **gửi hoàn thành**. Hai loại đều tự đóng gói lại zip và bị chặn khi tệp chưa đủ hoặc đơn STOP: báo lý do, không lách bằng `--file`.

@@ -9,6 +9,8 @@ description: >
 
 # Báo giá đơn OHTA
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 Trả lời tiếng Việt. Thư mục đơn thường `%OneDrive%\DTK\<mã>`. Mẫu thật: đơn 131871 (`ai\bao_gia.txt`, `131871-番号.pdf`), đơn 131665 trang 40–49 của `ai\goc\131665.pdf`.
 
 ## 1. Giá

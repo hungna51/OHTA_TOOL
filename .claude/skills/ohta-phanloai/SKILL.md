@@ -9,6 +9,8 @@ description: >
 
 # Phân loại độ khó đơn OHTA (`OHTA-phanloai`)
 
+**Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
+
 ## 1. Thang tiêu chí đánh giá độ khó (1–5)
 
 Trục chính để đánh giá là **khả năng xử lý theo kinh nghiệm & thời gian đọc/phân tích bản vẽ** (người mới nhìn làm được ngay hay phải thợ nhiều kinh nghiệm phân tích lâu); **số lượng tấm** là yếu tố bổ trợ.
