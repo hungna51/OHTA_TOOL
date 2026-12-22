@@ -1185,6 +1185,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                         .await
                         .map_err(|e| e.to_string())?
                         .ok_or("Tài khoản chưa vào nhóm của chuỗi chat này")?;
+                    chan_kenh_nhan_don(&nhom_ten, &tab_cfg.kenh_id)?;
                     let nguoi_tags = if tags.is_empty() {
                         Vec::new()
                     } else {
@@ -1220,6 +1221,7 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
                     } else {
                         (tab_cfg.nhom_id.clone(), tab_cfg.nhom_ten.clone())
                     };
+                    chan_kenh_nhan_don(&nhom_ten, &tab_cfg.kenh_id)?;
                     let nguoi_tags = if tags.is_empty() {
                         Vec::new()
                     } else {
@@ -1258,6 +1260,23 @@ pub async fn chay_lenh(cmd: Cmd) -> Result<(Value, String), String> {
             }
         }
         Cmd::Ai(_) | Cmd::Lab(_) | Cmd::Templates(_) | Cmd::LamDon(_) | Cmd::Cad(_) => unreachable!(),
+    }
+}
+
+/// AI gửi nhầm vào kênh nhận đơn OHTA-受注 nhiều lần (19/12/2026): chat reply/create chỉ gửi vào kênh đơn.
+fn chan_kenh_nhan_don(nhom_ten: &str, kenh_don: &str) -> Result<(), String> {
+    if nhom_ten.contains("受注") {
+        return Err(format!("Không gửi vào kênh nhận đơn {nhom_ten}. Dùng kênh đơn OHTA-日本: --channel {kenh_don} (hoặc bỏ --channel)."));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod test_chan_kenh {
+    #[test]
+    fn chan_kenh_nhan_don() {
+        assert!(super::chan_kenh_nhan_don("OHTA-受注", "x").is_err());
+        assert!(super::chan_kenh_nhan_don("OHTA-日本", "x").is_ok());
     }
 }
 

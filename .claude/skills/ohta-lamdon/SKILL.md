@@ -15,7 +15,7 @@ Hội thoại chính chỉ **điều phối**: gọi từng khối bằng Agent,
 
 | # | Khối | Làm gì | Chạy ở | Model | Mức |
 |---|---|---|---|---|---|
-| A | Nhận + đọc | `--nhan-don`, tải tệp, xuất `ai\doc_text.md`, ohta-doc bước 2–3 → `chi_tiet.json` nháp + danh sách Q + tem 番号 | subagent | sonnet | medium |
+| A | Nhận + đọc | `--nhan-don --nguoi "AI OFT"` (luôn ghi Người triển khai = AI OFT, không để mặc định là người đăng nhập), tải tệp, xuất `ai\doc_text.md`, ohta-doc bước 2–3 → `chi_tiet.json` nháp + danh sách Q + tem 番号 | subagent | sonnet | medium |
 | 3 | Hỏi-đáp | hỏi người dùng, ghi `ai\hoi_dap.json`, chốt `chi_tiet.json` | hội thoại chính | giữ nguyên | giữ nguyên |
 | 4 | Tham khảo | ohta-thamkhao (chỉ khi 注意 có mã đơn cũ) | subagent | sonnet | medium |
 | B | Vẽ + tự kiểm + CSV | ohta-ve (`--ve-lai`, checklist dim, `kiem_dim.py`, xem ảnh render; còn lỗi thì sửa `chi_tiet.json` và vẽ lại, tối đa 2 vòng) rồi CSV (ohta-cap, mục "CSV để gửi check") | subagent | sonnet | medium |
