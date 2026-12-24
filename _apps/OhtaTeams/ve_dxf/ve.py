@@ -324,18 +324,18 @@ def huong_khoa(g):
     return 180.0 if g.get("tam") == "lon" else 0.0
 
 
-def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
+def ve_lo(nen, t, le=None):
     """Lỗ (12/11, phần chung mọi mẫu): mỗi nhóm lỗ của bảng tấm {d, so_luong, taro, sara, d_sara, loai tron / dai, rong, dai, goc,
     vi_tri: [{x, y}]} — tâm trên hình trải phẳng, gốc trái dưới. Lỗ tròn: CIRCLE 0-KAKOU (taro: Ø mồi theo bảng TMT); lỗ dài:
     2 cạnh + 2 cung thật. Mỗi nhóm một leader nhãn "n-Ø10" / "n-M6" / "n-皿Ø6.6 (Ø12)" / "n-10×20";
     nhóm chỉ MỘT lỗ tròn thường → dim đường kính Ø thay leader (bản chuẩn 130996-3). Lỗ khoá (loai khoa: d + d_nho lệch, MỌI lỗ cùng hướng goc
-    như hình chi tiết của khách, mặc định 180 = Ø nhỏ bên trái) — ve_lo_khoa + hình chi tiết A, B… bên trái tấm (ve_chi_tiet_khoa). y_nhan_duoi: dim đặt phía trên (theo khách) → nhãn leader xuống dưới tấm, từ cao độ này.
+    như hình chi tiết của khách, mặc định 180 = Ø nhỏ bên trái) — ve_lo_khoa + hình chi tiết A, B… bên trái tấm (ve_chi_tiet_khoa). Leader đặt sau khi vẽ hết lỗ (NenVe.leader_lo).
     Trả (tâm x, tâm y cho chuỗi dim, [Ø đã ghi nhãn], [báo thiếu])."""
     import math
     import moi_truong as mt
     bx0, by0, bx1, by1 = mt.khung_bao(nen)
     xs, ys, phi, thieu = [], [], [], []
-    k = nhan_dau
+    nhan_lo = []
     so_chi_tiet = 0
     for g in t.get("lo", []) or []:
         if not isinstance(g, dict):
@@ -405,21 +405,14 @@ def ve_lo(nen, t, y1, nhan_dau, le=None, y_nhan_duoi=None):
         if len(pts) == 1 and thuong:
             nen.dim_phi(pts[0][0], pts[0][1], d, le=le or 80.0)
             continue
-        if thuong:
-            gx, gy = min(pts, key=lambda p: (p[0] - p[1], p[0]))
-            nen.dim_phi(gx, gy, d, goc=-45.0, le=(le or 80.0) / 2.0, chu="%d-<>" % len(pts), chu_ngang=True)
-            continue
-        s_ = nen.ti_le
-        yn = y1 + (53 + k * 26) * s_ if y_nhan_duoi is None else y_nhan_duoi - (53 + k * 26) * s_
-        gx, gy = min(pts, key=lambda p: (abs(p[1] - yn), p[0]))
         if khoa:
-            (cx_, cy_), ban_kinh = hai_tam_khoa(gx, gy, float(g["lech"]), huong_khoa(g), g.get("tam") != "lon")[0], d / 2.0
+            tams = [hai_tam_khoa(px, py, float(g["lech"]), huong_khoa(g), g.get("tam") != "lon")[0] for px, py in pts]
+            ban_kinh = d / 2.0
         else:
-            cx_, cy_, ban_kinh = gx, gy, (float(g["rong"]) / 2.0 if dai else (TARO_MOI.get(co, d) if taro else d) / 2.0)
-        ex, ey = gx + 23 * s_ - cx_, yn - cy_
-        dd = math.hypot(ex, ey) or 1.0
-        nen.leader([(cx_ + ex / dd * ban_kinh, cy_ + ey / dd * ban_kinh), (gx + 23 * s_, yn), (gx + 24 * s_, yn)], "%d-%s" % (len(pts), nhan))
-        k += 1
+            tams, ban_kinh = pts, (float(g["rong"]) if dai else (TARO_MOI.get(co, d) if taro else d)) / 2.0
+        nhan_lo.append((tams, ban_kinh, "%d-%s" % (len(pts), nhan)))
+    for tams, ban_kinh, chu in nhan_lo:
+        nen.leader_lo(tams, ban_kinh, chu, (bx0, by0, bx1, by1))
     return xs, ys, phi, thieu
 
 
@@ -622,7 +615,7 @@ def them_chung(nen, t, x0, y0, x1, y1, chi_dim=False, nhan_goc=(), tu_dim=False)
         gx, gy = kg[len(kg) // 2][:2]
         yk = y1 + 53 * nen.ti_le if not tren else y_duoi - 53 * nen.ti_le
         nen.leader([(gx, gy), (gx + 23 * nen.ti_le, yk), (gx + 24 * nen.ti_le, yk)], "%d-ケガキ" % len(kg))
-    lo_x, lo_y, lo_phi, thieu_lo = ve_lo(nen, t, y1, 1 if kg else 0, le, y_duoi)
+    lo_x, lo_y, lo_phi, thieu_lo = ve_lo(nen, t, le)
     hinh = chan_dim.hinh_tu_nen(nen)
     bo = []
 
@@ -760,21 +753,27 @@ def dat_fname_khung(nen, t, x0, y1, y_fname=None, cx=None, doi_xung=True):
 
 
 def noi_khung(nen):
-    """Khung_IN ghi cứng trong .py hụt chữ (vd đổi bango dài hơn, đơn 131613) → vẽ lại bao hết, giữ lề LE_KHUNG."""
+    """Khung_IN ghi cứng trong .py hụt chữ (vd đổi bango dài hơn, đơn 131613; nẹp khung riêng, đơn 132444) → vẽ lại bao hết,
+    giữ lề LE_KHUNG. Nhiều khung: mỗi khung bao những gì có góc trái dưới nằm trong nó."""
     import moi_truong as mt
     from ezdxf import bbox
     khung = list(nen.msp.query('LWPOLYLINE[layer=="%s"]' % mt.LOP_KHUNG))
-    if len(khung) != 1:
-        return False
-    k = bbox.extents(khung)
-    fn = next(iter(nen.msp.query('TEXT[layer=="%s"]' % mt.LOP_FNAME)), None)
-    le = mt.LE_KHUNG * (fn.dxf.height / mt.CAO_FNAME if fn is not None else 1.0)
-    b = mt.bao_tat_ca(nen, [e for e in nen.msp if e.dxf.layer != mt.LOP_KHUNG])
-    if b[0] - le >= k.extmin.x - 0.01 and b[1] - le >= k.extmin.y - 0.01 and b[2] + le <= k.extmax.x + 0.01 and b[3] + le <= k.extmax.y + 0.01:
-        return False
-    nen.msp.delete_entity(khung[0])
-    nen.khung_in(*mt.khung_a(b[0] - le, b[1] - le, b[2] + le, b[3] + le))
-    return True
+    khac = [(e, bbox.extents([e], fast=True)) for e in nen.msp if e.dxf.layer != mt.LOP_KHUNG]
+    doi = False
+    for kh in khung:
+        k = bbox.extents([kh])
+        ds = [e for e, h in khac if len(khung) == 1 or (h.has_data and k.inside(h.extmin))]
+        if not ds:
+            continue
+        fn = next((e for e in ds if e.dxftype() == "TEXT" and e.dxf.layer == mt.LOP_FNAME), None)
+        le = mt.LE_KHUNG * (fn.dxf.height / mt.CAO_FNAME if fn is not None else 1.0)
+        b = mt.bao_tat_ca(nen, ds)
+        if b[0] - le >= k.extmin.x - 0.01 and b[1] - le >= k.extmin.y - 0.01 and b[2] + le <= k.extmax.x + 0.01 and b[3] + le <= k.extmax.y + 0.01:
+            continue
+        nen.msp.delete_entity(kh)
+        nen.khung_in(*mt.khung_a(b[0] - le, b[1] - le, b[2] + le, b[3] + le))
+        doi = True
+    return doi
 
 
 def ve_tam(viec, t, mau, so_tay, co_anh):
@@ -833,6 +832,7 @@ def ve_tam(viec, t, mau, so_tay, co_anh):
         if tep_ma and not tu_dim:
             ma_tam.xuat_ma_tam(nen, t, tep_ma)
 
+    canh_bao = list(canh_bao) + ["góc %s ghi bằng leader — thay bằng dim góc (nen.dim_goc)" % g for g in nen.goc_leader]
     tep = ten_ra(viec["thu_muc_ra"], t["bango"], so_tay)
     nen.luu(tep)
     so_tay[os.path.basename(tep)] = ma_bam(tep)

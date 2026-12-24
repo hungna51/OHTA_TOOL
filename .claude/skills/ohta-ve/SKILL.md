@@ -30,6 +30,7 @@ Luật đầy đủ ở `_apps\OhtaTeams\ve_dxf\QUY_CHUAN_VE.md` mục "Tấm b�
 - Hình chiếu góc thứ ba: mặt cắt Y (Z) bên TRÁI hình trải, mặt cắt X (U) bên DƯỚI thẳng hàng; dim ngoài đáy + chân tô đỏ, dim độ dày giữa đáy, không chữ tên view; dim không được va nhau.
 
 ## Tấm vẽ bằng mẫu
+**Leader lỗ và góc (người dùng chốt 23/12/2026, đơn 132444):** nhãn nhóm lỗ đặt bằng `NenVe.leader_lo` (một đoạn chéo 45° ngắn ngay cạnh một lỗ + gạch ngang dài bằng chữ, tách nhau, không đè nét / dim), `.py` tự viết cũng gọi hàm này; **số góc ghi bằng dim góc `nen.dim_goc`, không bằng leader** (vẽ đủ đường tâm làm 2 cạnh góc).
 
 Chạy `--ve-lai <thư mục đơn>`. Đọc mọi dòng `@`; xem từng `ai\ban_ve\<mã>-n.png` so với bản vẽ khách: viền, lỗ, **đủ dim + đúng vị trí dim theo bản khách** (kể cả nét đánh dấu `3-KEGAKI` / `マーキング`, dim `DIMALIGNED` vuông góc 2 đường song song, vát `2-C...`, dùng chung **1 kiểu `ISO-26`** với `dimdec=2, dimzin=8`). Sau khi sửa phải **kiểm tra so khớp từng chỉ số `DIMENSION` với DXF gốc của khách** và báo lại nếu PDF khách làm tròn khác số đo thực. F-name (M / Z đúng bảng, cỡ chữ theo cỡ tấm). Sai → sửa `chi_tiet.json` (hoặc mẫu vẽ / DXF) rồi chạy lại.
 Nếu phải thêm dim nhỏ bổ sung (như dim lỗ dài `< 8 mm`, `R`) lên DXF: giữ đúng dimstyle `ISO-26` (cùng `dimscale` với bản vẽ), tách chữ đoạn hẹp (đoạn đầu/cuối lệch ngoài, đoạn giữa hạ xuống dưới đường dim), đặt `R` hướng vào khoảng trống, và kiểm tra lại ảnh PDF sau khi xuất.

@@ -184,7 +184,7 @@ def ve(nen, t):
 
 def _ve_lo(nen, t, x, y, le, xuong):
     """Lỗ tròn của tấm cuộn (t["lo"]): CIRCLE + dấu tâm, leader "n-Ød", dim vị trí từ đầu gần nhất (dưới) và chuỗi dọc (phải)."""
-    xs, ys = set(), set()
+    xs, ys, nhan_lo = set(), set(), []
     for g in t.get("lo") or []:
         d = float(g.get("d") or 0)
         pts = [(float(p["x"]), float(p["y"])) for p in g.get("vi_tri") or [] if p.get("x") is not None]
@@ -195,10 +195,9 @@ def _ve_lo(nen, t, x, y, le, xuong):
             nen.dau_tam(px, py, d / 2.0 + 1.6)
             xs.add(round(px, 3))
             ys.add(round(py, 3))
-        px, py = max(pts, key=lambda p: (p[1], -p[0]))
-        h = 1 if px < x / 2.0 else -1
-        nen.leader([(px + h * d * 0.35, py - d * 0.35), (px + h * 4 * le, py - 2.5 * le), (px + h * 4 * le + h, py - 2.5 * le)],
-                   "%d-Ø%g" % (len(pts), d) if len(pts) > 1 else "Ø%g" % d)
+        nhan_lo.append((pts, d / 2.0, "%d-Ø%g" % (len(pts), d) if len(pts) > 1 else "Ø%g" % d))
+    for tams, r, chu in nhan_lo:
+        nen.leader_lo(tams, r, chu, (0.0, 0.0, x, y))
     if not xs:
         return
     t["_mau_da_ve"] = ("lo",)

@@ -4,6 +4,7 @@ Mẫu biên dạng trong thu_vien/ chỉ gọi các hàm của lớp NenVe — k
 nên đổi môi trường (thay tệp DXF) là mọi mẫu theo.
 """
 import math
+import re
 import sys
 
 import ezdxf
@@ -106,6 +107,68 @@ def _tt(lop, net=None, mau=None):
     return d
 
 
+def cat_hop(a, b, hop):
+    """Đoạn ab có đi qua hộp (x0, y0, x1, y1)? (Liang–Barsky)"""
+    t0, t1 = 0.0, 1.0
+    for i in (0, 1):
+        d = b[i] - a[i]
+        for p, q in ((-d, a[i] - hop[i]), (d, hop[i + 2] - a[i])):
+            if p == 0:
+                if q < 0:
+                    return False
+            elif p < 0:
+                t0 = max(t0, q / p)
+            else:
+                t1 = min(t1, q / p)
+    return t0 <= t1
+
+
+def cham_tron(c, hop):
+    """Đường tròn (x, y, r) có chạm / nằm trong hộp? Hộp lọt hẳn trong lòng tròn thì không."""
+    x, y, r = c
+    gan = math.hypot(max(hop[0] - x, 0, x - hop[2]), max(hop[1] - y, 0, y - hop[3]))
+    xa = math.hypot(max(x - hop[0], hop[2] - x), max(y - hop[1], hop[3] - y))
+    return gan <= r <= xa
+
+
+def dat_leader(tams, r, rong, cao, doan, tron, hop):
+    """Chỗ đặt leader đường kính lỗ (chốt 23/12, đơn 132444): một đoạn chéo 45° NGẮN ngay cạnh MỘT lỗ của nhóm + gạch ngang
+    dài bằng chữ; chọn lỗ / hướng / độ dài sao cho chữ không đè nét, lỗ, dim, chữ khác, đường chéo không cắt nét, nằm trong tấm
+    (dim ở ngoài tấm). doan = [(a, b)], tron = [(x, y, r)], hop = hộp bao tấm. Trả 3 điểm cho NenVe.leader."""
+    tot = None
+    for cx, cy in tams:
+        for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            for k in (1.5, 3.0, 5.0):
+                u = (dx * math.sqrt(0.5), dy * math.sqrt(0.5))
+                p0 = (cx + r * u[0], cy + r * u[1])
+                p1 = (cx + (r + k * cao) * u[0], cy + (r + k * cao) * u[1])
+                x2 = p1[0] + dx * rong
+                h = (min(p1[0], x2), p1[1], max(p1[0], x2), p1[1] + 3 + cao)
+                khac = [c for c in tron if math.hypot(c[0] - cx, c[1] - cy) > 0.01]
+                de = sum(cat_hop(a, b, h) for a, b in doan) + sum(cham_tron(c, h) for c in tron)
+                cat = sum(cat_hop(p0, p1, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])))
+                          and _giao(p0, p1, a, b) for a, b in doan)
+                cat += sum(_cach(p0, p1, c[:2]) <= c[2] for c in khac)
+                ngoai = not (h[0] >= hop[0] and h[1] >= hop[1] and h[2] <= hop[2] and h[3] <= hop[3])
+                diem = 100 * de + 20 * cat + 50 * ngoai + k
+                if tot is None or diem < tot[0]:
+                    tot = (diem, [p0, p1, (p1[0] + dx, p1[1])])
+    return tot[1]
+
+
+def _giao(a, b, c, d):
+    """Hai đoạn ab, cd có cắt nhau?"""
+    ben = lambda p, q, s: (q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])
+    return ben(a, b, c) * ben(a, b, d) <= 0 and ben(c, d, a) * ben(c, d, b) <= 0
+
+
+def _cach(a, b, p):
+    """Khoảng cách từ điểm p tới đoạn ab."""
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy or 1.0)))
+    return math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)
+
+
 class NenVe:
     """Một bản vẽ: môi trường + Model để vẽ. Toạ độ mm, tấm đặt từ gốc (0, 0)."""
 
@@ -116,6 +179,7 @@ class NenVe:
         for e in list(self.msp):
             self.msp.delete_entity(e)
         self.moc_x, self.moc_y = [], []
+        self.goc_leader = []
         self.diem_kegaki = []
         self.duong_tam_khach = []
         for ten in (LOP_CAT, LOP_DIM, LOP_FNAME, LOP_SLIT, LOP_KHUNG, LOP_XY, LOP_KEGAKI):
@@ -249,9 +313,41 @@ class NenVe:
         st = self.doc.styles.get(self.kieu_chu) if self.kieu_chu in self.doc.styles else None
         return do_rong_chu(noi_dung, cao, (st.dxf.font if st is not None and st.dxf.get("font") else "MS PGothic.ttf"))
 
+    def vat_can(self):
+        """Nét đang có trên bản vẽ → (đoạn thẳng, đường tròn) để leader né; chữ tính bằng 4 cạnh hộp bao."""
+        from ezdxf import bbox
+        doan, tron = [], []
+        ds = list(self.msp)
+        while ds:
+            e = ds.pop()
+            k = e.dxftype()
+            if k == "LINE":
+                doan.append(((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y)))
+            elif k in ("CIRCLE", "ARC"):
+                tron.append((e.dxf.center.x, e.dxf.center.y, e.dxf.radius))
+            elif k in ("LWPOLYLINE", "DIMENSION"):
+                ds.extend(e.virtual_entities())
+            elif k == "LEADER":
+                p = [(v[0], v[1]) for v in e.vertices]
+                doan.extend(zip(p, p[1:]))
+            elif k in ("TEXT", "MTEXT"):
+                b = bbox.extents([e])
+                if b.has_data:
+                    (x0, y0, _), (x1, y1, _) = b.extmin, b.extmax
+                    g = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+                    doan.extend(zip(g, g[1:] + g[:1]))
+        return doan, tron
+
+    def leader_lo(self, tams, r, noi_dung, hop):
+        """Leader đường kính / ký hiệu lỗ: tự chọn chỗ (dat_leader). Gọi SAU khi đã vẽ hết lỗ."""
+        rong = self.rong_chu(noi_dung, self.cao_chu) + 4 * self.ti_le
+        return self.leader(dat_leader(tams, r, rong, self.cao_chu, *self.vat_can(), hop), noi_dung)
+
     def leader(self, diem, noi_dung, cao=None):
         """Leader 1-SUNPOU: mũi tên diem[0] (mép lỗ / điểm chỉ) → gãy tại diem[1] → đoạn ngang dài bằng chữ làm GẠCH CHÂN (bản sửa 18/11);
         chữ MTEXT nằm trên gạch chân, hướng theo diem[-1] (trái / phải của điểm gãy). Chữ gắn vào leader (annotation) — kéo chữ trong CAD leader theo."""
+        if re.fullmatch(r"\s*[\d.]+\s*(°|%%[dD])\s*", noi_dung):
+            self.goc_leader.append(noi_dung.replace("%%d", "°").replace("%%D", "°").strip())
         (x, y), huong = diem[1], (-1 if len(diem) > 2 and diem[-1][0] < diem[1][0] else 1)
         cao = self.cao_chu if cao is None else cao
         rong = self.rong_chu(noi_dung, cao) + 4 * self.ti_le
