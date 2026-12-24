@@ -1,4 +1,4 @@
-//! Lấy chat Teams của đơn về `ai\chat\` (tệp, ảnh, chữ từng tin) và ghi `ai\chat.md` để khối A đọc.
+//! Lấy chat Teams của đơn về `ai\chat\` (tệp, ảnh, chữ từng tin) và ghi `ai\chat.md` để bước đọc đơn dùng.
 
 use crate::intake::ten_an_toan;
 use ohta_teams_core::chat::doc_hoi_thoai;

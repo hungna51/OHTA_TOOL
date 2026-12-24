@@ -61,9 +61,9 @@ def kiem_goi(tm, ct, kiem_tra, ten_ban_ve, s_dxf, csv_rows, repeat_hoan_toan=Fal
 
 def kiem_doc_lap(cdl, moc_cdl, moc_goi):
     if cdl is None:
-        return ["chưa có ai/check_doc_lap.json: chạy khối C (subagent check độc lập, ohta-lamdon/check_doc_lap.md), không tự check"]
+        return ["chưa có ai/check_doc_lap.json: chạy bước 5 (subagent check độc lập, ohta-lamdon/check_doc_lap.md), không tự check"]
     if moc_goi and moc_cdl < moc_goi - 2:
-        return ["check_doc_lap.json cũ hơn gói (-s.dxf / CSV / 番号.pdf): sửa xong phải chạy lại khối C"]
+        return ["check_doc_lap.json cũ hơn gói (-s.dxf / CSV / 番号.pdf): sửa xong phải chạy lại bước 5"]
     if str(cdl.get("ket_qua") or "").upper() == "OK" or str(cdl.get("xac_nhan") or "").strip():
         return []
     return [f"check độc lập: {v.get('tam', '')}: {str(v.get('mo_ta', ''))[:90]}" for v in cdl.get("van_de") or []] or \

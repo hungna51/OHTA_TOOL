@@ -18,6 +18,6 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 4. **Vẽ lại.** Sửa `chi_tiet.json` (giữ các ô `da_sua`), chạy `lamdon redraw`. Tấm đổi số liệu tự dựng lại `.py`; dòng `⚠ … giữ .py cũ` nghĩa là hình CHƯA theo số mới, phải xử lý. Đo lại dim trong DXF và xem từng PNG so với tệp sửa: lệnh báo xong không có nghĩa là hình đúng.
 5. **Dừng chờ duyệt.** Báo bảng cũ → mới, các số còn phải xác nhận, tệp nào vẫn là bản cũ. `-s.dxf` đã sửa tay thì bản mới nằm ở `(2)`.
 6. Người dùng duyệt → thay `-s.dxf`, chạy **ohta-cap**: đơn chưa CAP (đang check) chỉ xuất lại CSV; đơn đã CAP thì CAP lại, xem lại PDF và đếm nét file A. Bản `(2)` CAP gom lại trùng nội dung thì xoá.
-7. Trước khi gửi lại: chạy **khối C** check độc lập ([check_doc_lap.md](../ohta-lamdon/check_doc_lap.md)), không tự check. Gửi lại bằng **ohta-gui**, chờ duyệt lần nữa. Bản sai đã gửi trước đó vẫn nằm trong chuỗi: nhắc người nhận lấy bản mới.
+7. Trước khi gửi lại: chạy **bước 5** check độc lập ([check_doc_lap.md](../ohta-lamdon/check_doc_lap.md)), không tự check. Gửi lại bằng **ohta-gui**, chờ duyệt lần nữa. Bản sai đã gửi trước đó vẫn nằm trong chuỗi: nhắc người nhận lấy bản mới.
 
 Xong khi: hình khớp tệp sửa, lệnh xuất không lỗi, và người dùng đã quyết định gửi hay chưa.

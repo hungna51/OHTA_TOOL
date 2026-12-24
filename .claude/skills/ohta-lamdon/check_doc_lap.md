@@ -1,6 +1,6 @@
-# Khối C — check độc lập (subagent, trước mỗi lần gửi check)
+# Bước 5 — check độc lập (subagent, trước mỗi lần gửi check)
 
-Người làm (khối B, hoặc phiên đang sửa) **không tự check bài của mình**. Hội thoại chính gọi một subagent mới. Prompt gọi chỉ gồm 3 thứ: đường dẫn tệp này, thư mục đơn, mã đơn. Không dán kết quả, không kể đã sửa gì, không nêu chỗ nghi.
+Người làm (phiên chính đang làm hoặc đang sửa) **không tự check bài của mình**. Hội thoại chính gọi một subagent mới. Prompt gọi chỉ gồm 3 thứ: đường dẫn tệp này, thư mục đơn, mã đơn. Không dán kết quả, không kể đã sửa gì, không nêu chỗ nghi.
 
 ## Được đọc / không được đọc
 
