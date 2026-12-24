@@ -85,7 +85,7 @@ function pick(k){f=k;draw();if(location.hash&&location.hash!=="#hom-nay")locatio
 chips.addEventListener("click",ev=>{const b=ev.target.closest("[data-f]");if(b)pick(b.dataset.f)});
 bar.addEventListener("click",ev=>{const b=ev.target.closest("[data-f]");if(b)pick(b.dataset.f)});
 q.addEventListener("input",draw);
-const V=["hom-nay","ton-dong","tien-do","ai"];
+const V=["hom-nay","ton-dong","tien-do","ai","kho-tri-thuc"];
 function route(){let k=location.hash.slice(1);if(!V.includes(k))k="hom-nay";V.forEach((v,i)=>{document.getElementById("v"+(i+1)).hidden=v!==k;document.getElementById("t"+(i+1)).setAttribute("aria-current",v===k?"page":"false")});document.getElementById("ctl").hidden=k!=="hom-nay"}
 addEventListener("hashchange",route);
 try{const s=localStorage.getItem("__KEY__");if(s&&FL.some(x=>x[0]===s))f=s}catch(_){}
@@ -195,13 +195,14 @@ def dung(d):
     p.append("<link href=\"https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600&family=Inter:wght@400;500;600;700&display=swap\" rel=\"stylesheet\">")
     p.append("<style>%s</style></head><body>" % CSS)
     p.append("<div class=\"wrap\"><header><div class=\"eyebrow\">OFT · check đơn hoàn thành · lập %s</div><h1>%s</h1><p class=\"lead\">%s</p></header></div>" % (E(d["ngay_lap"]), E(d["tieu_de"]), E(d["tong_quan"])))
-    p.append("<div class=\"tabs\"><div class=\"wrap\"><nav class=\"seg\"><a href=\"#hom-nay\" id=\"t1\">Hôm nay (%d)</a><a href=\"#ton-dong\" id=\"t2\">Tồn đọng · giá (%s)</a><a href=\"#tien-do\" id=\"t3\">Tiến độ</a><a href=\"#ai\" id=\"t4\">AI</a></nav>" % (len(don), E(str(d.get("ton_dem", 0)))))
+    p.append("<div class=\"tabs\"><div class=\"wrap\"><nav class=\"seg\"><a href=\"#hom-nay\" id=\"t1\">Hôm nay (%d)</a><a href=\"#ton-dong\" id=\"t2\">Tồn đọng · giá (%s)</a><a href=\"#tien-do\" id=\"t3\">Tiến độ</a><a href=\"#ai\" id=\"t4\">AI</a><a href=\"#kho-tri-thuc\" id=\"t5\">Kho tri thức</a></nav>" % (len(don), E(str(d.get("ton_dem", 0)))))
     p.append("<div id=\"ctl\"><div class=\"bar\" id=\"bar\"></div><div class=\"chips\" id=\"chips\"></div><input type=\"search\" id=\"q\" placeholder=\"Tìm mã đơn, người…\" aria-label=\"Tìm đơn\"></div></div></div>")
     p.append("<main class=\"wrap\">")
     p.append("<section id=\"v1\"><div class=\"list\" id=\"list\">" + "".join(the(r) for r in don) + "</div><p class=\"empty\" id=\"empty\" hidden>Không có đơn khớp bộ lọc.</p>" + khoi(d.get("tab1_sau_the", [])) + "</section>")
     p.append("<section id=\"v2\" hidden>" + khoi(d.get("tab2", [])) + "</section>")
     p.append("<section id=\"v3\" hidden>" + khoi(d.get("tab3", [])) + "</section>")
     p.append("<section id=\"v4\" hidden>" + khoi(d.get("tab4", [])) + "</section>")
+    p.append("<section id=\"v5\" hidden>" + khoi(d.get("tab5") or [{"p": "Chưa có số liệu: chưa chạy bước đưa đơn vào kho."}]) + "</section>")
     p.append("</main><script>{\n" + JS.replace("__KEY__", key) + "\n}</script></body></html>")
     return "".join(p)
 
@@ -226,6 +227,9 @@ def tu_kiem():
     h = dung(d)
     assert h.count("<details class=") == 3 and "Hôm nay (3)" in h and "<script>" in h
     assert "<b>0</b>" in h and "Tổng" in h
+    assert "chưa chạy bước đưa đơn vào kho" in h
+    d["tab5"] = [{"h2": "Đơn vào kho"}]
+    assert "chưa chạy bước" not in dung(d) and "Đơn vào kho" in dung(d)
     d["don"][0]["s"] = "z"
     assert kiem(d)
     print("tự kiểm OK")
