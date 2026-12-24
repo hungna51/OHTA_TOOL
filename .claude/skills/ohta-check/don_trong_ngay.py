@@ -4,8 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 
@@ -28,48 +27,79 @@ def chay(cli, *args):
         return None
 
 
-def don_gan_day(items, quet):
-    theo_kenh = {}
-    for i in items:
-        if i["da_xong"] and not i.get("bao_gia"):
-            theo_kenh.setdefault(i.get("kenh"), []).append(i)
-    return [i for ds in theo_kenh.values() for i in sorted(ds, key=lambda x: int(x["id"]))[-quet:]]
+def ngay_vn(s):
+    try:
+        t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return (t.replace(tzinfo=None) + timedelta(hours=7)).strftime("%d/%m/%Y")
+
+
+def chu(x):
+    if isinstance(x, list):
+        return ", ".join(str(y.get("LookupValue", y)) if isinstance(y, dict) else str(y) for y in x)
+    return "" if x is None else str(x)
+
+
+def loc(cot, nguoi, dong, ngay):
+    ma_cot = {v: k for k, v in cot.items()}
+    if "Dữ liệu hoàn thành" not in ma_cot or "TRẠNG THÁI" not in ma_cot:
+        return []
+
+    def o(f, ten):
+        k = ma_cot.get(ten, "")
+        return chu(f.get(k)) or nguoi.get(str(f.get(k + "LookupId")), "")
+
+    kq = []
+    for i in dong:
+        f = i["fields"]
+        if "Đã hoàn thành" not in o(f, "TRẠNG THÁI"):
+            continue
+        xong = o(f, "Dữ liệu hoàn thành")
+        if ngay_vn(xong or f.get("Modified") or i.get("lastModifiedDateTime")) != ngay:
+            continue
+        kq.append({
+            "id": i["id"],
+            "ma": f.get("Title") or "(trống mã)",
+            "lam": o(f, "NGƯỜI TRIỂN KHAI"),
+            "check": o(f, "NGƯỜI CHECK 1"),
+            "trang_thai": o(f, "TRẠNG THÁI"),
+            "cong_ty": o(f, "CÔNG TY"),
+            "cap1": o(f, "Công ty (cấp 1)"),
+            "so_ban_ve": o(f, "SỐ LƯỢNG BẢN VẼ"),
+            "trong_ngay": not xong,
+        })
+    return sorted(kq, key=lambda d: int(d["id"]))
 
 
 def tu_kiem():
-    don = [{"id": str(n), "da_xong": True, "bao_gia": False, "kenh": "don"} for n in (3, 1, 10, 2)]
-    gia = [{"id": str(n), "da_xong": False, "bao_gia": True, "kenh": "gia"} for n in range(50)]
-    assert [i["id"] for i in don_gan_day(don + gia, 2)] == ["3", "10"]
+    cot = {"a": "Dữ liệu hoàn thành", "b": "TRẠNG THÁI", "c": "NGƯỜI TRIỂN KHAI"}
+    dong = [
+        {"id": "10", "fields": {"Title": "x", "a": "2026-12-22T17:00:00Z", "b": ["Đã hoàn thành"], "cLookupId": 5}},
+        {"id": "2", "fields": {"Title": "y", "b": "Đã hoàn thành", "Modified": "2026-12-23T04:00:00Z"}},
+        {"id": "3", "fields": {"Title": "z", "a": "2026-12-22T17:00:00Z", "b": "Đang check"}},
+        {"id": "4", "fields": {"Title": "t", "a": "2026-12-21T17:00:00Z", "b": "Đã hoàn thành"}},
+    ]
+    kq = loc(cot, {"5": "Lộc"}, dong, "23/12/2026")
+    assert [(d["ma"], d["lam"], d["trong_ngay"]) for d in kq] == [("y", "", True), ("x", "Lộc", False)]
     print("tự kiểm OK")
 
 
-def liet_ke(ngay, quet, lam_moi):
-    cli = tim_cli()
-    ds = ["orders", "list", "--all", "--limit", "100000"]
-    if lam_moi:
-        ds.append("--refresh")
-    tat_ca = chay(cli, *ds)
-    if not tat_ca:
+def doc_dem(thu_muc, dau):
+    return [v for p in sorted(thu_muc.glob(dau + "*.json")) for v in json.loads(p.read_text("utf-8")).get("value", [])]
+
+
+def liet_ke(ngay, lam_moi):
+    if lam_moi and not chay(tim_cli(), "orders", "list", "--all", "--limit", "1", "--refresh"):
         raise SystemExit("Không lấy được danh sách đơn (kiểm tra đăng nhập: cli-anything-ohta-teams status)")
-    gan_day = don_gan_day(tat_ca["items"], quet)
-    with ThreadPoolExecutor(6) as nhom:
-        chi_tiet = list(nhom.map(lambda i: chay(cli, "orders", "get", i["title"]), gan_day))
     kq = []
-    for i, ct in zip(gan_day, chi_tiet):
-        if not ct:
+    for d in (Path(os.environ["LOCALAPPDATA"]) / "OHTA_TOOL" / "teams" / "tam").iterdir():
+        if not (d / "cot.json").is_file():
             continue
-        f = ct.get("OFT BY OHTA", {})
-        if (f.get("Dữ liệu hoàn thành") or "").startswith(ngay):
-            kq.append({
-                "ma": i["title"],
-                "lam": i["trien_khai"],
-                "check": i["check"],
-                "trang_thai": i["trang_thai"],
-                "cong_ty": f.get("CÔNG TY"),
-                "cap1": f.get("Công ty (cấp 1)"),
-                "so_ban_ve": f.get("SỐ LƯỢNG BẢN VẼ"),
-            })
-    return len(gan_day), kq
+        cot = {c["name"]: c.get("displayName") for c in doc_dem(d, "cot")}
+        nguoi = {str(u["id"]): u.get("fields", {}).get("Title", "") for u in doc_dem(d, "nguoi")}
+        kq += loc(cot, nguoi, doc_dem(d, "dong"), ngay)
+    return kq
 
 
 if __name__ == "__main__":
@@ -77,7 +107,6 @@ if __name__ == "__main__":
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--ngay", default=date.today().strftime("%d/%m/%Y"))
-    ap.add_argument("--quet", type=int, default=300)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--khong-lam-moi", action="store_true")
     ap.add_argument("--test", action="store_true")
@@ -85,10 +114,10 @@ if __name__ == "__main__":
     if a.test:
         tu_kiem()
         raise SystemExit
-    da_quet, ds = liet_ke(a.ngay, a.quet, not a.khong_lam_moi)
+    ds = liet_ke(a.ngay, not a.khong_lam_moi)
     if a.json:
         print(json.dumps(ds, ensure_ascii=False, indent=1))
     else:
-        print("Ngày hoàn thành %s: %d đơn (quét %d đơn đã xong gần nhất)" % (a.ngay, len(ds), da_quet))
+        print("Ngày hoàn thành %s: %d đơn" % (a.ngay, len(ds)))
         for d in ds:
-            print("%-10s | làm: %-22s | check: %-20s | %s | %s" % (d["ma"], d["lam"] or "-", d["check"] or "-", d["trang_thai"], d["cong_ty"] or ""))
+            print("%-10s | làm: %-22s | check: %-20s | %s | %s%s" % (d["ma"], d["lam"] or "-", d["check"] or "-", d["trang_thai"], d["cong_ty"] or "", " | TRỐNG NGÀY" if d["trong_ngay"] else ""))

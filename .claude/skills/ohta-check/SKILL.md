@@ -3,6 +3,7 @@ name: ohta-check
 description: >
   Kiểm tra và đối chiếu một đơn OHTA đã có người triển khai: tải bản vẽ gốc, làm lại để đối chiếu với gói check của người làm
   (file S, F-name, -番号.pdf, CSV, 注意), rồi nhắn kết quả (OK / cần sửa) vào chuỗi đơn trên Teams có tag người làm.
+  Check hằng ngày cả lô đơn hoàn thành; đơn đạt, không còn vấn đề thì đưa vào kho đơn.
   Dùng khi người dùng bảo "kiểm tra đơn <mã>", "check đơn … đã có … làm rồi", hoặc "so sánh bài của …".
 ---
 
@@ -42,8 +43,9 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 
 ## Check hàng loạt đơn hoàn thành trong ngày (thêm 04/12/2026)
 
-Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm nay (hoặc hôm qua)".
-1. Liệt kê: `python -I <thư mục skill>\don_trong_ngay.py --ngay DD/MM/YYYY` (cột "Dữ liệu hoàn thành" bắt đầu bằng ngày đó; `--json` để xử lý tiếp, `--khong-lam-moi` dùng cache). Tên người: Giang / Lộc / Tuấn = "Nhóm nhân viên mới" (báo cáo vẫn ghi tên người), Nguyễn A Hùng = "AI làm", đơn không có người check = "Guro", mã đơn bắt đầu bằng C (ví dụ Ｃ131593) = "Dịch vụ CAD": không check như đơn thường, không đưa vào bảng vấn đề.
+Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm nay (hoặc hôm qua)", "check hằng ngày". Check hằng ngày chỉ xong khi đã làm bước 6 (đưa đơn đạt vào kho).
+1. **Đơn còn vấn đề của những hôm trước: luôn check lại trước (PO chốt 24/12/2026).** Lấy mọi mã có `"dat": false` trong `D:\OhtaKho\kho-don\da-check.json` (`ly_do` = vấn đề, `tu` = ngày mở, `lam` / `check` = người làm / người check), tải lại bằng `tai_don.py` và xem đúng vấn đề đó đã sửa chưa, trên gói đính ở đơn chứ không chỉ theo lời trong chat.
+   Liệt kê: `python -I <thư mục skill>\don_trong_ngay.py --ngay DD/MM/YYYY` (cột "Dữ liệu hoàn thành" bắt đầu bằng ngày đó; `--json` để xử lý tiếp, `--khong-lam-moi` dùng cache). Tên người: Giang / Lộc / Tuấn = "Nhóm nhân viên mới" (báo cáo vẫn ghi tên người), Nguyễn A Hùng = "AI làm", đơn không có người check = "Guro", mã đơn bắt đầu bằng C (ví dụ Ｃ131593) = "Dịch vụ CAD": không check như đơn thường, không đưa vào bảng vấn đề.
    Tải: `python -I <thư mục skill>\tai_don.py --out <DTK>\_check_<ddmm> <mã> …` (order, tệp khách, gói zip đã giải nén, chat.txt, kèm `--kenh 2026.1-VN`; zip lỗi mã hoá thì tìm mật khẩu trong mail).
    Giao subagent: **chép nguyên [BRIEF_mau.md](BRIEF_mau.md)**, chỉ thay thư mục / ngày / danh sách đơn, không tự viết brief rút gọn (19/12/2026: brief rút gọn làm sót tra bảng bẻ, so repeat với đơn cũ, tách hình, F-name trùng, tệp gửi thêm trong chat, zip khách mã hoá). Subagent phải trả **bảng phủ checklist** (mỗi đơn × mỗi mục: ✓ / – không áp dụng + lý do / ✗ đã thử gì + lỗi).
    **Trước khi báo người dùng**: gộp bảng phủ của mọi subagent; ô ✗ hoặc "chưa kiểm" mà còn cách làm (tải đơn cũ, tra bảng, mở zip, tải tệp chat) thì tự làm bù hoặc giao thêm subagent; chỉ báo xong khi mọi ô là ✓ / – , hoặc ✗ có lý do không làm được. Báo cáo kèm bảng phủ này. Mọi vấn đề subagent báo phải tự kiểm lại trên bản vẽ gốc trước khi vào bảng.
@@ -58,3 +60,19 @@ Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm
    Muốn thêm mục mới thì thêm khối vào `du_lieu.json` (h2, bang, kpis, note, p, ol), không sửa HTML.
 4b. Giá (làm cùng mỗi lần check hàng loạt; chốt 16/12/2026): `python -I <thư mục skill>\gia_tag.py --tu-id 3300 --out <thư mục check>\_gia` tải zip mọi đơn đã xong chưa có tag "Đã nhập giá" (List 2026.1-VN), đọc cột 単価 của CSV mang mã đơn (bỏ CSV đơn cũ trong `cad/`), chia 3 nhóm: **chưa nhập giá** / **đủ giá – cần tag** / **bỏ qua theo quy chuẩn** (Guro, không có Công ty (cấp 1), repeat chỉ có `-rp.csv` / `-rp.csv.xlsx`; tấm GZ không tính thiếu). Nhóm bỏ qua không đưa vào báo cáo, chỉ ghi số đơn. `--that` thêm tag "Đã nhập giá" cho nhóm đủ giá (giữ trạng thái cũ, kèm `--etag`) rồi đọc lại List xác nhận. Tadano giá 0 là đúng. Đơn chưa nhập giá: tính được thì tính luôn theo ohta-cap (file S có khung nháp đơn cũ thì bỏ vùng đó trước khi `cap-csv`, báo công ty tính, mã bản vẽ, khối lượng tấm đơn / tấm bẻ); không tính được (thiếu giá vật liệu trong database, thiếu tên công ty) thì soạn tin nêu lý do, người dùng duyệt mới nhắn lên đơn. Trước khi nhắn "thiếu giá" mở zip xem lại: có `-rp.csv.xlsx` / 参考 là đơn repeat, không nhắn (đơn 131758). Đơn trống mã thì mọi lệnh `orders` / `files` / `chat` kèm `--kenh "2026.1-VN"` (ID trùng List năm cũ).
 5. Hỏi lại người phụ trách trên Teams chỉ sau khi người dùng duyệt tin (người trong công ty, đơn ≥ 2 câu: `ohta-hoi/hoi_html.py`; hỏi khách: PDF qua mail); câu hỏi luôn là tin riêng, không gộp vào tin báo kết quả check.
+6. **Đưa đơn đạt vào kho đơn (bước cuối, PO chốt 24/12/2026).** Đây là đường duy nhất đơn mới vào kho; không còn lượt quét 20:00. Chỉ máy có `D:\OhtaKho\kho-don` mới chạy được.
+   1. Mọi đơn còn vấn đề ở mục 1 phải có kết quả hôm nay: đã sửa thì vào `kho_dat`, chưa sửa thì vào `kho_cho`. Thêm cả các dòng `chưa check:` của lần chạy trước vào phạm vi check.
+   2. Điền vào `du_lieu.json`:
+      | Kết quả | Vào kho | Ghi |
+      |---|---|---|
+      | `o` ổn | Có | Không cần thêm gì |
+      | `g` Guro / ngoài | Chỉ khi đã so khớp với CAD khách | Bắt buộc `"kho": true` hoặc `"kho": false` (không check sâu, gửi ngoài) |
+      | `w` lưu ý nhỏ | Chưa | Chỉ thêm `"kho": true` khi người dùng nói cho qua |
+      | `d` đã báo, đang chờ | Chưa | Không được ghi `"kho": true` |
+      | Đơn hôm trước nay đã đóng | Có | Thêm mã vào danh sách `"kho_dat": ["<mã>", …]` ở ngoài cùng tệp |
+      | Đơn hôm trước vẫn còn vấn đề | Chưa | Thêm vào `"kho_cho": {"<mã>": "<vấn đề mới nhất, đã nhắc ai lúc nào>"}` ở ngoài cùng tệp |
+
+      `k` của đơn chưa đạt là lý do hiện trong kho, viết rõ tấm nào, sai gì. Chưa kiểm được thì không ghi đạt.
+   3. Chạy nền (vài phút tới nửa giờ, tùy số đơn): `uv run --no-project --with ezdxf python D:\OhtaKho\kho-don\cong-cu\kho_don.py check D:\OhtaKho\kho-don\cai-dat.json "<thư mục báo cáo>\du_lieu.json"`. Lệnh nạp đơn đạt, cập nhật đơn đã trong kho có tin mới, mở khóa đơn trong kho mà check thấy vấn đề và khóa lại khi đã sửa. Lệnh chỉ đọc Teams. Chạy lại không nạp trùng.
+      Lệnh tự lưu đơn `d`, `w` và `kho_cho` vào `da-check.json` cho lần check sau. In ra `chưa check lại: <mã>` là còn bỏ sót: check đơn đó, bổ sung `du_lieu.json` rồi chạy lại. Bảng "Đơn còn việc" ở `tab2` phải khớp danh sách này.
+   4. Thêm vào `tab2` của báo cáo mục "Vào kho" lấy từ dòng lệnh in ra: `đã vào kho`, `chưa đạt` kèm lý do, `chưa check`, `đạt nhưng danh sách chưa ghi hoàn thành`, `LỖI`. Đơn `LỖI` thì báo người dùng, lần sau chạy lại. Rồi mới dựng và đăng báo cáo.

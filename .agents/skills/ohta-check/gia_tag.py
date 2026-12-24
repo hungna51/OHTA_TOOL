@@ -93,7 +93,7 @@ def mot(it, out):
         for i in zf.infolist():
             n = ten(i).split("/")[-1]
             rp = "-rp.csv" in n.lower()
-            if not n.startswith(so) or n.lower().endswith("-data.csv") or not (n.lower().endswith(".csv") or rp):
+            if not n.startswith(so) or "-data." in n.lower() or not (n.lower().endswith(".csv") or rp):
                 continue
             rows = [] if n.lower().endswith(".xlsx") else doc(zf.read(i))
             csvs.append({"ten": n, "rp": rp, "thieu": [] if rp else thieu_gia(rows)})
