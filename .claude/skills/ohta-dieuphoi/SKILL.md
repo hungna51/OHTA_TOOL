@@ -6,6 +6,8 @@ description: >
   Dùng khi người dùng đưa nhiều mã đơn một lúc: "làm các đơn A B C", "điều phối đơn …", "tách đơn … thành các phiên song song".
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Điều phối lô đơn OHTA
 
 **Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.

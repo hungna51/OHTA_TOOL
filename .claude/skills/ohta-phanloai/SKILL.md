@@ -7,6 +7,8 @@ description: >
   "đọc và phân loại đơn", hoặc điều chỉnh tiêu chí OHTA-phanloai.
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Phân loại độ khó đơn OHTA (`OHTA-phanloai`)
 
 **Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
@@ -34,16 +36,16 @@ Thứ tự độ khó hình học đặc trưng:
 
 1. **Lấy danh sách đơn cần phân loại** (mặc định lọc `TRẠNG THÁI` chứa `Chưa triển khai` trong kênh đang chọn, không đổi `TRẠNG THÁI` trên Lists):
    - Xoá biến proxy nếu chạy ngoài sandbox (`$env:http_proxy=$null; $env:https_proxy=$null`).
-   - `cli-anything-ohta-teams.exe orders list --kenh "注文書2026.1-VN" --limit 1000 --json`
+   - Gọi công cụ AHW **`teams_liet_ke_don`** (lọc theo nguồn đơn); ngoài AHW thì `cli-anything-ohta-teams.exe orders list --kenh "注文書2026.1-VN" --limit 1000 --json`.
 2. **Tạo thư mục đơn & tải dữ liệu gốc** tại `D:\OneDrive - OFT\DTK\<mã>`:
-   - `orders get <mã> --kenh "注文書2026.1-VN" --json` để lấy `注意 (Chú Ý)`, `加工 (Gia Công)`, `SỐ LƯỢNG BẢN VẼ`, `Công ty (cấp 1)`.
+   - Gọi **`teams_doc_don`** (ngoài AHW thì `orders get <mã> --kenh "注文書2026.1-VN" --json`) để lấy `注意 (Chú Ý)`, `加工 (Gia Công)`, `SỐ LƯỢNG BẢN VẼ`, `Công ty (cấp 1)`.
    - Tải tệp khách vào `D:\OneDrive - OFT\DTK\<mã>\ai\goc\` bằng `files download <mã> --kenh "注文書2026.1-VN" --out-dir "D:\OneDrive - OFT\DTK\<mã>\ai\goc" --json` (chuyển DWG sang DXF bằng `cad to-dxf` nếu có DWG).
    - Đồng bộ chat Teams (`chat read <mã> --json` / `chat download <mã> --json`) và lưu tóm tắt vào `ai\chat.md` nếu có tin nhắn.
 3. **Đọc bản vẽ & ghi thông tin vào thư mục đơn**:
    - Đọc `注意`, chat Teams, PDF/DXF khách trong `ai\goc\`.
    - Ghi nhận xét phân loại, danh sách tệp, tóm tắt tấm/gia công, `注意`, câu hỏi nghi vấn (nếu có) vào `ai\ban_giao.md` (và `ai\chi_tiet.json` nếu đọc đủ chi tiết từng tấm).
 4. **Cập nhật Microsoft Lists** (giữ nguyên `TRẠNG THÁI` hiện tại):
-   - Ghi `Độ khó (1-5)=<mức>` bằng `cli-anything-ohta-teams.exe orders edit <id> --kenh "注文書2026.1-VN" --set "Độ khó (1-5)=<mức>" --json`.
+   - Ghi `Độ khó (1-5)=<mức>` bằng công cụ AHW **`teams_sua_don`** (vai `do_kho`); ngoài AHW thì `ahw_teams.py sua-don`.
    - Nếu đọc được số lượng bản vẽ/tấm mà cột `SỐ LƯỢNG BẢN VẼ` đang trống thì bổ sung luôn.
 5. **Báo cáo bảng tổng hợp** theo từng mức 1 → 5 kèm lý do ngắn gọn để người dùng rà soát và phản hồi điều chỉnh tiêu chí.
 

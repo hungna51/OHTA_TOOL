@@ -6,6 +6,8 @@ description: >
   Dùng khi người dùng bảo "gửi câu hỏi Qn đơn <mã> cho phụ trách", "hỏi phụ trách xác nhận …", "gửi xác nhận kèm ảnh".
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Hỏi người phụ trách xác nhận
 
 **Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.

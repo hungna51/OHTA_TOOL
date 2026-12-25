@@ -6,6 +6,8 @@ description: >
   "xuất lại CSV có tính tiền", "tính tiền đơn … theo phiếu / giá vật liệu", hoặc sau ohta-ve trong ohta-lamdon (chỉ CSV).
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # CAP đơn OHTA
 
 Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc trước; lệnh CLI ở [cong-cu-lenh.md](../ohta-lamdon/cong-cu-lenh.md), xem / sửa DXF ở [cong-cu-cad.md](../ohta-lamdon/cong-cu-cad.md) (mở khi cần). Cần `<mã>-s.dxf` (chưa có → làm ohta-ve trước).

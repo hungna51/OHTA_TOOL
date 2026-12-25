@@ -7,6 +7,8 @@ description: >
   "tính giá và trình bày báo giá", "ghi giá vào file bango", "gửi báo giá cho …".
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Báo giá đơn OHTA
 
 **Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](../ohta-lamdon/ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.
@@ -76,7 +78,7 @@ Chỉ khi người dùng bảo gửi, cho ai. Tên tag lấy đúng tên Teams (
 Em gửi báo giá đơn <mã> (ghi trên file bango), anh xem giúp em.
 ```
 
-Lưu `ai\tin_bao_gia.txt`, rồi `cli-anything-ohta-teams.exe --json chat reply <mã> --channel <channel_id chuỗi OHTA-日本> --tag "<tên tag>" --file "<thư mục đơn>\<mã>-番号.pdf" --text "$(cat ai/tin_bao_gia.txt)"`. `channel_id` lấy ở `orders get <mã> --json` → `hoi_thoai` (chuỗi trùng `chuỗi …` mà `lamdon send-check --dry-run` in). Gửi xong `chat read <mã> --json` kiểm tin có `<at id=…>` và tệp.
+Lưu `ai\tin_bao_gia.txt`, rồi gửi vào chuỗi đơn bằng công cụ AHW **`teams_gui_tin`** (ngoài AHW thì `ahw_teams.py gui-tin`), kèm `tag` và `tep: ["<thư mục đơn>\<mã>-番号.pdf"]`. Gửi xong đọc lại bằng `teams_doc_don` / `teams_doc_chuoi` (ngoài AHW thì `chat read <mã> --json`), kiểm tin có `<at id=…>` và tệp đính kèm.
 
 Phiên con trong ohta-dieuphoi: chỉ soạn tin, phiên điều phối gửi.
 

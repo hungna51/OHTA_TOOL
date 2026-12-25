@@ -7,6 +7,8 @@ description: >
   CAP làm sau khi người check đồng ý. Dùng khi người dùng giao "làm đơn <mã>", "đọc và làm đơn …".
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Làm đơn OHTA
 
 **Gửi / ghi lên Teams đứng tên AI OFT: theo [ghi-teams.md](ghi-teams.md)** — thay mọi lệnh gửi bằng CLI ghi bên dưới.

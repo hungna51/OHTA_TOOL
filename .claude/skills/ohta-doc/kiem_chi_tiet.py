@@ -6,7 +6,7 @@ import re
 import sys
 
 DUNG = "python -I kiem_chi_tiet.py <thư mục đơn>   |   python -I kiem_chi_tiet.py --test"
-TU_DAY = os.path.dirname(os.path.abspath(__file__))
+TU_DAY = os.path.dirname(os.path.realpath(__file__))  # through the link of an installed skill
 
 
 def tim_ohta_tool():

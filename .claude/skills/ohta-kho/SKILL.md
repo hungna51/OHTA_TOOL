@@ -7,6 +7,8 @@ description: >
   Tra kho trong lúc làm đơn thì theo `ohta-lamdon/tra-kho.md`; đưa đơn đã check vào kho thì theo `ohta-check` bước 6.
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # Quản lý kho tri thức
 
 Kho là một tệp DuckDB trên máy chủ công ty, chỉ một dịch vụ được mở tệp đó. AHW, skill và skill này đều hỏi dịch vụ qua plugin `ohta-kho`. Không có đường SQL.

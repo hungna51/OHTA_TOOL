@@ -6,6 +6,8 @@ description: >
   sửa trạng thái/hạn/người, tải hoặc đính kèm tệp lên đơn, đọc/gửi tin nhắn Teams, hoặc chạy Phòng AI / Thử nhanh / Mẫu vẽ DXF.
 ---
 
+> Đường dẫn `OHTA_TOOL\…` tính từ thư mục chứa `.claude\skills` gốc. Skill cài bằng liên kết thì lấy nó từ `(Get-Item ~\.claude\skills\ohta-lamdon).Target` (PowerShell), bỏ phần `\.claude\skills\ohta-lamdon`.
+
 # `cli-anything-ohta-teams` — Sổ tay cho AI Agent
 
 File thực thi nằm trong OneDrive tại:
