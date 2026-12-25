@@ -81,6 +81,14 @@ def goi(cong_cu, args, skill):
     return None, re.sub(r"https?://\S+", "địa chỉ đã cài", ly_do.replace(str(cai["khoa_truy_cap"]), "…"))
 
 
+def so(x):
+    """mau_chi_tiet.py ghi T bang chu, kho chi nhan so."""
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return x
+
+
 def khoa(s):
     return "".join(unicodedata.normalize("NFKC", str(s or "")).lower().split())
 
@@ -103,8 +111,9 @@ def cau_kiem(chi_tiet, khach, khuon, don):
     nhom = {}
     for t in chi_tiet["tam"]:
         cach = [c for c in (lo.get("cach_duong_be") for lo in t.get("lo") or []) if c is not None and c >= 0]
-        o = {"khach": khach, "vat_lieu": t.get("M"), "do_day": t.get("T"), "khuon": khuon.get(t["ten"]),
-             "cach": min(cach, default=None)}
+        o = {"khach": khach, "vat_lieu": t.get("M"), "do_day": so(t.get("T")), "khuon": khuon.get(t["ten"]),
+             "cach": min(cach, default=None),
+             "chua_do": (t["ten"] in khuon and len(cach) < len(t.get("lo") or [])) or None}
         o = {k: v for k, v in o.items() if v not in (None, "")}
         nhom.setdefault(json.dumps(o, ensure_ascii=False), []).append(t["ten"])
     return [{"cong_cu": "kiem-tra", "hanh_dong": "nhanh", "tam": ", ".join(ten), **json.loads(o), "don": don}
@@ -128,10 +137,11 @@ class Lan:
         self.skill, self.don, self.mat_kho, self.nhac, self.moi = skill, ma_don(thu_muc), None, {}, []
 
     def hoi(self, c, in_ra=True):
-        args = {k: v for k, v in c.items() if k not in ("cong_cu", "tam")}
+        args = {k: so(v) if k in ("do_day", "cach") else v for k, v in c.items() if k not in ("cong_cu", "tam", "chua_do")}
         cong_cu, tam = c.get("cong_cu"), c.get("tam")
-        v, loi = (None, self.mat_kho) if self.mat_kho else goi(cong_cu, args, self.skill)
-        if loi and re.search("không trả lời trong|Không tới được", loi):
+        da_bao = bool(self.mat_kho)
+        v, loi = (None, self.mat_kho) if da_bao else goi(cong_cu, args, self.skill)
+        if loi and re.search("không trả lời trong|Không tới được|máy này|không chạy được", loi):
             self.mat_kho = loi  # khong bat don cho them cho tung cau con lai
         if v is not None:
             try:
@@ -141,21 +151,37 @@ class Lan:
         luc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         lan = {"luc": luc, "skill": self.skill, "tam": tam, "hoi": {"cong_cu": cong_cu, **args}}
         self.moi.append(lan)
-        print(f"\n## {tam or ''} {json.dumps(lan['hoi'], ensure_ascii=False)}")
         if loi:
             lan["ket_qua"] = f"{CHUA}: {loi}"
-            print(lan["ket_qua"])
+        if not da_bao:
+            print(f"\n## {tam or ''} {json.dumps(lan['hoi'], ensure_ascii=False)}")
+        if loi:
+            if not da_bao:
+                print(lan["ket_qua"])
             return None
         luat, ap_dung, nhac, chinh = kq
         lan.update({"ket_qua": "đã tra", "luat": sorted(ap_dung)})
         lan.update({k: v[k] for k in ("ket_luan", "chua_kiem", "ghi_tra_loi") if v.get(k)})
-        da_co = {(k["tam"], k["muc"], k["viec"]) for k in self.so["ket_luan"]}
-        self.so["ket_luan"] += [k for k in ket_luan(luat, tam, self.skill, self.don, f"{cong_cu} {args['hanh_dong']}", luc)
-                                if (k["tam"], k["muc"], k["viec"]) not in da_co]
+        if c.get("chua_do"):
+            lan.setdefault("chua_kiem", []).append({"viec": "lỗ gần đường bẻ", "vi": "có lỗ chưa ghi cach_duong_be"})
+            print(f"{tam}: CHƯA KIỂM đủ, có lỗ chưa ghi cach_duong_be")
+        if args["hanh_dong"] in ("nhanh", "soan-hoi"):  # tra bang thi khong phai ket luan ve tam cua don
+            self.ghi_ket_luan(v, luat, tam, args["hanh_dong"], luc, bool(c.get("chua_do")))
         self.nhac.update(nhac)
         if in_ra:
             print(json.dumps(chinh, ensure_ascii=False))
         return v
+
+    def ghi_ket_luan(self, v, luat, tam, viec, luc, thieu):
+        ds = self.so["ket_luan"]
+        if viec == "nhanh" and not thieu and v.get("ket_luan") != "Chưa đủ số để kết luận":
+            # kiem du so lan nay thay cau chua ai tra loi cua lan truoc cho cung tam
+            ten = set((tam or "").split(", "))
+            ds = [k for k in ds if k["tra_loi"] or not k["dau_vet"]["dua_vao"].endswith(" nhanh")
+                  or not ten & set((k["tam"] or "").split(", "))]
+        da_co = {(k["tam"], k["muc"], k["viec"]) for k in ds}
+        self.so["ket_luan"] = ds + [k for k in ket_luan(luat, tam, self.skill, self.don, f"kiem-tra {viec}", luc)
+                                    if (k["tam"], k["muc"], k["viec"]) not in da_co]
 
     @staticmethod
     def xu_ly(v, viec):
@@ -166,10 +192,11 @@ class Lan:
             chinh = {"luat": [{k: x.get(k) for k in ("ma", "muc", "khi", "thi")} for x in v["dong"]]}
             ap_dung = {x["ma"] for x in v["dong"]}
         else:
-            luat = [x for cua in v["cua"] for x in cua["luat"]]
+            luat = [x for cua in v.get("cua") or [] for x in cua["luat"]]  # `tim` khong co `cua`
             ap_dung = {x["ma"] for x in luat}
-        if viec in ("so", "soan-hoi"):
-            chinh["luat"] = [{k: x.get(k) for k in ("ma", "muc", "vi")} for x in luat]
+        vuong = [{k: x.get(k) for k in ("ma", "muc", "vi")} for x in luat if x.get("muc") in ("Hỏi", "Chặn")]
+        if vuong and viec != "nhanh":  # `nhanh` da co `vuong`
+            chinh["luat"] = vuong
         if viec == "ds":  # ca tram don: chi can ma, id va loi da gap
             chinh = {"tong": v.get("tong"), "id_theo_ma": {d["ma"]: d["id"] for d in v["don"]},
                      "co_loi": [gon({k: d.get(k) for k in ("ma", "khach", "ngay_hoan_thanh", "loi")})
@@ -185,10 +212,10 @@ class Lan:
         cu = self.hoi({"cong_cu": "kho-don", "hanh_dong": "tam-cua", "cac_id": list(ds)}, False) if ds else None
         nhom = {}
         for t in chi_tiet["tam"]:
-            nhom.setdefault((t.get("M"), t.get("T")), []).append(t["ten"])
+            nhom.setdefault((t.get("M"), so(t.get("T"))), []).append(t["ten"])
         goi_y = []
         for (m, day), ten in nhom.items():
-            theo = {x["id"]: [t["ten"] for t in x["tam"] if khoa(t.get("vat_lieu")) == khoa(m) and t.get("do_day") == day]
+            theo = {x["id"]: [t["ten"] for t in x["tam"] if khoa(t.get("vat_lieu")) == khoa(m) and so(t.get("do_day")) == day]
                     for x in (cu or {}).get("don", [])}
             goi_y.append({"tam": ", ".join(ten), "vat_lieu": m, "do_day": day, "don_cu": [
                 {"don": d["ma"], "khach": d["khach"], "xong": d["ngay_hoan_thanh"], "tam": theo[i][:5], "loi": d.get("loi")}
@@ -237,7 +264,12 @@ def main():
     a = p.parse_args()
     if not os.path.isdir(a.don) or (a.yeu_cau, a.kiem, a.don_cu) == (None, None, None):
         p.error("cần thư mục đơn có thật, và tệp yêu cầu, --kiem hoặc --don-cu")
-    cau = doc(a.yeu_cau) if a.yeu_cau else []
+    tep = a.yeu_cau
+    if tep and not os.path.isfile(tep):
+        tep = os.path.join(a.don, tep)
+        if not os.path.isfile(tep):
+            p.error(f"không thấy tệp yêu cầu {a.yeu_cau}")
+    cau = doc(tep) if tep else []
     cau = cau if isinstance(cau, list) else [cau]
     chi_tiet = doc(os.path.join(a.don, "ai", "chi_tiet.json")) if (a.kiem, a.don_cu) != (None, None) else None
     lan = Lan(a.skill, a.don)

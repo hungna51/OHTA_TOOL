@@ -51,9 +51,9 @@ Chỗ không chắc → **hỏi người dùng** theo vòng: đánh số Q1, Q2�
 Xong khi: mọi tấm có đủ M, T, Q, kích thước trải phẳng, hình viền, vị trí lỗ — không còn ô đoán mà chưa hỏi.
 
 ### 2b. Tra kho tri thức (trước khi ghi `chi_tiet.json`)
-Theo [tra-kho.md](../ohta-lamdon/tra-kho.md), tên skill `ohta-doc`. Hỏi trong một lần: `tim` từng tên vật liệu khách ghi; `xem` `thuat_ngu` cho từng từ gia công lạ hoặc chưa chắc nghĩa; `xem` `quy_chuan` của khách; `luat-cua` với `ma_id` của vật liệu và thuật ngữ tìm được.
+Theo [tra-kho.md](../ohta-lamdon/tra-kho.md), tên skill `ohta-doc`. Lượt một: `tim` từng tên vật liệu khách ghi; `xem` `thuat_ngu` cho từng từ gia công lạ hoặc chưa chắc nghĩa; `xem` `quy_chuan` của khách. Lượt hai: `luat-cua` với `ma_id` của một vật liệu và một thuật ngữ tìm được.
 - Ghi đúng tên chuẩn của kho; `M` vẫn phải là một dòng `catalog.csv`, hai bên khác tên thì hỏi. Kho không đổi được số khách ghi (kích thước, số lượng).
-- Từ kho không có, hoặc có `can_xac_nhan` → một câu hỏi trong đơn (Qn), không tự đoán nghĩa.
+- Đã tra được mà từ gia công lạ không có trong kho, hoặc có `can_xac_nhan` → một câu hỏi trong đơn (Qn), không tự đoán nghĩa.
 - Quy chuẩn riêng của khách: nêu từng ý đã áp vào `ghi_chu_don`, kèm mã.
 
 ### 3. Ghi `ai\chi_tiet.json`

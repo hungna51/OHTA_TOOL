@@ -56,6 +56,17 @@ class TraKho(unittest.TestCase):
         so = self.chay([NHANH], {"result": HOI})[1]
         self.assertEqual((len(so["lan_tra"]), len(so["ket_luan"]), so["ket_luan"][0]["tra_loi"]), (2, 1, "Không rạch"))
 
+    def test_chi_kiem_tam_moi_thanh_ket_luan(self):
+        be = {"cong_cu": "du-lieu", "hanh_dong": "be", "do_day": "4.5"}
+        run, so = self.chay([be], {"result": HOI})
+        self.assertEqual((json.loads(run.call_args.kwargs["input"])["do_day"], so["ket_luan"]), (4.5, []))
+        so = self.chay([{"cong_cu": "du-lieu", "hanh_dong": "tim"}], {"result": {"muc": []}})[1]  # khong co `cua`
+        self.assertEqual(so["lan_tra"][-1]["ket_qua"], "đã tra")
+        # Cau chua tra loi: con khi lan sau chua du so, thay khi lan sau kiem du.
+        for kl, con in (("Hỏi", 1), ("Chưa đủ số để kết luận", 1), ("Được", 0)):
+            so = self.chay([NHANH], {"result": {**HOI, "ket_luan": kl, "cua": HOI["cua"] if kl == "Hỏi" else []}})[1]
+            self.assertEqual(len(so["ket_luan"]), con, kl)
+
     def test_khong_tra_duoc_thi_khong_dung_don(self):
         run, so = self.chay([NHANH, NHANH], loi=subprocess.TimeoutExpired("x", 10))
         self.assertEqual((run.call_count, run.call_args.kwargs["timeout"]), (1, 10))
@@ -84,10 +95,14 @@ class TraKho(unittest.TestCase):
 
     def test_kiem_gom_tam_giong_nhau(self):
         lo = [{"cach_duong_be": -1}, {"cach_duong_be": 8}, {"cach_duong_be": 0}]
-        ct = {"tam": [{"ten": "a", "M": "SS400", "T": 6}, {"ten": "b", "M": "SS400", "T": 6, "lo": lo[:1]},
+        ct = {"tam": [{"ten": "a", "M": "SS400", "T": "6"}, {"ten": "b", "M": "SS400", "T": 6, "lo": lo[:1]},
                       {"ten": "c", "M": "SS400", "T": 6, "lo": lo}]}
         cau = tra_kho.cau_kiem(ct, "Khách A", {"c": "V32"}, "999901")
-        self.assertEqual([(c["tam"], c.get("khuon"), c.get("cach")) for c in cau], [("a, b", None, None), ("c", "V32", 0)])
+        self.assertEqual([(c["tam"], c.get("khuon"), c.get("cach"), c.get("chua_do")) for c in cau],
+                         [("a, b", None, None, None), ("c", "V32", 0, True)])
+        run, so = self.chay([cau[1]], {"result": {"ket_luan": "Được", "cua": []}})
+        self.assertNotIn("chua_do", json.loads(run.call_args.kwargs["input"]))
+        self.assertIn("cach_duong_be", so["lan_tra"][0]["chua_kiem"][0]["vi"])
         with self.assertRaises(SystemExit):
             tra_kho.cau_kiem(ct, "Khách A", {"d": "V32"}, "999901")
 
@@ -98,7 +113,7 @@ class TraKho(unittest.TestCase):
         kq = [subprocess.CompletedProcess([], 0, json.dumps({"result": {**r, "cua": []}}).encode(), b"") for r in (ds, cu)]
         lan = tra_kho.Lan("ohta-thamkhao", self.don)
         with mock.patch.object(tra_kho.subprocess, "run", side_effect=kq) as run:
-            lan.don_cu("Khách A", {"tam": [{"ten": "a", "M": "SS400", "T": 6}, {"ten": "b", "M": "SPHC", "T": 6}]})
+            lan.don_cu("Khách A", {"tam": [{"ten": "a", "M": "SS400", "T": "6"}, {"ten": "b", "M": "SPHC", "T": 6}]})
         self.assertEqual(json.loads(run.call_args.kwargs["input"])["cac_id"], [1])
         a, b = (g["don_cu"] for g in lan.moi[-1]["goi_y"])
         self.assertEqual(([(d["don"], d["xong"], d["tam"]) for d in a], b), ([("999903", "02/01/2026", ["x"])], "không có"))

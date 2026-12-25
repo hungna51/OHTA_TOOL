@@ -16,7 +16,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
    mà `lamdon send-done <mã> --dry-run` in ở dòng `tag …` (vd `ドー・フー・チャック`); biệt danh ở `%LOCALAPPDATA%\OHTA_TOOL\teams\biet_danh.json`.
    Chỉ tag người phụ trách, không tag người check (họ ở cùng chuỗi nên vẫn thấy).
 1b. **Câu hỏi về cách làm tấm** (lỗ gần đường bẻ, khoét, gia công…; không phải giá, không phải số khách ghi thiếu): soạn bằng kho trước, theo [tra-kho.md](../ohta-lamdon/tra-kho.md), tên skill `ohta-hoi`: `kiem-tra` `soan-hoi` với `khuon` + `cach`, hoặc `nhom` + `noi_dung` lấy đúng chữ ở bảng `truong_hop`.
-   - Dùng nguyên `cau_hoi` (mã đơn, công ty, ngày hoàn thành ở `tham_khao`; đơn làm ngược lại ở `nguoc`) làm phần tiếng Việt của tin, không thêm đơn khác.
+   - Dùng nguyên `cau_hoi` (mã đơn, công ty, ngày hoàn thành ở `tham_khao`; đơn làm ngược lại ở `nguoc`) làm câu tiếng Việt của tin, không thêm đơn khác; các phần còn lại của tin vẫn theo bước 3.
    - `cau_hoi` trống: có `quy_chuan` thì làm theo, không hỏi; có luật Chặn hoặc `chua_kiem` thì báo người dùng.
    - Tấm SUS dày đúng 14: xét "Bẻ đặc biệt" trước, chưa xét thì chưa hỏi rạch slit.
    - Kho chỉ soạn. Người dùng vẫn duyệt nguyên tin và ảnh ở bước 3 rồi mới gửi. Chưa tra được kho thì tự soạn như dưới và nói rõ.
