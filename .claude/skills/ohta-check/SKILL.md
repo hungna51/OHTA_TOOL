@@ -34,8 +34,10 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
   - **CSV:** mã tấm, số lượng `Q`, vật liệu `M`, độ dày `T`, kích thước `X × Y`, đơn giá `単価` (kiểm cả công ty tính giá).
   - **`-番号.pdf`:** đủ trang, đã đánh bango tấm (đơn triển khai mới: chữ đỏ, viền đỏ, nền trắng) và áp đủ ý trong `注意`.
 
+- **Kho tri thức** ([tra-kho.md](../ohta-lamdon/tra-kho.md), tên skill `ohta-check`): chạy `--kiem "<khách>"` trên `chi_tiet.json` của bản làm lại (tấm bẻ kèm `--khuon` theo `V=` trong F-name); `xem` `quy_chuan` của khách; lỗi đã gặp: `kho-don` `ds` theo khách (ô `loi`) và `xem` `loi_don` với `tim` là loại gia công của tấm (lỗ, bẻ…), rồi soát đúng các lỗi đó. Đọc thêm `ai\tra_kho.json` của người làm nếu có: Hỏi / Chặn chưa có `tra_loi` là vấn đề phải nêu.
+
 ### 3. Báo kết quả & nhắn lên Teams
-- Trình bày bảng so sánh chi tiết cho người dùng (khớp / lệch / lưu ý nhỏ).
+- Trình bày bảng so sánh chi tiết cho người dùng (khớp / lệch / lưu ý nhỏ), kèm mã luật của kho đã soát, mục kho chưa kiểm, hoặc dòng "chưa tra được kho: …".
 - Khi người dùng chốt, gửi tin vào chuỗi đơn trên Teams kèm tên model AI đang check (`[AI-<tên model>(<mức nỗ lực>)]`) và tag người triển khai:
   `cli-anything-ohta-teams.exe chat reply <mã> --text "[AI-<tên model>(<mức nỗ lực>)] <nội dung> @<tên người triển khai>" --tag "<tên người triển khai>" --json`
 
@@ -74,6 +76,8 @@ Dùng khi người dùng bảo "thống kê / check các đơn hoàn thành hôm
       | Đơn hôm trước vẫn còn vấn đề | Chưa | Thêm vào `"kho_cho": {"<mã>": "<vấn đề mới nhất, đã nhắc ai lúc nào>"}` ở ngoài cùng tệp |
 
       `k` của đơn chưa đạt là lý do hiện trong kho, viết rõ tấm nào, sai gì. Chưa kiểm được thì không ghi đạt.
+      Kết luận Hỏi / Chặn đi cùng đơn đạt: `python -I <thư mục skill>\..\ohta-lamdon\tra_kho.py gom <du_lieu.json> "<người đang bảo check>" <thư mục đơn> …` chép `ket_luan` từ `ai\tra_kho.json` của các đơn có tệp đó (cả thư mục đơn của người làm lẫn thư mục check). Đơn không có tệp thì bỏ qua, không viết bù.
+      Từ lạ về vật liệu, gia công của đơn tự vào Chờ xác nhận khi nạp, không ghi tay. Câu trả lời của phụ trách (`ghi_tra_loi` đã điền `cach_lam` trong `lan_tra`): liệt kê đủ đơn, nội dung, câu trả lời cho người dùng ghi vào Trường hợp ở màn Kho tri thức; skill không tự ghi.
    3. Chạy nền (vài phút tới nửa giờ, tùy số đơn): `uv run --no-project --with ezdxf --with duckdb python D:\OhtaKho\kho-don\cong-cu\kho_don.py check D:\OhtaKho\kho-don\cai-dat.json "<thư mục báo cáo>\du_lieu.json"`. Lệnh nạp đơn đạt, cập nhật đơn đã trong kho có tin mới, mở khóa đơn trong kho mà check thấy vấn đề và khóa lại khi đã sửa. Nạp xong, lệnh sao lưu kho sang `D:\OneDrive - OFT\SaoLuu-KhoTriThuc` (giữ 30 bản ngày, 12 bản tháng) và ghi `tab5` vào `du_lieu.json`. Lệnh chỉ đọc Teams. Chạy lại không nạp trùng.
       Lệnh tự lưu đơn `d`, `w` và `kho_cho` vào `da-check.json` cho lần check sau. In ra `chưa check lại: <mã>` là còn bỏ sót: check đơn đó, bổ sung `du_lieu.json` rồi chạy lại. Bảng "Đơn còn việc" ở `tab2` phải khớp danh sách này.
    4. Chạy xong mới dựng và đăng báo cáo, vì tab Kho tri thức lấy từ lần chạy này. Dòng `chưa check:` đưa vào phạm vi check lần sau. Dòng `LỖI` (đơn hoặc sao lưu) thì báo người dùng; đơn lỗi lần sau lệnh tự thử lại.

@@ -21,6 +21,7 @@ Bạn check kỹ các đơn OHTA đã hoàn thành ngày <NGAY>: <DANH SÁCH Đ�
 |---|---|
 | Đơn repeat / 参考 / リピート | Tải gói đơn cũ bằng CLI (`files list/download <mã cũ>`), lần theo 参考 tới đơn gốc; so bản vẽ khách MỚI với dữ liệu cắt CŨ từng lỗ, Ø, vị trí, đường bẻ, kích thước, M, T. Đổi dù một lỗ là phải làm mới. |
 | Tấm bẻ | Tra bảng trừ bẻ (denta) của công ty theo M / T / khuôn V / góc (`_system\OhtaTool.Plugin\Core\TraVThuData*`, `_apps\OhtaTeams\data\quy_chuan\`); kiểm khuôn V theo quy chuẩn công ty; tính lại trải. Bảng thiếu dòng thì ghi "bảng không có dòng", không mượn dòng khác. |
+| Mọi đơn: kho tri thức | Theo `ohta-lamdon\tra-kho.md`, tên skill `ohta-check`, thư mục đơn `<THU_MUC>\<mã>`, tệp hỏi `kiem\hoi_kho.json`, một lần cho cả đơn: `quy_chuan` của khách; `kho-don` `ds` theo khách (ô `loi`) và `loi_don` theo loại gia công; `nhanh` cho mỗi cặp M / T trong CSV (tấm bẻ kèm `khuon`, và `cach` nếu có lỗ); `so` cho số trừ trong `V=`. Soát theo luật trả về, nêu mã luật. "chưa tra được kho" thì ghi `✗` kèm lý do, vẫn check tiếp như thường. |
 | Zip khách mã hoá | Mật khẩu thường ở mail (trang đầu PDF / chat). Giải nén vào `kiem\khach\` rồi so. |
 | Tệp / ảnh chỉ có trong chat (訂正版, xn.pdf, CAD gửi thêm) | Tải về bằng `chat download <mã> --message <id tin> --kenh "2026.1-VN"` (id tin trong `chat.json`; DWG được CLI tự chuyển sang DXF) rồi đối chiếu. |
 | F-name | `kiem_fname_trung.py`; trùng thì xác định bản nằm trong Khung_IN và đếm tấm trong file A. |
@@ -39,9 +40,9 @@ Chỉ được ghi "không làm được" khi đã thử và nêu lệnh + lỗi
 - Chỉ báo vấn đề khi đã đối chiếu tận bản vẽ gốc (ảnh crop làm bằng chứng).
 
 ## Không được
-Không gửi tin / sửa đơn trên Teams (`chat reply`, `orders edit`, `files upload`). Không sửa `goc\`, `zip\`. Chỉ ghi vào `kiem\`.
+Không gửi tin / sửa đơn trên Teams (`chat reply`, `orders edit`, `files upload`). Không sửa `goc\`, `zip\`. Chỉ ghi vào `kiem\` (lệnh tra kho tự ghi `ai\tra_kho.json`).
 
 ## Báo lại (2 phần, cả hai bắt buộc)
 1. Mỗi đơn: `<mã> | người làm | người check | OK / có vấn đề | vấn đề: tấm, file, số đúng vs số đã làm | độ chắc chắn %`. Vấn đề ≥ 50%: ảnh `kiem\loi_<tấm>.png` (crop bản vẽ khách + render tấm), ghi đường dẫn tuyệt đối.
 2. **Bảng phủ checklist** (mỗi đơn một dòng, mỗi ô: `✓` đã làm / `–` không áp dụng + lý do / `✗` không làm được + lệnh đã thử và lỗi):
-`<mã> | A chỉ dẫn+chat+tệp thêm | A phạm vi | B số lượng | C trải/材料表 | C lỗ+taro+TruLaser | C vật liệu/bề mặt | C tách hình | D bẻ (bảng denta, V/N) | E repeat (so đơn cũ) | F F-name trùng | F lỗi người check đã sửa | -番号.pdf | giá`
+`<mã> | A chỉ dẫn+chat+tệp thêm | A phạm vi | B số lượng | C trải/材料表 | C lỗ+taro+TruLaser | C vật liệu/bề mặt | C tách hình | D bẻ (bảng denta, V/N) | E repeat (so đơn cũ) | F F-name trùng | F lỗi người check đã sửa | -番号.pdf | giá | kho tri thức (mã luật)`
