@@ -15,6 +15,11 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 1. **Người nhận**: `orders get <mã> --refresh --json` → cột `担当者 (Phụ Trách)` (vd `チャック`). Tên tag Teams = tên người
    mà `lamdon send-done <mã> --dry-run` in ở dòng `tag …` (vd `ドー・フー・チャック`); biệt danh ở `%LOCALAPPDATA%\OHTA_TOOL\teams\biet_danh.json`.
    Chỉ tag người phụ trách, không tag người check (họ ở cùng chuỗi nên vẫn thấy).
+1b. **Câu hỏi về cách làm tấm** (lỗ gần đường bẻ, khoét, gia công…; không phải giá, không phải số khách ghi thiếu): soạn bằng kho trước, theo [tra-kho.md](../ohta-lamdon/tra-kho.md), tên skill `ohta-hoi`: `kiem-tra` `soan-hoi` với `khuon` + `cach`, hoặc `nhom` + `noi_dung` lấy đúng chữ ở bảng `truong_hop`.
+   - Dùng nguyên `cau_hoi` (mã đơn, công ty, ngày hoàn thành ở `tham_khao`; đơn làm ngược lại ở `nguoc`) làm phần tiếng Việt của tin, không thêm đơn khác.
+   - `cau_hoi` trống: có `quy_chuan` thì làm theo, không hỏi; có luật Chặn hoặc `chua_kiem` thì báo người dùng.
+   - Tấm SUS dày đúng 14: xét "Bẻ đặc biệt" trước, chưa xét thì chưa hỏi rạch slit.
+   - Kho chỉ soạn. Người dùng vẫn duyệt nguyên tin và ảnh ở bước 3 rồi mới gửi. Chưa tra được kho thì tự soạn như dưới và nói rõ.
 2. **Ảnh minh hoạ** → `ai\hoi_<Qn>.png`: một ảnh ghép, trái = vùng cắt bản vẽ khách chỗ đang hỏi, khung đỏ quanh đúng
    số / nét đang hỏi; phải = **sơ đồ phóng to so sánh các phương án**: đang làm = nét xanh liền, phương án khác = đỏ đứt,
    dim ghi số của từng bên, nhãn chỉ vào chỗ khác nhau. Nhãn bằng **tiếng Nhật** (chuyển thẳng cho khách được).
@@ -78,6 +83,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 6. **Hồ sơ**: sửa `tra_loi` của Qn trong `ai\chi_tiet.json` (`hoi_dap`) thành "Tạm … — đã hỏi phụ trách <ngày>, chờ trả lời",
    để lúc gửi hoàn thành (ohta-gui) hỏi lại đã được trả lời chưa.
 
+Có câu trả lời cho câu soạn bằng kho: trong `ai\tra_kho.json` điền `nguoi_tra_loi`, `tra_loi`, `dau_vet.thay_mat` ở mục `ket_luan` của tấm, và `cach_lam` ở `ghi_tra_loi` của lần `soan-hoi` (lỗ gần đường bẻ: đúng chữ `Rạch スリット` hoặc `Không rạch スリット`). Không ghi vào kho ở đây; ohta-check chuyển đi cùng đơn.
 Có câu trả lời: sửa `chi_tiet.json` theo phương án được chọn; phương án khác cái đang làm → vẽ lại (ohta-ve) + xuất lại CSV, đã CAP rồi thì CAP lại (ohta-cap); bỏ "Câu hỏi - xác nhận" khỏi Trạng thái.
 Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trách), Trạng thái có thêm "Câu hỏi - xác nhận", `hoi_dap` ghi đang chờ.
 

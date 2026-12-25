@@ -14,6 +14,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
 ### 1. Đối chiếu
 Chạy `lamdon ref <thư mục đơn> --note "<nguyên văn 注意>" --json`. Đọc `don_neu` (đơn được nêu), mỗi tấm có `ung_vien` (tấm gốc, `giong` / `khac` / `khong_ro`, `khac`, `khong_ro`, `de_xuat`), `can_xem` (🔴).
 Báo "chưa đặt Thư mục đơn hoàn thành" → nhờ người dùng đặt ở ⚙ → Thư mục đơn.
+**Đơn cũ trong kho tri thức** ([tra-kho.md](../ohta-lamdon/tra-kho.md)): `tra_kho.py ohta-thamkhao <thư mục đơn> --don-cu "<khách>"` ra đơn cũ cùng khách, vật liệu, độ dày cho từng tấm. Đưa vào bảng ở bước 3 thành **đề nghị thêm**, kèm ngày xong, tách khỏi mã ghi ở 注意 và nói rõ là kho đề nghị. Đơn có `loi` thì không đề nghị. Muốn dùng thì vẫn xem tận mắt như bước 2; người dùng vẫn chốt từng tấm.
 Xong khi: mỗi tấm có kết quả so, hoặc biết vì sao không có tấm gốc.
 
 ### 2. Xem tận mắt
