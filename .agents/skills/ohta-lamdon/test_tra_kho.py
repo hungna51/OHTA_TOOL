@@ -61,6 +61,9 @@ class TraKho(unittest.TestCase):
         self.assertEqual((run.call_count, run.call_args.kwargs["timeout"]), (1, 10))
         self.assertEqual({x["ket_qua"] for x in so["lan_tra"]}, {"chưa tra được kho: kho không trả lời trong 10 giây"})
         self.assertNotIn("luat", so["lan_tra"][0])
+        run, so = self.chay([NHANH, NHANH], {"error": "Không tới được máy chủ kho tại https://kho.invalid:1 (x)"})
+        self.assertEqual(run.call_count, 1)
+        self.assertNotIn("kho.invalid", so["lan_tra"][-1]["ket_qua"])
         for loi, ra in ((OSError(), None), (None, {"error": f"sai khóa {KHOA}"}), (None, "hỏng"), (None, {"result": 1}), (None, {"result": {"cua": "x"}})):
             kq = self.chay([NHANH], ra, loi)[1]["lan_tra"][-1]["ket_qua"]
             self.assertTrue(kq.startswith("chưa tra được kho: "), kq)

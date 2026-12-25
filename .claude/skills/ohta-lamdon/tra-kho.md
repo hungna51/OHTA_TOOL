@@ -25,7 +25,7 @@ python -I OHTA_TOOL\.claude\skills\ohta-lamdon\tra_kho.py <tên skill> <thư m�
 - **"chưa tra được kho"** (kho không trả lời trong 10 giây, máy không có khóa, kho từ chối): làm như khi không có kho, ghi nguyên dòng đó vào kết quả báo người dùng. Không dừng đơn, không coi là đã kiểm. Kho từ chối vì gửi sai ô thì sửa câu hỏi, hỏi lại một lần.
 - `ket_luan`: Được, Báo thì làm tiếp (Báo thì nêu ra). Hỏi thì hỏi người. Chặn thì không làm theo cách đó, báo người dùng. "Chưa đủ số để kết luận" và mọi mục `chua_kiem` là **chưa kiểm**, không ghi là đạt (tấm phẳng không có khuôn thì `phần bẻ` chưa kiểm là đúng).
 - Nguồn khác nhau thì theo thứ tự: 注意 của đơn, quy chuẩn riêng của khách, luật của kho, quy tắc chung trong skill. Nói rõ đã theo nguồn nào. Quy chuẩn riêng lấy ở kho và ở [cong-ty.md](cong-ty.md); hai nơi khác nhau thì hỏi.
-- Tấm SUS dày đúng 14: xét "Bẻ đặc biệt" trước, rồi mới tới câu hỏi rạch slit của kho.
+- Tấm SUS dày đúng 14: xét "Bẻ đặc biệt" trước, rồi mới tới kết luận của kho về bẻ (kể cả khi kho nói "chưa có số" vì bảng chưa có dòng dày 14).
 - Trước khi nói hoặc dùng một số có trong kho (denta, L nhỏ nhất…) thì hỏi `so` với đúng số định nói.
 - Không tra giá, không ghi vào kho. Lệnh tự từ chối cả hai.
 - Lệnh tự ghi `ai\tra_kho.json`: `lan_tra` (đã hỏi gì, luật nào áp, câu nào chưa tra được) và `ket_luan` (mỗi lần kho kết luận Hỏi hoặc Chặn). Có người trả lời thì điền vào đúng mục `ket_luan` đó: `nguoi_tra_loi`, `tra_loi`, và `dau_vet.thay_mat` = người duyệt. Không xóa mục nào.

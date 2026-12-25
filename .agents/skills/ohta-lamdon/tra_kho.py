@@ -19,7 +19,7 @@ SKILL = ("ohta-doc", "ohta-check", "ohta-thamkhao", "ohta-hoi", "ohta-ve")
 CHUA = "chưa tra được kho"
 CHI_DOC = {"du-lieu": ("tim", "xem", "luat-cua", "be"), "kho-don": ("ds", "xem", "tam-cua", "lo-gan-be"),
            "kiem-tra": ("nhanh", "so", "soan-hoi")}
-AN = ("cua", "luat_ai", "khong_kiem_o_day", "ban", "bang_chung")
+AN = ("cua", "luat_ai", "khong_kiem_o_day", "ban", "bang_chung", "nhac", "ghi_tra_loi")
 
 
 def doc(path):
@@ -78,7 +78,7 @@ def goi(cong_cu, args, skill):
         ly_do = str(json.loads(ra)["error"])
     except (ValueError, KeyError, TypeError):
         ly_do = "plugin kho trả lời không đọc được"
-    return None, ly_do.replace(str(cai["khoa_truy_cap"]), "…")
+    return None, re.sub(r"https?://\S+", "địa chỉ đã cài", ly_do.replace(str(cai["khoa_truy_cap"]), "…"))
 
 
 def khoa(s):
@@ -125,14 +125,14 @@ class Lan:
     def __init__(self, skill, thu_muc):
         self.tep = os.path.join(thu_muc, "ai", "tra_kho.json")
         self.so = doc(self.tep) if os.path.isfile(self.tep) else {"lan_tra": [], "ket_luan": []}
-        self.skill, self.don, self.het_gio, self.nhac, self.moi = skill, ma_don(thu_muc), None, {}, []
+        self.skill, self.don, self.mat_kho, self.nhac, self.moi = skill, ma_don(thu_muc), None, {}, []
 
     def hoi(self, c, in_ra=True):
         args = {k: v for k, v in c.items() if k not in ("cong_cu", "tam")}
         cong_cu, tam = c.get("cong_cu"), c.get("tam")
-        v, loi = (None, self.het_gio) if self.het_gio else goi(cong_cu, args, self.skill)
-        if loi and "không trả lời trong" in loi:
-            self.het_gio = loi  # khong bat don cho them 10 giay cho tung cau con lai
+        v, loi = (None, self.mat_kho) if self.mat_kho else goi(cong_cu, args, self.skill)
+        if loi and re.search("không trả lời trong|Không tới được", loi):
+            self.mat_kho = loi  # khong bat don cho them cho tung cau con lai
         if v is not None:
             try:
                 kq = self.xu_ly(v, args["hanh_dong"])
@@ -168,8 +168,8 @@ class Lan:
         else:
             luat = [x for cua in v["cua"] for x in cua["luat"]]
             ap_dung = {x["ma"] for x in luat}
-        if viec == "so":
-            chinh["luat"] = gon(luat)
+        if viec in ("so", "soan-hoi"):
+            chinh["luat"] = [{k: x.get(k) for k in ("ma", "muc", "vi")} for x in luat]
         if viec == "ds":  # ca tram don: chi can ma, id va loi da gap
             chinh = {"tong": v.get("tong"), "id_theo_ma": {d["ma"]: d["id"] for d in v["don"]},
                      "co_loi": [gon({k: d.get(k) for k in ("ma", "khach", "ngay_hoan_thanh", "loi")})
