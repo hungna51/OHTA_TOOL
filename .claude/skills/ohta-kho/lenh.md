@@ -7,7 +7,7 @@
 | Công cụ | `hanh_dong` và ô |
 |---|---|
 | `du-lieu` | `ds` · `xem` `bang` [`tim`, `loc` {cột: giá trị}, `can_xac_nhan`, `gioi_han`, `tu`] · `tim` `tim` · `theo-ma` `ma` · `luat-cua` `ma` · `cong-doan` `ten` · `be` `vat_lieu`/`khuon`, [`do_day`, `goc`] · `lich-su` [`bang`, `id`, `ma`, `gioi_han`] · `noi` (cột nào chưa nối được) |
-| `bang-chung` | `xem` `ma` · `cho` [`bang`, `tim`, `gioi_han` ≤ 1000, `tu`] · `dem` (mỗi bảng thiếu bao nhiêu) · `nguoi` |
+| `bang-chung` | `xem` `ma` · `cho` [`bang`, `tim`, `vi` (một lý do, ví dụ `Thiếu dữ liệu`), `gioi_han` ≤ 1000, `tu`] · `dem` (mỗi bảng thiếu bao nhiêu) · `nguoi` |
 | `cong-ty` | `xem` `tim` (công ty, nhóm, quy chuẩn) |
 | `tu-vung` | `xem` (vật liệu, từ lạ, lịch sử; câu trả lời dài) |
 | `quan-he` | `ds` · `xem` `ma` (đơn nào làm theo đơn nào) |
@@ -30,6 +30,7 @@ Mọi lệnh ghi cần `--thay-mat`, `--luot`, và ô `bang_chung` (trừ hoàn 
 | Hoàn tác ở `du-lieu` | `du-lieu` `{"hanh_dong":"hoan-tac","su":<số>}` |
 | Hoàn tác ở `tu-vung`, `cong-ty`, `quan-he` | `tu-vung` `{"hanh_dong":"hoan-tac","ban":<số>}`, chỉ thay đổi mới nhất |
 | Đề nghị bằng chứng, hoặc giá trị mới | `bang-chung` `{"hanh_dong":"them","ma":"T-TN-0001","gia_tri":{"nghia":"…"},"bang_chung":{…}}`; dòng giữ giá trị cũ tới khi người chọn. Số giá: `"gia_tri":{"gia_tri":56,"nguon":"…","ngay_chot":"2026-12-25"}` |
+| Có người trả lời cho dòng "Thiếu dữ liệu" | `bang-chung` `{"hanh_dong":"them","ma":"D-KT-0001","gia_tri":{"kho":"5x10; 7x20"},"bang_chung":{"loai":"nguoi","nguoi":"…","ngay":"2026-12-25","tra_loi":"…"}}`; OHTA không giữ hoặc không đặt được thì `"kho":"Không có"`; giới hạn gia công thì `"gia_tri":{"gia_tri":2500}` |
 | Vật liệu mới, sửa vật liệu | `tu-vung` `muc-moi` / `sua` `ten` `mac` `loai` `do_day` [số] `ho` `be_mat` `che_do_cat` |
 | Từ lạ là cách viết khác | `tu-vung` `{"hanh_dong":"bi-danh","cach_viet":"…","la":"<vật liệu>","bang_chung":{…}}`, thêm `"chu_sai": true` nếu là gõ sai |
 | Quy chuẩn của khách | `cong-ty` `{"hanh_dong":"them-quy-chuan","cong_ty":{"ten":"…"},"nhom":"uon","noi_dung":"…","can_cu":"…","bang_chung":{…}}` |

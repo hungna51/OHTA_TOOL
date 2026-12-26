@@ -40,7 +40,8 @@ Bắt đầu mọi việc bằng `trang-thai`, rồi `du-lieu` với `{"hanh_don
 
 - Chưa biết nằm ở đâu: `du-lieu` `tim`. Đi theo liên kết: `mui-ten` `di`. Từ đơn: `kho-don` `ds` rồi `xem`.
 - `xem` trả tối đa `gioi_han` dòng. So `tong` với số dòng nhận được, còn thiếu thì gọi tiếp với `tu`.
-- Còn bao nhiêu dòng thiếu bằng chứng: `bang-chung` `dem`, cộng `thieu`. `so_cho_duyet` ở `trang-thai` là đơn nghi ngờ, chuyện khác.
+- Còn bao nhiêu dòng thiếu bằng chứng: `bang-chung` `dem`, cộng `thieu`; thiếu hẳn số liệu thì cộng `thieu_du_lieu`. `so_cho_duyet` ở `trang-thai` là đơn nghi ngờ, chuyện khác.
+- Dòng mang lý do "Thiếu dữ liệu" (khổ tấm chưa ai trả lời, giới hạn gia công chưa có số): nói là chưa có số, không đoán. "Không có" thì khác: đã hỏi và biết là không có.
 - Trả lời kèm mã ID và bằng chứng. Kho không có thì nói không có.
 - `luat_ai` và `cua` đi kèm kết quả là luật phải theo cho chính câu trả lời đó.
 
@@ -59,7 +60,7 @@ Từ 20 dòng trở lên: thử một dòng trọn cả năm bước, rồi mớ
 
 Kho từ chối AI ở: xác nhận bằng chứng, chọn giữa hai giá trị, sửa số giá, chốt định nghĩa hoặc luật, sửa danh sách người xác nhận. AI làm phần chuẩn bị: gửi đề nghị (`bang-chung` `them`, có `gia_tri` nếu đổi số), gửi danh sách vào chat cho người dùng xem, rồi chỉ chỗ bấm:
 
-**AHW, Kho tri thức, tab Từ ngữ, mục Chờ xác nhận, nhánh Thiếu bằng chứng.** Mọi đề nghị đều nằm ở đây, kể cả số giá; dòng có đề nghị đổi giá trị mang nhãn "Hai bằng chứng khác nhau" và người phải chọn giá trị mới. Từ lạ của đơn nằm ngay ở mục Chờ xác nhận.
+**AHW, Kho tri thức, tab Từ ngữ, mục Chờ xác nhận, nhánh Thiếu bằng chứng, dữ liệu.** Lọc được theo lý do. Mọi đề nghị đều nằm ở đây, kể cả số giá; dòng có đề nghị đổi giá trị mang nhãn "Hai bằng chứng khác nhau" và người phải chọn giá trị mới. Dòng "Thiếu dữ liệu" có ô giá trị, người trả lời, ngày, nút Duyệt và nút Không có. Từ lạ của đơn nằm ngay ở mục Chờ xác nhận.
 
 Kho phân biệt người với AI bằng lời tự khai của nơi gọi. Vì vậy luôn gọi qua `kho.py`, nơi khai đúng là AI; lệnh `tab kho-tri-thuc` là đường của màn hình, để cho người bấm. Bị từ chối thì báo người dùng nguyên câu từ chối.
 
