@@ -7,4 +7,4 @@ description: >
   CAP làm sau khi người check đồng ý. Dùng khi người dùng giao "làm đơn <mã>", "đọc và làm đơn …".
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-lamdon/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-lamdon/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

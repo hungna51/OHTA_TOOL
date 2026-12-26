@@ -147,7 +147,7 @@ Công ty khách mà bảng giá dùng để tính giá của đơn, ghi ở cộ
 _Avoid_: công ty (khi không nói rõ cột nào)
 
 **Công ty cấp 1**:
-Công ty đặt hàng trực tiếp với OHTA (người gửi mail đặt hàng, tên trên báo giá). Chính là công ty tính giá; rule riêng ghi ở `.claude/skills/ohta-lamdon/cong-ty.md`.
+Công ty đặt hàng trực tiếp với OHTA (người gửi mail đặt hàng, tên trên báo giá). Chính là công ty tính giá; rule riêng ghi ở `~/.claude/skills/ohta-lamdon/cong-ty.md`.
 _Avoid_: khách (khi không nói cấp nào)
 
 **Công ty cấp 2**:

@@ -19,10 +19,10 @@ Người check (Khải) đã bắt lỗi dim hai lần ở đơn 131465-1 (thi�
 
 ## Công cụ kiểm tự động
 
-`.claude\skills\ohta-ve\kiem_chu_dim.py <tệp.dxf>` so chữ đang hiện của mọi dim trên `1-SUNPOU` / `1-XY` với số đo thật; in `CHU DIM LAM TRON <handle>` cho dim bị làm tròn hoặc hỏng (vd đo 0 mà hiện 50), mã thoát 1 khi còn lỗi. Dim có chữ ghi đè (`text` khác `<>`) không xét.
+`~\.claude\skills\ohta-ve\kiem_chu_dim.py <tệp.dxf>` so chữ đang hiện của mọi dim trên `1-SUNPOU` / `1-XY` với số đo thật; in `CHU DIM LAM TRON <handle>` cho dim bị làm tròn hoặc hỏng (vd đo 0 mà hiện 50), mã thoát 1 khi còn lỗi. Dim có chữ ghi đè (`text` khác `<>`) không xét.
 
 
-`.claude\skills\ohta-ve\kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>` so từng dim của tấm mình với dim DXF khách, theo gốc trái dưới của tấm: giá trị, hướng đo, phía đặt đường dim, hai chân dim (dim Ø / R so tâm). In `khop` / `LAM TRON KHAC` / `SAI VI TRI` / `THIEU` / `DU`.
+`~\.claude\skills\ohta-ve\kiem_dim.py <ban_ve.dxf> <goc.dxf> <xmin> <xmax> <ymin> <ymax>` so từng dim của tấm mình với dim DXF khách, theo gốc trái dưới của tấm: giá trị, hướng đo, phía đặt đường dim, hai chân dim (dim Ø / R so tâm). In `khop` / `LAM TRON KHAC` / `SAI VI TRI` / `THIEU` / `DU`.
 
 - Khung là **khung bao sát viền tấm** trên DXF khách, cùng cỡ với viền `0-KAKOU` (lệch ≤ 0.05). Dim khách được tính khi có điểm đo nằm trong khung.
 - Mã thoát: 0 đạt; 1 còn `SAI VI TRI` / `THIEU` / `DU`; 2 không kiểm được vị trí (khung lệch cỡ, hình khách xoay / trải phẳng khác) — lúc đó chỉ so giá trị.

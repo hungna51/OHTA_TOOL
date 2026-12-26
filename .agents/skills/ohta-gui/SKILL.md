@@ -6,4 +6,4 @@ description: >
   Dùng khi người dùng bảo "gửi đơn <mã>", "gửi check đơn …", "gửi hoàn thành đơn …", "giao đơn …".
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-gui/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-gui/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

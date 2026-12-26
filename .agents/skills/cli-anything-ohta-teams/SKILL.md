@@ -6,4 +6,4 @@ description: >
   sửa trạng thái/hạn/người, tải hoặc đính kèm tệp lên đơn, đọc/gửi tin nhắn Teams, hoặc chạy Phòng AI / Thử nhanh / Mẫu vẽ DXF.
 ---
 
-Nội dung skill này nằm ở `.claude/skills/cli-anything-ohta-teams/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/cli-anything-ohta-teams/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

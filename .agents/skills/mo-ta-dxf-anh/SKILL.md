@@ -6,4 +6,4 @@ description: >
   cho AI vẽ lại, hoặc hỏi đơn này cần ghi gì để AI đọc đúng.
 ---
 
-Nội dung skill này nằm ở `.claude/skills/mo-ta-dxf-anh/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/mo-ta-dxf-anh/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

@@ -5,4 +5,4 @@ description: >
   Dùng khi người dùng bảo "đọc đơn <mã>", "đọc bản vẽ đơn …", hoặc là bước đầu của ohta-lamdon.
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-doc/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-doc/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

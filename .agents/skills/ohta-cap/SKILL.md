@@ -6,4 +6,4 @@ description: >
   "xuất lại CSV có tính tiền", "tính tiền đơn … theo phiếu / giá vật liệu", hoặc sau ohta-ve trong ohta-lamdon (chỉ CSV).
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-cap/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-cap/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

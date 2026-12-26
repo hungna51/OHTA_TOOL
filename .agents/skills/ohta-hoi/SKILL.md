@@ -6,4 +6,4 @@ description: >
   Dùng khi người dùng bảo "gửi câu hỏi Qn đơn <mã> cho phụ trách", "hỏi phụ trách xác nhận …", "gửi xác nhận kèm ảnh".
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-hoi/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-hoi/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

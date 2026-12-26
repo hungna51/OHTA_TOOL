@@ -6,4 +6,4 @@ description: >
   "đơn … có dữ liệu chỉnh sửa".
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-sua/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-sua/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.

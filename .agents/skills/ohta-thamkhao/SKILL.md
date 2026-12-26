@@ -6,4 +6,4 @@ description: >
   hoặc sau ohta-doc trong ohta-lamdon khi 注意 nêu mã đơn cũ.
 ---
 
-Nội dung skill này nằm ở `.claude/skills/ohta-thamkhao/SKILL.md` (tính từ gốc OHTA_TOOL). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
+Nội dung skill này nằm ở `~/.claude/skills/ohta-thamkhao/SKILL.md` (thư mục skill của Claude trên máy này). Đọc tệp đó rồi làm theo; tệp phụ và script cũng ở thư mục đó. Chỉ sửa ở đó.
