@@ -74,7 +74,7 @@ Công cụ và luật chung: [cong-cu.md](../ohta-lamdon/cong-cu.md) — đọc 
                             チャック
    ```
    Ảnh: khoanh đỏ đúng các lỗ đang hỏi. Loại thiếu số khác (rãnh, bán kính…): giữ khung này, đổi dòng nêu chỗ thiếu và "（φ）".
-   Cho người dùng xem nguyên tin + ảnh + kênh + người tag; chờ duyệt. Lưu tin vào `ai\tin_hoi_<Qn>.txt`.
+   Cho người dùng xem nguyên tin + ảnh + kênh + người tag; chờ duyệt (trong Trợ lý AHW: thẻ hỏi của app là lần duyệt, xem mục "Duyệt trước khi gửi" của [ghi-teams.md](../ohta-lamdon/ghi-teams.md)). Lưu tin vào `ai\tin_hoi_<Qn>.txt`.
 4. **Gửi** (`--text "$(cat ai/tin_hoi_<Qn>.txt)"` trong bash): `chat reply <mã> --channel <channel_id> --tag "<tên tag>" --image ai\hoi_<Qn>.png --text "@<tên tag> …<tin>"`.
    - `--channel` là **mã kênh** (`channel_id` của chuỗi OHTA-日本 trong `orders get … --json` → `hoi_thoai`), không phải tên nhóm.
    - Tin **phải chứa đúng `@<tên tag>`** — `--tag` chỉ biến chữ `@<tên>` có sẵn trong tin thành tag; thiếu thì tin lên mà không ai bị tag.
@@ -96,7 +96,7 @@ Xong khi: tin đã lên chuỗi đơn (có ảnh, tag đúng người phụ trá
 - Tool tự giới hạn 3 câu, tiêu đề 60 và tóm tắt 140 ký tự: vượt thì rút gọn, phần dài vào `chi_tiet`.
 - Mỗi câu có ô bổ sung thông tin; dạng câu có nhánh, nhập số, xác nhận văn bản, chọn theo tấm, đánh dấu trên ảnh: xem `hoi_html.md`.
 - Tab "Dữ liệu của khách": điền `khach` từ `files list` (tệp trong đơn) và `chat read` (tệp mới trong chat, kèm người gửi); PDF tải về mở luôn, tệp khác có nút mở trên Teams.
-- Vẫn cho người dùng duyệt nguyên tin và tệp trước khi gửi, kèm đường dẫn tuyệt đối của tệp HTML.
+- Vẫn cho người dùng duyệt nguyên tin và tệp trước khi gửi (cách duyệt như bước 3), kèm đường dẫn tuyệt đối của tệp HTML.
 - Đơn chỉ 1 câu hỏi người trong công ty vẫn theo bước 3 (một tin, một ảnh, ADR 0015).
 - Câu hỏi luôn gửi thành tin riêng, không gộp chung vào tin gửi check (ohta-gui) hay báo kết quả check; một câu thì một tin một ảnh, nhiều câu thì một tin ngắn đính trang HTML.
 

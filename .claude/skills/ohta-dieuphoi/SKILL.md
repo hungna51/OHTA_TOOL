@@ -1,5 +1,6 @@
 ---
 name: ohta-dieuphoi
+gui-khong-hoi: gui-check
 description: >
   Điều phối một lô nhiều đơn OHTA: mở mỗi đơn một phiên con chạy ohta-lamdon song song, tự quyết câu hỏi xác nhận,
   hỏi người dùng người check (một lần cho cả lô) nếu chưa nói, gửi check, rồi báo bảng kết quả cả lô.

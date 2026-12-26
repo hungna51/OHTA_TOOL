@@ -1,5 +1,6 @@
 ---
 name: ohta-baogia
+gui-khong-hoi: gui-tin
 description: >
   Báo giá một đơn OHTA: lấy giá từng tấm ở <mã>.csv, viết khối báo giá theo mẫu (tên tấm / @giá x n枚 / loại gia công /
   note gia công / vật liệu PLt), ghi thành callout đỏ chỉ vào từng tấm ngay trên file bango <mã>-番号.pdf của khách,

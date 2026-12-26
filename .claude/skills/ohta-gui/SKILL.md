@@ -34,7 +34,7 @@ Gửi check **trước khi CAP**. Gói gồm đúng các tệp sau; thiếu tệ
 0. `python -I kiem_goi_check.py <thư mục đơn>` (cạnh tệp này) phải in `DUOC GUI CHECK`: chi_tiet.json đạt luật, không còn luật 🔴 trong `ai\kiem_tra.json`, đủ `ai\ban_ve`, `-s.dxf` mới hơn ban_ve, CSV khớp Q / M / T, có `ai\check_doc_lap.json` OK mới hơn gói (bước 5, subagent check độc lập — xem ohta-lamdon). Hook `hook_chan_gui.py` chặn `send-check` thật khi chưa đạt; báo lỗi cho người dùng, không lách.
 1. Hỏi người cần tag nếu người dùng chưa nói (không tag mặc định ai).
 2. Chạy thử `lamdon send-check <mã> --ai "<tên model>(<mức nỗ lực đang dùng>)" --tag <tên> --dry-run`. Cho người dùng xem nguyên tin, tệp trong gói (dòng `[THỬ] Trong gói`), các cột đơn sẽ đổi.
-3. Người dùng đồng ý → chạy lại không `--dry-run`. Báo dòng "Đã gửi…" và các dòng cột đơn đã đổi.
+3. Người dùng đồng ý (trong Trợ lý AHW: thẻ hỏi của app là lần duyệt, xem mục "Duyệt trước khi gửi" của [ghi-teams.md](../ohta-lamdon/ghi-teams.md)) → chạy lại không `--dry-run`. Báo dòng "Đã gửi…" và các dòng cột đơn đã đổi.
 
 Xong khi: có dòng "Đã gửi lên chuỗi đơn", hoặc người dùng dừng ở bước 2. Kiểm dòng `nhóm …` của bản chạy thử là kênh đơn (OHTA-日本); đơn chưa có chuỗi ở đó thì lệnh mở trao đổi mới.
 
@@ -46,6 +46,6 @@ Cần CAP xong (người check đã đồng ý): bị chặn khi thiếu CSV / f
 
 1. Chạy thử `lamdon send-done <mã> --dry-run`. Người tag lấy từ bảng ⚙ → Nhân viên → Người phụ trách; muốn khác thì `--tag`, sửa tin thì `--text-file`.
 2. Cho người dùng xem nguyên tin, người tag, tệp trong gói, các cột sẽ đổi (trạng thái, ngày, số tấm theo CSV). Đơn còn "Câu hỏi - xác nhận": hỏi đã được trả lời chưa; chỉ thêm `--answered` khi người dùng xác nhận.
-3. Người dùng đồng ý → chạy lại không `--dry-run`. Lỗi "Đã đính … nhưng CHƯA gửi được tin": gói đã nằm trên đơn, đừng chạy lại lệnh (sẽ đính thêm `(2)`); gửi tin bằng `chat reply` sau khi hỏi người dùng.
+3. Người dùng đồng ý (như bước 3 của Gửi check) → chạy lại không `--dry-run`. Lỗi "Đã đính … nhưng CHƯA gửi được tin": gói đã nằm trên đơn, đừng chạy lại lệnh (sẽ đính thêm `(2)`); gửi tin bằng `chat reply` sau khi hỏi người dùng.
 
 Xong khi: có dòng "Đã đính…" và "Đã gửi lên chuỗi đơn", hoặc người dùng dừng ở bước 2.

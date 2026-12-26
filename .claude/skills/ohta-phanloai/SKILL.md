@@ -1,5 +1,6 @@
 ---
 name: ohta-phanloai
+gui-khong-hoi: sua-don
 description: >
   Đọc và phân loại độ khó (1-5) cho các đơn OHTA dựa trên trình độ kinh nghiệm cần thiết,
   thời gian phân tích, độ phức tạp hình học gia công và số lượng tấm; đồng thời tạo thư mục đơn
